@@ -22,11 +22,18 @@ With Homebrew, on macOS or Linux:
 brew install kmoneil/tap/chartshot
 ```
 
-It installs the agent skill too, kept with the formula, since Homebrew
-writes nothing in your home directory: `brew info chartshot` prints the
-two lines that link it into `~/.agents/skills` and `~/.claude/skills`
-once, and every upgrade then brings the skill with the binary. Scoop,
-for Windows, is coming.
+With Scoop, on Windows:
+
+```powershell
+scoop bucket add kmoneil https://github.com/kmoneil/scoop-bucket
+scoop install kmoneil/chartshot
+```
+
+Each installs the agent skill too. Scoop writes it into
+`~\.agents\skills\chartshot` and `~\.claude\skills\chartshot`. Homebrew
+keeps it with the formula, since it writes nothing in your home
+directory, and `brew info chartshot` prints the two lines that link it
+there once; every upgrade then brings the skill with the binary.
 
 Or download the archive for your system from the
 [latest release](https://github.com/kmoneil/chartshot-cli/releases/latest):
