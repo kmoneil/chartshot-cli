@@ -12,6 +12,9 @@
 #   make examples SITE=path
 #                rewrite internal/examples/data from the site's repo (needs
 #                Zig and the site; by hand, never in CI)
+#   make fuzz [FUZZTIME=30s]
+#                each fuzz target in turn for FUZZTIME (their seeds run in
+#                make test, as every test does)
 
 INFO := github.com/kmoneil/chartshot-cli/internal/buildinfo
 
@@ -32,7 +35,7 @@ TOOLS := \
 	honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) \
 	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 
-.PHONY: build test ci fmt fmt-check vet lint vuln tools clean examples live record dist
+.PHONY: build test ci fmt fmt-check vet lint vuln tools clean examples live record dist fuzz
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
@@ -41,6 +44,20 @@ test:
 	go test -race ./...
 
 ci: fmt-check vet lint vuln test build
+
+# go test -fuzz takes one target at a time, so each package's FuzzX are
+# found and run in turn. A failing input lands in the package's
+# testdata/fuzz/FuzzX/, which go test then runs: fix the code, and keep
+# the input as a seed (f.Add) or a test of its own.
+FUZZTIME ?= 30s
+
+fuzz:
+	@set -e; for pkg in $$(go list ./...); do \
+		for target in $$(go test -list '^Fuzz' $$pkg | grep '^Fuzz' || true); do \
+			echo "== $$pkg $$target"; \
+			go test $$pkg -run '^$$' -fuzz "^$$target\$$" -fuzztime $(FUZZTIME); \
+		done; \
+	done
 
 fmt:
 	gofmt -w .

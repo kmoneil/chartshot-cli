@@ -271,6 +271,9 @@ func TestCSVMistakes(t *testing.T) {
 		{"x,n\nP,-1\n", []string{"--type", "pie"}, malformed, "stdin, line 2: n is -1, and a slice cannot be less than nothing"},
 		{signupsCSV, []string{"--type", "scatter"}, malformed, "a scatter needs numbers along x, and stdin's month holds months, years or quarters"},
 		{"\xff\xfem\x00", nil, malformed, "stdin is UTF-16 text"},
+		// Found by FuzzCSV: a header not in UTF-8 went to stderr as it was.
+		{"\xaf,\n,0", nil, malformed, `stdin, line 1: "\xaf" is not UTF-8 text (invalid_csv)`},
+		{"city,n\nRoma,1\nCitt\xe0,2\n", nil, malformed, `stdin, line 3: "\xe0" is not UTF-8 text`},
 	} {
 		r := csvIn(c.csv, c.args...)
 		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {

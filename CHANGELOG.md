@@ -38,6 +38,20 @@ summed by week or month for a long file.
   a year of days reached first for awk or python to sum them by week,
   and their command checks refused both; a long file is also past the
   16 KB the server takes without an account until it is summed.
+- A CSV not in UTF-8 is refused at its line, with how to save it as
+  UTF-8: Excel's plain "CSV" is in the Windows code page, and a column
+  named Città would have been drawn as Citt�. The fuzz tests found it.
+
+Fixed, found while writing the fuzz tests new in this release (`make
+fuzz`), whose targets now check both:
+
+- An HTML page in place of the server's answer, as a proxy sends, with
+  letters such as İ or Ⱥ before its `<title>` was quoted from the wrong
+  place, or with enough of them stopped chartshot with a panic. Only
+  A to Z are lowercased to find the title now, so nothing moves.
+- A Cache-Control max-age too large for a duration overflowed into a
+  nonsense time to keep the server's capabilities. Past 2^31 seconds
+  it is taken as 2^31, as RFC 9111 has a cache do.
 
 ## [0.1.1] - 2026-12-02
 

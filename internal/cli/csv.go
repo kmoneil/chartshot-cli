@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -183,6 +184,14 @@ func readCSV(inv *Invocation, name string) (*csvTable, *report.Report) {
 	if bytes.HasPrefix(data, []byte("\xff\xfe")) || bytes.HasPrefix(data, []byte("\xfe\xff")) {
 		return nil, invalidCSV(shown+" is UTF-16 text", "save it as UTF-8")
 	}
+	// Excel's "CSV (Comma delimited)" is in the Windows code page, where a
+	// name such as Città is not UTF-8: read as it is, the chart would say
+	// Citt� and nothing would say why.
+	if at := invalidUTF8(data); at >= 0 {
+		line := 1 + bytes.Count(data[:at], []byte("\n"))
+		return nil, invalidCSV(fmt.Sprintf("%s, line %d: %q is not UTF-8 text", shown, line, data[at:at+1]),
+			`save it as UTF-8 (Excel: "CSV UTF-8"), or convert it: iconv -f windows-1252 -t utf-8`)
+	}
 
 	r := csv.NewReader(bytes.NewReader(data))
 	r.Comma = delimiter(data)
@@ -226,6 +235,18 @@ func readCSV(inv *Invocation, name string) (*csvTable, *report.Report) {
 		return nil, invalidCSV(shown+" has no rows under its header", "")
 	}
 	return t, nil
+}
+
+// invalidUTF8 is where the first byte that is not UTF-8 is, or -1.
+func invalidUTF8(data []byte) int {
+	for i := 0; i < len(data); {
+		r, size := utf8.DecodeRune(data[i:])
+		if r == utf8.RuneError && size == 1 {
+			return i
+		}
+		i += size
+	}
+	return -1
 }
 
 // delimiter is the comma, semicolon or tab the first line has most of,

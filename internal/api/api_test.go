@@ -491,6 +491,11 @@ func TestExcerpt(t *testing.T) {
 		"<title></title>plain":                                               `"<title></title>plain"`,
 		strings.Repeat("x", 200):                                             `"` + strings.Repeat("x", 120) + `"...`,
 		"line with \x1b[31mcolour\x1b[0m end":                                `"line with \x1b[31mcolour\x1b[0m end"`,
+		// Letters whose lowercase is shorter or longer move nothing: the
+		// title is found where it is.
+		strings.Repeat("İ", 10) + "<title>Gateway</title>": `"Gateway"`,
+		strings.Repeat("Ⱥ", 10) + "<TITLE>Gateway</TITLE>": `"Gateway"`,
+		"<title>İstanbul Ⱥ</title>":                        `"İstanbul Ⱥ"`,
 	}
 	for in, want := range cases {
 		if got := excerpt([]byte(in)); got != want {

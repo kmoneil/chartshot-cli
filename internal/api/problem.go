@@ -130,11 +130,11 @@ func excerpt(data []byte) string {
 	if !utf8.ValidString(text) {
 		return fmt.Sprintf("%d bytes that are not text", len(data))
 	}
-	lower := strings.ToLower(text)
+	lower := lowerASCII(text)
 	if i := strings.Index(lower, "<title"); i >= 0 {
 		if open := strings.Index(lower[i:], ">"); open >= 0 {
 			rest := text[i+open+1:]
-			if end := strings.Index(strings.ToLower(rest), "</title"); end >= 0 {
+			if end := strings.Index(lowerASCII(rest), "</title"); end >= 0 {
 				if title := strings.Join(strings.Fields(html.UnescapeString(rest[:end])), " "); title != "" {
 					return cut(title)
 				}
@@ -147,6 +147,20 @@ func excerpt(data []byte) string {
 		}
 	}
 	return "an empty body"
+}
+
+// lowerASCII lowercases A to Z alone, so every byte stays where it was:
+// strings.ToLower changes some letters' lengths (İ to i, Ⱥ to ⱥ), and an
+// index found in what it returns would cut the body somewhere else, or
+// past its end. A tag's name is ASCII.
+func lowerASCII(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
 }
 
 func cut(s string) string {

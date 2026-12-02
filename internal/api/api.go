@@ -271,7 +271,9 @@ func (c *Client) Capabilities(ctx context.Context) (json.RawMessage, time.Durati
 }
 
 // maxAge is how long a Cache-Control header lets an answer be kept: its
-// max-age, or 0 when it has none or says no-store or no-cache.
+// max-age, or 0 when it has none or says no-store or no-cache. A max-age
+// past 2^31 seconds is taken as 2^31, as RFC 9111 has a cache do, rather
+// than overflow a Duration into nonsense.
 func maxAge(header string) time.Duration {
 	age := time.Duration(0)
 	for _, part := range strings.Split(header, ",") {
@@ -280,13 +282,18 @@ func maxAge(header string) time.Duration {
 		case "no-store", "no-cache":
 			return 0
 		case "max-age":
-			if n, err := strconv.Atoi(strings.Trim(value, `"`)); err == nil && n > 0 {
-				age = time.Duration(n) * time.Second
+			if n, err := strconv.ParseUint(strings.Trim(value, `"`), 10, 64); err == nil && n > 0 {
+				age = time.Duration(min(n, maxDeltaSeconds)) * time.Second
+			} else if errors.Is(err, strconv.ErrRange) {
+				age = maxDeltaSeconds * time.Second
 			}
 		}
 	}
 	return age
 }
+
+// maxDeltaSeconds is the largest max-age read: 2^31, about 68 years.
+const maxDeltaSeconds = 1 << 31
 
 // call sends a request, again when the server asks for a short wait, and
 // decodes its answer into out. body is nil for a GET.
