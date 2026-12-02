@@ -1,0 +1,6 @@
+HTTP 429
+cache-control: no-store
+content-type: application/problem+json
+retry-after: 2
+
+{"type":"https://charts.littleguy.dev/docs/errors#rate_limited","title":"Too many charts too fast","status":429,"detail":"this plan draws 30 charts a minute; try again in 2 s","code":"rate_limited","request_id":"recorded0request"}

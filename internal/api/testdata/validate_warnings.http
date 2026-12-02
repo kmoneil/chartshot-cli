@@ -1,0 +1,4 @@
+HTTP 200
+content-type: application/json
+
+{"ok":true,"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour"},{"severity":"warning","path":"bogus","message":"unknown key ignored"}]}

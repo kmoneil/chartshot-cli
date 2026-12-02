@@ -1,0 +1,5 @@
+HTTP 400
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#invalid_json","title":"The option is not valid JSON","status":400,"detail":"the body, at line 1, column 22","code":"invalid_json","request_id":"recorded0request"}

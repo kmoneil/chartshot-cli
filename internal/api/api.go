@@ -1,0 +1,342 @@
+// Package api is the one place that talks to the chartshot server: the
+// requests it makes, the answers it reads, and the errors a failure comes
+// back as.
+//
+// The server is the authority. Nothing here copies its limits or second
+// guesses its answers: a request is sent as asked, with only the parameters
+// that were set, and a refusal is handed back in the server's own words as a
+// *Problem. What never became an answer of the server's (no network, a
+// timeout, a proxy's error page) is a *TransportError.
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// DefaultBaseURL is where chartshot lives.
+const DefaultBaseURL = "https://charts.littleguy.dev"
+
+// EnvBaseURL names the environment variable that points the client at
+// another server: a dev server (http://127.0.0.1:4000) or a test's.
+const EnvBaseURL = "CHARTSHOT_URL"
+
+const (
+	// DefaultTimeout is how long one request may take, start to finish. The
+	// server gives a chart 5 s at most to draw and a request 3 s to wait for
+	// a renderer, so an answer that has not come in 30 s is not coming.
+	DefaultTimeout = 30 * time.Second
+	// DefaultRetries is how many times a request the server asked to wait
+	// on is sent again.
+	DefaultRetries = 2
+	// MaxWait is the longest wait the client sits through by itself. A
+	// longer one (the hour of a day's quota) is the caller's to decide.
+	MaxWait = 10 * time.Second
+
+	// The most bytes read of an answer. The largest chart a plan draws is
+	// 16 megapixels, which as a PNG in base64 stays well under this; an
+	// error is a few hundred bytes, and a proxy's error page a few thousand.
+	maxAnswer  = 256 << 20
+	maxProblem = 1 << 20
+)
+
+// Client talks to one chartshot server.
+type Client struct {
+	// BaseURL is the server's address with no slash at its end.
+	BaseURL string
+	// UserAgent says who is calling. See UserAgent.
+	UserAgent string
+	// Timeout is how long one request may take, each try counted alone.
+	Timeout time.Duration
+	// Retries is how many times a request is sent again after a 429 or 503
+	// that says to wait MaxWait or less. 0 sends each request once.
+	Retries int
+	// OnWait, when set, is told of each wait before it starts.
+	OnWait func(Wait)
+	// Authorize, when set, is called with each request before it is sent
+	// and may add the caller's key to it. An error stops the request.
+	// Nothing sets it yet: the server has no accounts.
+	Authorize func(*http.Request) error
+	// HTTP sends the requests. New gives it one that follows no redirects.
+	HTTP *http.Client
+
+	// sleep waits, or returns early with the context's error. Tests
+	// replace it.
+	sleep func(context.Context, time.Duration) error
+}
+
+// Wait is one pause before a request is sent again.
+type Wait struct {
+	// After is how long the server asked for.
+	After time.Duration
+	// Try is which resend this will be, from 1, and Of how many may be made.
+	Try, Of int
+	// Problem is the answer that asked for the wait.
+	Problem *Problem
+}
+
+// New is a client for the server at baseURL (see ResolveBaseURL), calling
+// itself userAgent, with the default timeout and retries.
+func New(baseURL, userAgent string) *Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+	transport.TLSHandshakeTimeout = 10 * time.Second
+	return &Client{
+		BaseURL:   baseURL,
+		UserAgent: userAgent,
+		Timeout:   DefaultTimeout,
+		Retries:   DefaultRetries,
+		HTTP: &http.Client{
+			Transport: transport,
+			// The API never redirects. An answer that does comes from
+			// something in between, or from a CHARTSHOT_URL that is nearly
+			// right (http for https), and following it would turn a POST
+			// into a GET and could carry a key to another host. It is
+			// reported instead, with where it pointed.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		sleep: sleep,
+	}
+}
+
+// UserAgent is how chartshot names itself to the server:
+// "chartshot-cli/0.1.0 (darwin/arm64)".
+func UserAgent(version string) string {
+	return "chartshot-cli/" + version + " (" + runtime.GOOS + "/" + runtime.GOARCH + ")"
+}
+
+// ResolveBaseURL is the server's address: fromEnv, the value of
+// CHARTSHOT_URL, when it is set, and the public server otherwise. The
+// address is returned with no slash at its end.
+func ResolveBaseURL(fromEnv string) (string, error) {
+	if strings.TrimSpace(fromEnv) == "" {
+		return DefaultBaseURL, nil
+	}
+	raw := strings.TrimSpace(fromEnv)
+	u, err := url.Parse(raw)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("%s is %q, which is not a URL: %v", EnvBaseURL, raw, err)
+	case u.Scheme != "http" && u.Scheme != "https":
+		return "", fmt.Errorf("%s is %q; it must start with http:// or https://", EnvBaseURL, raw)
+	case u.Host == "":
+		return "", fmt.Errorf("%s is %q, which names no host", EnvBaseURL, raw)
+	case u.RawQuery != "" || u.Fragment != "" || u.User != nil:
+		return "", fmt.Errorf("%s is %q; it is the server's address alone, with no query, fragment or user", EnvBaseURL, raw)
+	}
+	return strings.TrimRight(u.String(), "/"), nil
+}
+
+// Request is one chart to draw or check.
+type Request struct {
+	// Option is the chart as JSON, in the bytes the user wrote. It is put
+	// in the request as it stands and is not decoded and encoded again, so
+	// the server sees, and its warnings point into, what was written. The
+	// caller has checked that it is JSON.
+	Option []byte
+	// The rest are sent only when set, so that what is not asked for is
+	// the server's default and not a copy of it kept here.
+	Width      *int
+	Height     *int
+	PixelRatio *float64
+	Format     string // "png" or "svg"
+	Theme      string
+	Background string
+}
+
+// body is the request as the server reads it:
+// {"option": {...}, "width": 600, ...}.
+func (r Request) body() []byte {
+	var b bytes.Buffer
+	b.WriteString(`{"option":`)
+	if option := bytes.TrimSpace(r.Option); len(option) > 0 {
+		b.Write(option)
+	} else {
+		b.WriteString("null")
+	}
+	if r.Width != nil {
+		fmt.Fprintf(&b, `,"width":%d`, *r.Width)
+	}
+	if r.Height != nil {
+		fmt.Fprintf(&b, `,"height":%d`, *r.Height)
+	}
+	if r.PixelRatio != nil {
+		b.WriteString(`,"pixelRatio":` + strconv.FormatFloat(*r.PixelRatio, 'g', -1, 64))
+	}
+	for _, f := range []struct{ name, value string }{
+		{"format", r.Format}, {"theme", r.Theme}, {"background", r.Background},
+	} {
+		if f.value != "" {
+			quoted, _ := json.Marshal(f.value)
+			b.WriteString(`,"` + f.name + `":`)
+			b.Write(quoted)
+		}
+	}
+	b.WriteString("}")
+	return b.Bytes()
+}
+
+// Warning is one thing the renderer found in the option, at its path in
+// the JSON.
+type Warning struct {
+	Severity string `json:"severity"`
+	Path     string `json:"path"`
+	Message  string `json:"message"`
+}
+
+// Answer is a chart, drawn.
+type Answer struct {
+	// Image is the PNG's or the SVG's bytes.
+	Image []byte `json:"image"`
+	// MimeType is "image/png" or "image/svg+xml".
+	MimeType   string    `json:"mimeType"`
+	Width      int       `json:"width"`
+	Height     int       `json:"height"`
+	PixelRatio float64   `json:"pixelRatio"`
+	Warnings   []Warning `json:"warnings"`
+	// RenderMs is how long the server took to draw it.
+	RenderMs int64 `json:"renderMs"`
+}
+
+// Format is "png" or "svg", from the answer's media type, or "" for one
+// this build does not know.
+func (a *Answer) Format() string {
+	switch a.MimeType {
+	case "image/png":
+		return "png"
+	case "image/svg+xml":
+		return "svg"
+	default:
+		return ""
+	}
+}
+
+// Validation is what the renderer found in an option, nothing drawn.
+type Validation struct {
+	// OK is false only when a warning's severity is "error".
+	OK       bool      `json:"ok"`
+	Warnings []Warning `json:"warnings"`
+}
+
+// Render draws a chart: POST /v1/chart, asking for the image and every
+// warning in one JSON answer.
+func (c *Client) Render(ctx context.Context, r Request) (*Answer, error) {
+	var a Answer
+	if err := c.post(ctx, "/v1/chart", r, &a); err != nil {
+		return nil, err
+	}
+	if len(a.Image) == 0 || a.Format() == "" {
+		return nil, &TransportError{
+			Status: http.StatusOK,
+			Detail: fmt.Sprintf("the server's answer holds no image this build can write (%d bytes of %q)", len(a.Image), a.MimeType),
+		}
+	}
+	return &a, nil
+}
+
+// Validate checks a chart and draws nothing: POST /v1/validate.
+func (c *Client) Validate(ctx context.Context, r Request) (*Validation, error) {
+	var v Validation
+	if err := c.post(ctx, "/v1/validate", r, &v); err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+// post sends a request, again when the server asks for a short wait, and
+// decodes its answer into out.
+func (c *Client) post(ctx context.Context, path string, r Request, out any) error {
+	body := r.body()
+	for try := 0; ; try++ {
+		err := c.once(ctx, path, body, out)
+		var p *Problem
+		if !errors.As(err, &p) || try >= c.Retries || !p.shortWait() {
+			return err
+		}
+		after := time.Duration(p.RetryAfter) * time.Second
+		if c.OnWait != nil {
+			c.OnWait(Wait{After: after, Try: try + 1, Of: c.Retries, Problem: p})
+		}
+		if err := c.sleep(ctx, after); err != nil {
+			return &TransportError{Detail: "interrupted while waiting to ask again", Err: err}
+		}
+	}
+}
+
+// once sends a request one time.
+func (c *Client) once(ctx context.Context, path string, body []byte, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+path, bytes.NewReader(body))
+	if err != nil {
+		return &TransportError{Detail: fmt.Sprintf("the request to %s could not be made: %v", c.BaseURL, err), Err: err}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", c.UserAgent)
+	if c.Authorize != nil {
+		if err := c.Authorize(req); err != nil {
+			return err
+		}
+	}
+	res, err := c.HTTP.Do(req)
+	if err != nil {
+		return c.unreached(ctx, req, err)
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode/100 != 2 {
+		return refusal(res)
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
+	switch {
+	case err != nil:
+		return c.unreached(ctx, req, err)
+	case len(data) > maxAnswer:
+		return &TransportError{Status: res.StatusCode, Detail: fmt.Sprintf("the server's answer is larger than %d MB, more than any chart is", maxAnswer>>20)}
+	}
+	if err := json.Unmarshal(data, out); err != nil {
+		return &TransportError{Status: res.StatusCode, Detail: "the server answered " + res.Status + ", but not with the JSON of a chartshot answer: " + excerpt(data)}
+	}
+	return nil
+}
+
+// unreached is the error for a request that got no answer, or lost it
+// part way.
+func (c *Client) unreached(ctx context.Context, req *http.Request, err error) error {
+	host := req.URL.Host
+	var uerr *url.Error
+	if errors.As(err, &uerr) {
+		err = uerr.Err
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		return &TransportError{Detail: "interrupted before " + host + " answered", Err: err}
+	case errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return &TransportError{Detail: fmt.Sprintf("no answer from %s within %s", host, c.Timeout), Err: err}
+	default:
+		return &TransportError{Detail: fmt.Sprintf("%s could not be reached: %v", host, err), Err: err}
+	}
+}
+
+func sleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}

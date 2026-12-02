@@ -1,0 +1,95 @@
+#!/bin/sh
+# Records the live API's answers into internal/api/testdata, which is what
+# the fake server in the tests answers with.
+#
+#   scripts/record.sh [BASE_URL]
+#
+# BASE_URL defaults to CHARTSHOT_URL, then to https://charts.littleguy.dev.
+#
+# Each answer is kept as its status, the three headers the client reads,
+# a blank line and the body:
+#
+#   HTTP 400
+#   content-type: application/problem+json
+#
+#   {"type":"https://charts.littleguy.dev/docs/errors#bad_parameter",...}
+#
+# The request id in a body is replaced by a fixed one, so that recording
+# again shows a difference only where the API's answer changed.
+#
+# What it costs, without an account: three renders of the day's hundred.
+# The rest are refusals and validates, which count toward the minute only.
+# The requests are paced under the minute's limit, and the last case then
+# spends the burst on purpose, with validates, to record the 429.
+#
+# The files named *.byhand.http are not written here: nothing safe makes
+# the server answer with them (a timeout, a spent day), so they are written
+# by hand from the server's source, and say so on their first line.
+set -eu
+
+base=${1:-${CHARTSHOT_URL:-https://charts.littleguy.dev}}
+out=$(dirname "$0")/../internal/api/testdata
+tmp=$(mktemp -d)
+mkdir -p "$out"
+
+# post NAME PATH: sends $tmp/body and writes $out/NAME.http.
+post() {
+    status=$(curl -sS -m 30 -o "$tmp/answer" -D "$tmp/head" -w '%{http_code}' \
+        -X POST "$base$2" -H 'Content-Type: application/json' -H 'Accept: application/json' \
+        -H 'User-Agent: chartshot-cli/record' --data-binary "@$tmp/body")
+    {
+        printf 'HTTP %s\n' "$status"
+        tr -d '\r' < "$tmp/head" | tr 'A-Z' 'a-z' | grep -E '^(content-type|retry-after|cache-control):' | sort || true
+        printf '\n'
+        sed -E 's/"request_id":"[^"]*"/"request_id":"recorded0request"/' "$tmp/answer"
+    } > "$out/$1.http"
+    printf '%s %s\n' "$status" "$1"
+}
+
+# record NAME PATH BODY, then a pause that keeps the run under 30 a minute.
+record() {
+    printf '%s' "$3" > "$tmp/body"
+    post "$1" "$2"
+    sleep 2.2
+}
+
+bars='{"xAxis":{"type":"category","data":["a","b","c"]},"yAxis":{},"series":[{"type":"bar","data":[3,1,2]}]}'
+flawed='{"xAxis":{"type":"category","data":["a","b"]},"yAxis":{},"series":[{"type":"bar","data":[1,2],"itemStyle":{"color":"#zz"}}],"bogus":1}'
+
+record render_clean    /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":100}"
+record render_warnings /v1/chart    "{\"option\":$flawed,\"width\":160,\"height\":100}"
+record render_svg      /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":100,\"format\":\"svg\",\"pixelRatio\":2,\"theme\":\"dark\",\"background\":\"transparent\"}"
+record validate_clean    /v1/validate "{\"option\":$bars}"
+record validate_warnings /v1/validate "{\"option\":$flawed}"
+
+record bad_parameter    /v1/chart "{\"option\":$bars,\"width\":99999}"
+record invalid_json     /v1/chart '{"option":{"series":[}}'
+record canvas_too_large /v1/chart "{\"option\":$bars,\"width\":4000,\"height\":4000}"
+record not_found        /v1/nothing-here "{\"option\":$bars}"
+
+# An option past 16 KB: 9,000 numbers, under the 10,000 values a plan
+# without an account may send, so it is the size that is refused.
+big=$(awk 'BEGIN { printf "["; for (i = 0; i < 9000; i++) printf "%s1", (i ? "," : ""); printf "]" }')
+record option_too_large /v1/chart "{\"option\":{\"series\":[{\"type\":\"line\",\"data\":$big}]}}"
+
+# An option 40 arrays deep, past the 32 any plan may send.
+deep=$(awk 'BEGIN { for (i = 0; i < 40; i++) printf "["; for (i = 0; i < 40; i++) printf "]" }')
+record option_too_complex /v1/chart "{\"option\":{\"series\":[{\"type\":\"line\",\"data\":$deep}]}}"
+
+# A force-layout graph of 201 nodes, one past what no account may draw.
+nodes=$(awk 'BEGIN { printf "["; for (i = 0; i < 201; i++) printf "%s{\"name\":\"n%d\"}", (i ? "," : ""), i; printf "]" }')
+record too_many_nodes /v1/chart "{\"option\":{\"series\":[{\"type\":\"graph\",\"layout\":\"force\",\"data\":$nodes}]}}"
+
+# The burst, spent with validates until the server says to wait.
+printf '%s' "{\"option\":$bars}" > "$tmp/body"
+i=0
+while [ "$i" -lt 40 ]; do
+    i=$((i + 1))
+    post rate_limited /v1/validate > /dev/null
+    if head -1 "$out/rate_limited.http" | grep -q '^HTTP 429$'; then
+        printf '429 rate_limited (after %d validates)\n' "$i"
+        exit 0
+    fi
+done
+echo "no 429 after 40 validates; rate_limited.http holds the last answer and is not a 429" >&2
+exit 1

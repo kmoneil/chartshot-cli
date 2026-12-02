@@ -1,0 +1,8 @@
+# Written by hand from the server's source (app/chart_request.zig, app/handlers/charts.zig,
+# app/render/), not recorded: nothing safe makes the live API give this answer.
+HTTP 503
+cache-control: no-store
+content-type: application/problem+json
+retry-after: 2
+
+{"type":"https://charts.littleguy.dev/docs/errors#overloaded","title":"Busy, try again in a moment","status":503,"detail":"every renderer is busy; try again in a moment","code":"overloaded","request_id":"recorded0request"}

@@ -1,0 +1,7 @@
+# Written by hand from the server's source (app/chart_request.zig, app/handlers/charts.zig,
+# app/render/), not recorded: nothing safe makes the live API give this answer.
+HTTP 422
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#render_too_large","title":"The chart needs too much memory","status":422,"detail":"the chart needs more than the 256 MB a render may use","code":"render_too_large","request_id":"recorded0request"}

@@ -1,0 +1,7 @@
+# Written by hand from the server's source (app/chart_request.zig, app/handlers/charts.zig,
+# app/render/), not recorded: nothing safe makes the live API give this answer.
+HTTP 500
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#render_failed","title":"The chart could not be drawn","status":500,"detail":"the renderer cannot draw part of this chart","code":"render_failed","request_id":"recorded0request"}

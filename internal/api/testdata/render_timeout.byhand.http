@@ -1,0 +1,7 @@
+# Written by hand from the server's source (app/chart_request.zig, app/handlers/charts.zig,
+# app/render/), not recorded: nothing safe makes the live API give this answer.
+HTTP 422
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#render_timeout","title":"The chart took too long to draw","status":422,"detail":"the chart took longer than the 2000 ms a render may take","code":"render_timeout","request_id":"recorded0request"}

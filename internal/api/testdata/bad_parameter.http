@@ -1,0 +1,5 @@
+HTTP 400
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#bad_parameter","title":"A parameter is wrong","status":400,"detail":"width is a whole number of pixels, from 16 to 8192","code":"bad_parameter","request_id":"recorded0request"}

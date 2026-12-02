@@ -1,0 +1,116 @@
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/buildinfo"
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// netOptions are the options of every command that asks the server
+// something.
+type netOptions struct {
+	timeout seconds
+	noRetry bool
+}
+
+// bindNet declares them on a command's options.
+func bindNet(fs *flag.FlagSet) *netOptions {
+	o := &netOptions{timeout: seconds(api.DefaultTimeout)}
+	fs.Var(&o.timeout, "timeout", "give up on a request after this `time`: seconds, or 30s, 2m")
+	fs.BoolVar(&o.noRetry, "no-retry", false, "do not wait and ask again when the server says to wait a few seconds")
+	return o
+}
+
+// seconds is a length of time as an option takes it: a number of seconds
+// (45, 2.5), which is what is typed first, or a number with its unit
+// (45s, 2m), as Go writes one.
+type seconds time.Duration
+
+func (s *seconds) String() string { return time.Duration(*s).String() }
+
+func (s *seconds) Set(v string) error {
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		n, nerr := strconv.ParseFloat(v, 64)
+		if nerr != nil {
+			return errors.New("want seconds (45) or a time with its unit (45s, 2m)")
+		}
+		d = time.Duration(n * float64(time.Second))
+	}
+	if d <= 0 {
+		return errors.New("want a time longer than nothing")
+	}
+	*s = seconds(d)
+	return nil
+}
+
+// client is the client for this run: the server CHARTSHOT_URL names, or
+// the public one, called as these options say. The report is set, and the
+// client nil, when the environment names a server that is not one.
+func (o *netOptions) client(inv *Invocation) (*api.Client, *report.Report) {
+	base, err := api.ResolveBaseURL(inv.Getenv(api.EnvBaseURL))
+	if err != nil {
+		rep := report.Usage(err.Error(), "unset "+api.EnvBaseURL+" to use "+api.DefaultBaseURL)
+		return nil, &rep
+	}
+	c := api.New(base, api.UserAgent(buildinfo.Version()))
+	c.Timeout = time.Duration(o.timeout)
+	if o.noRetry {
+		c.Retries = 0
+	}
+	if !inv.JSON {
+		// The one thing said before the end: a wait would otherwise look
+		// like a hang. Under --json the object is all there is, and the
+		// time the run took is the only sign.
+		c.OnWait = func(w api.Wait) {
+			fmt.Fprintf(inv.Stderr, "chartshot %s: the server asked for a wait of %s; asking again after it (%d of %d)\n",
+				inv.Command.Name, w.After, w.Try, w.Of)
+		}
+	}
+	return c, nil
+}
+
+// failure is the report of a request that did not succeed: the server's
+// refusal in its own words, or what stood in the way of an answer. base
+// is the server that was asked.
+func failure(err error, base string) report.Report {
+	var p *api.Problem
+	if errors.As(err, &p) {
+		e := &report.Error{
+			Code:       p.Code,
+			Title:      p.Title,
+			Detail:     p.Detail,
+			Status:     p.Status,
+			RetryAfter: p.RetryAfter,
+			RequestID:  p.RequestID,
+		}
+		if e.Code == "" {
+			// A problem from the server's framework and not from chartshot
+			// (a path that is not there) has no code; its status is the
+			// one stable thing about it.
+			e.Code = "http_" + strconv.Itoa(p.Status)
+		}
+		if strings.HasPrefix(p.Type, "https://") || strings.HasPrefix(p.Type, "http://") {
+			e.Docs = p.Type
+		}
+		return report.Report{Exit: exitcode.ForProblem(p.Code, p.Status), Error: e}
+	}
+
+	e := &report.Error{Code: report.CodeNetwork, Title: "The server could not be reached", Detail: err.Error()}
+	var te *api.TransportError
+	if errors.As(err, &te) && te.Status != 0 {
+		e.Code, e.Title, e.Status = report.CodeBadAnswer, "The answer was not the server's", te.Status
+	}
+	if base != api.DefaultBaseURL {
+		e.Hint = api.EnvBaseURL + " is set, and points chartshot at " + base
+	}
+	return report.Report{Exit: exitcode.Unavailable, Error: e}
+}

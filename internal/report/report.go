@@ -103,7 +103,11 @@ const (
 	CodeUnwritableOutput = "unwritable_output"
 	CodeInvalidJSON      = "invalid_json"
 	CodeStrictRefusal    = "strict_refusal"
-	CodeNetwork          = "network"
+	// CodeNetwork: nothing came back from the server.
+	CodeNetwork = "network"
+	// CodeBadAnswer: something came back, and it was not the server's
+	// answer (a proxy's error page, a redirect).
+	CodeBadAnswer = "bad_answer"
 )
 
 // Build is which chartshot ran.
