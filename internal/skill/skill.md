@@ -27,28 +27,29 @@ chart.png
    from the nearest one rather than from memory: its keys are ones the
    server reads.
 2. Put the data in the option: the `data` of each series, the axis
-   labels, the title.
+   labels, the title. Keep it in a file beside the image it draws,
+   `signups.json` for `signups.png`, so the chart can be drawn again
+   when the data changes; and write the file with your file-writing
+   tool, since a shell heredoc of JSON is what an agent's command
+   checks often stop.
 3. `chartshot validate option.json` until it prints `ok`. A validate
    draws nothing and counts toward the minute's limit only, never the
    day's.
-4. `chartshot render option.json -o chart.png` (or `.svg`). Then look at
-   the image: open the PNG and read it, to see that the chart says what
-   it should. An SVG is text, which can be read for its labels; to see
-   it, draw it once more as a PNG.
+4. `chartshot render option.json -o chart.png` (or `.svg`). It is laid
+   out at 600 by 400 unless `-w` and `-h` say otherwise: give the size
+   it will be shown at. `--dpr 2` draws twice the pixels each way, sharp
+   on a high-density screen or a slide; `chartshot skill render` says
+   how each kind of page shows it. Then look at the image: open the PNG
+   and read it, to see that the chart says what it should. An SVG is
+   text, which can be read for its labels; to see it, draw it once more
+   as a PNG.
 5. For a page that should draw the chart itself:
    `chartshot url option.json --markdown` prints a Markdown image whose
    link draws the chart each time it is opened.
 
-`-` in place of the file reads the option from stdin:
-
-```console
-$ chartshot render - -o chart.svg <<'EOF'
-{"xAxis": {"type": "category", "data": ["Mon", "Tue", "Wed"]},
- "yAxis": {},
- "series": [{"type": "bar", "data": [120, 200, 150]}]}
-EOF
-chart.svg
-```
+`-` in place of the file reads the option from stdin, for an option
+another command prints:
+`jq .chart report.json | chartshot render - -o chart.png`.
 
 ## Warnings
 
@@ -451,7 +452,7 @@ read the `detail`, which says what was wrong in the server's words.
 | `bad_answer` | 9 | what came back was not the server's: a proxy's page, a redirect |
 | `usage` | 1 | the call was wrong; the error names the near misses |
 | `unreadable_input` | 2 | the option's file could not be read |
-| `unwritable_output` | 2 | the image's file could not be written: the directory, or its permissions |
+| `unwritable_output` | 2 | the image's file, or the skill's, could not be written: the directory, its permissions, or a link where the skill goes |
 | `strict_refusal` | 5 | warnings under `--strict`: fix them, or drop `--strict` |
 | `not_asked` | the stop's | a render of several stopped before this input: fix what stopped it, and run again with `--changed` |
 | `key_over_http` | 8 | a key would go over plain http to another machine: use https, or unset the key |
@@ -524,6 +525,10 @@ chartshot, so it is always the guide to the chartshot installed.
 agent's skills directory (`~/.claude/skills`, `~/.agents/skills`). It
 is a stub that has the agent run `chartshot skill`, never a copy of the
 guide, so an upgrade of chartshot never leaves an old guide behind.
+When `DIR/chartshot` is a link, as Homebrew's caveats make one, it
+writes nothing and exits 2 (`unwritable_output`), naming what the link
+points to: that install keeps its own copy, and the link already
+reaches it.
 
 ```console
 $ chartshot skill --install skills

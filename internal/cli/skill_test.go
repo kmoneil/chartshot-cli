@@ -95,6 +95,41 @@ func TestSkillInstallWritesTheStubAndNoCopy(t *testing.T) {
 	}
 }
 
+// A link where the skill goes is how another install put it there,
+// Homebrew's above all: --install refuses it rather than write into what
+// it points to, and names that, whether it exists or not.
+func TestSkillInstallRefusesALink(t *testing.T) {
+	dir := inTempDir(t, map[string]string{"keg/skill/SKILL.md": "the keg's own\n"})
+	if err := os.MkdirAll("skills", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	keg := filepath.Join(dir, "keg", "skill")
+	if err := os.Symlink(keg, filepath.Join("skills", "chartshot")); err != nil {
+		t.Skipf("no symlink here: %v", err)
+	}
+	r := chartshot("skill", "--install", "skills")
+	if r.code != exitcode.File.Int() || r.stdout != "" ||
+		!strings.Contains(r.stderr, "is a link to "+keg+", and --install does not write through one (unwritable_output)") ||
+		!strings.Contains(r.stderr, "remove the link itself, not what it points to") {
+		t.Errorf("%+v", r)
+	}
+	if got := readString(t, filepath.Join("keg", "skill", "SKILL.md")); got != "the keg's own\n" {
+		t.Errorf("wrote through the link: %q", got)
+	}
+
+	// A link to nothing is refused too: writing through it would make
+	// the folder it names, wherever that is.
+	if err := os.RemoveAll(keg); err != nil {
+		t.Fatal(err)
+	}
+	if r := chartshot("skill", "--install", "skills"); r.code != exitcode.File.Int() || !strings.Contains(r.stderr, "is a link to ") {
+		t.Errorf("dangling: %+v", r)
+	}
+	if _, err := os.Lstat(keg); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("made what the link points to: %v", err)
+	}
+}
+
 // step is one command a console block of the guide shows, and what the
 // block shows coming of it.
 type step struct {
@@ -259,7 +294,7 @@ func TestEveryCommandTheGuideShowsDoesWhatItSays(t *testing.T) {
 		t.Errorf("%d commands run", n)
 	}
 	// What the commands wrote is what they said they wrote.
-	for _, name := range []string{"option.json", "chart.png", "chart.svg", "copy.png", "ringed.json", "skills/chartshot/SKILL.md"} {
+	for _, name := range []string{"option.json", "chart.png", "copy.png", "ringed.json", "skills/chartshot/SKILL.md"} {
 		if info, err := os.Stat(name); err != nil || info.Size() == 0 {
 			t.Errorf("%s: %v", name, err)
 		}

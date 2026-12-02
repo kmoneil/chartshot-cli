@@ -4,10 +4,12 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 	"github.com/kmoneil/chartshot-cli/internal/skill"
 )
@@ -23,7 +25,9 @@ var skillCommand = Command{
 		"\n" +
 		"--install DIR writes DIR/chartshot/SKILL.md, for an agent's skills\n" +
 		"directory (~/.claude/skills). It has the agent run `chartshot skill`,\n" +
-		"and is never a copy of the guide, so an upgrade leaves nothing stale.",
+		"and is never a copy of the guide, so an upgrade leaves nothing stale.\n" +
+		"It refuses DIR/chartshot when that is a link, as Homebrew's caveats\n" +
+		"make one, rather than write into what the link points to.",
 	Bind: func(fs *flag.FlagSet) Run {
 		all := fs.Bool("all", false, "print the whole guide")
 		install := fs.String("install", "", "write `DIR`/chartshot/SKILL.md, a skill that has an agent run `chartshot skill`")
@@ -60,18 +64,52 @@ var skillCommand = Command{
 
 // installSkill writes the stub into DIR/chartshot/SKILL.md, whole or not
 // at all, and says where.
+//
+// DIR/chartshot is refused when it is a link, whether what it points to
+// exists or not. A link there is how another install is put in place,
+// Homebrew's in its keg above all, and writing through it would replace
+// that install's SKILL.md with this binary's. A Windows junction counts:
+// os.Lstat gives it ModeIrregular rather than ModeSymlink.
 func installSkill(dir string) report.Report {
-	path := filepath.Join(dir, "chartshot", "SKILL.md")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return unwritable(path, err)
+	folder := filepath.Join(dir, "chartshot")
+	path := filepath.Join(folder, "SKILL.md")
+	if info, err := os.Lstat(folder); err == nil && info.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
+		return linkedSkill(folder)
+	}
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return skillUnwritable(path, err)
 	}
 	file, err := create(path)
 	if err != nil {
-		return unwritable(path, err)
+		return skillUnwritable(path, err)
 	}
 	defer file.discard()
 	if err := file.commit([]byte(skill.Stub())); err != nil {
-		return unwritable(path, err)
+		return skillUnwritable(path, err)
 	}
 	return report.Report{Installed: path, Text: fmt.Sprintln(path)}
+}
+
+// skillUnwritable is unwritable for the skill rather than an image.
+func skillUnwritable(path string, err error) report.Report {
+	rep := unwritable(path, err)
+	rep.Error.Title = "The skill could not be written"
+	return rep
+}
+
+// linkedSkill refuses to write through the link at folder, and names what
+// it points to when that can be read: the install the caller would have
+// overwritten.
+func linkedSkill(folder string) report.Report {
+	detail := folder + " is a link, and --install does not write through one"
+	if target, err := os.Readlink(folder); err == nil {
+		detail = fmt.Sprintf("%s is a link to %s, and --install does not write through one", folder, target)
+	}
+	return report.Report{Exit: exitcode.File, Error: &report.Error{
+		Code:   report.CodeUnwritableOutput,
+		Title:  "The skill could not be written",
+		Detail: detail,
+		Hint: "leave the link if it points to the skill you want, as Homebrew's does; " +
+			"otherwise remove the link itself, not what it points to, and run again",
+	}}
 }

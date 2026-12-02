@@ -6,7 +6,18 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+- `chartshot skill --install DIR` refuses `DIR/chartshot` when it is a
+  link (a junction on Windows), and names what it points to, rather
+  than write into it. Homebrew's caveats link `~/.claude/skills/chartshot`
+  and `~/.agents/skills/chartshot` to the skill in its keg, and an
+  `--install` there replaced the keg's file with this binary's. Exit 2,
+  `unwritable_output`, as before for a skill that cannot be written.
+- The guide for agents (`chartshot skill`) says to keep the option in a
+  file beside its image, written with the agent's file-writing tool:
+  each agent tried tested first wrote it as a shell heredoc, which its
+  command checks stopped. Its loop now gives the size flags, `-w`, `-h`
+  and `--dpr`, which agents otherwise looked up in `chartshot help
+  render` or left at 600 by 400.
 
 ## [0.1.0] - 2026-12-02
 

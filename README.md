@@ -16,7 +16,26 @@ chartshot url signups.json -w 640 -h 320 --dpr 2 --html --alt "Signups this week
 
 ## Install
 
-Download the archive for your system from the
+With Homebrew, on macOS or Linux:
+
+```sh
+brew install kmoneil/tap/chartshot
+```
+
+With Scoop, on Windows:
+
+```powershell
+scoop bucket add kmoneil https://github.com/kmoneil/scoop-bucket
+scoop install kmoneil/chartshot
+```
+
+Each installs the agent skill too. Scoop writes it into
+`~\.agents\skills\chartshot` and `~\.claude\skills\chartshot`. Homebrew
+keeps it with the formula, since it writes nothing in your home
+directory, and `brew info chartshot` prints the two lines that link it
+there once; every upgrade then brings the skill with the binary.
+
+Or download the archive for your system from the
 [latest release](https://github.com/kmoneil/chartshot-cli/releases/latest):
 Linux, macOS and Windows, each on amd64 and arm64. Each holds `chartshot`
 (`chartshot.exe` on Windows), the licence and this README. With the
@@ -42,8 +61,6 @@ With Go (an older Go fetches the one it needs):
 ```sh
 go install github.com/kmoneil/chartshot-cli/cmd/chartshot@latest
 ```
-
-Homebrew and Scoop are coming.
 
 ## The loop
 
@@ -92,7 +109,9 @@ chartshot skill --install ~/.claude/skills
 
 This writes `chartshot/SKILL.md` there: when to use chartshot, and to run
 `chartshot skill`. It holds no copy of the guide, so an upgrade leaves
-nothing stale.
+nothing stale. Where `chartshot` there is a link, as it is once
+Homebrew's is linked in, it refuses rather than write into what the
+link points to.
 
 An agent whose client starts MCP servers, and gives it no shell, has
 the same through `chartshot mcp`: `render_chart` (the PNG and its
