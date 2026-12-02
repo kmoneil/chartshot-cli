@@ -83,6 +83,7 @@ var table = []Command{
 	urlCommand,
 	examplesCommand,
 	capabilitiesCommand,
+	skillCommand,
 	versionCommand,
 	helpCommand,
 }

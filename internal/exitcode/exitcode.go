@@ -11,6 +11,8 @@
 // was written.
 package exitcode
 
+import "slices"
+
 // Code is an exit status.
 type Code int
 
@@ -103,6 +105,16 @@ var problems = map[string]Code{
 	"quota_exhausted":    Limit,
 	"overloaded":         Unavailable,
 	"render_failed":      Unavailable,
+}
+
+// Problems is every `code` from the server this build knows, sorted.
+func Problems() []string {
+	codes := make([]string, 0, len(problems))
+	for code := range problems {
+		codes = append(codes, code)
+	}
+	slices.Sort(codes)
+	return codes
 }
 
 // ForProblem is the status for a refusal from the server, given the `code`

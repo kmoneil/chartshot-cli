@@ -1,0 +1,450 @@
+---
+name: chartshot
+description: Draw a chart as a PNG or SVG file, or as a link that draws it wherever it is opened, from the chart described in JSON, with the chartshot command. Use it whenever a chart, graph or plot is wanted as an image or a link (in a README, a report, an email, a slide, a chat or a web page); to check a chart's JSON for mistakes before drawing it; to start from a working chart of a type (bar, line, pie, scatter, heatmap, sankey, treemap and more); or to choose which chart suits some data. No account is needed.
+---
+
+# chartshot: a chart described in JSON in, a PNG, an SVG or a link out
+
+chartshot is the command line for charts.littleguy.dev. A chart is
+described by its option, JSON holding its series, axes, title, legend
+and colours; chartshot sends the option to the server, which draws it.
+It never draws offline, so it needs the network.
+
+## The loop
+
+Start from an example that draws, change it, check it, then draw it:
+
+```console
+$ chartshot examples bar > option.json
+$ chartshot validate option.json
+ok
+$ chartshot render option.json -o chart.png
+chart.png
+```
+
+1. `chartshot examples` lists the examples, one a line with the type of
+   chart it draws. `chartshot examples NAME` prints one option. Start
+   from the nearest one rather than from memory: its keys are ones the
+   server reads.
+2. Put the data in the option: the `data` of each series, the axis
+   labels, the title.
+3. `chartshot validate option.json` until it prints `ok`. A validate
+   draws nothing and counts toward the minute's limit only, never the
+   day's.
+4. `chartshot render option.json -o chart.png` (or `.svg`). Then look at
+   the image: open the PNG and read it, to see that the chart says what
+   it should.
+5. For a page that should draw the chart itself:
+   `chartshot url option.json --markdown` prints a Markdown image whose
+   link draws the chart each time it is opened.
+
+`-` in place of the file reads the option from stdin:
+
+```console
+$ chartshot render - -o chart.svg <<'EOF'
+{"xAxis": {"type": "category", "data": ["Mon", "Tue", "Wed"]},
+ "yAxis": {},
+ "series": [{"type": "bar", "data": [120, 200, 150]}]}
+EOF
+chart.svg
+```
+
+## Warnings
+
+The server reads the whole option and says what it could not use, one
+warning a line on stderr, `severity path: message`. The path is where
+in the JSON to look: `series[0].itemStyle.color` is the `color` in the
+`itemStyle` of the first series.
+
+```console
+$ chartshot validate - <<'EOF'
+{"xAxis": {"type": "category", "data": ["a", "b"]}, "yAxis": {},
+ "series": [{"type": "bar", "data": [1, 2], "itemStyle": {"color": "#zz"}}],
+ "bogus": 1}
+EOF
+ok, 2 warnings
+warning series[0].itemStyle.color: '#zz' is not a recognised colour
+warning bogus: unknown key ignored
+$ echo $?
+4
+```
+
+A warning is a key or a value that was left out; the chart still
+draws, without it. Fix each where its path points. A warning of
+severity `error` means the chart cannot draw as meant (a bar series
+with no axes to stand on): `validate` says `not ok` and exits 3, and
+`render` writes what could be drawn and exits 4.
+`--strict`, on render, validate and url, makes any warning a failure
+(exit 5) and writes nothing.
+
+## Exit status
+
+Each status has one meaning, and none changes. 0 and 4 mean the work
+was done: the image written, the link printed, the option checked.
+
+| Exit | Name | When |
+|---|---|---|
+| 0 | ok | done, nothing to report |
+| 1 | usage | a command, option or argument chartshot does not have; the near misses are named |
+| 2 | file | a file could not be read, or the output could not be written |
+| 3 | malformed_input | the option is not JSON (its line and column are given), or has an error in it |
+| 4 | warnings | done, and the option has warnings, on stderr |
+| 5 | strict_refusal | `--strict` and there were warnings; nothing written |
+| 6 | refused | the server will not draw it as asked: a wrong parameter, too large, too slow |
+| 7 | limit | too many charts too fast, or none left today; the error says how long to wait |
+| 8 | auth | a key is missing where one is needed, or was refused |
+| 9 | unavailable | the server could not be reached, or failed; the same call may work later |
+
+An error is a line on stderr, `chartshot COMMAND: what: detail (code)`,
+then a line each for the wait, what to do next, the page that explains
+the code, and the request's id. `chartshot skill errors` says what each
+code means and what to change.
+
+## Limits
+
+Without an account, each address may draw 30 charts a minute (10 of
+them in a burst) and 100 a day, from an option of up to 16 KB, at up to
+4 million pixels, with `charts.littleguy.dev` in small grey letters in
+the bottom right corner. A chart refused or failed counts nothing; a
+validate counts toward the minute only. When a limit is reached the
+error says how long to wait (exit 7); a wait of up to 10 seconds
+chartshot sits through itself, twice at most. `chartshot capabilities`
+gives every plan's limits as the server has them now, and what does
+not draw.
+
+## Every command
+
+Every command takes `--json`, for one JSON object on stdout and nothing
+on stderr (`chartshot skill json`). Options may stand before or after
+the file. `chartshot help COMMAND` lists a command's options.
+
+- `chartshot render FILE -o chart.png`: draw it to a file, PNG or SVG.
+- `chartshot validate FILE`: what is wrong with it, nothing drawn.
+- `chartshot url FILE`: the link that draws it, `--markdown`, `--html`.
+- `chartshot examples [NAME]`: the examples, or one's option.
+- `chartshot capabilities`: what the server draws and its limits.
+- `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
+- `chartshot version`, `chartshot help [COMMAND]`.
+
+Each has a part of this guide with what it does in full. Read the part
+before using a command beyond the calls above:
+
+- `chartshot skill render`: sizes, formats, stdin and stdout, files.
+- `chartshot skill validate`: the check, and what its answer means.
+- `chartshot skill url`: links, Markdown and HTML, and their limits.
+- `chartshot skill examples`: the examples and how to find one.
+- `chartshot skill choose`: which chart suits the data, and how to make
+  it read well.
+- `chartshot skill option`: the keys most charts need, themes, and what
+  does not draw.
+- `chartshot skill errors`: each error code, and what to change.
+- `chartshot skill json`: the `--json` object, field by field.
+- `chartshot skill skill`: this guide, and installing it.
+
+`chartshot skill --all` prints the whole guide.
+
+## Draw an image: chartshot render
+
+```
+chartshot render FILE [-o OUT] [--svg] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
+                      [--theme NAME] [--bg COLOUR] [--strict]
+```
+
+FILE is the option, or `-` for stdin. The image goes to `-o`'s file,
+and the file's extension, `.png` or `.svg`, is its format; any other is
+a usage error. With no `-o`, `option.json` is drawn to `option.png` in
+the working directory (`option.svg` with `--svg`), and an option from
+stdin needs `-o`. stdout is the path written, one line. `-o -` writes
+the image's bytes to stdout instead, for a pipe:
+
+```console
+$ chartshot render option.json -o - > copy.png
+```
+
+- `-w` and `-h` are the size in pixels as it is shown, 600 by 400 when
+  not given. `-h` is the height, so help is `--help`.
+- `--dpr 2` draws a PNG with twice the pixels each way, for a sharp
+  image on a high-density screen, at the same shown size.
+- `--theme NAME` picks one of the server's themes (`chartshot
+  capabilities` lists them); `--bg` is the background, a CSS colour or
+  `transparent`. When neither the option nor the theme sets one, a
+  PNG has a white background and an SVG none.
+- Warnings are on stderr and the image is still written: exit 4.
+  `--strict` writes nothing when there is one: exit 5.
+
+The file is written whole or not at all: a failure never leaves half
+an image or replaces a good one. The file is opened before the server
+is asked, so an output that cannot be written costs no chart.
+
+The option is read and checked to be JSON first. One that is not is
+exit 3 with the place, and nothing is sent:
+
+```console
+$ chartshot render - -o chart.png <<'EOF'
+{"series": [{"type": "bar", "data": [1, 2,]}]}
+EOF
+chartshot render: The option is not JSON: stdin, line 1, column 43: invalid character ']' looking for beginning of value (invalid_json)
+nothing was sent to the server
+```
+
+## Check an option: chartshot validate
+
+```
+chartshot validate FILE [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR] [--strict]
+```
+
+The server reads the option as it would to draw it, and draws nothing.
+It counts toward the minute's limit only, so it is the loop to run while
+an option is written. The size options are checked too: a size the plan
+will not draw is refused now, as it would be by render.
+
+stdout is one line, so a caller that reads only stdout has the answer:
+`ok`; `ok, 2 warnings`; or `not ok, 1 error, 2 warnings`. Each warning
+is a line on stderr. Exit 0 for nothing to say, 4 for warnings, 3 for an
+error in the option or a file that is not JSON, and 5 for any warning
+with `--strict` (an error is still 3).
+
+```console
+$ chartshot validate - <<'EOF'
+{"series": [{"type": "bar", "data": [1]}]}
+EOF
+not ok, 2 errors
+error series[0].x_axis_index: bar series needs x_axis[0], but there are 0 x axes
+error series[0].y_axis_index: bar series needs y_axis[0], but there are 0 y axes
+chartshot validate: The option has an error in it: the server found 2 errors (invalid_option)
+fix the option where each error points
+```
+
+A bar, line or scatter series stands on an `xAxis` and a `yAxis`; give
+it both.
+
+## Print a link: chartshot url
+
+```
+chartshot url FILE [--markdown | --html] [--alt TEXT] [--svg]
+                   [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
+                   [--strict] [--no-check]
+```
+
+The link holds the whole option, so the image is drawn each time the
+link is opened, by anyone, with no account: for a README, an email, a
+chat or a page. The size is always in the link, so an image on a page
+never changes shape.
+
+```console
+$ chartshot url option.json
+https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c=%7B%22color%22...
+$ chartshot url option.json --markdown --alt "Sales by quarter"
+![Sales by quarter](https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c=%7B...
+```
+
+- `--markdown` prints `![alt](link)`; `--html` prints an `<img>` with
+  its width and height. The alt text is `--alt`, or the option's
+  `title.text`, or `Chart`. Give one that says what the chart shows
+  ("Sales by quarter: Q4 highest"), for a reader who cannot see it.
+- With `--html --dpr 2` the image has twice the pixels and is shown at
+  the width and height given: sharp on a high-density screen.
+- The option is validated first, as `validate` does, so a link printed
+  is one that draws: warnings on stderr and exit 4, an error exit 3 and
+  no link. `--no-check` asks the server nothing.
+- A link past 8000 characters would not reach the server whole. The
+  option is then sent as base64url, which is shorter; past that too it
+  is refused (exit 6, `link_too_long`), and `chartshot render` draws it
+  instead.
+- A link is drawn by the server the first time it is opened, which
+  counts as a chart against the limits of the address that opened it.
+  After that it comes from a cache and counts against nothing, so a
+  chart in a busy README costs one.
+
+## Start from an example: chartshot examples
+
+`chartshot examples` lists them, a line each: the name, the type of
+chart it draws, and what the type is for (a variant is listed under its
+type with its own name). `chartshot examples NAME` prints one option on
+stdout, indented as a person would write it.
+
+```console
+$ chartshot examples effectScatter > ringed.json
+$ chartshot examples bars
+chartshot examples: no example or chart type is called `bars`; did you mean `bars-and-line` or `bar`?
+run `chartshot examples` for the list
+```
+
+NAME is an example's (`line-steps`) or a chart type's, which gives that
+type's own example (`effectScatter`, `themeRiver`). Every example draws
+with nothing to warn about. They are built into chartshot and need no
+network. An example drawn at another size than 600 by 400 says so on
+stderr, with the `-w` and `-h` to draw it at. `--json` lists them with
+their family, variants and sizes.
+
+## Which chart for the data: chartshot choose
+
+Decide what the reader must see before anything else; that picks the
+chart. Then name the example to start from.
+
+| The reader must see | Draw | Start from |
+|---|---|---|
+| how something changed over time | a line; steps for a value that jumps | `line`, `line-steps` |
+| amounts compared | bars, sorted largest first unless the order means something | `bar`, `bar-horizontal` for long names |
+| above or below zero, or a target | bars that go both ways from the line | `bar-diverging` |
+| parts of one whole | a pie or donut for up to five parts read at a glance; bars to compare the parts | `pie`, `bar` |
+| parts of several wholes, or of a whole over time | stacked bars, or stacked areas | `stacked-bars`, `line-stacked` |
+| how two measures go together | a scatter; bubbles for a third | `scatter`, `scatter-groups`, `scatter-bubbles` |
+| how values spread | a histogram for one set; boxplots or violins to compare sets | `bar-histogram`, `boxplot`, `violin` |
+| a value for each cell of a grid, or each day | a heatmap with its scale, or a calendar | `heatmap-scale`, `calendar` |
+| routes between places | lines | `lines` |
+| stages that narrow | a funnel | `funnel` |
+| one number against its scale | a gauge | `gauge` |
+| where an amount goes | a sankey | `sankey` |
+| a tree, or what takes the most room in one | a tree, a treemap, a sunburst | `tree`, `treemap`, `sunburst` |
+| things and the links between them | a graph | `graph`, `graph-force` |
+| several scores to compare as shapes | a radar | `radar` |
+
+When it is one number, it is not a chart: write the number. A chart of
+one bar, or a pie of two slices, says less than the sentence would.
+
+Make it read well:
+
+- One y axis. Two measures on different scales are two charts, not one
+  chart with an axis on each side, which makes the lines seem to agree
+  or cross where the scales alone decide.
+- One series is one colour. Colour every bar of a series the same,
+  and do not shade bars by their size: their length already says it.
+- When one series is the point, make it the colour and the rest grey:
+  the `bar` example draws last year in grey and this year in blue.
+- Up to about seven series. Past that, fold the smallest into "Other",
+  or draw several small charts.
+- For series colours, the site's own palette, checked to stay apart
+  for colour-blind readers and on white and dark grounds alike, in this
+  order: `#2f6fe4`, `#d07a12`, `#0f9a7c`, `#7c62e6`, `#d8467b`,
+  `#1a8fc0`, `#d8433a`. Set it as the option's `color`.
+- A scale of values (a heatmap, a calendar) is one colour from light to
+  dark. Above and below a middle is two colours with a grey middle.
+- A legend when there are two series or more; none for one, where the
+  title names it. Label a few points (the last, the largest), not every
+  one.
+- A title that says what to see ("Signups rose all week"), and alt text
+  that does too.
+- Without an account, keep the bottom 17 pixels free of labels: the
+  mark is drawn there. A `grid` with `"bottom": 44` leaves room.
+
+## Writing an option: chartshot option
+
+An option is a JSON object. Most charts need only these keys:
+
+- `series`: a list, each with its `type` (`bar`, `line`, `pie`, ...),
+  its `data`, and a `name` for the legend.
+- `xAxis` and `yAxis`, for a chart on two axes: `{"type": "category",
+  "data": [...labels]}` for labels, `{"type": "value"}` for numbers,
+  `{"type": "time"}` for dates.
+- `title`: `{"text": "...", "left": 16, "top": 14}`.
+- `legend`: `{}` to show one, with `top`, `right` or `left` to place it.
+- `grid`: the space around the plot, `{"left": 48, "right": 20, "top":
+  52, "bottom": 44}`, when labels are cut off.
+- `color`: the series colours, in order.
+- `visualMap`: the colour scale of a heatmap or a calendar.
+
+`chartshot capabilities` lists every key the server reads, its themes,
+and what does not draw here, which is current. Among them: what shows
+only on hover, click or drag (tooltips, emphasis, brushing); a formatter that is a
+function (a template string such as `"{b}: {c}"` works); maps; and in a
+PNG, characters the font lacks, CJK and emoji among them, which draw as
+boxes (an SVG uses its viewer's fonts).
+
+An option over 16 KB, or with more than 10,000 values, is refused
+without an account. Ten thousand points are more than an image of 600
+pixels can show anyway: sum or sample them first.
+
+## When it fails: chartshot errors
+
+Each error has a `code` that never changes meaning; branch on it, and
+read the `detail`, which says what was wrong in the server's words.
+
+| Code | Exit | What to change |
+|---|---|---|
+| `invalid_json` | 3 | the option is not JSON; the CLI gives the line and column |
+| `invalid_option` | 3 | a warning of severity `error`: fix the option where it points |
+| `bad_parameter` | 6 | a size, ratio, theme, format or background is wrong; the detail names it and what it may be |
+| `option_too_large` | 6 | the option is larger than the plan takes: fewer points, or sum them |
+| `option_too_complex` | 6 | more values, or deeper nesting, than the plan takes |
+| `canvas_too_large` | 6 | width times height times the ratio squared is past the plan's pixels: draw smaller |
+| `too_many_nodes` | 6 | a force graph with more nodes than the plan draws |
+| `render_too_large` | 6 | the chart needs more memory than a render has: fewer points |
+| `render_timeout` | 6 | the chart took too long to draw: fewer points, or a simpler type |
+| `link_too_long` | 6 | the option is too large for a link: `chartshot render` it instead |
+| `rate_limited` | 7 | too many too fast: wait `retryAfter` seconds |
+| `quota_exhausted` | 7 | none left today: wait `retryAfter` seconds (until the day turns) |
+| `overloaded` | 9 | the server is busy: try again in a moment |
+| `render_failed` | 9 | the server could not draw it, its own fault: try again, and give the request id with a bug |
+| `network` | 9 | no answer: the network, or the server, is down |
+| `bad_answer` | 9 | what came back was not the server's: a proxy's page, a redirect |
+| `usage` | 1 | the call was wrong; the error names the near misses |
+| `unreadable_input` | 2 | the option's file could not be read |
+| `unwritable_output` | 2 | the image's file could not be written: the directory, or its permissions |
+| `strict_refusal` | 5 | warnings under `--strict`: fix them, or drop `--strict` |
+
+```console
+$ chartshot render option.json -w 99999 -o big.png
+chartshot render: A parameter is wrong: width is a whole number of pixels, from 16 to 8192 (bad_parameter)
+see https://charts.littleguy.dev/docs/errors#bad_parameter
+request ...
+$ echo $?
+6
+```
+
+A code from the server that this chartshot has never heard of is
+placed by its HTTP status: 401 and 403 are exit 8, 429 is 7, another
+4xx 6, the rest 9; its code is the server's, or `http_` and the status
+(`http_404`) when it gave none. `CHARTSHOT_URL` points chartshot at
+another server (a dev server); a failure to reach it says it is set.
+
+## The JSON report: chartshot json
+
+With `--json` a command prints one JSON object on one line of stdout,
+and nothing on stderr; the warnings and the error are in the object.
+
+```console
+$ chartshot validate --json - <<'EOF'
+{"xAxis": {"type": "category", "data": ["a", "b"]}, "yAxis": {},
+ "series": [{"type": "bar", "data": [1, 2], "itemStyle": {"color": "#zz"}}],
+ "bogus": 1}
+EOF
+{"chartshot":1,"command":"validate","exit":4,"outputs":[],"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour"},{"severity":"warning","path":"bogus","message":"unknown key ignored"}],"renderMs":null,"error":null}
+```
+
+Seven fields are always there:
+
+- `chartshot`: the object's version, 1. A field is added, and never
+  renamed or removed, without it changing.
+- `command`, and `exit`: the process's exit status.
+- `outputs`: each file written, with its `path`, `format`, `bytes`,
+  `width`, `height` and `pixelRatio`. Empty on a failure.
+- `warnings`: each with `severity`, `path` and `message`.
+- `renderMs`: how long the server took to draw, or null.
+- `error`: null, or `code`, `title`, `detail`, `hint` (what to do next),
+  `status` (the HTTP status, 0 when no answer came), `retryAfter`
+  (seconds, 0 for none), `docs` (the page on the code) and `requestId`.
+
+Some commands add their own: `url` adds `url`, and `markdown` or `html`;
+`examples` adds `examples`, and with a name `option`; `capabilities`
+adds `capabilities`, the server's answer as it came; `skill` adds
+`guide`, the text printed, or with `--install` `installed`, the path;
+`version` adds `build`; `help` adds `commands` and `exits`.
+
+## This guide: chartshot skill
+
+`chartshot skill` prints the guide up to its first part: what holds for
+every command. `chartshot skill TOPIC` prints one part whole, and
+several names print several (`chartshot skill render url`).
+`chartshot skill --all` prints it all. The guide is built into
+chartshot, so it is always the guide to the chartshot installed.
+
+`chartshot skill --install DIR` writes `DIR/chartshot/SKILL.md` for an
+agent's skills directory (`~/.claude/skills`, `~/.agents/skills`). It
+is a stub that has the agent run `chartshot skill`, never a copy of the
+guide, so an upgrade of chartshot never leaves an old guide behind.
+
+```console
+$ chartshot skill --install skills
+skills/chartshot/SKILL.md
+```

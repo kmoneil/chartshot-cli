@@ -1,0 +1,564 @@
+package cli
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
+	"github.com/kmoneil/chartshot-cli/internal/examples"
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/skill"
+)
+
+func TestSkillPrintsTheShortGuideATopicOrTheWhole(t *testing.T) {
+	short := chartshot("skill")
+	if short.code != 0 || short.stdout != skill.Short() || short.stderr != "" {
+		t.Fatalf("%+v", short)
+	}
+	render, _ := skill.Topic("render")
+	url, _ := skill.Topic("url")
+	if r := chartshot("skill", "render"); r.code != 0 || r.stdout != render {
+		t.Errorf("skill render: %+v", r)
+	}
+	if r := chartshot("skill", "render", "url"); r.code != 0 || r.stdout != render+url {
+		t.Errorf("skill render url: %d, %d bytes", r.code, len(r.stdout))
+	}
+	if r := chartshot("skill", "--all"); r.code != 0 || r.stdout != skill.Text {
+		t.Errorf("skill --all: %d, %d bytes", r.code, len(r.stdout))
+	}
+	o := parseObject(t, "skill --json url", chartshot("skill", "--json", "url"))
+	if !strings.Contains(o.raw, `"guide":"## Print a link: chartshot url\n`) {
+		t.Errorf("--json: %.200s", o.raw)
+	}
+}
+
+func TestSkillMistakes(t *testing.T) {
+	for _, c := range []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"skill", "rendr"}, "chartshot skill: no topic `rendr`; did you mean `render`?\nthe topics are render, validate, url,"},
+		{[]string{"skill", "--all", "url"}, "--all prints every topic: give it, or the topics, not both"},
+		{[]string{"skill", "--install", "x", "url"}, "--install writes the skill, and prints no part of the guide"},
+		{[]string{"skill", "--instal", "x"}, "unknown option `--instal`; did you mean `--install`?"},
+	} {
+		r := chartshot(c.argv...)
+		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%q: %+v", c.argv, r)
+		}
+	}
+}
+
+func TestSkillInstallWritesTheStubAndNoCopy(t *testing.T) {
+	dir := inTempDir(t, nil)
+	r := chartshot("skill", "--install", "skills")
+	want := filepath.Join("skills", "chartshot", "SKILL.md")
+	if r.code != 0 || r.stdout != want+"\n" || r.stderr != "" {
+		t.Fatalf("%+v", r)
+	}
+	if got := readString(t, filepath.Join(dir, want)); got != skill.Stub() {
+		t.Errorf("wrote:\n%s", got)
+	}
+	// Again, over the first: an upgrade's install.
+	if r := chartshot("skill", "--install", "skills"); r.code != 0 {
+		t.Errorf("again: %+v", r)
+	}
+	if entries, err := os.ReadDir(filepath.Join(dir, "skills", "chartshot")); err != nil || len(entries) != 1 {
+		t.Errorf("left behind: %v, %v", entries, err)
+	}
+	o := parseObject(t, "skill --install --json", chartshot("skill", "--install", "skills", "--json"))
+	if !strings.Contains(o.raw, `"installed":"`+filepath.ToSlash(want)) && !strings.Contains(o.raw, `"installed":`+strconv.Quote(want)) {
+		t.Errorf("--json: %s", o.raw)
+	}
+
+	// A directory that cannot be made is the output's failure.
+	if err := os.WriteFile("file", nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := chartshot("skill", "--install", "file"); r.code != exitcode.File.Int() || !strings.Contains(r.stderr, "(unwritable_output)") {
+		t.Errorf("into a file: %+v", r)
+	}
+}
+
+// step is one command a console block of the guide shows, and what the
+// block shows coming of it.
+type step struct {
+	line  int
+	shown string
+	argv  []string
+	stdin string
+	// to is the file stdout is sent to, "" for the terminal.
+	to string
+	// echo is `echo $?`: the last command's exit status.
+	echo bool
+	want []string
+}
+
+// consoleSteps reads the guide's ```console blocks: a `$ ` line is a
+// command, a heredoc after it its stdin, and the lines up to the next
+// command what it prints, stdout and then stderr. A shown line that ends
+// in ... stands for any line that starts with what comes before it.
+func consoleSteps(t *testing.T, text string) []step {
+	t.Helper()
+	var (
+		steps  []step
+		fenced bool
+		lang   string
+	)
+	lines := strings.Split(text, "\n")
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
+		if rest, ok := strings.CutPrefix(line, "```"); ok {
+			fenced, lang = !fenced, rest
+			continue
+		}
+		if !fenced || lang != "console" {
+			continue
+		}
+		command, ok := strings.CutPrefix(line, "$ ")
+		if !ok {
+			if len(steps) == 0 {
+				t.Fatalf("skill.md:%d: a console block's first line is no command", i+1)
+			}
+			steps[len(steps)-1].want = append(steps[len(steps)-1].want, line)
+			continue
+		}
+		words, err := shellWords(command)
+		if err != nil {
+			t.Fatalf("skill.md:%d: %v", i+1, err)
+		}
+		s := step{line: i + 1, shown: command}
+		for j := 0; j < len(words); j++ {
+			switch w := words[j]; {
+			case w == ">" && j+1 < len(words):
+				s.to = words[j+1]
+				j++
+			case strings.HasPrefix(w, "<<"):
+				end := strings.TrimPrefix(w, "<<")
+				var body []string
+				for i++; i < len(lines) && lines[i] != end; i++ {
+					body = append(body, lines[i])
+				}
+				s.stdin = strings.Join(body, "\n") + "\n"
+			default:
+				s.argv = append(s.argv, w)
+			}
+		}
+		switch {
+		case len(s.argv) == 2 && s.argv[0] == "echo" && s.argv[1] == "$?":
+			s.echo = true
+		case len(s.argv) > 0 && s.argv[0] == "chartshot":
+			s.argv = s.argv[1:]
+		default:
+			t.Fatalf("skill.md:%d: `%s` is not chartshot", s.line, command)
+		}
+		steps = append(steps, s)
+	}
+	return steps
+}
+
+// shellWords splits a command line as a shell would, for the quoting the
+// guide uses: '...' and "..." with no escapes inside.
+func shellWords(line string) ([]string, error) {
+	var (
+		words []string
+		word  strings.Builder
+		in    bool
+		quote rune
+	)
+	for _, r := range line {
+		switch {
+		case quote != 0 && r == quote:
+			quote = 0
+		case quote != 0:
+			word.WriteRune(r)
+		case r == '\'' || r == '"':
+			quote, in = r, true
+		case r == ' ':
+			if in {
+				words = append(words, word.String())
+				word.Reset()
+				in = false
+			}
+		default:
+			word.WriteRune(r)
+			in = true
+		}
+	}
+	if quote != 0 {
+		return nil, fmt.Errorf("an unclosed %c in %q", quote, line)
+	}
+	if in {
+		words = append(words, word.String())
+	}
+	return words, nil
+}
+
+// serveTheGuide answers as the server did when the guide's commands were
+// run against it, choosing the recording by what was asked.
+func serveTheGuide(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		has := func(s string) bool { return bytes.Contains(body, []byte(s)) }
+		var name string
+		switch r.URL.Path {
+		case "/v1/capabilities":
+			name = "capabilities"
+		case "/v1/validate":
+			switch {
+			case has("#zz"):
+				name = "validate_warnings"
+			case !has("xAxis"):
+				name = "validate_error"
+			default:
+				name = "validate_clean"
+			}
+		case "/v1/chart":
+			switch {
+			case has(`"width":99999`):
+				name = "bad_parameter"
+			case has(`"format":"svg"`):
+				name = "render_svg"
+			case has("#zz"):
+				name = "render_warnings"
+			default:
+				name = "render_clean"
+			}
+		default:
+			t.Errorf("the guide asked %s %s", r.Method, r.URL.Path)
+			name = "not_found"
+		}
+		apitest.Load(t, name).Write(w)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+// Every command a console block of the guide shows runs, in order and in
+// one directory, against a server that answers as the real one did; and
+// prints what the guide shows it printing.
+func TestEveryCommandTheGuideShowsDoesWhatItSays(t *testing.T) {
+	t.Chdir(t.TempDir())
+	base := serveTheGuide(t)
+	env := func(k string) string {
+		if k == api.EnvBaseURL {
+			return base
+		}
+		return ""
+	}
+	last := 0
+	steps := consoleSteps(t, skill.Text)
+	for _, s := range steps {
+		var got string
+		if s.echo {
+			got = fmt.Sprintln(last)
+		} else {
+			var stdout, stderr bytes.Buffer
+			last = Main(t.Context(), s.argv, Env{Stdin: strings.NewReader(s.stdin), Stdout: &stdout, Stderr: &stderr, Getenv: env})
+			if s.to != "" {
+				if err := os.WriteFile(s.to, stdout.Bytes(), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				stdout.Reset()
+			}
+			got = strings.ReplaceAll(stdout.String()+stderr.String(), base, api.DefaultBaseURL)
+		}
+		if !shows(s.want, got) {
+			t.Errorf("skill.md:%d: `%s` printed:\n%s\nand the guide shows:\n%s", s.line, s.shown, got, strings.Join(s.want, "\n"))
+		}
+	}
+	if len(steps) < 15 {
+		t.Errorf("%d commands run", len(steps))
+	}
+	// What the commands wrote is what they said they wrote.
+	for _, name := range []string{"option.json", "chart.png", "chart.svg", "copy.png", "ringed.json", "skills/chartshot/SKILL.md"} {
+		if info, err := os.Stat(name); err != nil || info.Size() == 0 {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := os.Stat("big.png"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a refused render left big.png: %v", err)
+	}
+}
+
+// shows is whether printed is what the guide shows: line for line, a line
+// that ends in ... matching any that starts with what is before it.
+func shows(want []string, printed string) bool {
+	var got []string
+	if printed != "" {
+		got = strings.Split(strings.TrimSuffix(printed, "\n"), "\n")
+	}
+	if len(got) != len(want) {
+		return false
+	}
+	for i, w := range want {
+		if prefix, ok := strings.CutSuffix(w, "..."); ok {
+			if !strings.HasPrefix(got[i], prefix) {
+				return false
+			}
+		} else if got[i] != w {
+			return false
+		}
+	}
+	return true
+}
+
+// mentions is every `chartshot ...` the guide writes: in a code span, or
+// a line of a block with its continuation lines, without its [ ] and |.
+func mentions(text string) []string {
+	var out []string
+	for _, span := range regexp.MustCompile("`(chartshot[^`]*)`").FindAllStringSubmatch(text, -1) {
+		out = append(out, span[1])
+	}
+	fenced, lang := false, ""
+	for _, line := range strings.Split(text, "\n") {
+		if rest, ok := strings.CutPrefix(line, "```"); ok {
+			fenced, lang = !fenced, rest
+			continue
+		}
+		if !fenced {
+			continue
+		}
+		if lang == "console" {
+			line, _ = strings.CutPrefix(line, "$ ")
+			if command, _, ok := strings.Cut(line, ":"); ok && !strings.Contains(command, " -") && strings.Count(command, " ") == 1 {
+				// An error's first line, `chartshot render: ...`.
+				continue
+			}
+		}
+		switch {
+		case strings.HasPrefix(line, "chartshot "):
+			out = append(out, line)
+		case lang == "" && strings.HasPrefix(line, " ") && len(out) > 0:
+			out[len(out)-1] += line
+		}
+	}
+	for i := range out {
+		out[i] = strings.NewReplacer("[", " ", "]", " ", "|", " ").Replace(out[i])
+	}
+	return out
+}
+
+// Every command the guide names exists, with every option it gives it.
+func TestEveryCommandAndOptionTheGuideNamesExists(t *testing.T) {
+	seen := map[string]bool{}
+	for _, m := range mentions(skill.Text) {
+		words, err := shellWords(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(words) < 2 || strings.ToUpper(words[1]) == words[1] {
+			// `chartshot` alone, or `chartshot COMMAND`.
+			continue
+		}
+		cmd := find(table, words[1])
+		if cmd == nil {
+			t.Errorf("`%s`: no command %s", m, words[1])
+			continue
+		}
+		seen[cmd.Name] = true
+		fs := bind(cmd).fs
+		for _, w := range words[2:] {
+			if w == ">" || strings.HasPrefix(w, "<<") {
+				break
+			}
+			if w == "-" || !strings.HasPrefix(w, "-") {
+				continue
+			}
+			name, _, _ := strings.Cut(strings.TrimLeft(w, "-"), "=")
+			if fs.Lookup(name) == nil && name != "help" && !(name == "h" && fs.Lookup("h") == nil) {
+				t.Errorf("`%s`: %s has no option %s", strings.Join(strings.Fields(m), " "), cmd.Name, w)
+			}
+		}
+		if cmd.Name == "examples" && len(words) == 3 && strings.ToLower(words[2]) == words[2] {
+			if _, ok := examples.Find(words[2]); !ok && words[2] != "bars" {
+				t.Errorf("`%s`: no example %s", m, words[2])
+			}
+		}
+		if cmd.Name == "skill" {
+			for _, w := range words[2:] {
+				if _, ok := skill.Topic(w); !ok && !strings.HasPrefix(w, "-") && w != "skills" && strings.ToUpper(w) != w {
+					t.Errorf("`%s`: no topic %s", m, w)
+				}
+			}
+		}
+	}
+	// Every command has its line among the guide's list of them.
+	every := skill.Short()[strings.Index(skill.Short(), "\n## Every command\n"):]
+	for _, c := range table {
+		if !strings.Contains(every, "`chartshot "+c.Name) {
+			t.Errorf("command %s has no line in the guide's list", c.Name)
+		}
+		if !seen[c.Name] {
+			t.Errorf("the guide never shows command %s", c.Name)
+		}
+	}
+}
+
+// tableRows is the cells of each row of the Markdown tables in text,
+// after their header and rule.
+func tableRows(text string) [][]string {
+	var rows [][]string
+	for _, line := range strings.Split(text, "\n") {
+		if !strings.HasPrefix(line, "| ") || strings.HasPrefix(line, "|---") {
+			continue
+		}
+		var cells []string
+		for _, c := range strings.Split(strings.Trim(line, "|"), " | ") {
+			cells = append(cells, strings.TrimSpace(c))
+		}
+		rows = append(rows, cells)
+	}
+	return rows
+}
+
+func TestTheGuidesExitTableIsTheExitTable(t *testing.T) {
+	short := skill.Short()
+	section := short[strings.Index(short, "\n## Exit status\n"):strings.Index(short, "\n## Limits\n")]
+	seen := 0
+	for _, row := range tableRows(section) {
+		n, err := strconv.Atoi(row[0])
+		if err != nil {
+			continue // the header
+		}
+		if name := exitcode.Code(n).Name(); name != row[1] {
+			t.Errorf("the guide calls exit %d %q; it is %q", n, row[1], name)
+		}
+		seen++
+	}
+	if seen != len(exitcode.All()) {
+		t.Errorf("the guide's table has %d exits, chartshot %d", seen, len(exitcode.All()))
+	}
+}
+
+// The codes chartshot makes itself, and the status each exits with.
+var ownCodes = map[string]exitcode.Code{
+	report.CodeUsage:            exitcode.Usage,
+	report.CodeUnreadableInput:  exitcode.File,
+	report.CodeUnwritableOutput: exitcode.File,
+	report.CodeInvalidJSON:      exitcode.MalformedInput,
+	report.CodeInvalidOption:    exitcode.MalformedInput,
+	report.CodeStrictRefusal:    exitcode.StrictRefusal,
+	report.CodeLinkTooLong:      exitcode.Refused,
+	report.CodeNetwork:          exitcode.Unavailable,
+	report.CodeBadAnswer:        exitcode.Unavailable,
+}
+
+func TestEveryErrorCodeTheGuideNamesExistsWithItsExit(t *testing.T) {
+	errs, ok := skill.Topic("errors")
+	if !ok {
+		t.Fatal("no errors topic")
+	}
+	named := map[string]bool{}
+	for _, row := range tableRows(errs) {
+		code := strings.Trim(row[0], "`")
+		if code == "Code" {
+			continue
+		}
+		named[code] = true
+		exit, err := strconv.Atoi(row[1])
+		if err != nil {
+			t.Errorf("%s: exit %q", code, row[1])
+			continue
+		}
+		want, own := ownCodes[code]
+		if !own {
+			if !contains(exitcode.Problems(), code) {
+				t.Errorf("the guide names %s, which is no code", code)
+				continue
+			}
+			want = exitcode.ForProblem(code, 0)
+		}
+		if exitcode.Code(exit) != want {
+			t.Errorf("the guide says %s exits %d; it exits %d", code, exit, want)
+		}
+	}
+	for _, code := range exitcode.Problems() {
+		if !named[code] {
+			t.Errorf("the server's %s is not in the guide's table", code)
+		}
+	}
+	for code := range ownCodes {
+		if !named[code] {
+			t.Errorf("chartshot's own %s is not in the guide's table", code)
+		}
+	}
+}
+
+func TestEveryExampleTheChoiceTableNamesExists(t *testing.T) {
+	choose, ok := skill.Topic("choose")
+	if !ok {
+		t.Fatal("no choose topic")
+	}
+	rows := 0
+	for _, row := range tableRows(choose) {
+		names := regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(row[len(row)-1], -1)
+		if row[len(row)-1] == "Start from" {
+			continue
+		}
+		if len(names) == 0 {
+			t.Errorf("row %q names no example", row[0])
+		}
+		for _, n := range names {
+			if _, ok := examples.Find(n[1]); !ok {
+				t.Errorf("row %q: no example %s", row[0], n[1])
+			}
+		}
+		rows++
+	}
+	if rows < 10 {
+		t.Errorf("%d rows", rows)
+	}
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// The site's name for the library its options follow is "the reference",
+// and nothing chartshot shows names it: not the guide, the help or the
+// examples. The names are held as SHA-256 sums, so that this file does
+// not name it either.
+var unnamed = map[string]bool{
+	"f84035fd958129fc73b727d45359ca49a595ae8bfdfee54d7ba1fc108951bcf6": true,
+	"d7e04cba6a8ba148c966860632ef3636c77935984791f36ce5457016d7c313da": true,
+}
+
+func TestNothingShownNamesTheReference(t *testing.T) {
+	texts := map[string]string{"skill.md": skill.Text}
+	for _, c := range table {
+		texts["help "+c.Name] = c.Summary + "\n" + c.Help
+	}
+	for _, e := range examples.All() {
+		texts["example "+e.Slug] = e.Name + "\n" + e.About + "\n" + string(examples.Option(e))
+	}
+	letters := regexp.MustCompile(`[A-Za-z]+`)
+	for where, text := range texts {
+		for _, word := range letters.FindAllString(text, -1) {
+			sum := sha256.Sum256([]byte(strings.ToLower(word)))
+			if unnamed[hex.EncodeToString(sum[:])] {
+				t.Errorf("%s names the reference library", where)
+			}
+		}
+	}
+}

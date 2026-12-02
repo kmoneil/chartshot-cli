@@ -57,6 +57,10 @@ type Report struct {
 	// Capabilities is the server's answer to GET /v1/capabilities, as it
 	// came.
 	Capabilities json.RawMessage `json:"capabilities,omitempty"`
+	// Guide is the part of the guide `skill` printed, and Installed the
+	// path `skill --install` wrote.
+	Guide     string `json:"guide,omitempty"`
+	Installed string `json:"installed,omitempty"`
 
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`
