@@ -171,3 +171,65 @@ func TestCSVEveryMistakes(t *testing.T) {
 		}
 	}
 }
+
+// Small values keep their figures: rounding was held to six places, which
+// made a week of 1e-7 a 0 and summed 8e-7 to 1e-6 (t38).
+func TestCSVEveryKeepsTheFiguresOfSmallValues(t *testing.T) {
+	// Monday 5 to Sunday 18 January 2026: two whole weeks. a is 1e-7 a
+	// day, but 2e-7 on the 7th; b the same, a hundred thousand times less.
+	var csv strings.Builder
+	csv.WriteString("date,a,b\n")
+	start := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
+	for i := range 14 {
+		a, b := "0.0000001", "0.000000000001"
+		if i == 2 {
+			a, b = "0.0000002", "0.000000000002"
+		}
+		fmt.Fprintf(&csv, "%s,%s,%s\n", start.AddDate(0, 0, i).Format("2006-01-02"), a, b)
+	}
+	week := func(n int) float64 { return float64(start.AddDate(0, 0, 7*n).UnixMilli()) }
+	for _, c := range []struct {
+		args []string
+		a, b []any
+	}{
+		{[]string{"--every", "week"},
+			[]any{[]any{week(0), 8e-7}, []any{week(1), 7e-7}},
+			[]any{[]any{week(0), 8e-12}, []any{week(1), 7e-12}}},
+		// Four figures of an average: 8e-7 / 7 is 1.142857...e-7.
+		{[]string{"--every", "week", "--mean"},
+			[]any{[]any{week(0), 1.143e-7}, []any{week(1), 1e-7}},
+			[]any{[]any{week(0), 1.143e-12}, []any{week(1), 1e-12}}},
+	} {
+		o := optionOf(t, csvIn(csv.String(), c.args...))
+		if got, want := jsonOf(path(t, o, "series", 0, "data")), jsonOf(c.a); got != want {
+			t.Errorf("%v a: %s, want %s", c.args, got, want)
+		}
+		if got, want := jsonOf(path(t, o, "series", 1, "data")), jsonOf(c.b); got != want {
+			t.Errorf("%v b: %s, want %s", c.args, got, want)
+		}
+	}
+}
+
+func TestRoundTo(t *testing.T) {
+	for _, c := range []struct {
+		v      float64
+		places int
+		want   float64
+	}{
+		{0.1 + 0.2, 1, 0.3},
+		{2734.5714285714, 0, 2735},
+		{66.25, 2, 66.25},
+		{1.142857142857e-7, 10, 1.143e-7},
+		{8.000000000000001e-7, 7, 8e-7},
+		{-1.25e-9, 11, -1.25e-9},
+		// Rounding would overflow: the value is left as it is, not +Inf,
+		// which the table every makes would read back as no number.
+		{1e305, 4, 1e305},
+		{5e-320, 323, 5e-320},
+		{0, 400, 0},
+	} {
+		if got := roundTo(c.v, c.places); got != c.want {
+			t.Errorf("roundTo(%g, %d) = %g, want %g", c.v, c.places, got, c.want)
+		}
+	}
+}

@@ -233,9 +233,16 @@ func magnitude(v float64) int {
 	return int(math.Floor(math.Log10(math.Abs(v))))
 }
 
-// roundTo rounds v to places decimal places, between none and six: an
-// average keeps four figures, or as many places as its cells had.
+// roundTo rounds v to places decimal places: an average keeps four
+// figures, or as many places as its cells had, and a sum its cells'
+// places, which takes off what adding floats leaves past them. There is
+// no cap on the places: one of six made a week of 1e-7 a 0 (t38). Where
+// rounding would overflow (a v near the largest float, or places past
+// 308), v is as close as it comes, and is left as it is.
 func roundTo(v float64, places int) float64 {
-	p := math.Pow10(min(max(places, 0), 6))
-	return math.Round(v*p) / p
+	p := math.Pow10(max(places, 0))
+	if r := math.Round(v*p) / p; !math.IsInf(r, 0) && !math.IsNaN(r) {
+		return r
+	}
+	return v
 }

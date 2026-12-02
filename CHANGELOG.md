@@ -25,6 +25,10 @@ notes, and will not publish a version without one (RELEASING.md).
   lists its columns and in the lines on what was drawn. They are written
   out (`\x1b`) there now, as everywhere else chartshot quotes a file's
   text.
+- `csv --every` rounded each period to six decimal places at most, so
+  values under a millionth came out wrong or as 0: a week of 1e-7 a day
+  summed to 1e-6, not 7e-7, and averaged to 0. A sum keeps the places of
+  its cells now, and an average four figures however small.
 
 ## [0.2.0] - 2026-12-02
 
