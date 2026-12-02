@@ -181,6 +181,7 @@ Needs Go 1.26.11 or newer; an older Go fetches it by itself.
 ```sh
 make build     # bin/chartshot
 make test      # the tests, with the race detector
+make test-next # the tests under the next Go minor, fetched by itself
 make tools     # staticcheck and govulncheck at the pinned versions
 make ci        # gofmt, go vet, staticcheck, govulncheck, the tests, the build
 make examples SITE=<path>   # rewrite the built-in examples from the site's repo (needs Zig)

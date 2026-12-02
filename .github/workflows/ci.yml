@@ -1,5 +1,6 @@
-# The gate on every push and pull request: all of `make ci` on Linux, and
-# the tests on macOS and Windows, where paths, the config directory, file
+# The gate on every push and pull request: all of `make ci` on Linux, the
+# tests under the next Go minor there too (`make test-next`), and the
+# tests on macOS and Windows, where paths, the config directory, file
 # modes and replacing a file differ. Nothing here calls the live API: the
 # tests answer with recordings, and `make live` is run by hand.
 name: ci
@@ -46,3 +47,18 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -race ./...
+
+  next:
+    name: tests (linux, next Go)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The Makefile names the next Go minor (GO_NEXT), and GOTOOLCHAIN
+      # fetches it: a newer Go has changed what chartshot does when built
+      # with it, and `go install` builds with whatever Go is installed.
+      - run: make test-next

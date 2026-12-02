@@ -2,6 +2,8 @@
 #
 #   make build   bin/chartshot, with the version and commit linked in
 #   make test    the tests, with the race detector
+#   make test-next
+#                the tests under the next Go minor (GO_NEXT, below)
 #   make ci      the gate: gofmt, go vet, staticcheck, govulncheck, the tests
 #   make tools   install the two tools the gate needs, at the versions below
 #   make live    the contract test against the live API (by hand: renders)
@@ -35,13 +37,24 @@ TOOLS := \
 	honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) \
 	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 
-.PHONY: build test ci fmt fmt-check vet lint vuln tools clean examples live record dist fuzz
+.PHONY: build test test-next ci fmt fmt-check vet lint vuln tools clean examples live record dist fuzz
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
 
 test:
 	go test -race ./...
+
+# The tests under the next Go minor too. go.mod's Go is the floor, and a
+# `go install` with a newer one builds with that: 1.27 moved where
+# encoding/json reports a syntax error, which broke chartshot built with
+# it and not the gate. GOTOOLCHAIN fetches it once, checksummed, into the
+# module cache. Pinned to a release, as the tools are; CI's "next" job
+# runs this target, so this line is the one to move when a minor ships.
+GO_NEXT := go1.27.4
+
+test-next:
+	GOTOOLCHAIN=$(GO_NEXT) go test -race ./...
 
 ci: fmt-check vet lint vuln test build
 
