@@ -1,0 +1,169 @@
+package cli
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// The docs' running example, as written on the site's docs page, and the
+// link that page (and the playground) gives for it at 600 by 400.
+const (
+	docsOption = "{\"xAxis\": {\"data\": [\"Mon\", \"Tue\", \"Wed\"]},\n \"yAxis\": {},\n \"series\": [{\"type\": \"bar\", \"data\": [120, 200, 150]}]}\n"
+	docsQuery  = "?w=600&h=400&c=%7B%22xAxis%22%3A%7B%22data%22%3A%5B%22Mon%22%2C%22Tue%22%2C%22Wed%22%5D%7D%2C%22yAxis%22%3A%7B%7D%2C%22series%22%3A%5B%7B%22type%22%3A%22bar%22%2C%22data%22%3A%5B120%2C200%2C150%5D%7D%5D%7D"
+	docsLink   = "https://charts.littleguy.dev/v1/chart.png" + docsQuery
+)
+
+func TestURLPrintsTheLinkTheSitePrints(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": docsOption})
+	// No server is set and --no-check asks nothing, so the link is the
+	// public server's.
+	if r := chartshot("url", "option.json", "--no-check"); r != (result{0, docsLink + "\n", ""}) {
+		t.Errorf("got  %+v\nwant %s", r, docsLink)
+	}
+	r := chartshot("url", "option.json", "--no-check", "--dpr", "2", "--bg", "0d1117")
+	want := "https://charts.littleguy.dev/v1/chart.png?w=600&h=400&dpr=2&bg=0d1117&c=" + docsQuery[len("?w=600&h=400&c="):] + "\n"
+	if r != (result{0, want, ""}) {
+		t.Errorf("--dpr 2 --bg 0d1117: got %+v\nwant %s", r, want)
+	}
+}
+
+func TestURLChecksTheOptionFirst(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": docsOption})
+	srv := serveRecorded(t, "validate_clean")
+	r := srv.chartshot("url", "option.json", "--svg", "-w", "800")
+	want := srv.url + "/v1/chart.svg?w=800&h=400&c=" + docsQuery[len("?w=600&h=400&c="):] + "\n"
+	if r != (result{0, want, ""}) {
+		t.Errorf("got  %+v\nwant %s", r, want)
+	}
+	sent := srv.requests()
+	if len(sent) != 1 || sent[0].path != "/v1/validate" || !strings.HasSuffix(sent[0].body, `,"width":800,"format":"svg"}`) {
+		t.Errorf("sent %+v", sent)
+	}
+}
+
+func TestURLWithWarningsPrintsTheLinkAndThem(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	srv := serveRecorded(t, "validate_warnings")
+	r := srv.chartshot("url", "option.json")
+	if r.code != exitcode.Warnings.Int() || !strings.HasPrefix(r.stdout, srv.url+"/v1/chart.png?w=600&h=400&c=%7B") || strings.Count(r.stdout, "\n") != 1 {
+		t.Errorf("%+v", r)
+	}
+	if want := "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n"; r.stderr != want {
+		t.Errorf("stderr %q, want %q", r.stderr, want)
+	}
+	r = serveRecorded(t, "validate_warnings").chartshot("url", "option.json", "--strict")
+	if r.code != exitcode.StrictRefusal.Int() || r.stdout != "" || !strings.Contains(r.stderr, "(strict_refusal)") {
+		t.Errorf("--strict: %+v", r)
+	}
+}
+
+func TestURLOfAnOptionWithAnErrorPrintsNoLink(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": `{"series":[{"type":"bar","data":[1]}]}`})
+	r := serveRecorded(t, "validate_error").chartshot("url", "option.json")
+	if r.code != exitcode.MalformedInput.Int() || r.stdout != "" || !strings.Contains(r.stderr, "(invalid_option)") {
+		t.Errorf("%+v", r)
+	}
+	o := parseObject(t, "url --json", serveRecorded(t, "validate_error").chartshot("url", "option.json", "--json"))
+	if o.Exit != exitcode.MalformedInput.Int() || o.Error == nil || o.Error.Code != report.CodeInvalidOption || strings.Contains(o.raw, `"url":`) {
+		t.Errorf("%+v", o)
+	}
+}
+
+func TestURLRefusalsAreTheServers(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	r := serveRecorded(t, "canvas_too_large").chartshot("url", "option.json", "-w", "4000", "-h", "4000")
+	if r.code != exitcode.Refused.Int() || r.stdout != "" || !strings.Contains(r.stderr, "(canvas_too_large)") {
+		t.Errorf("%+v", r)
+	}
+	r = serveRecorded(t, "rate_limited").chartshot("url", "option.json", "--no-retry")
+	if r.code != exitcode.Limit.Int() || r.stdout != "" || !strings.Contains(r.stderr, "try again in 2 s") {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestURLForms(t *testing.T) {
+	inTempDir(t, map[string]string{
+		"option.json":  docsOption,
+		"titled.json":  `{"title": {"text": "Signups\nthis week"}, "series": []}`,
+		"titles.json":  `{"title": [{"text": ""}, {"text": "Second [b]"}], "series": []}`,
+		"untitle.json": `[1, 2]`,
+	})
+	cases := []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"option.json", "--markdown"}, "![Chart](" + docsLink + ")"},
+		{[]string{"titled.json", "--markdown"}, "![Signups this week](https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c="},
+		{[]string{"titles.json", "--markdown"}, `![Second \[b\]](`},
+		{[]string{"untitle.json", "--markdown"}, "![Chart](https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c=%5B1%2C2%5D)"},
+		{[]string{"option.json", "--markdown", "--alt", "Signups: Tuesday highest"}, "![Signups: Tuesday highest](" + docsLink + ")"},
+		{[]string{"option.json", "--html"}, `<img src="https://charts.littleguy.dev/v1/chart.png?w=600&amp;h=400&amp;c=%7B%22xAxis`},
+		{[]string{"option.json", "--html", "--dpr", "2", "-w", "300", "-h", "200", "--alt", `"A" & <B>`}, `" width="300" height="200" alt="&quot;A&quot; &amp; &lt;B&gt;">`},
+	}
+	for _, c := range cases {
+		argv := append([]string{"url", "--no-check"}, c.argv...)
+		r := chartshot(argv...)
+		if r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, c.want) || strings.Count(r.stdout, "\n") != 1 {
+			t.Errorf("%s: %+v\nwant it to hold %s", strings.Join(argv, " "), r, c.want)
+		}
+	}
+	o := parseObject(t, "url --markdown --json", chartshot("url", "--no-check", "option.json", "--markdown", "--json"))
+	if !strings.Contains(o.raw, `"url":"`+docsLink+`"`) || !strings.Contains(o.raw, `"markdown":"![Chart](`+docsLink+`)"`) {
+		t.Errorf("%s", o.raw)
+	}
+}
+
+func TestURLOfALargeOptionIsBase64ThenRefused(t *testing.T) {
+	// About 5,000 bytes of "1,": past the limit percent-encoded (each
+	// comma is three characters), within it as base64url.
+	mid := `{"series":[{"type":"line","data":[` + strings.Repeat("1,", 2500) + `1]}]}`
+	big := `{"series":[{"type":"line","data":[` + strings.Repeat("1,", 3500) + `1]}]}`
+	inTempDir(t, map[string]string{"mid.json": mid, "big.json": big})
+	r := chartshot("url", "--no-check", "mid.json")
+	if r.code != 0 || !strings.Contains(r.stdout, "&c=eyJzZXJpZXMi") || len(r.stdout) > 8001 {
+		t.Errorf("mid: exit %d, %d characters: %.80s", r.code, len(r.stdout), r.stdout)
+	}
+	srv := serveRecorded(t, "validate_clean")
+	r = srv.chartshot("url", "big.json")
+	if r.code != exitcode.Refused.Int() || r.stdout != "" ||
+		!strings.Contains(r.stderr, "chartshot url: The option is too large for a link: its link would be") ||
+		!strings.Contains(r.stderr, "(link_too_long)\ndraw it with `chartshot render`") {
+		t.Errorf("big: %+v", r)
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("%d requests were sent for a link that cannot work", n)
+	}
+}
+
+func TestURLUsageMistakes(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	srv := serveRecorded(t, "validate_clean")
+	for argv, want := range map[string]string{
+		"url":                               "chartshot url: needs the option to link to",
+		"url a.json b.json":                 "links one option a call, and was given 2",
+		"url option.json --markdown --html": "--markdown and --html are two forms of the link: give one",
+		"url option.json --alt Sales":       "--alt is the text of --markdown's or --html's image",
+		"url option.json -o chart.png":      "unknown option `-o`",
+		"url option.json --markdwon":        "did you mean `--markdown`?",
+	} {
+		r := srv.chartshot(strings.Fields(argv)...)
+		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)
+		}
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("%d requests were sent", n)
+	}
+}
+
+func TestURLReadsStdin(t *testing.T) {
+	srv := serveRecorded(t, "validate_clean")
+	r := srv.chartshotAt(context.Background(), docsOption, "url", "-")
+	if r != (result{0, srv.url + "/v1/chart.png" + docsQuery + "\n", ""}) {
+		t.Errorf("%+v", r)
+	}
+}

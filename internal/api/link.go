@@ -1,0 +1,113 @@
+package api
+
+import (
+	"encoding/base64"
+	"strconv"
+	"strings"
+)
+
+// The server's defaults for a chart's size. A link always carries its size,
+// as every link the site prints does, so that the size is in the link and an
+// image embedded in a page never changes shape under it.
+const (
+	DefaultWidth  = 600
+	DefaultHeight = 400
+)
+
+// MaxLink is the longest link that is printed. The server reads a request's
+// head up to 16 KB, and a browser or a mail client's image proxy adds its own
+// headers to the link; the site's playground stops at the same length.
+const MaxLink = 8000
+
+// Link is the address that draws r with a GET, as the site writes one:
+//
+//	https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c=%7B%22series%22...
+//
+// The path names the format (.png or .svg), for clients that judge an image by
+// its address. w and h are always there; dpr, theme and bg only when they are
+// not the server's defaults. c comes last: the option with the whitespace
+// between its tokens taken out and nothing else touched, so one option always
+// gives one link, percent-encoded, or as base64url when asBase64, which is
+// shorter for most options and unreadable. r.Option must be JSON.
+func Link(base string, r Request, asBase64 bool) string {
+	format := r.Format
+	if format == "" {
+		format = "png"
+	}
+	width, height := DefaultWidth, DefaultHeight
+	if r.Width != nil {
+		width = *r.Width
+	}
+	if r.Height != nil {
+		height = *r.Height
+	}
+	var b strings.Builder
+	b.WriteString(base + "/v1/chart." + format)
+	b.WriteString("?w=" + strconv.Itoa(width) + "&h=" + strconv.Itoa(height))
+	if r.PixelRatio != nil && *r.PixelRatio != 1 {
+		b.WriteString("&dpr=" + strconv.FormatFloat(*r.PixelRatio, 'g', -1, 64))
+	}
+	if r.Theme != "" && r.Theme != "default" {
+		b.WriteString("&theme=" + QueryEscape(r.Theme))
+	}
+	if r.Background != "" && r.Background != "auto" {
+		b.WriteString("&bg=" + QueryEscape(r.Background))
+	}
+	option := Compact(r.Option)
+	if asBase64 {
+		b.WriteString("&c=" + base64.RawURLEncoding.EncodeToString(option))
+	} else {
+		b.WriteString("&c=" + QueryEscape(string(option)))
+	}
+	return b.String()
+}
+
+// Compact is JSON with the whitespace between its tokens taken out. What is
+// in a string, and every other byte, is left as it was written: the site's
+// compact, byte for byte. json must be valid JSON.
+func Compact(json []byte) []byte {
+	out := make([]byte, 0, len(json))
+	inString, escaped := false, false
+	for _, c := range json {
+		if inString {
+			switch {
+			case escaped:
+				escaped = false
+			case c == '\\':
+				escaped = true
+			case c == '"':
+				inString = false
+			}
+		} else {
+			switch c {
+			case ' ', '\n', '\r', '\t':
+				continue
+			case '"':
+				inString = true
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// QueryEscape writes text for a URL's query as the site does: every byte but
+// the unreserved ones (A-Z, a-z, 0-9, - _ . ~) as %XX. Unlike
+// url.QueryEscape a space is %20 and not +, and parentheses are escaped too,
+// so a link can stand in Markdown's ![alt](link) whatever its option holds.
+func QueryEscape(text string) string {
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		switch {
+		case 'A' <= c && c <= 'Z', 'a' <= c && c <= 'z', '0' <= c && c <= '9', c == '-', c == '_', c == '.', c == '~':
+			b.WriteByte(c)
+		default:
+			b.WriteByte('%')
+			b.WriteByte(hex[c>>4])
+			b.WriteByte(hex[c&15])
+		}
+	}
+	return b.String()
+}

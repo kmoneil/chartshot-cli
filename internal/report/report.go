@@ -46,6 +46,10 @@ type Report struct {
 	// command named, the exit statuses.
 	Commands []Command `json:"commands,omitempty"`
 	Exits    []Exit    `json:"exits,omitempty"`
+	// URL is `url`'s link, and Markdown or HTML the form of it asked for.
+	URL      string `json:"url,omitempty"`
+	Markdown string `json:"markdown,omitempty"`
+	HTML     string `json:"html,omitempty"`
 
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`
@@ -106,6 +110,9 @@ const (
 	// of severity error in it (validate's "ok": false).
 	CodeInvalidOption = "invalid_option"
 	CodeStrictRefusal = "strict_refusal"
+	// CodeLinkTooLong: the option is too large to go in a link that the
+	// server would read whole.
+	CodeLinkTooLong = "link_too_long"
 	// CodeNetwork: nothing came back from the server.
 	CodeNetwork = "network"
 	// CodeBadAnswer: something came back, and it was not the server's

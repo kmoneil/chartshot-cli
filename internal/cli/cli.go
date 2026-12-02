@@ -80,6 +80,7 @@ func usage(command, detail string) report.Report {
 var table = []Command{
 	renderCommand,
 	validateCommand,
+	urlCommand,
 	versionCommand,
 	helpCommand,
 }

@@ -314,6 +314,8 @@ type object struct {
 	Build     *report.Build     `json:"build"`
 	Commands  []report.Command  `json:"commands"`
 	Exits     []report.Exit     `json:"exits"`
+	// raw is the line as it was printed, for a field no test reads alone.
+	raw string
 }
 
 // parseObject checks that a run under --json left one line of JSON on
@@ -341,6 +343,7 @@ func parseObject(t *testing.T, name string, r result) object {
 	if o.Outputs == nil || o.Warnings == nil {
 		t.Errorf("%s: outputs or warnings is null, want an array: %s", name, r.stdout)
 	}
+	o.raw = strings.TrimSuffix(r.stdout, "\n")
 	return o
 }
 
