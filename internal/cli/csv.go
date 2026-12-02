@@ -42,7 +42,9 @@ var csvCommand = Command{
 		"comma, a semicolon or a tab, whichever the first line has most of.\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
-		"would read flat beside another.\n" +
+		"would read flat beside another. --every week (or day, month, quarter,\n" +
+		"year) sums each column over each period of the dates along x, leaving\n" +
+		"out a part period at either end; --mean averages instead.\n" +
 		"stderr says what was read and drawn as what, and when one series is so\n" +
 		"much smaller than another that it would read flat beside it. Nothing\n" +
 		"is sent: it needs no network.",
@@ -53,6 +55,8 @@ var csvCommand = Command{
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
+		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
+		mean := fs.Bool("mean", false, "with --every, average each period's cells in place of summing them")
 		return func(_ context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
 			case 1:
@@ -64,6 +68,14 @@ var csvCommand = Command{
 			if rep := csvOutput(inv, inv.Args[0], *out); rep != nil {
 				return *rep
 			}
+			if *every != "" && !slices.Contains(periods, *every) {
+				rep := inv.usagef("--every takes a period, and was given `%s`%s", *every, didYouMean(nearest(*every, periods)))
+				rep.Error.Hint = "the periods are " + strings.Join(periods, ", ")
+				return rep
+			}
+			if *mean && *every == "" {
+				return inv.usagef("--mean averages the periods --every makes, and --every was not given")
+			}
 			if *kind != "" && !slices.Contains(csvTypes, *kind) {
 				rep := inv.usagef("no type `%s`%s", *kind, didYouMean(nearest(*kind, csvTypes)))
 				rep.Error.Hint = "the types are " + strings.Join(csvTypes, ", ")
@@ -73,7 +85,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			rep := fromCSV(inv, table, *x, *y, *kind, *title, *split)
+			rep := fromCSV(inv, table, csvAsk{x: *x, y: *y, kind: *kind, title: *title, split: *split, every: *every, mean: *mean})
 			if rep.Error != nil || *out == "" || *out == "-" {
 				return rep
 			}
@@ -349,19 +361,29 @@ func (t *csvTable) column(inv *Invocation, flagName, name string) (int, *report.
 	return 0, &rep
 }
 
-func fromCSV(inv *Invocation, t *csvTable, xName, yNames, kind, title string, split bool) report.Report {
+// csvAsk is what a csv call asks for, from its options: the columns, the
+// form and title, the panels, and the periods.
+type csvAsk struct {
+	x, y, kind, title string
+	split             bool
+	every             string
+	mean              bool
+}
+
+func fromCSV(inv *Invocation, t *csvTable, ask csvAsk) report.Report {
+	kind, title, split := ask.kind, ask.title, ask.split
 	var leftOut []string
 	xi := 0
-	if xName != "" {
-		i, rep := t.column(inv, "-x", xName)
+	if ask.x != "" {
+		i, rep := t.column(inv, "-x", ask.x)
 		if rep != nil {
 			return *rep
 		}
 		xi = i
 	}
 	var ys []int
-	if yNames != "" {
-		for _, name := range strings.Split(yNames, ",") {
+	if ask.y != "" {
+		for _, name := range strings.Split(ask.y, ",") {
 			i, rep := t.column(inv, "-y", strings.TrimSpace(name))
 			if rep != nil {
 				return *rep
@@ -404,6 +426,24 @@ func fromCSV(inv *Invocation, t *csvTable, xName, yNames, kind, title string, sp
 		if xKind == "dates" || xKind == "time" {
 			kind = "line"
 		}
+	}
+	rows := len(t.rows)
+	var everyNotes []string
+	if ask.every != "" {
+		if xKind != "dates" {
+			held := map[string]string{"time": "months, years or quarters", "numbers": "numbers", "labels": "labels"}[xKind]
+			return *invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
+				"-x names a column of dates (2026-01-05)")
+		}
+		periodic, notes, problem := t.every(xi, ys, ask.every, ask.mean)
+		if problem != "" {
+			return inv.usagef("%s", problem)
+		}
+		t, xi, everyNotes = periodic, 0, notes
+		for c := range ys {
+			ys[c] = c + 1
+		}
+		xKind = t.xKind(xi)
 	}
 	var names []string
 	for _, i := range ys {
@@ -467,7 +507,7 @@ func fromCSV(inv *Invocation, t *csvTable, xName, yNames, kind, title string, sp
 			option = axisOption(t, xi, ys, kind, title, timeAxis)
 		}
 	}
-	notes = append(leftOut, notes...)
+	notes = append(append(leftOut, everyNotes...), notes...)
 	if len(ys) > len(palette) {
 		notes = append(notes, fmt.Sprintf("%d series is more than the %d colours, which repeat: fold the smallest into Other, or draw several charts", len(ys), len(palette)))
 	}
@@ -486,11 +526,23 @@ func fromCSV(inv *Invocation, t *csvTable, xName, yNames, kind, title string, sp
 
 	text := format(option)
 	if len(text) > freeOption {
+		fewer := "or fewer rows"
+		if xKind == "dates" && ask.every == "" {
+			fewer = "or sum the rows with --every week or month"
+		}
 		notes = append(notes, fmt.Sprintf("the option is %d bytes, past the 16 KB the server takes without an account, "+
-			"and would be refused: draw fewer columns with -y, or fewer rows", len(text)))
+			"and would be refused: draw fewer columns with -y, %s", len(text), fewer))
 	}
-	aside := fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %d rows\n",
-		kind, strings.Join(names, ", "), t.header[xi], axis, len(t.rows))
+	aside := fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %d %s\n",
+		kind, strings.Join(names, ", "), t.header[xi], axis, len(t.rows), plural(len(t.rows), "row", "rows"))
+	if ask.every != "" {
+		verb := "summed"
+		if ask.mean {
+			verb = "averaged"
+		}
+		aside = fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %d %s %s from %d rows\n",
+			kind, strings.Join(names, ", "), t.header[xi], axis, len(t.rows), plural(len(t.rows), ask.every, ask.every+"s"), verb, rows)
+	}
 	for _, n := range notes {
 		aside += "chartshot csv: " + n + "\n"
 	}

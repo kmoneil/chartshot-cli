@@ -1,0 +1,173 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestPeriodsStartWhereTheCalendarSays(t *testing.T) {
+	day := func(s string) time.Time {
+		d, err := time.Parse("2006-01-02 15:04", s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	for _, c := range []struct{ period, at, start, next string }{
+		{"day", "2026-05-17 08:30", "2026-05-17 00:00", "2026-05-18 00:00"},
+		// 1 January 2026 is a Thursday: its week began on Monday the 29th.
+		{"week", "2026-01-01 00:00", "2025-12-29 00:00", "2026-01-05 00:00"},
+		{"week", "2026-01-05 23:59", "2026-01-05 00:00", "2026-01-12 00:00"},
+		{"week", "2026-01-04 12:00", "2025-12-29 00:00", "2026-01-05 00:00"},
+		{"month", "2026-02-28 12:00", "2026-02-01 00:00", "2026-03-01 00:00"},
+		{"quarter", "2026-05-17 00:00", "2026-04-01 00:00", "2026-07-01 00:00"},
+		{"quarter", "2026-12-31 00:00", "2026-10-01 00:00", "2027-01-01 00:00"},
+		{"year", "2026-07-04 00:00", "2026-01-01 00:00", "2027-01-01 00:00"},
+	} {
+		start := periodStart(c.period, day(c.at))
+		if !start.Equal(day(c.start)) || !nextPeriod(c.period, start).Equal(day(c.next)) {
+			t.Errorf("%s of %s: %v to %v, want %s to %s", c.period, c.at, start, nextPeriod(c.period, start), c.start, c.next)
+		}
+	}
+}
+
+// days is a CSV of n days from from, a row each: the day's number from 1
+// as visits, and a tenth of it as signups.
+func days(from string, n int) string {
+	start, _ := time.Parse("2006-01-02", from)
+	var b strings.Builder
+	b.WriteString("date,visits,signups\n")
+	for i := range n {
+		fmt.Fprintf(&b, "%s,%d,%g\n", start.AddDate(0, 0, i).Format("2006-01-02"), i+1, float64(i+1)/10)
+	}
+	return b.String()
+}
+
+func TestCSVSumsEachWeekAndLeavesOutPartWeeks(t *testing.T) {
+	// Thursday 1 January to Sunday 18 January: a part week, then two whole.
+	r := csvIn(days("2026-01-01", 18), "--every", "week")
+	o := optionOf(t, r)
+	monday := func(s string) float64 { d, _ := time.Parse("2006-01-02", s); return float64(d.UnixMilli()) }
+	// Days 5 to 11 sum to 56, and 12 to 18 to 105; signups a tenth of it.
+	if got, want := jsonOf(path(t, o, "series", 0, "data")), jsonOf([]any{[]any{monday("2026-01-05"), 56}, []any{monday("2026-01-12"), 105}}); got != want {
+		t.Errorf("visits %s, want %s", got, want)
+	}
+	if got, want := jsonOf(path(t, o, "series", 1, "data")), jsonOf([]any{[]any{monday("2026-01-05"), 5.6}, []any{monday("2026-01-12"), 10.5}}); got != want {
+		t.Errorf("signups %s, want %s", got, want)
+	}
+	want := "chartshot csv: line of visits, signups by week (dates, on a time axis), 2 weeks summed from 18 rows\n" +
+		"chartshot csv: left out the part week at the start (from 2026-01-01), as a sum of part of one reads as a dip: " +
+		"--mean averages each week instead, and keeps them\n"
+	if !strings.HasPrefix(r.stderr, want) {
+		t.Errorf("stderr %q, want %q", r.stderr, want)
+	}
+	// A sum has the places its cells had: 0.1 and 0.2 are 0.3, not the
+	// 0.30000000000000004 a float adds them to.
+	o = optionOf(t, csvIn("date,n\n2026-01-05,0.1\n2026-01-06,0.2\n", "--every", "week", "--type", "bar"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[0.3]` {
+		t.Errorf("0.1 and 0.2: %s", got)
+	}
+}
+
+func TestCSVAveragesWithMeanAndKeepsPartWeeks(t *testing.T) {
+	r := csvIn(days("2026-01-01", 18), "--every", "week", "--mean", "-y", "visits")
+	o := optionOf(t, r)
+	// Days 1 to 4 average 2.5; 5 to 11, 8; 12 to 18, 15.
+	if got := jsonOf(path(t, o, "series", 0, "data")); !strings.HasSuffix(got, `,2.5],[1767571200000,8],[1768176000000,15]]`) {
+		t.Errorf("data %s", got)
+	}
+	if !strings.Contains(r.stderr, "3 weeks averaged from 18 rows") || strings.Contains(r.stderr, "left out") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+	// An average keeps four figures: 2,734.571... is 2735, 66.25 stays.
+	o = optionOf(t, csvIn("date,n,m\n2026-01-05,2700,66\n2026-01-06,2769,66.5\n2026-01-07,2735,66.25\n", "--every", "week", "--mean", "--type", "bar"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[2735]` {
+		t.Errorf("n: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 1, "data")); got != `[66.25]` {
+		t.Errorf("m: %s", got)
+	}
+}
+
+func TestCSVLabelsMonthsQuartersAndYears(t *testing.T) {
+	for _, c := range []struct {
+		csv, period, want string
+	}{
+		{days("2026-01-01", 90), "month", `["Jan","Feb","Mar"]`},
+		{days("2025-12-01", 62), "month", `["Dec 2025","Jan 2026"]`},
+		{days("2026-01-01", 181), "quarter", `["Q1 2026","Q2 2026"]`},
+		{days("2025-01-01", 730), "year", `["2025","2026"]`},
+	} {
+		r := csvIn(c.csv, "--every", c.period, "--type", "bar")
+		if got := jsonOf(path(t, optionOf(t, r), "xAxis", "data")); got != c.want {
+			t.Errorf("%s: %s, want %s", c.period, got, c.want)
+		}
+	}
+	// A line of months keeps them as labels, as the line example does.
+	o := optionOf(t, csvIn(days("2026-01-01", 59), "--every", "month"))
+	if got := jsonOf(path(t, o, "xAxis")); got != `{"boundaryGap":false,"data":["Jan","Feb"],"type":"category"}` {
+		t.Errorf("line of months: %s", got)
+	}
+}
+
+func TestCSVEveryTakesRowsAsTheyCome(t *testing.T) {
+	// Out of order, a day twice (two regions, say), a gap, and a week of
+	// nothing but gaps.
+	in := "date,n\n2026-01-13,5\n2026-01-05,1\n2026-01-05,2\n2026-01-06,\n2026-01-07,3\n2026-01-14,4\n" +
+		"2026-01-19,\n2026-01-20,\n2026-01-26,7\n2026-02-01,1\n"
+	r := csvIn(in, "--every", "week", "--type", "bar")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["2026-01-05","2026-01-12","2026-01-19","2026-01-26"]` {
+		t.Errorf("weeks: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[6,9,null,8]` || strings.Contains(r.stderr, "left out") {
+		t.Errorf("sums: %s, %q", got, r.stderr)
+	}
+	// Hours into days: a day begun at 08:00 is a part day.
+	var hours strings.Builder
+	hours.WriteString("time,load\n")
+	for h := 8; h < 72; h++ {
+		fmt.Fprintf(&hours, "2026-03-%02d %02d:00,1\n", 2+h/24, h%24)
+	}
+	r = csvIn(hours.String(), "--every", "day", "--type", "bar")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[24,24]` || !strings.Contains(r.stderr, "left out the part day at the start (from 2026-03-02)") {
+		t.Errorf("hours: %s, %q", got, r.stderr)
+	}
+}
+
+// Ten days are part weeks at both ends: left out, nothing would be left,
+// so they stay and stderr says their sums read low.
+func TestCSVKeepsPartPeriodsWhenNothingElseIsLeft(t *testing.T) {
+	r := csvIn(days("2026-01-01", 10), "--every", "week", "--type", "bar")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[10,45]` {
+		t.Errorf("data %s", got)
+	}
+	if !strings.Contains(r.stderr, "the week at the start (from 2026-01-01) and at the end (to 2026-01-10) holds only part of one, and its sum reads low: --mean averages each week instead") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+}
+
+func TestCSVEveryMistakes(t *testing.T) {
+	malformed := 3
+	for _, c := range []struct {
+		csv  string
+		args []string
+		code int
+		want string
+	}{
+		{days("2026-01-01", 10), []string{"--every", "wek"}, exitUsage, "--every takes a period, and was given `wek`; did you mean `week`?"},
+		{days("2026-01-01", 10), []string{"--every", "fortnight"}, exitUsage, "the periods are day, week, month, quarter, year"},
+		{days("2026-01-01", 10), []string{"--mean"}, exitUsage, "--mean averages the periods --every makes, and --every was not given"},
+		{days("2026-01-01", 10), []string{"--every", "day"}, exitUsage, "--every day puts the dates into days, and they are 1 day apart already"},
+		{"month,n\n2026-01,1\n2026-02,2\n2026-03,3\n", []string{"--every", "month"}, exitUsage, "--every month puts the dates into months, and they are 31 days apart already"},
+		{signupsCSV, []string{"--every", "month"}, malformed, "--every puts dates into periods, and stdin's month holds months, years or quarters (invalid_csv)"},
+		{"team,n\nPayments,1\n", []string{"--every", "week"}, malformed, "stdin's team holds labels"},
+	} {
+		r := csvIn(c.csv, c.args...)
+		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%q: exit %d, stderr %q; want exit %d and %q", c.args, r.code, r.stderr, c.code, c.want)
+		}
+	}
+}

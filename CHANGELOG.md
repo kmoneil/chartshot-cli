@@ -23,6 +23,13 @@ notes, and will not publish a version without one (RELEASING.md).
   apart (visits and signups), and stderr gives the height to render it
   at. An agent given a year of daily visits and signups built the two
   panels by hand, retyping the 365 rows twice.
+- `chartshot csv --every week` (or `day`, `month`, `quarter`, `year`)
+  sums each column over each period of the dates along x, and leaves
+  out a part period at either end, whose sum would read as a dip;
+  `--mean` averages each period instead, and keeps them. Agents given
+  a year of days reached first for awk or python to sum them by week,
+  and their command checks refused both; a long file is also past the
+  16 KB the server takes without an account until it is summed.
 
 ## [0.1.1] - 2026-12-02
 

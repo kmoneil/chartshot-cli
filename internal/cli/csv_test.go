@@ -504,7 +504,8 @@ func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
 		t.Errorf("two series: %d bytes, stderr %q", len(r.stdout), r.stderr)
 	}
 	r := csvIn(three.String())
-	if !strings.Contains(r.stderr, fmt.Sprintf("chartshot csv: the option is %d bytes, past the 16 KB the server takes without an account, and would be refused: draw fewer columns with -y, or fewer rows\n", len(r.stdout))) {
+	if !strings.Contains(r.stderr, fmt.Sprintf("chartshot csv: the option is %d bytes, past the 16 KB the server takes without an account, "+
+		"and would be refused: draw fewer columns with -y, or sum the rows with --every week or month\n", len(r.stdout))) {
 		t.Errorf("three series: %d bytes, stderr %q", len(r.stdout), r.stderr)
 	}
 }

@@ -342,7 +342,8 @@ their family, variants and sizes.
 ## A CSV's columns as an option: chartshot csv
 
 ```
-chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [--split] [-o FILE]
+chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [--split]
+              [--every PERIOD [--mean]] [-o FILE]
 ```
 
 `chartshot csv data.csv -o data.json` writes an option with the
@@ -363,16 +364,18 @@ redirect, which agents' command checks often stop.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, UTC unless they
   give a zone) put a line on a time axis, spaced by time. Anything else
   along x is a label, in the file's order.
-- A cell may be written `12,500` or `45%`. An empty cell, `NA` or
-  `null` is a gap.
-- The delimiter is a comma, a semicolon or a tab, whichever the first
-  line has most of.
+- Cells are divided by commas, semicolons or tabs, and may be written
+  `12,500` or `45%`. An empty cell, `NA` or `null` is a gap.
 - One series is titled with its column's name. Give `--title` one that
   says what to see.
 - stderr says what was read and drawn as what, and when a series is
   under a tenth of another, so reads flat on their one axis. `--split`
   then puts each in its own panel, with its own axis (line or bar, 2
   to 4 series), and stderr gives the `-h` to render it at.
+- `--every week` (`day`, `month`, `quarter`, `year`) sums each column
+  over each period of the dates, leaving out a part one at either end;
+  `--mean` averages. An option past 16 KB is refused without an
+  account: stderr says so.
 
 ```console
 $ chartshot csv - --title "Signups rose each month" -o signups.json <<'EOF'
@@ -574,19 +577,17 @@ A `render` of several adds `inputs`, a row for each in the order given:
 ## This guide: chartshot skill
 
 `chartshot skill` prints the guide up to its first part: what holds for
-every command. `chartshot skill TOPIC` prints one part whole, and
-several names print several (`chartshot skill render url`).
-`chartshot skill --all` prints it all. The guide is built into
-chartshot, so it is always the guide to the chartshot installed.
+every command. `chartshot skill TOPIC` prints one part, and several
+names several (`chartshot skill render url`); `--all` prints it all.
+Built into chartshot, it is always the guide to the one installed.
 
 `chartshot skill --install DIR` writes `DIR/chartshot/SKILL.md` for an
-agent's skills directory (`~/.claude/skills`, `~/.agents/skills`). It
-is a stub that has the agent run `chartshot skill`, never a copy of the
-guide, so an upgrade of chartshot never leaves an old guide behind.
-When `DIR/chartshot` is a link, as Homebrew's caveats make one, it
-writes nothing and exits 2 (`unwritable_output`), naming what the link
-points to: that install keeps its own copy, and the link already
-reaches it.
+agent's skills directory (`~/.claude/skills`, `~/.agents/skills`): a
+stub that has the agent run `chartshot skill`, never a copy, so an
+upgrade leaves no old guide behind. When `DIR/chartshot` is a link, as
+Homebrew's caveats make one, it writes nothing and exits 2
+(`unwritable_output`), naming where the link points: that already
+reaches the install's own copy.
 
 ```console
 $ chartshot skill --install skills
