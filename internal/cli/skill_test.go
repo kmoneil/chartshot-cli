@@ -112,7 +112,7 @@ type step struct {
 // command, a heredoc after it its stdin, and the lines up to the next
 // command what it prints, stdout and then stderr. A shown line that ends
 // in ... stands for any line that starts with what comes before it.
-func consoleSteps(t *testing.T, text string) []step {
+func consoleSteps(t *testing.T, where, text string) []step {
 	t.Helper()
 	var (
 		steps  []step
@@ -132,14 +132,14 @@ func consoleSteps(t *testing.T, text string) []step {
 		command, ok := strings.CutPrefix(line, "$ ")
 		if !ok {
 			if len(steps) == 0 {
-				t.Fatalf("skill.md:%d: a console block's first line is no command", i+1)
+				t.Fatalf("%s:%d: a console block's first line is no command", where, i+1)
 			}
 			steps[len(steps)-1].want = append(steps[len(steps)-1].want, line)
 			continue
 		}
 		words, err := shellWords(command)
 		if err != nil {
-			t.Fatalf("skill.md:%d: %v", i+1, err)
+			t.Fatalf("%s:%d: %v", where, i+1, err)
 		}
 		s := step{line: i + 1, shown: command}
 		for j := 0; j < len(words); j++ {
@@ -164,7 +164,7 @@ func consoleSteps(t *testing.T, text string) []step {
 		case len(s.argv) > 0 && s.argv[0] == "chartshot":
 			s.argv = s.argv[1:]
 		default:
-			t.Fatalf("skill.md:%d: `%s` is not chartshot", s.line, command)
+			t.Fatalf("%s:%d: `%s` is not chartshot", where, s.line, command)
 		}
 		steps = append(steps, s)
 	}
@@ -188,7 +188,7 @@ func shellWords(line string) ([]string, error) {
 			word.WriteRune(r)
 		case r == '\'' || r == '"':
 			quote, in = r, true
-		case r == ' ':
+		case r == ' ' || r == '\t' || r == '\n':
 			if in {
 				words = append(words, word.String())
 				word.Reset()
@@ -254,6 +254,25 @@ func serveTheGuide(t *testing.T) string {
 // prints what the guide shows it printing.
 func TestEveryCommandTheGuideShowsDoesWhatItSays(t *testing.T) {
 	t.Chdir(t.TempDir())
+	if n := runConsole(t, "skill.md", skill.Text); n < 15 {
+		t.Errorf("%d commands run", n)
+	}
+	// What the commands wrote is what they said they wrote.
+	for _, name := range []string{"option.json", "chart.png", "chart.svg", "copy.png", "ringed.json", "skills/chartshot/SKILL.md"} {
+		if info, err := os.Stat(name); err != nil || info.Size() == 0 {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := os.Stat("big.png"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a refused render left big.png: %v", err)
+	}
+}
+
+// runConsole runs the commands of text's console blocks, in order, in
+// the working directory, against a server that answers as the real one
+// did, and checks each prints what text shows. It returns how many ran.
+func runConsole(t *testing.T, where, text string) int {
+	t.Helper()
 	base := serveTheGuide(t)
 	env := func(k string) string {
 		if k == api.EnvBaseURL {
@@ -262,7 +281,7 @@ func TestEveryCommandTheGuideShowsDoesWhatItSays(t *testing.T) {
 		return ""
 	}
 	last := 0
-	steps := consoleSteps(t, skill.Text)
+	steps := consoleSteps(t, where, text)
 	for _, s := range steps {
 		var got string
 		if s.echo {
@@ -279,21 +298,10 @@ func TestEveryCommandTheGuideShowsDoesWhatItSays(t *testing.T) {
 			got = strings.ReplaceAll(stdout.String()+stderr.String(), base, api.DefaultBaseURL)
 		}
 		if !shows(s.want, got) {
-			t.Errorf("skill.md:%d: `%s` printed:\n%s\nand the guide shows:\n%s", s.line, s.shown, got, strings.Join(s.want, "\n"))
+			t.Errorf("%s:%d: `%s` printed:\n%s\nand %s shows:\n%s", where, s.line, s.shown, got, where, strings.Join(s.want, "\n"))
 		}
 	}
-	if len(steps) < 15 {
-		t.Errorf("%d commands run", len(steps))
-	}
-	// What the commands wrote is what they said they wrote.
-	for _, name := range []string{"option.json", "chart.png", "chart.svg", "copy.png", "ringed.json", "skills/chartshot/SKILL.md"} {
-		if info, err := os.Stat(name); err != nil || info.Size() == 0 {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-	if _, err := os.Stat("big.png"); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("a refused render left big.png: %v", err)
-	}
+	return len(steps)
 }
 
 // shows is whether printed is what the guide shows: line for line, a line
@@ -356,48 +364,7 @@ func mentions(text string) []string {
 
 // Every command the guide names exists, with every option it gives it.
 func TestEveryCommandAndOptionTheGuideNamesExists(t *testing.T) {
-	seen := map[string]bool{}
-	for _, m := range mentions(skill.Text) {
-		words, err := shellWords(m)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(words) < 2 || strings.ToUpper(words[1]) == words[1] {
-			// `chartshot` alone, or `chartshot COMMAND`.
-			continue
-		}
-		cmd := find(table, words[1])
-		if cmd == nil {
-			t.Errorf("`%s`: no command %s", m, words[1])
-			continue
-		}
-		seen[cmd.Name] = true
-		fs := bind(cmd).fs
-		for _, w := range words[2:] {
-			if w == ">" || strings.HasPrefix(w, "<<") {
-				break
-			}
-			if w == "-" || !strings.HasPrefix(w, "-") {
-				continue
-			}
-			name, _, _ := strings.Cut(strings.TrimLeft(w, "-"), "=")
-			if fs.Lookup(name) == nil && name != "help" && !(name == "h" && fs.Lookup("h") == nil) {
-				t.Errorf("`%s`: %s has no option %s", strings.Join(strings.Fields(m), " "), cmd.Name, w)
-			}
-		}
-		if cmd.Name == "examples" && len(words) == 3 && strings.ToLower(words[2]) == words[2] {
-			if _, ok := examples.Find(words[2]); !ok && words[2] != "bars" {
-				t.Errorf("`%s`: no example %s", m, words[2])
-			}
-		}
-		if cmd.Name == "skill" {
-			for _, w := range words[2:] {
-				if _, ok := skill.Topic(w); !ok && !strings.HasPrefix(w, "-") && w != "skills" && strings.ToUpper(w) != w {
-					t.Errorf("`%s`: no topic %s", m, w)
-				}
-			}
-		}
-	}
+	seen := checkMentions(t, "skill.md", skill.Text)
 	// Every command has its line among the guide's list of them.
 	every := skill.Short()[strings.Index(skill.Short(), "\n## Every command\n"):]
 	for _, c := range table {
@@ -408,6 +375,69 @@ func TestEveryCommandAndOptionTheGuideNamesExists(t *testing.T) {
 			t.Errorf("the guide never shows command %s", c.Name)
 		}
 	}
+}
+
+// checkMentions checks that every `chartshot ...` text writes is a
+// command with those options, and the example or topic it names is one;
+// and returns the commands it names.
+func checkMentions(t *testing.T, where, text string) map[string]bool {
+	t.Helper()
+	seen := map[string]bool{}
+	for _, m := range mentions(text) {
+		shown := strings.Join(strings.Fields(m), " ")
+		words, err := shellWords(m)
+		if err != nil {
+			t.Fatalf("%s: %v", where, err)
+		}
+		if len(words) < 2 || strings.ToUpper(words[1]) == words[1] {
+			// `chartshot` alone, or `chartshot COMMAND`.
+			continue
+		}
+		cmd := find(table, words[1])
+		if cmd == nil {
+			t.Errorf("%s: `%s`: no command %s", where, shown, words[1])
+			continue
+		}
+		seen[cmd.Name] = true
+		fs := bind(cmd).fs
+		var args []string
+		for i := 2; i < len(words); i++ {
+			w := words[i]
+			if w == ">" || strings.HasPrefix(w, "<<") {
+				break
+			}
+			if w == "-" || !strings.HasPrefix(w, "-") {
+				args = append(args, w)
+				continue
+			}
+			name, _, hasValue := strings.Cut(strings.TrimLeft(w, "-"), "=")
+			f := fs.Lookup(name)
+			switch {
+			case f == nil && (name == "help" || name == "json" || name == "h"):
+			case f == nil:
+				t.Errorf("%s: `%s`: %s has no option %s", where, shown, cmd.Name, w)
+			case !isBool(f) && !hasValue:
+				i++ // its value
+			}
+		}
+		placeholder := func(w string) bool { return strings.ToUpper(w) == w }
+		switch cmd.Name {
+		case "examples":
+			// `bars` is the guide's near miss.
+			if len(args) == 1 && !placeholder(args[0]) && args[0] != "bars" {
+				if _, ok := examples.Find(args[0]); !ok {
+					t.Errorf("%s: `%s`: no example %s", where, shown, args[0])
+				}
+			}
+		case "skill":
+			for _, w := range args {
+				if _, ok := skill.Topic(w); !ok && !placeholder(w) {
+					t.Errorf("%s: `%s`: no topic %s", where, shown, w)
+				}
+			}
+		}
+	}
+	return seen
 }
 
 // tableRows is the cells of each row of the Markdown tables in text,

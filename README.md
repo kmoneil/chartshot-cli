@@ -1,46 +1,138 @@
 # chartshot
 
-The command line for [charts.littleguy.dev](https://charts.littleguy.dev): a
-chart described in JSON in, a PNG or SVG out. It is a client of that API and
-never draws a chart itself, so the limits and the plans live in one place.
+A chart described in JSON in; a PNG, an SVG or a link out. chartshot is
+the command line for [charts.littleguy.dev](https://charts.littleguy.dev),
+which draws the charts.
 
-It is being built. Today it has eight commands:
+<img src="https://charts.littleguy.dev/v1/chart.png?w=640&amp;h=320&amp;dpr=2&amp;c=%7B%22color%22%3A%5B%22%232f6fe4%22%2C%22%23d07a12%22%5D%2C%22title%22%3A%7B%22text%22%3A%22Signups%20this%20week%22%2C%22left%22%3A16%2C%22top%22%3A14%2C%22textStyle%22%3A%7B%22fontSize%22%3A16%7D%7D%2C%22legend%22%3A%7B%22top%22%3A16%2C%22right%22%3A16%7D%2C%22grid%22%3A%7B%22left%22%3A48%2C%22right%22%3A24%2C%22top%22%3A64%2C%22bottom%22%3A44%7D%2C%22xAxis%22%3A%7B%22type%22%3A%22category%22%2C%22data%22%3A%5B%22Mon%22%2C%22Tue%22%2C%22Wed%22%2C%22Thu%22%2C%22Fri%22%2C%22Sat%22%2C%22Sun%22%5D%7D%2C%22yAxis%22%3A%7B%22type%22%3A%22value%22%7D%2C%22series%22%3A%5B%7B%22name%22%3A%22This%20week%22%2C%22type%22%3A%22bar%22%2C%22barMaxWidth%22%3A34%2C%22itemStyle%22%3A%7B%22borderRadius%22%3A%5B4%2C4%2C0%2C0%5D%7D%2C%22data%22%3A%5B120%2C200%2C150%2C80%2C70%2C110%2C130%5D%7D%2C%7B%22name%22%3A%22Last%20week%22%2C%22type%22%3A%22line%22%2C%22smooth%22%3Atrue%2C%22symbolSize%22%3A7%2C%22lineStyle%22%3A%7B%22width%22%3A3%7D%2C%22data%22%3A%5B90%2C140%2C160%2C120%2C95%2C100%2C105%5D%7D%5D%7D" width="640" height="320" alt="Signups this week, bars for this week and a line for last week">
 
-    chartshot render     a chart's option in, a PNG or SVG file out
-    chartshot validate   what is wrong with an option, nothing drawn
-    chartshot url        the link that draws a chart wherever it is opened
-    chartshot examples   a working option for each type of chart, to start from
-    chartshot capabilities
-                         what the server draws, what it does not, each plan's limits
-    chartshot skill      the guide for AI agents, built in; --install DIR for a skill
-    chartshot version    the version and the build
-    chartshot help       the commands, what one does, and the exit statuses
+That image is a link with the chart's JSON in it: charts.littleguy.dev
+draws it when the page is opened. This printed it:
 
-For example:
+```sh
+chartshot examples bars-and-line > signups.json
+chartshot url signups.json -w 640 -h 320 --dpr 2 --html --alt "Signups this week, bars for this week and a line for last week"
+```
 
-    chartshot examples bar > option.json
-    chartshot render option.json -o chart.png
-    chartshot render - -o chart.svg < option.json
-    chartshot render option.json -o - > chart.png
-    chartshot validate option.json
-    chartshot url option.json --markdown
+## Install
 
-Every command takes `--json`, for one JSON object on stdout in place of text,
-and each exit status has one meaning that never changes (`chartshot help`
-lists them).
+Not released yet. Homebrew, Scoop and downloads for each system come
+with the first release. Until then, with Go (an older Go fetches the
+one it needs):
 
-Coming: `skill`, the guide for AI agents that is compiled into the binary.
+```sh
+go install github.com/kmoneil/chartshot-cli/cmd/chartshot@latest
+```
+
+## The loop
+
+Start from an example, put the data in, check it, draw it:
+
+```console
+$ chartshot examples bar > option.json
+$ chartshot validate option.json
+ok
+$ chartshot render option.json -o chart.png
+chart.png
+$ chartshot url option.json --markdown --alt "Sales by quarter"
+![Sales by quarter](https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c=%7B...
+```
+
+`chartshot examples` lists an example for each type of chart. When the
+server cannot use part of an option it says so, a line each, with the
+path in the JSON to fix (`warning series[0].itemStyle.color: '#zz' is
+not a recognised colour`), and the chart still draws without it.
+
+| Command | What it does |
+|---|---|
+| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout) |
+| `chartshot validate` | what the server would warn about, nothing drawn |
+| `chartshot url` | the link that draws the chart wherever it is opened; `--markdown`, `--html` |
+| `chartshot examples` | a working option for each type of chart, to start from |
+| `chartshot capabilities` | what the server draws, what it does not, each plan's limits |
+| `chartshot skill` | the guide for AI agents, built in |
+| `chartshot version` | the version and the build |
+| `chartshot help` | the commands, a command's options, and the exit statuses |
+
+A file of `-` is stdin. `chartshot help render` gives render's options.
+
+## For AI agents
+
+chartshot carries its guide for agents in the binary, so the guide is
+always the one for the chartshot installed. `chartshot skill` prints
+the short guide, `chartshot skill render` one part, and `chartshot
+skill --all` the whole. To install it as a skill:
+
+```sh
+chartshot skill --install ~/.agents/skills
+chartshot skill --install ~/.claude/skills
+```
+
+This writes `chartshot/SKILL.md` there: when to use chartshot, and to run
+`chartshot skill`. It holds no copy of the guide, so an upgrade leaves
+nothing stale.
+
+## Exit status
+
+Each status has one meaning that never changes. 0 and 4 mean the work was
+done.
+
+| Exit | Name | When |
+|---|---|---|
+| 0 | ok | done, and nothing to report |
+| 1 | usage | a command, option or argument chartshot does not have |
+| 2 | file | a file could not be read, or the output could not be written |
+| 3 | malformed_input | the option is not valid JSON, or has an error in it |
+| 4 | warnings | done, and the option has warnings; an image asked for was written |
+| 5 | strict_refusal | warnings under --strict; nothing was written |
+| 6 | refused | the server will not draw this as asked: a wrong parameter, or past a limit of size |
+| 7 | limit | too many charts too fast, or none left for now; the error says how long to wait |
+| 8 | auth | a key is needed and missing, or the server refused it |
+| 9 | unavailable | the server could not be reached, or failed; the same call may work later |
+
+## The JSON report
+
+With `--json`, every command prints one JSON object on stdout and
+nothing on stderr. Seven fields are always there:
+
+- `chartshot`: the object's version, 1. A field may be added under it; none is renamed or removed.
+- `command` and `exit`.
+- `outputs`: each file written, with `path`, `format`, `bytes`, `width`, `height` and `pixelRatio`.
+- `warnings`: each with `severity`, `path` and `message`.
+- `renderMs`: how long the server took to draw, or null.
+- `error`: null, or `code`, `title`, `detail`, `hint`, `status`, `retryAfter`, `docs` and `requestId`.
+
+Branch on `error.code`: `chartshot skill errors` lists each code and
+what to change.
+
+## Limits
+
+Without an account, charts carry a small mark and have limits a minute
+and a day. The plans and their numbers are on the
+[pricing page](https://charts.littleguy.dev/pricing);
+`chartshot capabilities` prints them as the server has them now. When
+a limit is reached, the error says how long to wait.
+
+chartshot never draws a chart itself, and never draws offline. Every
+chart is drawn by the server, so the limits, the plans and the mark live
+in one place, and a chart is the same from the command line, a link or
+the site's playground.
+
+## Accounts and keys
+
+Coming, as the site says. A key will be given in `CHARTSHOT_KEY`.
 
 ## Build
 
 Needs Go 1.26.11 or newer; an older Go fetches it by itself.
 
-    make build    bin/chartshot
-    make test     the tests, with the race detector
-    make tools    install staticcheck and govulncheck at the pinned versions
-    make ci       gofmt, go vet, staticcheck, govulncheck, the tests, the build
-    make examples SITE=<path>
-                  rewrite the built-in examples from the site's repo (needs Zig)
+```sh
+make build     # bin/chartshot
+make test      # the tests, with the race detector
+make tools     # staticcheck and govulncheck at the pinned versions
+make ci        # gofmt, go vet, staticcheck, govulncheck, the tests, the build
+make examples SITE=<path>   # rewrite the built-in examples from the site's repo (needs Zig)
+```
 
 ## Licence
 
