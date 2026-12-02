@@ -6,6 +6,19 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.1.1] - 2026-12-02
+
+Homebrew and Scoop install chartshot, and an `--install` of the skill
+no longer writes into Homebrew's copy.
+
+- Homebrew, on macOS and Linux: `brew install kmoneil/tap/chartshot`.
+  Scoop, on Windows: `scoop bucket add kmoneil
+  https://github.com/kmoneil/scoop-bucket`, then `scoop install
+  kmoneil/chartshot`. Each installs the agent skill too, and each
+  release moves both, after checking every archive's checksum and build
+  provenance.
 - `chartshot skill --install DIR` refuses `DIR/chartshot` when it is a
   link (a junction on Windows), and names what it points to, rather
   than write into it. Homebrew's caveats link `~/.claude/skills/chartshot`
@@ -14,7 +27,7 @@ notes, and will not publish a version without one (RELEASING.md).
   `unwritable_output`, as before for a skill that cannot be written.
 - The guide for agents (`chartshot skill`) says to keep the option in a
   file beside its image, written with the agent's file-writing tool:
-  each agent tried tested first wrote it as a shell heredoc, which its
+  each agent tested first wrote it as a shell heredoc, which its own
   command checks stopped. Its loop now gives the size flags, `-w`, `-h`
   and `--dpr`, which agents otherwise looked up in `chartshot help
   render` or left at 600 by 400.
