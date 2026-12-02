@@ -6,6 +6,18 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.1] - 2026-12-02
+
+Fixes only. `csv --every` summed or averaged values under a millionth
+wrongly, to 0 at worst; `chartshot mcp` ran a tool sent to it as a
+notification, spending a chart, and held a signal while it waited for
+a message; and built with Go 1.27, chartshot placed some JSON errors in
+the wrong column. Two calls that did nothing useful are usage errors
+now (exit 1): `csv -y` naming a column twice, and
+`url --strict --no-check`.
+
 ### Fixed
 
 - Built with Go 1.27, chartshot placed a stray character that is not
