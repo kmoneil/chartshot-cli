@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -405,7 +407,10 @@ func mentions(text string) []string {
 func TestEveryCommandAndOptionTheGuideNamesExists(t *testing.T) {
 	seen := checkMentions(t, "skill.md", skill.Text)
 	// Every command has its line among the guide's list of them.
-	every := skill.Short()[strings.Index(skill.Short(), "\n## Every command\n"):]
+	_, every, ok := strings.Cut(skill.Short(), "\n## Every command\n")
+	if !ok {
+		t.Fatal("the guide has no heading ## Every command")
+	}
 	for _, c := range table {
 		if !strings.Contains(every, "`chartshot "+c.Name) {
 			t.Errorf("command %s has no line in the guide's list", c.Name)
@@ -438,26 +443,15 @@ func checkMentions(t *testing.T, where, text string) map[string]bool {
 			continue
 		}
 		seen[cmd.Name] = true
-		fs := bind(cmd).fs
-		var args []string
-		for i := 2; i < len(words); i++ {
-			w := words[i]
-			if w == ">" || strings.HasPrefix(w, "<<") {
-				break
-			}
-			if w == "-" || !strings.HasPrefix(w, "-") {
-				args = append(args, w)
-				continue
-			}
-			name, _, hasValue := strings.Cut(strings.TrimLeft(w, "-"), "=")
-			f := fs.Lookup(name)
-			switch {
-			case f == nil && (name == "help" || name == "json" || name == "h"):
-			case f == nil:
-				t.Errorf("%s: `%s`: %s has no option %s", where, shown, cmd.Name, w)
-			case !isBool(f) && !hasValue:
-				i++ // its value
-			}
+		// What a shell would hand chartshot: up to a redirect.
+		end := slices.IndexFunc(words, func(w string) bool { return w == ">" || strings.HasPrefix(w, "<<") })
+		if end < 0 {
+			end = len(words)
+		}
+		args, _, err := parse(anyValues(bind(cmd).fs), words[2:end])
+		if err != nil {
+			t.Errorf("%s: `%s`: %s: %v", where, shown, cmd.Name, err)
+			continue
 		}
 		placeholder := func(w string) bool { return strings.ToUpper(w) == w }
 		switch cmd.Name {
@@ -478,6 +472,24 @@ func checkMentions(t *testing.T, where, text string) map[string]bool {
 	}
 	return seen
 }
+
+// anyValues is fs with each option taking any value: the guide writes
+// `-w PIXELS` where a number goes, and what is checked is that the options
+// are the command's, and which of them take a value, by parse's own walk.
+func anyValues(fs *flag.FlagSet) *flag.FlagSet {
+	loose := flag.NewFlagSet(fs.Name(), flag.ContinueOnError)
+	loose.SetOutput(io.Discard)
+	fs.VisitAll(func(f *flag.Flag) { loose.Var(anyValue(isBool(f)), f.Name, f.Usage) })
+	return loose
+}
+
+// anyValue is an option's value that takes any text; true for one that
+// stands alone, as --svg does.
+type anyValue bool
+
+func (anyValue) String() string     { return "" }
+func (anyValue) Set(string) error   { return nil }
+func (v anyValue) IsBoolFlag() bool { return bool(v) }
 
 // tableRows is the cells of each row of the Markdown tables in text,
 // after their header and rule.

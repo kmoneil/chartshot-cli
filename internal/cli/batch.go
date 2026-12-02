@@ -44,7 +44,7 @@ func planJobs(inputs []string, out, dir string, svg, asJSON, changed bool) ([]jo
 		return nil, fmt.Sprintf("-o names the file of one input, and %d were given: draw several into a directory with -d DIR", len(inputs))
 	case out != "" && dir != "":
 		return nil, "-o and -d both say where the image goes: give one"
-	case out == "-":
+	case out == "-" && changed:
 		return nil, "--changed compares an image file's time with its input's, and `-o -` writes no file"
 	}
 	jobs := make([]job, 0, len(inputs))

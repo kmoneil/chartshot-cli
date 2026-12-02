@@ -34,6 +34,9 @@ notes, and will not publish a version without one (RELEASING.md).
 - `url --strict --no-check` printed the link and exited 0: --strict
   refuses a link the server warns about, and --no-check asks the server
   nothing, so --strict did nothing. The pair is a usage error now.
+- `chartshot mcp` ran a `tools/call` sent as a notification, with no
+  id: `render_chart` drew the chart, one of the day's, and no one was
+  answered. A notification runs nothing now.
 
 ## [0.2.0] - 2026-12-02
 

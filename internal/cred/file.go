@@ -61,6 +61,8 @@ func (f File) For(base string) (*Credential, error) {
 	}
 	host, err := HostOf(base)
 	if err != nil {
+		// A base with no host has no key in the file, which is keyed by
+		// host: there is no key to find, and that is not a failure.
 		return nil, nil
 	}
 	key := NewKey(s.Servers[host].Key)

@@ -186,6 +186,27 @@ func TestMalformedMessagesAreErrorsAndTheSessionGoesOn(t *testing.T) {
 	}
 }
 
+// A tools/call with no id is a notification: not answered, and not run,
+// since a render_chart run would cost one of the day's charts for nothing.
+func TestANotificationIsNotRun(t *testing.T) {
+	calls := 0
+	s := &Server{Name: "chartshot", Version: "1.2.3", Tools: []Tool{{
+		Name: "count", Description: "counts its calls", InputSchema: json.RawMessage(`{"type":"object"}`),
+		Call: func(context.Context, json.RawMessage) Result {
+			calls++
+			return Result{Content: []Content{Text("counted")}}
+		},
+	}}}
+	r := session(t, s, strings.Join([]string{
+		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"count"}}`,
+		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"count",` + modernMeta + `}}`,
+		`{"jsonrpc":"2.0","id":1,"method":"ping"}`,
+	}, "\n")+"\n")
+	if calls != 0 || len(r) != 1 || r[0]["id"] != 1.0 {
+		t.Errorf("%d calls, replies %v", calls, r)
+	}
+}
+
 func TestAMessageTooLargeIsRefusedAndTheNextIsRead(t *testing.T) {
 	big := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"say","arguments":{"x":"` + strings.Repeat("a", MaxFrameBytes) + `"}}}`
 	r := session(t, echo(nil), big+"\n"+`{"jsonrpc":"2.0","id":2,"method":"ping"}`+"\n")

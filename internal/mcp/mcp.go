@@ -260,17 +260,19 @@ func (s *Server) handle(ctx context.Context, line []byte) {
 		s.fail(req.ID, codeInvalidRequest, `a request has "jsonrpc": "2.0" and a method`, nil)
 		return
 	}
-	// A notification is owed no reply, and some clients take one as a
-	// fault in the stream.
-	notification := len(req.ID) == 0
-	result, rpcErr := s.dispatch(ctx, req)
-	switch {
-	case notification:
-	case rpcErr != nil:
-		s.fail(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
-	default:
-		s.send(response{JSONRPC: "2.0", ID: req.ID, Result: result})
+	if len(req.ID) == 0 {
+		// A notification (notifications/initialized, notifications/cancelled
+		// and the rest) is owed no reply, and some clients take one as a
+		// fault in the stream. Nor is it run: a tools/call sent without an
+		// id would draw a chart, one of the day's, for no one to see.
+		return
 	}
+	result, rpcErr := s.dispatch(ctx, req)
+	if rpcErr != nil {
+		s.fail(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
+		return
+	}
+	s.send(response{JSONRPC: "2.0", ID: req.ID, Result: result})
 }
 
 // dispatch answers one request, and survives a tool that panics: the
@@ -312,10 +314,6 @@ func (s *Server) dispatch(ctx context.Context, req request) (result any, rpcErr 
 		return s.initialize(req.Params), nil
 	case req.Method == "ping" && !modern:
 		return map[string]any{}, nil
-	case len(req.ID) == 0:
-		// notifications/initialized, notifications/cancelled and the
-		// rest: nothing to do, and nothing to answer.
-		return nil, nil
 	}
 	return nil, &rpcError{Code: codeMethodNotFound, Message: fmt.Sprintf("no method %q here", req.Method)}
 }

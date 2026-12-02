@@ -21,6 +21,8 @@ import (
 	"net"
 	"net/url"
 	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
 )
 
 // EnvKey names the environment variable a key is given in.
@@ -142,7 +144,7 @@ func CheckTransport(u *url.URL, from string) error {
 		Code:   CodeInsecure,
 		Title:  "The key would be sent in the clear",
 		Detail: fmt.Sprintf("the key from %s would go to %s over %s, which anyone between could read", from, u.Host, u.Scheme),
-		Hint:   "point " + "CHARTSHOT_URL" + " at an https:// address, or unset " + EnvKey + " for this server",
+		Hint:   "point " + api.EnvBaseURL + " at an https:// address, or unset " + EnvKey + " for this server",
 	}
 }
 
