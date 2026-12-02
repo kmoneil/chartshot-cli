@@ -18,9 +18,14 @@ const testKey = "cs_test_Q1w2E3r4T5y6U7i8O9p0"
 
 // runEnv runs chartshot with the environment given.
 func runEnv(env map[string]string, argv ...string) result {
+	return runEnvIn(env, "", argv...)
+}
+
+// runEnvIn runs chartshot with the environment and the stdin given.
+func runEnvIn(env map[string]string, stdin string, argv ...string) result {
 	var out, errb bytes.Buffer
 	code := Main(context.Background(), argv, Env{
-		Stdin:  strings.NewReader(""),
+		Stdin:  strings.NewReader(stdin),
 		Stdout: &out,
 		Stderr: &errb,
 		Getenv: func(k string) string { return env[k] },
@@ -184,6 +189,7 @@ func TestNoCommandPrintsTheKey(t *testing.T) {
 		"examples":     {"examples", "bar"},
 		"capabilities": {"capabilities", "--fresh"},
 		"skill":        {"skill", "--all"},
+		"mcp":          {"mcp"},
 		"version":      {"version"},
 		"help":         {"help", "render"},
 	}
@@ -202,7 +208,8 @@ func TestNoCommandPrintsTheKey(t *testing.T) {
 				if asJSON {
 					args = append(append([]string{}, argv...), "--json")
 				}
-				if r := runEnv(env, args...); leaks(r.stdout + r.stderr) {
+				// mcp is asked to draw and to check, so the key is sent.
+				if r := runEnvIn(env, mcpCalls, args...); leaks(r.stdout + r.stderr) {
 					t.Errorf("%s %q printed the key", name, args)
 				}
 			}
@@ -212,3 +219,11 @@ func TestNoCommandPrintsTheKey(t *testing.T) {
 		t.Errorf("the key was not sent: %+v", refuses.requests())
 	}
 }
+
+// mcpCalls is a session that draws a chart and checks one, in the
+// 2025-06-18 revision.
+var mcpCalls = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"render_chart","arguments":{"option":` + bars + `}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"validate_chart","arguments":{"option":` + bars + `}}}
+`

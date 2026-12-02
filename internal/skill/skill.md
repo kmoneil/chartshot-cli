@@ -129,6 +129,8 @@ the file. `chartshot help COMMAND` lists a command's options.
 - `chartshot examples [NAME]`: the examples, or one's option.
 - `chartshot capabilities`: what the server draws and its limits.
 - `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
+- `chartshot mcp`: `render_chart`, `validate_chart` and `chart_reference`
+  over MCP on stdio, for an agent whose client starts it and gives no shell.
 - `chartshot version`, `chartshot help [COMMAND]`.
 
 Each has a part of this guide with what it does in full. Read the part

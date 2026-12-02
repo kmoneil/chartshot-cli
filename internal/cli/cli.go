@@ -116,6 +116,7 @@ var table = []Command{
 	examplesCommand,
 	capabilitiesCommand,
 	skillCommand,
+	mcpCommand,
 	versionCommand,
 	helpCommand,
 }

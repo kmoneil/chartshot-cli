@@ -51,6 +51,7 @@ not a recognised colour`), and the chart still draws without it.
 | `chartshot examples` | a working option for each type of chart, to start from |
 | `chartshot capabilities` | what the server draws, what it does not, each plan's limits |
 | `chartshot skill` | the guide for AI agents, built in |
+| `chartshot mcp` | the chart tools for an AI agent, over MCP on stdin and stdout |
 | `chartshot version` | the version and the build |
 | `chartshot help` | the commands, a command's options, and the exit statuses |
 
@@ -71,6 +72,16 @@ chartshot skill --install ~/.claude/skills
 This writes `chartshot/SKILL.md` there: when to use chartshot, and to run
 `chartshot skill`. It holds no copy of the guide, so an upgrade leaves
 nothing stale.
+
+An agent whose client starts MCP servers, and gives it no shell, has
+the same through `chartshot mcp`: `render_chart` (the PNG and its
+warnings), `validate_chart` and `chart_reference` (a working option for
+each type), on stdin and stdout. `chartshot help mcp` has the config
+for other clients.
+
+```sh
+claude mcp add chartshot -- chartshot mcp
+```
 
 ## Exit status
 

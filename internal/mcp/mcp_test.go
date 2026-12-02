@@ -1,0 +1,208 @@
+package mcp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// echo is a server with one tool that says what it was given, and one
+// that panics.
+func echo(log *bytes.Buffer) *Server {
+	return &Server{
+		Name: "chartshot", Version: "1.2.3", Instructions: "draw charts", Log: log,
+		Tools: []Tool{
+			{
+				Name: "say", Title: "Say", Description: "says its arguments",
+				InputSchema: json.RawMessage(`{"type":"object"}`),
+				Annotations: map[string]bool{"readOnlyHint": true},
+				Call: func(_ context.Context, args json.RawMessage) Result {
+					return Result{Content: []Content{Text(string(args)), Image([]byte{1, 2, 3}, "image/png")}}
+				},
+			},
+			{
+				Name: "boom", Description: "panics", InputSchema: json.RawMessage(`{"type":"object"}`),
+				Call: func(context.Context, json.RawMessage) Result { panic("a secret in scope") },
+			},
+		},
+	}
+}
+
+// session sends each line and returns each reply, parsed, checking that
+// every line written is one JSON-RPC message.
+func session(t *testing.T, s *Server, in string) []map[string]any {
+	t.Helper()
+	var out bytes.Buffer
+	if err := s.Serve(t.Context(), strings.NewReader(in), &out); err != nil {
+		t.Fatal(err)
+	}
+	var replies []map[string]any
+	for line := range strings.Lines(out.String()) {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(line), &m); err != nil || m["jsonrpc"] != "2.0" {
+			t.Fatalf("not a JSON-RPC message: %q", line)
+		}
+		replies = append(replies, m)
+	}
+	return replies
+}
+
+// at is the value at a path of keys in a reply.
+func at(m any, keys ...string) any {
+	for _, k := range keys {
+		o, _ := m.(map[string]any)
+		m = o[k]
+	}
+	return m
+}
+
+const modernMeta = `"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}`
+
+func TestA2025SessionInitializesListsAndCalls(t *testing.T) {
+	var log bytes.Buffer
+	r := session(t, echo(&log), strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"ping"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":"four","method":"tools/call","params":{"name":"say","arguments":{"x":1}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"say"}}`,
+	}, "\n")+"\n")
+	if len(r) != 5 {
+		t.Fatalf("%d replies: %v", len(r), r)
+	}
+	init := r[0]["result"]
+	if at(init, "protocolVersion") != "2025-06-18" || at(init, "serverInfo", "name") != "chartshot" ||
+		at(init, "serverInfo", "version") != "1.2.3" || at(init, "instructions") != "draw charts" ||
+		at(init, "capabilities", "tools", "listChanged") != false {
+		t.Errorf("initialize: %v", init)
+	}
+	if r[1]["id"] != 2.0 || r[1]["result"] == nil {
+		t.Errorf("ping: %v", r[1])
+	}
+	tools, _ := at(r[2]["result"], "tools").([]any)
+	if len(tools) != 2 || at(tools[0], "name") != "say" || at(tools[0], "title") != "Say" ||
+		at(tools[0], "inputSchema", "type") != "object" || at(tools[0], "annotations", "readOnlyHint") != true {
+		t.Errorf("tools/list: %v", r[2])
+	}
+	if at(r[2]["result"], "resultType") != nil || at(r[3]["result"], "resultType") != nil {
+		t.Errorf("a 2025 result says resultType: %v, %v", r[2], r[3])
+	}
+	call := r[3]["result"]
+	content, _ := at(call, "content").([]any)
+	if r[3]["id"] != "four" || len(content) != 2 || at(content[0], "text") != `{"x":1}` || at(call, "isError") != false ||
+		at(content[1], "type") != "image" || at(content[1], "data") != "AQID" || at(content[1], "mimeType") != "image/png" {
+		t.Errorf("tools/call: %v", r[3])
+	}
+	if c, _ := at(r[4]["result"], "content").([]any); len(c) == 0 || at(c[0], "text") != "{}" {
+		t.Errorf("no arguments is {}: %v", r[4])
+	}
+}
+
+func TestInitializeSettlesOnARevisionSpokenHere(t *testing.T) {
+	for asked, want := range map[string]string{
+		"2025-11-25": "2025-11-25", "2025-03-26": "2025-03-26", "2024-11-05": "2025-11-25", "": "2025-11-25", Modern: "2025-11-25",
+	} {
+		r := session(t, echo(nil), `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"`+asked+`"}}`+"\n")
+		if got := at(r[0]["result"], "protocolVersion"); got != want {
+			t.Errorf("asked %q: %v, want %s", asked, got, want)
+		}
+	}
+}
+
+func TestA2026RequestNeedsNoHandshake(t *testing.T) {
+	r := session(t, echo(nil), strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{` + modernMeta + `}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{` + modernMeta + `}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"say","arguments":{},` + modernMeta + `}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2027-01-01","io.modelcontextprotocol/clientCapabilities":{}}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"ping","params":{` + modernMeta + `}}`,
+		`{"jsonrpc":"2.0","id":7,"method":"server/discover"}`,
+	}, "\n"))
+	if len(r) != 7 {
+		t.Fatalf("%d replies", len(r))
+	}
+	d := r[0]["result"]
+	if at(d, "resultType") != "complete" || at(d, "_meta", "io.modelcontextprotocol/serverInfo", "name") != "chartshot" ||
+		at(d, "instructions") != "draw charts" || at(d, "capabilities", "tools") == nil {
+		t.Errorf("discover: %v", d)
+	}
+	if v, _ := at(d, "supportedVersions").([]any); len(v) != 2 || v[0] != Modern || v[1] != Legacy[0] {
+		t.Errorf("supportedVersions: %v", v)
+	}
+	if at(r[1]["result"], "resultType") != "complete" || at(r[1]["result"], "ttlMs") != float64(ttlMs) || at(r[1]["result"], "tools") == nil {
+		t.Errorf("tools/list: %v", r[1])
+	}
+	if at(r[2]["result"], "resultType") != "complete" || at(r[2]["result"], "isError") != false {
+		t.Errorf("tools/call: %v", r[2])
+	}
+	if at(r[3], "error", "code") != float64(codeUnsupported) || at(r[3], "error", "data", "requested") != "2027-01-01" {
+		t.Errorf("another version: %v", r[3])
+	}
+	if at(r[4], "error", "code") != float64(codeInvalidParams) {
+		t.Errorf("no capabilities: %v", r[4])
+	}
+	// ping is the 2025 revisions'; discover the 2026 one's.
+	for i := 5; i < 7; i++ {
+		if at(r[i], "error", "code") != float64(codeMethodNotFound) {
+			t.Errorf("reply %d: %v", i, r[i])
+		}
+	}
+}
+
+func TestMalformedMessagesAreErrorsAndTheSessionGoesOn(t *testing.T) {
+	r := session(t, echo(nil), strings.Join([]string{
+		`{not json`,
+		`{"id":1,"method":"ping"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"nothing/here"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nope"}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":[1]}`,
+		`{"jsonrpc":"2.0","method":"nothing/here"}`,
+		`{"jsonrpc":"2.0","method":"tools/list"}`,
+		``,
+		`{"jsonrpc":"2.0","id":5,"method":"ping"}`,
+	}, "\n"))
+	want := []struct {
+		id   any
+		code float64
+	}{{nil, codeParse}, {1.0, codeInvalidRequest}, {2.0, codeMethodNotFound}, {3.0, codeInvalidParams}, {4.0, codeInvalidParams}}
+	if len(r) != len(want)+1 {
+		t.Fatalf("%d replies (a notification is answered?): %v", len(r), r)
+	}
+	for i, w := range want {
+		if r[i]["id"] != w.id || at(r[i], "error", "code") != w.code {
+			t.Errorf("reply %d: %v, want id %v code %v", i, r[i], w.id, w.code)
+		}
+	}
+	// The last, with no newline after it, is answered.
+	if r[5]["id"] != 5.0 || r[5]["result"] == nil {
+		t.Errorf("the last: %v", r[5])
+	}
+}
+
+func TestAMessageTooLargeIsRefusedAndTheNextIsRead(t *testing.T) {
+	big := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"say","arguments":{"x":"` + strings.Repeat("a", MaxFrameBytes) + `"}}}`
+	r := session(t, echo(nil), big+"\n"+`{"jsonrpc":"2.0","id":2,"method":"ping"}`+"\n")
+	if len(r) != 2 || r[0]["id"] != nil || at(r[0], "error", "code") != float64(codeInvalidRequest) ||
+		!strings.Contains(at(r[0], "error", "message").(string), "8388608 bytes") || r[1]["id"] != 2.0 {
+		t.Errorf("%v", r)
+	}
+}
+
+func TestAPanickingToolFailsThatCallAlone(t *testing.T) {
+	var log bytes.Buffer
+	r := session(t, echo(&log), `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"boom"}}`+"\n"+
+		`{"jsonrpc":"2.0","id":2,"method":"ping"}`+"\n")
+	if len(r) != 2 || at(r[0], "error", "code") != float64(codeInternal) || r[1]["result"] == nil {
+		t.Fatalf("%v", r)
+	}
+	if msg := at(r[0], "error", "message").(string); strings.Contains(msg, "secret") {
+		t.Errorf("the reply holds what was in scope: %s", msg)
+	}
+	if !strings.Contains(log.String(), "a secret in scope") {
+		t.Errorf("the log lacks the panic: %s", log.String())
+	}
+}

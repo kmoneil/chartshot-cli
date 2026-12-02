@@ -1,0 +1,330 @@
+package cli
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/examples"
+)
+
+// mcpClient drives `chartshot mcp` over a pipe, as a client does: a
+// request written, its reply read, then the next.
+type mcpClient struct {
+	t    *testing.T
+	in   *io.PipeWriter
+	out  *bufio.Reader
+	done chan int
+	next int
+
+	mu     sync.Mutex
+	stderr bytes.Buffer
+}
+
+// lockedWriter is stderr, written by the server and read by the test.
+type lockedWriter struct{ c *mcpClient }
+
+func (w lockedWriter) Write(p []byte) (int, error) {
+	w.c.mu.Lock()
+	defer w.c.mu.Unlock()
+	return w.c.stderr.Write(p)
+}
+
+// startMCP runs `chartshot mcp` against the server at base.
+func startMCP(t *testing.T, base string) *mcpClient {
+	t.Helper()
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	c := &mcpClient{t: t, in: inW, out: bufio.NewReader(outR), done: make(chan int, 1)}
+	go func() {
+		code := Main(context.Background(), []string{"mcp"}, Env{
+			Stdin:  inR,
+			Stdout: outW,
+			Stderr: lockedWriter{c},
+			Getenv: func(k string) string {
+				if k == api.EnvBaseURL {
+					return base
+				}
+				return ""
+			},
+		})
+		_ = outW.Close()
+		c.done <- code
+	}()
+	t.Cleanup(func() { _ = inW.Close() })
+	return c
+}
+
+// ask sends a request and returns its reply.
+func (c *mcpClient) ask(method, params string) map[string]any {
+	c.t.Helper()
+	c.next++
+	if params == "" {
+		params = "{}"
+	}
+	if _, err := fmt.Fprintf(c.in, `{"jsonrpc":"2.0","id":%d,"method":%q,"params":%s}`+"\n", c.next, method, params); err != nil {
+		c.t.Fatal(err)
+	}
+	line, err := c.out.ReadBytes('\n')
+	if err != nil {
+		c.t.Fatalf("%s: no reply: %v", method, err)
+	}
+	var reply map[string]any
+	if err := json.Unmarshal(line, &reply); err != nil || reply["jsonrpc"] != "2.0" || reply["id"] != float64(c.next) {
+		c.t.Fatalf("%s: the reply is not its own: %s", method, line)
+	}
+	return reply
+}
+
+// tell sends a notification, which has no reply.
+func (c *mcpClient) tell(method string) {
+	c.t.Helper()
+	if _, err := fmt.Fprintf(c.in, `{"jsonrpc":"2.0","method":%q}`+"\n", method); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+// call calls a tool, and returns its content and whether it is an error.
+func (c *mcpClient) call(tool, args string) ([]map[string]any, bool) {
+	c.t.Helper()
+	r := c.ask("tools/call", `{"name":"`+tool+`","arguments":`+args+`}`)
+	res, _ := r["result"].(map[string]any)
+	if res == nil {
+		c.t.Fatalf("%s: %v", tool, r)
+	}
+	var content []map[string]any
+	for _, b := range res["content"].([]any) {
+		content = append(content, b.(map[string]any))
+	}
+	return content, res["isError"] == true
+}
+
+// end closes stdin, as a client leaving does, and returns the exit and
+// what was left on stdout and stderr.
+func (c *mcpClient) end() (int, string, string) {
+	c.t.Helper()
+	_ = c.in.Close()
+	rest, _ := io.ReadAll(c.out)
+	code := <-c.done
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return code, string(rest), c.stderr.String()
+}
+
+// The done line: a client lists the three tools, draws a chart and reads
+// its warnings, over a pipe.
+func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
+	srv := serveRecorded(t, "render_warnings")
+	c := startMCP(t, srv.url)
+
+	init := c.ask("initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}`)
+	if at(init, "result", "serverInfo", "name") != "chartshot" || !strings.HasPrefix(at(init, "result", "instructions").(string), "chartshot draws charts.") {
+		t.Errorf("initialize: %v", init)
+	}
+	c.tell("notifications/initialized")
+
+	var names []string
+	for _, tool := range at(c.ask("tools/list", ""), "result", "tools").([]any) {
+		names = append(names, at(tool, "name").(string))
+		if at(tool, "inputSchema", "type") != "object" || at(tool, "description") == "" {
+			t.Errorf("%v", tool)
+		}
+	}
+	if !slices.Equal(names, []string{"render_chart", "validate_chart", "chart_reference"}) {
+		t.Errorf("tools %q", names)
+	}
+
+	content, isError := c.call("render_chart", `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2}`)
+	if isError || len(content) != 2 || content[0]["type"] != "image" || content[0]["mimeType"] != "image/png" {
+		t.Fatalf("%v", content)
+	}
+	png, err := base64.StdEncoding.DecodeString(content[0]["data"].(string))
+	if err != nil || !bytes.HasPrefix(png, []byte("\x89PNG\r\n\x1a\n")) {
+		t.Errorf("not a PNG: %v", err)
+	}
+	want := "drawn at 160 by 100, pixel ratio 1, with 2 warnings: " + warningsHint +
+		"warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
+		"warning bogus: unknown key ignored\n"
+	if content[1]["text"] != want {
+		t.Errorf("text:\n%s\nwant:\n%s", content[1]["text"], want)
+	}
+	sent := srv.requests()
+	if len(sent) != 1 || sent[0].path != "/v1/chart" ||
+		sent[0].body != `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2,"format":"png"}` {
+		t.Errorf("sent %+v", sent)
+	}
+	if code, rest, stderr := c.end(); code != 0 || rest != "" || stderr != "" {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, rest, stderr)
+	}
+}
+
+func TestValidateChartSaysOkOrNotAndWhere(t *testing.T) {
+	srv := serveRecorded(t, "validate_clean", "validate_warnings", "validate_error")
+	c := startMCP(t, srv.url)
+	for _, want := range []string{
+		"ok\n",
+		"ok, 2 warnings\n" + warningsHint + "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n",
+		"not ok, 2 errors\n" + warningsHint + "error series[0].x_axis_index: bar series needs x_axis[0], but there are 0 x axes\n" +
+			"error series[0].y_axis_index: bar series needs y_axis[0], but there are 0 y axes\n",
+	} {
+		content, isError := c.call("validate_chart", `{"option":`+bars+`}`)
+		if isError || len(content) != 1 || content[0]["text"] != want {
+			t.Errorf("%v, want %q", content, want)
+		}
+	}
+	if sent := srv.requests(); len(sent) != 3 || sent[0].path != "/v1/validate" || sent[0].body != `{"option":`+bars+`}` {
+		t.Errorf("sent %+v", sent)
+	}
+}
+
+// A refusal is a tool error, in the lines stderr would have: the server's
+// detail, the wait, and what to change.
+func TestARefusalIsAToolErrorWithTheWait(t *testing.T) {
+	srv := serveRecorded(t, "canvas_too_large", "quota_exhausted.byhand")
+	c := startMCP(t, srv.url)
+	content, isError := c.call("render_chart", `{"option":`+bars+`,"width":4000,"height":4000}`)
+	text, _ := content[0]["text"].(string)
+	if !isError || !strings.HasPrefix(text, "chartshot render_chart: ") || !strings.Contains(text, "(canvas_too_large)\n"+hints["canvas_too_large"]+"\n") {
+		t.Errorf("%v %q", isError, text)
+	}
+	content, isError = c.call("validate_chart", `{"option":`+bars+`}`)
+	text, _ = content[0]["text"].(string)
+	if !isError || !strings.Contains(text, "(quota_exhausted)\ntry again in 3600 s\n") {
+		t.Errorf("%v %q", isError, text)
+	}
+}
+
+func TestArgumentsNotTheSchemasAreRefusedAndSendNothing(t *testing.T) {
+	srv := serveRecorded(t, "validate_clean")
+	c := startMCP(t, srv.url)
+	for args, want := range map[string]string{
+		`{}`:                                         "option is the chart as a JSON object",
+		`{"option":[1,2]}`:                           "option is the chart as a JSON object",
+		`{"option":"{not json"}`:                     "option is the chart as a JSON object",
+		`{"option":` + bars + `,"width":1.5}`:        "width is a whole number, and was given a number",
+		`{"option":` + bars + `,"theme":2}`:          "theme is a string, and was given a number",
+		`{"option":` + bars + `,"colour":"#123456"}`: `the arguments are not the inputSchema's: unknown field "colour"`,
+	} {
+		content, isError := c.call("validate_chart", args)
+		if text, _ := content[0]["text"].(string); !isError || !strings.HasPrefix(text, want) {
+			t.Errorf("%s: %v %q, want %q", args, isError, text, want)
+		}
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("%d requests sent", n)
+	}
+	// An option sent as a string of JSON is the JSON it holds.
+	quoted, _ := json.Marshal(bars)
+	if _, isError := c.call("validate_chart", `{"option":`+string(quoted)+`}`); isError || srv.requests()[0].body != `{"option":`+bars+`}` {
+		t.Errorf("a string option: %v, %+v", isError, srv.requests())
+	}
+}
+
+func TestChartReferenceListsAndGivesAWorkingOption(t *testing.T) {
+	c := startMCP(t, "http://127.0.0.1:1")
+	content, isError := c.call("chart_reference", `{}`)
+	list, _ := content[0]["text"].(string)
+	if isError || !strings.HasPrefix(list, "Each example is a working option;") || !strings.Contains(list, "\n  bar ") || !strings.Contains(list, "\n  line-stacked ") {
+		t.Errorf("%v\n%s", isError, list)
+	}
+	bar, _ := examples.Find("bar")
+	content, isError = c.call("chart_reference", `{"type":"bar"}`)
+	text, _ := content[0]["text"].(string)
+	if isError || !strings.HasPrefix(text, "bar: "+bar.About+" It is drawn at ") || !strings.HasSuffix(text, string(examples.Option(bar))) {
+		t.Errorf("%v\n%s", isError, text)
+	}
+	content, isError = c.call("chart_reference", `{"type":"barz"}`)
+	if text, _ := content[0]["text"].(string); !isError || text != "no example or chart type is called \"barz\"; did you mean `bar`?\nchart_reference with no type lists them" {
+		t.Errorf("%v %q", isError, text)
+	}
+	// Nothing here asks the server, which is not there.
+	if code, _, stderr := c.end(); code != 0 || stderr != "" {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+}
+
+// A 2026-07-28 client asks with no handshake.
+func TestA2026ClientCallsWithNoHandshake(t *testing.T) {
+	srv := serveRecorded(t, "validate_clean")
+	c := startMCP(t, srv.url)
+	r := c.ask("tools/call", `{"name":"validate_chart","arguments":{"option":`+bars+`},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}`)
+	if at(r, "result", "resultType") != "complete" || at(r, "result", "isError") != false {
+		t.Errorf("%v", r)
+	}
+}
+
+// render_chart's and validate_chart's arguments are render's chart
+// options, one for one, and the schema has each.
+func TestTheToolsArgumentsAreRendersChartOptions(t *testing.T) {
+	fs := flag.NewFlagSet("render", flag.ContinueOnError)
+	bindChart(fs)
+	var schema struct {
+		Properties map[string]any `json:"properties"`
+		Required   []string       `json:"required"`
+	}
+	if err := json.Unmarshal(chartSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	args := map[string]bool{"option": true}
+	fs.VisitAll(func(f *flag.Flag) {
+		arg, ok := chartArgFlags[f.Name]
+		if !ok {
+			t.Errorf("-%s is no tool argument", f.Name)
+		}
+		args[arg] = true
+	})
+	if len(args) != len(chartArgFlags)+1 {
+		t.Errorf("chartArgFlags names a flag render does not have: %v", chartArgFlags)
+	}
+	for name := range schema.Properties {
+		if !args[name] {
+			t.Errorf("the schema has %s, which is no chart option", name)
+		}
+	}
+	for name := range args {
+		if schema.Properties[name] == nil {
+			t.Errorf("the schema lacks %s", name)
+		}
+	}
+	if !slices.Equal(schema.Required, []string{"option"}) {
+		t.Errorf("required %v", schema.Required)
+	}
+}
+
+func TestMCPCalledWronglyServesNothing(t *testing.T) {
+	for _, argv := range [][]string{{"mcp", "--json"}, {"mcp", "now"}} {
+		var out, errb bytes.Buffer
+		code := Main(context.Background(), argv, Env{
+			Stdin:  strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}` + "\n"),
+			Stdout: &out, Stderr: &errb, Getenv: func(string) string { return "" },
+		})
+		if code != exitUsage || strings.Contains(out.String(), `"id":1`) {
+			t.Errorf("%q: exit %d, stdout %q", argv, code, out.String())
+		}
+	}
+	r := chartshot("help", "mcp")
+	for _, part := range []string{"claude mcp add chartshot -- chartshot mcp\n", `{"mcpServers": {"chartshot": {"command": "chartshot", "args": ["mcp"]}}}`, "CHARTSHOT_KEY"} {
+		if !strings.Contains(r.stdout, part) {
+			t.Errorf("help mcp lacks %q:\n%s", part, r.stdout)
+		}
+	}
+}
+
+// at is the value at a path of keys in a decoded reply.
+func at(m any, keys ...string) any {
+	for _, k := range keys {
+		o, _ := m.(map[string]any)
+		m = o[k]
+	}
+	return m
+}
