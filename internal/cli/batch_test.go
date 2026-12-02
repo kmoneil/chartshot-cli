@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -203,7 +204,7 @@ func TestTwentyOptionsArePacedUnderTheLimit(t *testing.T) {
 			t.Errorf("row %d: %+v", i, in)
 		}
 	}
-	if !strings.Contains(o.raw, `"outputs":[{"input":"c01.json","path":"out2/c01.png","format":"png",`) {
+	if !strings.Contains(o.raw, `"outputs":[{"input":"c01.json","path":`+jsonString(filepath.Join("out2", "c01.png"))+`,"format":"png",`) {
 		t.Errorf("an output does not name its input: %s", o.raw)
 	}
 }
@@ -233,7 +234,7 @@ func TestAFailedInputDoesNotStopTheRest(t *testing.T) {
 	aCacheOfItsOwn(t)
 	srv := serveLimited(t)
 	r := srv.chartshot("render", "a.json", "bad.json", "warn.json", "refuse.json", "z.json", "-d", "out")
-	if r.code != exitcode.Refused.Int() || r.stdout != "out/a.png\nout/warn.png\nout/z.png\n" {
+	if r.code != exitcode.Refused.Int() || r.stdout != native("out/a.png\nout/warn.png\nout/z.png\n") {
 		t.Fatalf("%+v", r)
 	}
 	for _, want := range []string{
@@ -292,7 +293,7 @@ func TestFailFastStopsAtTheFirstThatIsNotDrawn(t *testing.T) {
 		t.Errorf("%d asked for", charts)
 	}
 	// Without it, c.json is drawn.
-	if r := srv.chartshot("render", "a.json", "bad.json", "c.json", "-d", "out"); r.code != 3 || r.stdout != "out/a.png\nout/c.png\n" {
+	if r := srv.chartshot("render", "a.json", "bad.json", "c.json", "-d", "out"); r.code != 3 || r.stdout != native("out/a.png\nout/c.png\n") {
 		t.Errorf("%+v", r)
 	}
 }
@@ -306,7 +307,7 @@ func TestTheDaysChartsRunningOutStopsTheRun(t *testing.T) {
 	srv.left = 2
 	names := options(t, 5)
 	r := srv.chartshot(append([]string{"render", "-d", "out"}, names...)...)
-	if r.code != exitcode.Limit.Int() || r.stdout != "out/c01.png\nout/c02.png\n" {
+	if r.code != exitcode.Limit.Int() || r.stdout != native("out/c01.png\nout/c02.png\n") {
 		t.Fatalf("%+v", r)
 	}
 	for _, want := range []string{
@@ -331,7 +332,7 @@ func TestChangedSkipsWhatIsNewerThanItsInput(t *testing.T) {
 	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars})
 	aCacheOfItsOwn(t)
 	srv := serveLimited(t)
-	if r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed"); r.code != 0 || r.stdout != "out/a.png\nout/b.png\n" {
+	if r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed"); r.code != 0 || r.stdout != native("out/a.png\nout/b.png\n") {
 		t.Fatalf("first: %+v", r)
 	}
 	// An image older than its input, as after the option was edited.
@@ -340,11 +341,11 @@ func TestChangedSkipsWhatIsNewerThanItsInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed")
-	if r != (result{0, "out/a.png\n", "chartshot render: drew 1 of 2; 1 unchanged\n"}) {
+	if r != (result{0, native("out/a.png\n"), "chartshot render: drew 1 of 2; 1 unchanged\n"}) {
 		t.Errorf("second: %+v", r)
 	}
 	o := parseObject(t, "--json", srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed", "--json"))
-	if o.Exit != 0 || len(o.Outputs) != 0 || o.Inputs[0].Result != report.ResultUnchanged || o.Inputs[1].Output != "out/b.png" {
+	if o.Exit != 0 || len(o.Outputs) != 0 || o.Inputs[0].Result != report.ResultUnchanged || o.Inputs[1].Output != native("out/b.png") {
 		t.Errorf("third: %s", o.raw)
 	}
 	// One input, with -o, as a Makefile's rule would ask.
@@ -371,4 +372,14 @@ func TestARunWithNothingToSendSendsNothing(t *testing.T) {
 	if charts, refused, caps := srv.counts(); charts+refused+caps != 0 {
 		t.Errorf("%d, %d, %d requests", charts, refused, caps)
 	}
+}
+
+// native is text holding paths written with /, with this system's
+// separator, as chartshot prints them.
+func native(s string) string { return filepath.FromSlash(s) }
+
+// jsonString is s as JSON writes it.
+func jsonString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

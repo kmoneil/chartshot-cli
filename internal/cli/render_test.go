@@ -290,7 +290,7 @@ func TestRenderUsageMistakesSendNothing(t *testing.T) {
 		{[]string{"render", "option.json", "-d", "out", "-o", "c.png"}, "-o and -d both say where the image goes: give one"},
 		{[]string{"render", "option.json", "-"}, "stdin (-) is an input alone: draw it on its own, with -o"},
 		{[]string{"render", "option.json", "x/option.json"}, "option.json and x/option.json would both be drawn to option.png: draw them in two runs, or rename one"},
-		{[]string{"render", "option.json", "OPTION.json", "-d", "out"}, "option.json and OPTION.json would both be drawn to out/OPTION.png"},
+		{[]string{"render", "option.json", "OPTION.json", "-d", "out"}, "option.json and OPTION.json would both be drawn to " + filepath.Join("out", "OPTION.png")},
 		{[]string{"render", "option.json", "--jobs", "3"}, "--jobs is 1 or 2, and was given 3: the server draws two at once"},
 		{[]string{"render", "-", "--changed", "-o", "c.png"}, "--changed compares a file's time with its image's, and stdin has none"},
 		{[]string{"render", "option.json", "--changed", "-o", "-"}, "--changed compares an image file's time with its input's, and `-o -` writes no file"},

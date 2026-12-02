@@ -297,6 +297,9 @@ func runConsole(t *testing.T, where, text string) int {
 				stdout.Reset()
 			}
 			got = strings.ReplaceAll(stdout.String()+stderr.String(), base, api.DefaultBaseURL)
+			// The docs write paths with /, as every system but Windows
+			// prints them.
+			got = filepath.ToSlash(got)
 		}
 		if !shows(s.want, got) {
 			t.Errorf("%s:%d: `%s` printed:\n%s\nand %s shows:\n%s", where, s.line, s.shown, got, where, strings.Join(s.want, "\n"))
