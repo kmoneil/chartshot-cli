@@ -63,6 +63,17 @@ func TestCSVSumsEachWeekAndLeavesOutPartWeeks(t *testing.T) {
 	if !strings.HasPrefix(r.stderr, want) {
 		t.Errorf("stderr %q, want %q", r.stderr, want)
 	}
+	// One day short is part of a week: Tuesday 6 January to Sunday 25
+	// January leaves out the week of Monday the 5th, which starts a step
+	// before the first date, and keeps the two whole weeks after it: days
+	// 7 to 13 sum to 70, and 14 to 20 to 119.
+	r = csvIn(days("2026-01-06", 20), "--every", "week")
+	if got, want := jsonOf(path(t, optionOf(t, r), "series", 0, "data")), jsonOf([]any{[]any{monday("2026-01-12"), 70}, []any{monday("2026-01-19"), 119}}); got != want {
+		t.Errorf("from a Tuesday: visits %s, want %s", got, want)
+	}
+	if want := "left out the part week at the start (from 2026-01-06)"; !strings.Contains(r.stderr, want) {
+		t.Errorf("from a Tuesday: stderr %q, want %q", r.stderr, want)
+	}
 	// A sum has the places its cells had: 0.1 and 0.2 are 0.3, not the
 	// 0.30000000000000004 a float adds them to.
 	o = optionOf(t, csvIn("date,n\n2026-01-05,0.1\n2026-01-06,0.2\n", "--every", "week", "--type", "bar"))

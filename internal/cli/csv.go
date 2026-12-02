@@ -23,8 +23,11 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
+// csvName is csv's name, which csvUsage reports name too.
+const csvName = "csv"
+
 var csvCommand = Command{
-	Name:    "csv",
+	Name:    csvName,
 	Summary: "an option from a CSV file's columns, to check and draw",
 	Args:    "FILE",
 	Help: "Prints an option on stdout with a CSV file's columns as its series,\n" +
@@ -86,7 +89,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			rep := fromCSV(inv, table, csvAsk{x: *x, y: *y, kind: *kind, title: *title, split: *split, every: *every, mean: *mean})
+			rep := fromCSV(table, csvAsk{x: *x, y: *y, kind: *kind, title: *title, split: *split, every: *every, mean: *mean})
 			if rep.Error != nil || *out == "" || *out == "-" {
 				return rep
 			}
@@ -371,15 +374,15 @@ func (t *csvTable) xKind(i int) string {
 
 // column is the index of the column named name, or a usage report naming
 // the near misses and every column.
-func (t *csvTable) column(inv *Invocation, flagName, name string) (int, *report.Report) {
+func (t *csvTable) column(flagName, name string) (int, *report.Report) {
 	for i, h := range t.header {
 		if h == name {
 			return i, nil
 		}
 	}
-	rep := inv.usagef("%s names `%s`, and %s has no column called that%s", flagName, name, t.shown, didYouMean(nearest(name, t.header)))
+	rep := csvUsage("%s names `%s`, and %s has no column called that%s", flagName, name, t.shown, didYouMean(nearest(name, t.header)))
 	rep.Error.Hint = "its columns are " + strings.Join(t.header, ", ")
-	return 0, &rep
+	return 0, rep
 }
 
 // csvAsk is what a csv call asks for, from its options: the columns, the
@@ -391,188 +394,257 @@ type csvAsk struct {
 	mean              bool
 }
 
-func fromCSV(inv *Invocation, t *csvTable, ask csvAsk) report.Report {
-	kind, title, split := ask.kind, ask.title, ask.split
-	var leftOut []string
-	xi := 0
-	if ask.x != "" {
-		i, rep := t.column(inv, "-x", ask.x)
-		if rep != nil {
-			return *rep
-		}
-		xi = i
-	}
-	var ys []int
-	if ask.y != "" {
-		for _, name := range strings.Split(ask.y, ",") {
-			i, rep := t.column(inv, "-y", strings.TrimSpace(name))
-			if rep != nil {
-				return *rep
-			}
-			if i == xi {
-				return inv.usagef("-y names %s, which is the x column", t.header[i])
-			}
-			if slices.Contains(ys, i) {
-				// Drawn twice, it would be two series of one name, the
-				// second over the first (t39).
-				return inv.usagef("-y names %s twice", t.header[i])
-			}
-			if !t.numeric(i) {
-				return *notNumbers(t, i)
-			}
-			ys = append(ys, i)
-		}
-	} else {
-		for i := range t.header {
-			switch {
-			case i == xi:
-			case t.numeric(i):
-				ys = append(ys, i)
-			default:
-				// A column of numbers with one typo in it is left out,
-				// and stderr says so: a chart quietly short of a series
-				// is worse than one that would not draw.
-				if line, bad, ok := t.firstNonNumber(i); ok {
-					leftOut = append(leftOut, fmt.Sprintf("%s left out: line %d is %q, not a number", t.header[i], line, bad))
-				}
-			}
-		}
-		if len(ys) == 0 {
-			detail := fmt.Sprintf("%s has no column of numbers besides %s, so there is nothing to draw", t.shown, t.header[xi])
-			if len(leftOut) > 0 {
-				detail += " (" + strings.Join(leftOut, "; ") + ")"
-			}
-			return *invalidCSV(detail, "-y names the columns to draw, and -x the one along the x axis")
-		}
-	}
+// csvUsage is the report of csv called wrongly, as the command's usagef
+// makes it. The steps of fromCSV return one, so none of them needs the
+// Invocation.
+func csvUsage(format string, a ...any) *report.Report {
+	rep := usage(csvName, fmt.Sprintf(format, a...))
+	return &rep
+}
 
-	xKind := t.xKind(xi)
-	if kind == "" {
-		kind = "bar"
-		if xKind == "dates" || xKind == "time" {
-			kind = "line"
-		}
+// fromCSV is the option that draws t as ask says, with the aside on what
+// was drawn and the notes on how it will read; or the report of why it
+// cannot be drawn. Each step returns no more than its report.
+func fromCSV(t *csvTable, ask csvAsk) report.Report {
+	xi, ys, leftOut, bad := t.columns(ask.x, ask.y)
+	if bad != nil {
+		return *bad
 	}
+	xKind := t.xKind(xi)
+	kind := ask.kindFor(xKind)
 	rows := len(t.rows)
 	var everyNotes []string
 	if ask.every != "" {
-		if xKind != "dates" {
-			held := map[string]string{"time": "months, years or quarters", "numbers": "numbers", "labels": "labels"}[xKind]
-			return *invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
-				"-x names a column of dates (2026-01-05)")
+		if t, everyNotes, bad = t.periodic(xi, ys, xKind, ask); bad != nil {
+			return *bad
 		}
-		periodic, notes, problem := t.every(xi, ys, ask.every, ask.mean)
-		if problem != "" {
-			return inv.usagef("%s", problem)
-		}
-		t, xi, everyNotes = periodic, 0, notes
+		// The periods' table is the period, then the columns drawn.
+		xi, ys = 0, make([]int, len(ys))
 		for c := range ys {
 			ys[c] = c + 1
 		}
 		xKind = t.xKind(xi)
 	}
-	var names []string
-	for _, i := range ys {
-		names = append(names, t.header[i])
+	names := make([]string, len(ys))
+	for c, i := range ys {
+		names[c] = t.header[i]
 	}
-	if split {
-		switch {
-		case kind != "line" && kind != "bar":
-			return inv.usagef("--split takes --type line or bar, and was given %s: a stack is one whole, and a scatter or a pie one panel", kind)
-		case len(ys) < 2:
-			return inv.usagef("--split puts each series in its own panel, and there is one to draw, %s", names[0])
-		case len(ys) > maxPanels:
-			return inv.usagef("--split draws up to %d panels, and %d series are to be drawn (%s): give -y up to %d of them",
-				maxPanels, len(ys), strings.Join(names, ", "), maxPanels)
-		}
+	if bad := shapeProblem(t, xi, xKind, kind, ask.split, names); bad != nil {
+		return *bad
 	}
-	if title == "" && len(ys) == 1 {
-		title = names[0]
-		if kind == "scatter" {
-			// Neither axis is named beside it, and this names both.
-			title = names[0] + " by " + t.header[xi]
-		}
+	option, axis, notes, bad := draw(t, xi, ys, kind, xKind, chartTitle(ask.title, kind, names, t.header[xi]), ask.split)
+	if bad != nil {
+		return *bad
 	}
-
-	var (
-		option obj
-		notes  []string
-		axis   string
-	)
-	switch kind {
-	case "pie":
-		if len(ys) > 1 {
-			return inv.usagef("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(ys), strings.Join(names, ", "))
-		}
-		var rep *report.Report
-		option, notes, rep = pieOption(t, xi, ys[0], title)
-		if rep != nil {
-			return *rep
-		}
-		axis = "slices"
-	case "scatter":
-		if xKind != "numbers" {
-			held := map[string]string{"dates": "dates", "time": "months, years or quarters", "labels": "labels"}[xKind]
-			return *invalidCSV(fmt.Sprintf("a scatter needs numbers along x, and %s's %s holds %s", t.shown, t.header[xi], held),
-				"-x names a column of numbers; for labels or dates, --type line or bar")
-		}
-		option, notes = scatterOption(t, xi, ys, title)
-		axis = "numbers"
-	default:
-		timeAxis := xKind == "dates" && (kind == "line" || kind == "line-stacked")
-		axis = "labels"
-		if timeAxis {
-			axis = "dates, on a time axis"
-		}
-		if split {
-			var height int
-			option, height = splitOption(t, xi, ys, kind, title, timeAxis)
-			axis += "; a panel each"
-			notes = append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(ys), height))
-		} else {
-			option = axisOption(t, xi, ys, kind, title, timeAxis)
-		}
-	}
-	notes = append(append(leftOut, everyNotes...), notes...)
-	if len(ys) > len(palette) {
-		notes = append(notes, fmt.Sprintf("%d series is more than the %d colours, which repeat: fold the smallest into Other, or draw several charts", len(ys), len(palette)))
-	}
-	if !split && (kind == "line" || kind == "bar" || kind == "bar-horizontal" || kind == "scatter") {
-		if small, big, ok := t.flat(ys); ok {
-			note := fmt.Sprintf("%s is under a tenth of %s, and on one axis reads as flat: ", t.header[small], t.header[big])
-			if (kind == "line" || kind == "bar") && len(ys) <= maxPanels {
-				note += "run this again with --split, for each in its own panel with its own axis; " +
-					"or with --type stacked-bars, when the columns are parts of one total"
-			} else {
-				note += fmt.Sprintf("draw each on its own chart, with -y %s and -y %s", t.header[big], t.header[small])
-			}
-			notes = append(notes, note)
-		}
-	}
-
 	text := format(option)
-	if len(text) > freeOption {
-		fewer := "or fewer rows"
-		if xKind == "dates" && ask.every == "" {
-			fewer = "or sum the rows with --every week or month"
-		}
-		notes = append(notes, fmt.Sprintf("the option is %d bytes, past the 16 KB the server takes without an account, "+
-			"and would be refused: draw fewer columns with -y, %s", len(text), fewer))
-	}
-	aside := fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %d %s\n",
-		kind, strings.Join(names, ", "), t.header[xi], axis, len(t.rows), plural(len(t.rows), "row", "rows"))
-	if ask.every != "" {
-		verb := "summed"
-		if ask.mean {
-			verb = "averaged"
-		}
-		aside = fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %d %s %s from %d rows\n",
-			kind, strings.Join(names, ", "), t.header[xi], axis, len(t.rows), plural(len(t.rows), ask.every, ask.every+"s"), verb, rows)
-	}
+	notes = slices.Concat(leftOut, everyNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
+	aside := fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %s\n",
+		kind, strings.Join(names, ", "), t.header[xi], axis, ask.counted(len(t.rows), rows))
 	for _, n := range notes {
 		aside += "chartshot csv: " + n + "\n"
 	}
 	return report.Report{Option: json.RawMessage(text), Text: text, Aside: aside}
+}
+
+// columns are the x column, -x's or the first, and the columns drawn:
+// those -y names, or else every column of numbers but x, with a note for
+// each left out for a cell that is not a number.
+func (t *csvTable) columns(x, y string) (xi int, ys []int, leftOut []string, bad *report.Report) {
+	if x != "" {
+		if xi, bad = t.column("-x", x); bad != nil {
+			return 0, nil, nil, bad
+		}
+	}
+	if y != "" {
+		ys, bad = t.named(y, xi)
+		return xi, ys, nil, bad
+	}
+	ys, leftOut, bad = t.numberColumns(xi)
+	return xi, ys, leftOut, bad
+}
+
+// named is the columns -y names, in its order: each one a column, not x,
+// not named before, and of numbers.
+func (t *csvTable) named(y string, xi int) ([]int, *report.Report) {
+	var ys []int
+	for _, name := range strings.Split(y, ",") {
+		i, bad := t.column("-y", strings.TrimSpace(name))
+		switch {
+		case bad != nil:
+			return nil, bad
+		case i == xi:
+			return nil, csvUsage("-y names %s, which is the x column", t.header[i])
+		case slices.Contains(ys, i):
+			// Drawn twice, it would be two series of one name, the
+			// second over the first (t39).
+			return nil, csvUsage("-y names %s twice", t.header[i])
+		case !t.numeric(i):
+			return nil, notNumbers(t, i)
+		}
+		ys = append(ys, i)
+	}
+	return ys, nil
+}
+
+// numberColumns is every column of numbers but x, for a call with no -y.
+// A column of numbers with one typo in it is left out, and leftOut says
+// so: a chart quietly short of a series is worse than one that would not
+// draw.
+func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []string, bad *report.Report) {
+	for i := range t.header {
+		switch {
+		case i == xi:
+		case t.numeric(i):
+			ys = append(ys, i)
+		default:
+			if line, cellText, ok := t.firstNonNumber(i); ok {
+				leftOut = append(leftOut, fmt.Sprintf("%s left out: line %d is %q, not a number", t.header[i], line, cellText))
+			}
+		}
+	}
+	if len(ys) > 0 {
+		return ys, leftOut, nil
+	}
+	detail := fmt.Sprintf("%s has no column of numbers besides %s, so there is nothing to draw", t.shown, t.header[xi])
+	if len(leftOut) > 0 {
+		detail += " (" + strings.Join(leftOut, "; ") + ")"
+	}
+	return nil, nil, invalidCSV(detail, "-y names the columns to draw, and -x the one along the x axis")
+}
+
+// kindFor is the chart's type: --type's, or else a line along dates,
+// months or years, and bars along anything else.
+func (a csvAsk) kindFor(xKind string) string {
+	switch {
+	case a.kind != "":
+		return a.kind
+	case xKind == "dates" || xKind == "time":
+		return "line"
+	}
+	return "bar"
+}
+
+// periodic is t put into the periods --every names (every's table: the
+// period, then the columns ys), with every's notes; x must hold dates.
+func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTable, []string, *report.Report) {
+	if xKind != "dates" {
+		held := map[string]string{"time": "months, years or quarters", "numbers": "numbers", "labels": "labels"}[xKind]
+		return nil, nil, invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
+			"-x names a column of dates (2026-01-05)")
+	}
+	out, notes, problem := t.every(xi, ys, ask.every, ask.mean)
+	if problem != "" {
+		return nil, nil, csvUsage("%s", problem)
+	}
+	return out, notes, nil
+}
+
+// shapeProblem is what keeps the columns names from being drawn as kind:
+// --split's limits, a pie of more than one column, or a scatter along
+// anything but numbers.
+func shapeProblem(t *csvTable, xi int, xKind, kind string, split bool, names []string) *report.Report {
+	switch {
+	case split && kind != "line" && kind != "bar":
+		return csvUsage("--split takes --type line or bar, and was given %s: a stack is one whole, and a scatter or a pie one panel", kind)
+	case split && len(names) < 2:
+		return csvUsage("--split puts each series in its own panel, and there is one to draw, %s", names[0])
+	case split && len(names) > maxPanels:
+		return csvUsage("--split draws up to %d panels, and %d series are to be drawn (%s): give -y up to %d of them",
+			maxPanels, len(names), strings.Join(names, ", "), maxPanels)
+	case kind == "pie" && len(names) > 1:
+		return csvUsage("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(names, ", "))
+	case kind == "scatter" && xKind != "numbers":
+		held := map[string]string{"dates": "dates", "time": "months, years or quarters", "labels": "labels"}[xKind]
+		return invalidCSV(fmt.Sprintf("a scatter needs numbers along x, and %s's %s holds %s", t.shown, t.header[xi], held),
+			"-x names a column of numbers; for labels or dates, --type line or bar")
+	}
+	return nil
+}
+
+// chartTitle is --title, or else the name of the one column drawn, and for
+// a scatter the x column's too: neither axis is named beside it.
+func chartTitle(title, kind string, names []string, x string) string {
+	switch {
+	case title != "" || len(names) != 1:
+		return title
+	case kind == "scatter":
+		return names[0] + " by " + x
+	}
+	return names[0]
+}
+
+// draw is the option that draws the columns ys as kind, what lies along
+// its x axis (for the aside), and its notes.
+func draw(t *csvTable, xi int, ys []int, kind, xKind, title string, split bool) (option obj, axis string, notes []string, bad *report.Report) {
+	switch kind {
+	case "pie":
+		option, notes, bad = pieOption(t, xi, ys[0], title)
+		return option, "slices", notes, bad
+	case "scatter":
+		option, notes = scatterOption(t, xi, ys, title)
+		return option, "numbers", notes, nil
+	}
+	timeAxis := xKind == "dates" && (kind == "line" || kind == "line-stacked")
+	axis = "labels"
+	if timeAxis {
+		axis = "dates, on a time axis"
+	}
+	if !split {
+		return axisOption(t, xi, ys, kind, title, timeAxis), axis, nil, nil
+	}
+	option, height := splitOption(t, xi, ys, kind, title, timeAxis)
+	return option, axis + "; a panel each", []string{fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(ys), height)}, nil
+}
+
+// advice is the notes on how the chart will read: more series than there
+// are colours, or one so small beside another that it reads as flat.
+func (t *csvTable) advice(ys []int, kind string, split bool) []string {
+	var notes []string
+	if len(ys) > len(palette) {
+		notes = append(notes, fmt.Sprintf("%d series is more than the %d colours, which repeat: fold the smallest into Other, or draw several charts", len(ys), len(palette)))
+	}
+	if split || (kind != "line" && kind != "bar" && kind != "bar-horizontal" && kind != "scatter") {
+		return notes
+	}
+	small, big, ok := t.flat(ys)
+	if !ok {
+		return notes
+	}
+	note := fmt.Sprintf("%s is under a tenth of %s, and on one axis reads as flat: ", t.header[small], t.header[big])
+	if (kind == "line" || kind == "bar") && len(ys) <= maxPanels {
+		note += "run this again with --split, for each in its own panel with its own axis; " +
+			"or with --type stacked-bars, when the columns are parts of one total"
+	} else {
+		note += fmt.Sprintf("draw each on its own chart, with -y %s and -y %s", t.header[big], t.header[small])
+	}
+	return append(notes, note)
+}
+
+// sizeNote says when the option is past what the server takes without an
+// account, and what would make it smaller.
+func sizeNote(text, xKind, every string) []string {
+	if len(text) <= freeOption {
+		return nil
+	}
+	fewer := "or fewer rows"
+	if xKind == "dates" && every == "" {
+		fewer = "or sum the rows with --every week or month"
+	}
+	return []string{fmt.Sprintf("the option is %d bytes, past the 16 KB the server takes without an account, "+
+		"and would be refused: draw fewer columns with -y, %s", len(text), fewer)}
+}
+
+// counted is how many rows were drawn, as the aside says it: "3 rows", or
+// with --every, "3 weeks summed from 18 rows".
+func (a csvAsk) counted(n, rows int) string {
+	if a.every == "" {
+		return fmt.Sprintf("%d %s", n, plural(n, "row", "rows"))
+	}
+	verb := "summed"
+	if a.mean {
+		verb = "averaged"
+	}
+	return fmt.Sprintf("%d %s %s from %d rows", n, plural(n, a.every, a.every+"s"), verb, rows)
 }
 
 // flat says when one series drawn is so much smaller than another that,

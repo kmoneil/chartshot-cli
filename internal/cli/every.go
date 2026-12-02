@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -88,16 +89,31 @@ type bucket struct {
 // problem is set, and nothing else, when the dates are already a period
 // or more apart.
 func (t *csvTable) every(xi int, ys []int, period string, mean bool) (out *csvTable, notes []string, problem string) {
+	stamps := t.stamps(xi)
+	step := spacing(stamps)
+	if step >= shortest[period] {
+		return nil, nil, fmt.Sprintf("--every %s puts the dates into %ss, and they are %s apart already", period, period, howLong(step))
+	}
+	buckets := t.bucketize(stamps, ys, period)
+	if !mean && step > 0 {
+		buckets, notes = partPeriods(buckets, stamps, step, period)
+	}
+	return t.periodTable(buckets, ys, period, mean), notes, ""
+}
+
+// stamps is the date of each row, from column xi, in UTC.
+func (t *csvTable) stamps(xi int) []time.Time {
 	stamps := make([]time.Time, len(t.rows))
 	for r, row := range t.rows {
 		ms, _ := when(row[xi])
 		stamps[r] = time.UnixMilli(ms).UTC()
 	}
-	step := spacing(stamps)
-	if step >= shortest[period] {
-		return nil, nil, fmt.Sprintf("--every %s puts the dates into %ss, and they are %s apart already", period, period, howLong(step))
-	}
+	return stamps
+}
 
+// bucketize puts each row into the period that holds its date, with the
+// sums and counts of its columns ys; the periods in time order.
+func (t *csvTable) bucketize(stamps []time.Time, ys []int, period string) []*bucket {
 	byStart := map[time.Time]*bucket{}
 	for r, row := range t.rows {
 		start := periodStart(period, stamps[r])
@@ -106,84 +122,104 @@ func (t *csvTable) every(xi int, ys []int, period string, mean bool) (out *csvTa
 			b = &bucket{start: start, line: t.lines[r], sums: make([]float64, len(ys)), counts: make([]int, len(ys))}
 			byStart[start] = b
 		}
-		for c, i := range ys {
-			if v, gap, _ := cell(row[i]); !gap {
-				b.sums[c] += v
-				b.counts[c]++
-			}
-		}
+		b.add(row, ys)
 	}
-	var buckets []*bucket
-	for _, b := range byStart {
-		buckets = append(buckets, b)
-	}
+	buckets := slices.Collect(maps.Values(byStart))
 	slices.SortFunc(buckets, func(a, b *bucket) int { return a.start.Compare(b.start) })
+	return buckets
+}
 
-	first, last := slices.MinFunc(stamps, time.Time.Compare), slices.MaxFunc(stamps, time.Time.Compare)
-	if !mean && step > 0 {
-		// A period is whole when the dates reach from its start to within a
-		// step of the next one's.
-		partFirst := first.Sub(buckets[0].start) >= step
-		partLast := nextPeriod(period, buckets[len(buckets)-1].start).Sub(last) > step
-		var parts []string
-		if partFirst {
-			parts = append(parts, fmt.Sprintf("at the start (from %s)", first.Format("2006-01-02")))
-		}
-		if partLast {
-			parts = append(parts, fmt.Sprintf("at the end (to %s)", last.Format("2006-01-02")))
-		}
-		kept := len(buckets)
-		if partFirst {
-			kept--
-		}
-		if partLast {
-			kept--
-		}
-		switch {
-		case len(parts) == 0:
-		case kept < 2:
-			notes = append(notes, fmt.Sprintf("the %s %s holds only part of one, and its sum reads low: --mean averages each %s instead",
-				period, strings.Join(parts, " and "), period))
-		default:
-			if partLast {
-				buckets = buckets[:len(buckets)-1]
-			}
-			if partFirst {
-				buckets = buckets[1:]
-			}
-			notes = append(notes, fmt.Sprintf("left out the part %s %s, as a sum of part of one reads as a dip: --mean averages each %s instead, and keeps them",
-				plural(len(parts), period, period+"s"), strings.Join(parts, " and "), period))
-		}
-	}
-
-	years := buckets[0].start.Year() != buckets[len(buckets)-1].start.Year()
-	out = &csvTable{shown: t.shown, header: []string{period}}
-	decimals := make([]int, len(ys))
+// add counts row's cells in columns ys into the period: a number to its
+// column's sum, and a gap not at all.
+func (b *bucket) add(row []string, ys []int) {
 	for c, i := range ys {
-		out.header = append(out.header, t.header[i])
-		for _, row := range t.rows {
-			if v, gap, _ := cell(row[i]); !gap {
-				decimals[c] = max(decimals[c], placesOf(v))
-			}
+		if v, gap, _ := cell(row[i]); !gap {
+			b.sums[c] += v
+			b.counts[c]++
 		}
 	}
+}
+
+// partPeriods leaves out a part period at either end of a sum, since part
+// of a week summed reads as a dip, with a note that says so; when fewer
+// than two whole periods would be left, it keeps them all, and the note
+// says the sum reads low.
+func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, period string) ([]*bucket, []string) {
+	first, last := slices.MinFunc(stamps, time.Time.Compare), slices.MaxFunc(stamps, time.Time.Compare)
+	// A period is whole when the dates reach from its start to within a
+	// step of the next one's.
+	partFirst := first.Sub(buckets[0].start) >= step
+	partLast := nextPeriod(period, buckets[len(buckets)-1].start).Sub(last) > step
+	var parts []string
+	if partFirst {
+		parts = append(parts, fmt.Sprintf("at the start (from %s)", first.Format("2006-01-02")))
+	}
+	if partLast {
+		parts = append(parts, fmt.Sprintf("at the end (to %s)", last.Format("2006-01-02")))
+	}
+	switch {
+	case len(parts) == 0:
+		return buckets, nil
+	case len(buckets)-len(parts) < 2:
+		return buckets, []string{fmt.Sprintf("the %s %s holds only part of one, and its sum reads low: --mean averages each %s instead",
+			period, strings.Join(parts, " and "), period)}
+	}
+	if partLast {
+		buckets = buckets[:len(buckets)-1]
+	}
+	if partFirst {
+		buckets = buckets[1:]
+	}
+	return buckets, []string{fmt.Sprintf("left out the part %s %s, as a sum of part of one reads as a dip: --mean averages each %s instead, and keeps them",
+		plural(len(parts), period, period+"s"), strings.Join(parts, " and "), period)}
+}
+
+// periodTable is the table every makes of its periods: each period as
+// periodX writes it, then each column's sum or mean.
+func (t *csvTable) periodTable(buckets []*bucket, ys []int, period string, mean bool) *csvTable {
+	years := buckets[0].start.Year() != buckets[len(buckets)-1].start.Year()
+	out := &csvTable{shown: t.shown, header: []string{period}}
+	for _, i := range ys {
+		out.header = append(out.header, t.header[i])
+	}
+	places := t.places(ys)
 	for _, b := range buckets {
 		row := []string{periodX(period, b.start, years)}
 		for c := range ys {
-			switch {
-			case b.counts[c] == 0:
-				row = append(row, "")
-			case mean:
-				v := b.sums[c] / float64(b.counts[c])
-				row = append(row, strconv.FormatFloat(roundTo(v, max(decimals[c], 3-magnitude(v))), 'f', -1, 64))
-			default:
-				row = append(row, strconv.FormatFloat(roundTo(b.sums[c], decimals[c]), 'f', -1, 64))
-			}
+			row = append(row, b.text(c, places[c], mean))
 		}
 		out.rows = append(out.rows, row)
 		out.lines = append(out.lines, b.line)
 	}
-	return out, notes, ""
+	return out
+}
+
+// places is how many decimal places each of the columns ys is written
+// with: the most of any of its numbers.
+func (t *csvTable) places(ys []int) []int {
+	places := make([]int, len(ys))
+	for c, i := range ys {
+		for _, row := range t.rows {
+			if v, gap, _ := cell(row[i]); !gap {
+				places[c] = max(places[c], placesOf(v))
+			}
+		}
+	}
+	return places
+}
+
+// text is the period's cell of column c: empty when the column had no
+// number in it, else its sum rounded to places, or its mean rounded to
+// four figures or to places, whichever keeps more.
+func (b *bucket) text(c, places int, mean bool) string {
+	switch {
+	case b.counts[c] == 0:
+		return ""
+	case mean:
+		v := b.sums[c] / float64(b.counts[c])
+		return strconv.FormatFloat(roundTo(v, max(places, 3-magnitude(v))), 'f', -1, 64)
+	}
+	return strconv.FormatFloat(roundTo(b.sums[c], places), 'f', -1, 64)
 }
 
 // spacing is how far apart the dates usually are: the median of the steps
