@@ -148,17 +148,42 @@ type rpcError struct {
 // errFrameTooLong is a message past MaxFrameBytes.
 var errFrameTooLong = errors.New("frame exceeds the size limit")
 
+// frame is one message read, or why reading stopped.
+type frame struct {
+	line []byte
+	err  error
+}
+
 // Serve answers each message on in, a line each, on out, until in ends
 // or ctx does. It returns an error only when in cannot be read.
+//
+// The messages are read on a goroutine of their own, so that a cancel
+// ends the session while it waits for the next one: a read does not end
+// on a cancel, and the signals that cancel ctx (SIGINT, SIGTERM) no
+// longer stop the process themselves. A client that signals before it
+// closes stdin would otherwise have to kill it. When ctx ends first, that
+// reader is left in its read and goes when in ends, or with the process;
+// it reads no more than the one message it is in.
 func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	s.enc = json.NewEncoder(out)
 	s.enc.SetEscapeHTML(false)
-	r := bufio.NewReaderSize(in, 64<<10)
+	frames := make(chan frame)
+	stop := make(chan struct{})
+	defer close(stop)
+	go readFrames(bufio.NewReaderSize(in, 64<<10), frames, stop)
 	for {
+		// Checked first, so a cancel during a call ends the session
+		// before the next message, whichever is ready.
 		if ctx.Err() != nil {
 			return nil
 		}
-		line, err := readFrame(r)
+		var f frame
+		select {
+		case <-ctx.Done():
+			return nil
+		case f = <-frames:
+		}
+		line, err := f.line, f.err
 		switch {
 		case errors.Is(err, errFrameTooLong):
 			// Never parsed, so there is no id to answer with; the client
@@ -176,6 +201,22 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 		}
 		if line = bytes.TrimSpace(line); len(line) > 0 {
 			s.handle(ctx, line)
+		}
+	}
+}
+
+// readFrames sends each line of r on frames, until a read fails or ends,
+// or stop is closed: Serve has returned and takes no more.
+func readFrames(r *bufio.Reader, frames chan<- frame, stop <-chan struct{}) {
+	for {
+		line, err := readFrame(r)
+		select {
+		case frames <- frame{line, err}:
+		case <-stop:
+			return
+		}
+		if err != nil && !errors.Is(err, errFrameTooLong) {
+			return
 		}
 	}
 }

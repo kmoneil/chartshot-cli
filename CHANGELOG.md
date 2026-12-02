@@ -17,6 +17,9 @@ notes, and will not publish a version without one (RELEASING.md).
   a character) and quotes, is placed at its backslash. The release
   builds use Go 1.26 and were never affected; `go install` with 1.27
   was. Found by fuzzing under 1.27.
+- `chartshot mcp` stopped on Ctrl-C or SIGTERM only once its client sent
+  another message or closed stdin: a signal while it waited for one was
+  held until then. It ends the session at once now.
 
 ## [0.2.0] - 2026-12-02
 

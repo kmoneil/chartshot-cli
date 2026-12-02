@@ -1,11 +1,14 @@
 package mcp
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 // echo is a server with one tool that says what it was given, and one
@@ -190,6 +193,58 @@ func TestAMessageTooLargeIsRefusedAndTheNextIsRead(t *testing.T) {
 		!strings.Contains(at(r[0], "error", "message").(string), "8388608 bytes") || r[1]["id"] != 2.0 {
 		t.Errorf("%v", r)
 	}
+}
+
+// A client that is still running keeps stdin open, and may send SIGTERM
+// before it closes it: main turns the signal into a cancel, which has to
+// end the session while it waits for the next message (t36).
+func TestACancelEndsTheSessionWhileItWaitsForAMessage(t *testing.T) {
+	inR, inW := io.Pipe()
+	defer inW.Close()
+	in := reads{inR, make(chan struct{}, 8)}
+	outR, outW := io.Pipe()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- echo(nil).Serve(ctx, in, outW) }()
+
+	// It is serving: a ping is answered.
+	if _, err := io.WriteString(inW, `{"jsonrpc":"2.0","id":1,"method":"ping"}`+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if reply, err := bufio.NewReader(outR).ReadString('\n'); err != nil || !strings.Contains(reply, `"result"`) {
+		t.Fatalf("the ping: %q, %v", reply, err)
+	}
+
+	// Nothing more comes, and stdin stays open. The cancel comes once the
+	// server is in its read for the next message (the second read; the
+	// first brought the ping), not before it gets there.
+	for range 2 {
+		select {
+		case <-in.started:
+		case <-time.After(time.Second):
+			t.Fatal("the server never read again")
+		}
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("Serve: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Serve was still waiting for a message a second after the cancel")
+	}
+}
+
+// reads is a reader that says on started each time a read of it starts.
+type reads struct {
+	r       io.Reader
+	started chan struct{}
+}
+
+func (r reads) Read(p []byte) (int, error) {
+	r.started <- struct{}{}
+	return r.r.Read(p)
 }
 
 func TestAPanickingToolFailsThatCallAlone(t *testing.T) {
