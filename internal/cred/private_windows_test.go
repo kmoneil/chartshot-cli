@@ -127,12 +127,14 @@ func TestAFileWithANullDACLIsRefusedOnWindows(t *testing.T) {
 
 // What a profile directory gives every file in it, SYSTEM and
 // Administrators beside the user, and a denial, which only takes access
-// away, leave the file the user's.
+// away, leave the file the user's. The denial is to Anonymous Logon, a
+// group the user is not in: one to Everyone would deny the user as well,
+// and the file could not be read at all.
 func TestWhatWindowsHandsDownDoesNotMakeTheFilePublic(t *testing.T) {
 	user := currentUserSID(t).String()
 	for _, sddl := range []string{
 		"D:P(A;;FA;;;" + user + ")(A;;FA;;;SY)(A;;FA;;;BA)",
-		"D:P(D;;FA;;;WD)(A;;FA;;;" + user + ")",
+		"D:P(D;;FA;;;AN)(A;;FA;;;" + user + ")",
 	} {
 		f := saved(t)
 		setDACL(t, f.Path, sddl)

@@ -239,19 +239,10 @@ func count(n int, noun string) string {
 }
 
 func unwritable(path string, err error) report.Report {
-	reason := err.Error()
-	var pe *os.PathError
-	var le *os.LinkError
-	switch {
-	case errors.As(err, &pe):
-		reason = pe.Err.Error()
-	case errors.As(err, &le):
-		reason = le.Err.Error()
-	}
 	return report.Report{Exit: exitcode.File, Error: &report.Error{
 		Code:   report.CodeUnwritableOutput,
 		Title:  "The image could not be written",
-		Detail: fmt.Sprintf("%s could not be written: %s", path, reason),
+		Detail: fmt.Sprintf("%s could not be written: %s", path, pathReason(err)),
 	}}
 }
 

@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"os"
 	"strconv"
@@ -150,6 +151,10 @@ func readOption(inv *Invocation, name string) ([]byte, *report.Report) {
 	return nil, &report.Report{Exit: exitcode.MalformedInput, Error: e}
 }
 
+// errIsDirectory is reading a directory, said as Unix says it: Windows
+// opens one and then calls the read an "Incorrect function".
+var errIsDirectory = errors.New("is a directory")
+
 // readFile reads a file whole, or as much as is past maxOption.
 func readFile(name string) ([]byte, error) {
 	f, err := os.Open(name)
@@ -157,6 +162,9 @@ func readFile(name string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.IsDir() {
+		return nil, errIsDirectory
+	}
 	return io.ReadAll(io.LimitReader(f, maxOption+1))
 }
 
@@ -168,12 +176,25 @@ func unreadable(detail string) *report.Report {
 	}}
 }
 
-// pathReason is why a file could not be opened, without the path and the
-// operation the error repeats: "no such file or directory".
+// pathReason is why a file could not be opened, read or written, without
+// the path and the operation the error repeats. A missing file and a
+// refusal are said in Unix's words on every system, "no such file or
+// directory" and "permission denied", so a script or an agent that reads
+// them reads one text; the rest are the system's own.
 func pathReason(err error) string {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "no such file or directory"
+	case errors.Is(err, fs.ErrPermission):
+		return "permission denied"
+	}
 	var pe *os.PathError
-	if errors.As(err, &pe) {
+	var le *os.LinkError
+	switch {
+	case errors.As(err, &pe):
 		return pe.Err.Error()
+	case errors.As(err, &le):
+		return le.Err.Error()
 	}
 	return err.Error()
 }
