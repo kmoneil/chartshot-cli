@@ -122,7 +122,8 @@ Every command takes `--json`, for one JSON object on stdout and nothing
 on stderr (`chartshot skill json`). Options may stand before or after
 the file. `chartshot help COMMAND` lists a command's options.
 
-- `chartshot render FILE -o chart.png`: draw it to a file, PNG or SVG.
+- `chartshot render FILE -o chart.png`: draw it to a file, PNG or SVG;
+  `render FILE... -d DIR` draws several.
 - `chartshot validate FILE`: what is wrong with it, nothing drawn.
 - `chartshot url FILE`: the link that draws it, `--markdown`, `--html`.
 - `chartshot examples [NAME]`: the examples, or one's option.
@@ -152,6 +153,7 @@ before using a command beyond the calls above:
 ```
 chartshot render FILE [-o OUT] [--svg] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
                       [--theme NAME] [--bg COLOUR] [--strict]
+chartshot render FILE... [-d DIR] [--changed] [--fail-fast] [--jobs 2] [...]
 ```
 
 FILE is the option, or `-` for stdin. The image goes to `-o`'s file,
@@ -194,6 +196,32 @@ $ chartshot render option.json -o - > copy.png
 The file is written whole or not at all: a failure never leaves half
 an image or replaces a good one. The file is opened before the server
 is asked, so an output that cannot be written costs no chart.
+
+Several options are drawn in one call, each named as its input, into
+`-d`'s directory (made if it is not there) or the working directory:
+
+```console
+$ chartshot examples bar > sales.json
+$ chartshot examples line > visits.json
+$ chartshot render sales.json visits.json -d charts
+charts/sales.png
+charts/visits.png
+```
+
+- They are paced to the plan's limit, so none is refused for coming
+  too fast: without an account the first 10 go at once and the rest
+  one each 2 seconds.
+- One that fails does not stop the rest; `--fail-fast` does. A failure
+  every other would meet too (the day's charts spent, a key refused,
+  the server out of reach) stops the run, and the rest are `not_asked`.
+- `--changed` skips an input whose image is newer than it, so a
+  rebuild asks only for what changed.
+- Each warning names its input, `warning sales.json bogus: unknown key
+  ignored`, and when not all drew clean the last line on stderr counts
+  them: `drew 18 of 20, 1 with warnings; 2 failed: a.json, b.json`.
+- The exit is the worst failure, else 4 if any drew with warnings, so 0
+  and 4 still mean every image was written.
+- `--jobs 2` draws two at once, as many as the server does.
 
 The option is read and checked to be JSON first. One that is not is
 exit 3 with the place, and nothing is sent:
@@ -423,6 +451,7 @@ read the `detail`, which says what was wrong in the server's words.
 | `unreadable_input` | 2 | the option's file could not be read |
 | `unwritable_output` | 2 | the image's file could not be written: the directory, or its permissions |
 | `strict_refusal` | 5 | warnings under `--strict`: fix them, or drop `--strict` |
+| `not_asked` | the stop's | a render of several stopped before this input: fix what stopped it, and run again with `--changed` |
 | `key_over_http` | 8 | a key would go over plain http to another machine: use https, or unset the key |
 | `credentials_unsafe` | 8 | the credentials file is open to other users: the error gives the command that fixes it |
 | `credentials_unreadable` | 8 | the credentials file is not chartshot's JSON: fix it, or remove it |
@@ -462,7 +491,7 @@ Seven fields are always there:
   renamed or removed, without it changing.
 - `command`, and `exit`: the process's exit status.
 - `outputs`: each file written, with its `path`, `format`, `bytes`,
-  `width`, `height` and `pixelRatio`. Empty on a failure.
+  `width`, `height` and `pixelRatio`. Empty when none was.
 - `warnings`: each with `severity`, `path` and `message`.
 - `renderMs`: how long the server took to draw, or null.
 - `error`: null, or `code`, `title`, `detail`, `hint` (what to do next),
@@ -474,6 +503,12 @@ Some commands add their own: `url` adds `url`, and `markdown` or `html`;
 adds `capabilities`, the server's answer as it came; `skill` adds
 `guide`, the text printed, or with `--install` `installed`, the path;
 `version` adds `build`; `help` adds `commands` and `exits`.
+
+A `render` of several adds `inputs`, a row for each in the order given:
+`input`, `result` (`drawn`, `unchanged`, `failed` or `not_asked`),
+`exit` (its own), `output` (the image's file, or ""), `warnings` and
+`error`. Each of `outputs` and `warnings` has its `input` too, and
+`error` is the worst input's, its detail led by the input's name.
 
 ## This guide: chartshot skill
 

@@ -31,11 +31,13 @@ type Report struct {
 	Schema  int           `json:"chartshot"`
 	Command string        `json:"command"`
 	Exit    exitcode.Code `json:"exit"`
-	// Outputs is each file written. Empty on a failure, never null.
+	// Outputs is each file written: empty when none was, never null.
 	Outputs []Output `json:"outputs"`
-	// Warnings is what the renderer found in the option. Never null.
+	// Warnings is what the renderer found in the option, or in each of a
+	// render's several, where each names its input. Never null.
 	Warnings []Warning `json:"warnings"`
-	// RenderMs is how long the server took to draw, null when nothing was drawn.
+	// RenderMs is how long the server took to draw, the sum of each draw
+	// for several, null when nothing was drawn.
 	RenderMs *int64 `json:"renderMs"`
 	// Error is why the run failed, null when it did not.
 	Error *Error `json:"error"`
@@ -61,6 +63,9 @@ type Report struct {
 	// path `skill --install` wrote.
 	Guide     string `json:"guide,omitempty"`
 	Installed string `json:"installed,omitempty"`
+	// Inputs is a render of several's: a row for each input, in the
+	// order given.
+	Inputs []Input `json:"inputs,omitempty"`
 
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`
@@ -71,6 +76,8 @@ type Report struct {
 
 // Output is one file a command wrote.
 type Output struct {
+	// Input is the option it was drawn from, in a render of several.
+	Input      string  `json:"input,omitempty"`
 	Path       string  `json:"path"`
 	Format     string  `json:"format"`
 	Bytes      int64   `json:"bytes"`
@@ -80,12 +87,45 @@ type Output struct {
 }
 
 // Warning is one thing the renderer found in the option, at its path in the
-// JSON. The three fields are the server's own.
+// JSON. The three fields after Input are the server's own.
 type Warning struct {
+	// Input is the option it was found in, in a render of several.
+	Input    string `json:"input,omitempty"`
 	Severity string `json:"severity"`
 	Path     string `json:"path"`
 	Message  string `json:"message"`
 }
+
+// Input is one input of a render of several: what became of it.
+type Input struct {
+	// Input is the option's file, as it was given.
+	Input string `json:"input"`
+	// Result is one of the Result constants.
+	Result string `json:"result"`
+	// Exit is this input's exit status, as if it had been drawn alone;
+	// for one not asked for, the exit of the failure that stopped the run.
+	Exit exitcode.Code `json:"exit"`
+	// Output is the image's file: written (drawn), or there and newer
+	// than the input (unchanged), "" otherwise.
+	Output string `json:"output"`
+	// Warnings is what the server found in this option. Never null.
+	Warnings []Warning `json:"warnings"`
+	// Error is why it was not drawn, null when it was.
+	Error *Error `json:"error"`
+}
+
+// The results of an Input.
+const (
+	// ResultDrawn: the image was written, with or without warnings.
+	ResultDrawn = "drawn"
+	// ResultUnchanged: --changed, and the image is newer than its input,
+	// so it was not asked for again.
+	ResultUnchanged = "unchanged"
+	// ResultFailed: asked for, or read, and not drawn.
+	ResultFailed = "failed"
+	// ResultNotAsked: the run stopped before it came to this one.
+	ResultNotAsked = "not_asked"
+)
 
 // Error is why a run failed: the server's problem document, or the same
 // shape made here for what never reached the server.
@@ -129,6 +169,10 @@ const (
 	// CodeBadAnswer: something came back, and it was not the server's
 	// answer (a proxy's error page, a redirect).
 	CodeBadAnswer = "bad_answer"
+	// CodeNotAsked: a render of several stopped before this input, at a
+	// failure every input after it would have met too (the day's charts
+	// spent, a key refused, the server out of reach) or at --fail-fast.
+	CodeNotAsked = "not_asked"
 )
 
 // Build is which chartshot ran.
@@ -232,6 +276,19 @@ func writeText(stdout, stderr io.Writer, r Report) {
 	for _, w := range r.Warnings {
 		fmt.Fprintln(stderr, WarningLine(w))
 	}
+	if len(r.Inputs) > 0 {
+		// Several: each input's error under its name, then one line
+		// that counts them. The top error is the first of these, and is
+		// not said twice.
+		for _, in := range r.Inputs {
+			if in.Error != nil {
+				_, _ = io.WriteString(stderr, errorLines(r.Command+" "+in.Input, in.Error))
+			}
+		}
+		_, _ = io.WriteString(stderr, Tally(r.Command, r.Inputs))
+		_, _ = io.WriteString(stderr, r.Aside)
+		return
+	}
 	switch {
 	case r.Aside != "":
 		_, _ = io.WriteString(stderr, r.Aside)
@@ -241,12 +298,74 @@ func writeText(stdout, stderr io.Writer, r Report) {
 }
 
 // WarningLine is a warning as stderr carries it, in the shape the server's
-// own tools use: `severity path: message`, always one line.
+// own tools use: `severity path: message`, or with several inputs
+// `severity input path: message`, always one line.
 func WarningLine(w Warning) string {
-	if w.Path == "" {
-		return oneLine(w.Severity) + ": " + oneLine(w.Message)
+	head := oneLine(w.Severity)
+	if w.Input != "" {
+		head += " " + oneLine(w.Input)
 	}
-	return oneLine(w.Severity) + " " + oneLine(w.Path) + ": " + oneLine(w.Message)
+	if w.Path == "" {
+		return head + ": " + oneLine(w.Message)
+	}
+	return head + " " + oneLine(w.Path) + ": " + oneLine(w.Message)
+}
+
+// Tally is the line that ends a render of several on stderr, counting
+// what became of the inputs: "chartshot render: drew 18 of 20, 1 with
+// warnings; 1 failed: bad.json; 1 not asked: c.json". It is "" when each
+// was drawn with nothing to say, since stdout's paths say that.
+func Tally(command string, inputs []Input) string {
+	var drawn, warned int
+	var unchanged, failed, notAsked []string
+	for _, in := range inputs {
+		switch in.Result {
+		case ResultDrawn:
+			drawn++
+			if len(in.Warnings) > 0 {
+				warned++
+			}
+		case ResultUnchanged:
+			unchanged = append(unchanged, in.Input)
+		case ResultFailed:
+			failed = append(failed, in.Input)
+		default:
+			notAsked = append(notAsked, in.Input)
+		}
+	}
+	if warned == 0 && len(unchanged)+len(failed)+len(notAsked) == 0 {
+		return ""
+	}
+	parts := []string{fmt.Sprintf("drew %d of %d", drawn, len(inputs))}
+	if warned > 0 {
+		parts[0] += fmt.Sprintf(", %d with warnings", warned)
+	}
+	if len(unchanged) > 0 {
+		parts = append(parts, fmt.Sprintf("%d unchanged", len(unchanged)))
+	}
+	for _, g := range []struct {
+		what  string
+		names []string
+	}{{"failed", failed}, {"not asked", notAsked}} {
+		if len(g.names) > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s: %s", len(g.names), g.what, names(g.names)))
+		}
+	}
+	return "chartshot " + command + ": " + strings.Join(parts, "; ") + "\n"
+}
+
+// names is a list of inputs for one line: the first five, and how many more.
+func names(list []string) string {
+	const most = 5
+	shown := make([]string, 0, most)
+	for _, n := range list[:min(len(list), most)] {
+		shown = append(shown, oneLine(n))
+	}
+	s := strings.Join(shown, ", ")
+	if len(list) > most {
+		s += fmt.Sprintf(" and %d more", len(list)-most)
+	}
+	return s
 }
 
 // errorLines is an error as stderr carries it: what failed, then a line

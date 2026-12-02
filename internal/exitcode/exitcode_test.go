@@ -120,3 +120,23 @@ func TestForProblem(t *testing.T) {
 		}
 	}
 }
+
+func TestWorstKeepsZeroAndFourForEveryImageWritten(t *testing.T) {
+	for _, c := range []struct {
+		codes []Code
+		want  Code
+	}{
+		{nil, OK},
+		{[]Code{OK, OK}, OK},
+		{[]Code{OK, Warnings, OK}, Warnings},
+		{[]Code{Warnings, File}, File},
+		{[]Code{MalformedInput, Warnings}, MalformedInput},
+		{[]Code{File, MalformedInput, OK}, MalformedInput},
+		{[]Code{Limit, Refused, Warnings}, Limit},
+		{[]Code{StrictRefusal, OK}, StrictRefusal},
+	} {
+		if got := Worst(c.codes...); got != c.want {
+			t.Errorf("Worst(%v) = %v, want %v", c.codes, got, c.want)
+		}
+	}
+}

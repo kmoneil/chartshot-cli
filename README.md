@@ -45,7 +45,7 @@ not a recognised colour`), and the chart still draws without it.
 
 | Command | What it does |
 |---|---|
-| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout) |
+| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout); several with `-d DIR`, paced to the limit |
 | `chartshot validate` | what the server would warn about, nothing drawn |
 | `chartshot url` | the link that draws the chart wherever it is opened; `--markdown`, `--html` |
 | `chartshot examples` | a working option for each type of chart, to start from |

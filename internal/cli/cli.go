@@ -16,16 +16,48 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
-// Env is the world a command may touch. Tests give it buffers.
+// Env is the world a command may touch. Tests give it buffers, and a
+// clock of their own.
 type Env struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
 	Getenv func(string) string
+	// Now and Sleep are the clock, nil for the real one. Sleep returns
+	// early, with the context's error, when the context ends.
+	Now   func() time.Time
+	Sleep func(ctx context.Context, d time.Duration) error
+}
+
+// now is the time by Env's clock.
+func (e Env) now() time.Time {
+	if e.Now != nil {
+		return e.Now()
+	}
+	return time.Now()
+}
+
+// sleep waits d by Env's clock, or until ctx ends.
+func (e Env) sleep(ctx context.Context, d time.Duration) error {
+	if e.Sleep != nil {
+		return e.Sleep(ctx, d)
+	}
+	if d <= 0 {
+		return ctx.Err()
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // Command is one row of the command table.

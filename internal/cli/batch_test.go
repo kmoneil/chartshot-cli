@@ -1,0 +1,374 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// fakeClock is a clock a test moves. Sleep moves it on at once, to the
+// end of the longest sleep begun.
+type fakeClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *fakeClock) Sleep(ctx context.Context, d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if end := c.t.Add(d); end.After(c.t) {
+		c.t = end
+	}
+	return ctx.Err()
+}
+
+// limited is a fake server that draws under the limit of the plan
+// without an account, timed by clock as the live one is by its own: a
+// burst of 10, then one each 2 s, and past it the recorded 429. A
+// refused request counts nothing, as on the server. An option holding
+// "warn" draws with the recorded warnings, one holding "refuse" is
+// refused as a bad parameter, and an SVG asked for is the recorded one.
+type limited struct {
+	url   string
+	clock *fakeClock
+
+	mu sync.Mutex
+	// tat is the limit's theoretical arrival time.
+	tat time.Time
+	// left is the day's charts left, -1 for no end.
+	left                          int
+	charts, refused, capabilities int
+}
+
+func serveLimited(t *testing.T) *limited {
+	t.Helper()
+	answers := map[string]apitest.Recording{}
+	for _, n := range []string{"capabilities", "render_clean", "render_svg", "render_warnings", "bad_parameter", "rate_limited", "quota_exhausted.byhand"} {
+		answers[n] = apitest.Load(t, n)
+	}
+	const every, burst = 2 * time.Second, 10
+	s := &limited{clock: &fakeClock{t: time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)}, left: -1}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if r.URL.Path == "/v1/capabilities" {
+			s.capabilities++
+			answers["capabilities"].Write(w)
+			return
+		}
+		now := s.clock.Now()
+		if s.tat.Before(now) {
+			s.tat = now
+		}
+		switch {
+		case s.left == 0:
+			answers["quota_exhausted.byhand"].Write(w)
+			return
+		case now.Before(s.tat.Add(-(burst - 1) * every)):
+			s.refused++
+			answers["rate_limited"].Write(w)
+			return
+		}
+		s.tat = s.tat.Add(every)
+		s.charts++
+		if s.left > 0 {
+			s.left--
+		}
+		switch {
+		case bytes.Contains(body, []byte("warn")):
+			answers["render_warnings"].Write(w)
+		case bytes.Contains(body, []byte("refuse")):
+			answers["bad_parameter"].Write(w)
+		case bytes.Contains(body, []byte(`"format":"svg"`)):
+			answers["render_svg"].Write(w)
+		default:
+			answers["render_clean"].Write(w)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	s.url = srv.URL
+	return s
+}
+
+func (s *limited) counts() (charts, refused, capabilities int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.charts, s.refused, s.capabilities
+}
+
+func (s *limited) chartshot(argv ...string) result {
+	var out, errb bytes.Buffer
+	code := Main(context.Background(), argv, Env{
+		Stdin:  strings.NewReader(""),
+		Stdout: &out,
+		Stderr: &errb,
+		Getenv: func(k string) string {
+			if k == api.EnvBaseURL {
+				return s.url
+			}
+			return ""
+		},
+		Now:   s.clock.Now,
+		Sleep: s.clock.Sleep,
+	})
+	return result{code, out.String(), errb.String()}
+}
+
+// options writes n options, c01.json on, and returns their names.
+func options(t *testing.T, n int) []string {
+	t.Helper()
+	names := make([]string, n)
+	for i := range names {
+		names[i] = fmt.Sprintf("c%02d.json", i+1)
+		if err := os.WriteFile(names[i], []byte(bars), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return names
+}
+
+// lines is each name in dir, a line each, as stdout lists them.
+func lines(dir string, names []string, ext string) string {
+	var b strings.Builder
+	for _, n := range names {
+		b.WriteString(filepath.Join(dir, strings.TrimSuffix(n, ".json")+ext) + "\n")
+	}
+	return b.String()
+}
+
+// The done line: twenty options render through a server under the limit
+// with no 429 shown, or earned, and the report lists each.
+func TestTwentyOptionsArePacedUnderTheLimit(t *testing.T) {
+	inTempDir(t, nil)
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	names := options(t, 20)
+	start := srv.clock.Now()
+
+	r := srv.chartshot(append([]string{"render", "-d", "out"}, names...)...)
+	if r != (result{0, lines("out", names, ".png"), ""}) {
+		t.Fatalf("%+v", r)
+	}
+	charts, refused, caps := srv.counts()
+	if charts != 20 || refused != 0 || caps != 1 {
+		t.Errorf("%d drawn, %d refused, capabilities asked %d times", charts, refused, caps)
+	}
+	// Paced, and no slower than the pace: the capabilities and the
+	// burst of 10 at once, then the other 11 at about 2 s each.
+	if took := srv.clock.Now().Sub(start); took < 20*time.Second || took > 25*time.Second {
+		t.Errorf("took %s", took)
+	}
+	if got := filesIn(t); len(got) != 21 {
+		t.Errorf("the directory holds %q", got)
+	}
+	entries, err := os.ReadDir("out")
+	if err != nil || len(entries) != 20 {
+		t.Errorf("out holds %d: %v", len(entries), err)
+	}
+
+	// Again a minute on, as JSON: the capabilities are kept, and the
+	// report has a row for each.
+	_ = srv.clock.Sleep(context.Background(), time.Minute)
+	o := parseObject(t, "--json", srv.chartshot(append([]string{"render", "-d", "out2", "--json"}, names...)...))
+	charts, refused, caps = srv.counts()
+	if o.Exit != 0 || o.Error != nil || len(o.Inputs) != 20 || len(o.Outputs) != 20 || charts != 40 || refused != 0 || caps != 1 {
+		t.Fatalf("exit %d, %d inputs, %d outputs; %d drawn, %d refused, %d capabilities: %s", o.Exit, len(o.Inputs), len(o.Outputs), charts, refused, caps, o.raw)
+	}
+	for i, in := range o.Inputs {
+		want := report.Input{Input: names[i], Result: report.ResultDrawn, Exit: 0,
+			Output: filepath.Join("out2", strings.TrimSuffix(names[i], ".json")+".png"), Warnings: []report.Warning{}}
+		if in.Error != nil || in.Input != want.Input || in.Result != want.Result || in.Exit != want.Exit || in.Output != want.Output || in.Warnings == nil {
+			t.Errorf("row %d: %+v", i, in)
+		}
+	}
+	if !strings.Contains(o.raw, `"outputs":[{"input":"c01.json","path":"out2/c01.png","format":"png",`) {
+		t.Errorf("an output does not name its input: %s", o.raw)
+	}
+}
+
+func TestTwoJobsDrawEachInputAndKeepTheOrder(t *testing.T) {
+	inTempDir(t, nil)
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	names := options(t, 14)
+	r := srv.chartshot(append([]string{"render", "-d", "out", "--jobs", "2", "--svg"}, names...)...)
+	if r != (result{0, lines("out", names, ".svg"), ""}) {
+		t.Fatalf("%+v", r)
+	}
+	if charts, refused, _ := srv.counts(); charts != 14 || refused != 0 {
+		t.Errorf("%d drawn, %d refused", charts, refused)
+	}
+}
+
+func TestAFailedInputDoesNotStopTheRest(t *testing.T) {
+	inTempDir(t, map[string]string{
+		"a.json":      bars,
+		"bad.json":    `{"series":[`,
+		"warn.json":   `{"warn":1}`,
+		"refuse.json": `{"refuse":1}`,
+		"z.json":      bars,
+	})
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	r := srv.chartshot("render", "a.json", "bad.json", "warn.json", "refuse.json", "z.json", "-d", "out")
+	if r.code != exitcode.Refused.Int() || r.stdout != "out/a.png\nout/warn.png\nout/z.png\n" {
+		t.Fatalf("%+v", r)
+	}
+	for _, want := range []string{
+		"warning warn.json series[0].itemStyle.color: '#zz' is not a recognised colour\n",
+		"warning warn.json bogus: unknown key ignored\n",
+		"chartshot render bad.json: The option is not JSON: bad.json, line 1, column 12",
+		"chartshot render refuse.json: ",
+		"(bad_parameter)\n",
+		"chartshot render: drew 3 of 5, 1 with warnings; 2 failed: bad.json, refuse.json\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, r.stderr)
+		}
+	}
+	if charts, _, _ := srv.counts(); charts != 4 {
+		t.Errorf("%d asked for; bad.json is not JSON and was not sent", charts)
+	}
+
+	o := parseObject(t, "--json", srv.chartshot("render", "a.json", "bad.json", "warn.json", "refuse.json", "z.json", "-d", "out", "--json"))
+	results := make([]string, len(o.Inputs))
+	exits := make([]int, len(o.Inputs))
+	for i, in := range o.Inputs {
+		results[i], exits[i] = in.Result, in.Exit.Int()
+	}
+	if !slices.Equal(results, []string{"drawn", "failed", "drawn", "failed", "drawn"}) || !slices.Equal(exits, []int{0, 3, 4, 6, 0}) {
+		t.Errorf("results %q, exits %v", results, exits)
+	}
+	if o.Exit != 6 || o.Error == nil || o.Error.Code != "bad_parameter" || !strings.HasPrefix(o.Error.Detail, "refuse.json: ") {
+		t.Errorf("exit %d, error %+v", o.Exit, o.Error)
+	}
+	if len(o.Warnings) != 2 || !strings.Contains(o.raw, `"warnings":[{"input":"warn.json","severity":"warning","path":"series[0].itemStyle.color"`) {
+		t.Errorf("warnings: %s", o.raw)
+	}
+
+	// With warnings and no failure, 4, and the hint as for one.
+	r = srv.chartshot("render", "a.json", "warn.json", "-d", "out")
+	if r.code != exitcode.Warnings.Int() || !strings.HasSuffix(r.stderr, "chartshot render: drew 2 of 2, 1 with warnings\n"+warningsHint) {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestFailFastStopsAtTheFirstThatIsNotDrawn(t *testing.T) {
+	inTempDir(t, map[string]string{"a.json": bars, "bad.json": `{`, "c.json": bars})
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	o := parseObject(t, "--json", srv.chartshot("render", "a.json", "bad.json", "c.json", "-d", "out", "--fail-fast", "--json"))
+	if o.Exit != exitcode.MalformedInput.Int() || len(o.Inputs) != 3 || len(o.Outputs) != 1 {
+		t.Fatalf("%s", o.raw)
+	}
+	c := o.Inputs[2]
+	if c.Result != report.ResultNotAsked || c.Exit != exitcode.MalformedInput || c.Error == nil ||
+		c.Error.Code != report.CodeNotAsked || c.Error.Detail != "--fail-fast stopped the run at bad.json" {
+		t.Errorf("c.json: %+v %+v", c, c.Error)
+	}
+	if charts, _, _ := srv.counts(); charts != 1 {
+		t.Errorf("%d asked for", charts)
+	}
+	// Without it, c.json is drawn.
+	if r := srv.chartshot("render", "a.json", "bad.json", "c.json", "-d", "out"); r.code != 3 || r.stdout != "out/a.png\nout/c.png\n" {
+		t.Errorf("%+v", r)
+	}
+}
+
+// The day's charts running out part way says which were drawn and which
+// were not, and asks for no more.
+func TestTheDaysChartsRunningOutStopsTheRun(t *testing.T) {
+	inTempDir(t, nil)
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	srv.left = 2
+	names := options(t, 5)
+	r := srv.chartshot(append([]string{"render", "-d", "out"}, names...)...)
+	if r.code != exitcode.Limit.Int() || r.stdout != "out/c01.png\nout/c02.png\n" {
+		t.Fatalf("%+v", r)
+	}
+	for _, want := range []string{
+		"chartshot render c03.json: Out of charts for today: without an account, an address draws 100 charts a day (quota_exhausted)\n",
+		"chartshot render c04.json: Not asked for: the run stopped at c03.json: Out of charts for today (not_asked)\n",
+		"run it again once that is fixed: --changed skips each image already drawn\n",
+		"chartshot render: drew 2 of 5; 1 failed: c03.json; 2 not asked: c04.json, c05.json\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, r.stderr)
+		}
+	}
+	if strings.Contains(r.stderr, "asked for a wait") {
+		t.Errorf("waited for the day to end:\n%s", r.stderr)
+	}
+	if charts, _, _ := srv.counts(); charts != 2 {
+		t.Errorf("%d drawn", charts)
+	}
+}
+
+func TestChangedSkipsWhatIsNewerThanItsInput(t *testing.T) {
+	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars})
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	if r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed"); r.code != 0 || r.stdout != "out/a.png\nout/b.png\n" {
+		t.Fatalf("first: %+v", r)
+	}
+	// An image older than its input, as after the option was edited.
+	earlier := time.Now().Add(-time.Hour)
+	if err := os.Chtimes("out/a.png", earlier, earlier); err != nil {
+		t.Fatal(err)
+	}
+	r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed")
+	if r != (result{0, "out/a.png\n", "chartshot render: drew 1 of 2; 1 unchanged\n"}) {
+		t.Errorf("second: %+v", r)
+	}
+	o := parseObject(t, "--json", srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed", "--json"))
+	if o.Exit != 0 || len(o.Outputs) != 0 || o.Inputs[0].Result != report.ResultUnchanged || o.Inputs[1].Output != "out/b.png" {
+		t.Errorf("third: %s", o.raw)
+	}
+	// One input, with -o, as a Makefile's rule would ask.
+	srv.chartshot("render", "b.json", "-o", "b.png", "--changed")
+	if r := srv.chartshot("render", "b.json", "-o", "b.png", "--changed"); r.code != 0 || r.stdout != "" {
+		t.Errorf("one: %+v", r)
+	}
+	if charts, _, _ := srv.counts(); charts != 4 {
+		t.Errorf("%d drawn", charts)
+	}
+}
+
+// A run in which no input can be read asks the server nothing, not even
+// its capabilities for the pace.
+func TestARunWithNothingToSendSendsNothing(t *testing.T) {
+	inTempDir(t, map[string]string{"bad.json": "{"})
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	r := srv.chartshot("render", "missing.json", "bad.json", "-d", "out")
+	if r.code != exitcode.MalformedInput.Int() || r.stdout != "" ||
+		!strings.HasSuffix(r.stderr, "chartshot render: drew 0 of 2; 2 failed: missing.json, bad.json\n") {
+		t.Errorf("%+v", r)
+	}
+	if charts, refused, caps := srv.counts(); charts+refused+caps != 0 {
+		t.Errorf("%d, %d, %d requests", charts, refused, caps)
+	}
+}

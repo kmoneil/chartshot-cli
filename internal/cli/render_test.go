@@ -286,7 +286,14 @@ func TestRenderUsageMistakesSendNothing(t *testing.T) {
 		want string
 	}{
 		{[]string{"render"}, "chartshot render: needs the option to draw: a file, or - for stdin"},
-		{[]string{"render", "a.json", "b.json"}, "draws one option a call, and was given 2: a.json b.json"},
+		{[]string{"render", "option.json", "chart.png", "-o", "c.png"}, "-o names the file of one input, and 2 were given: draw several into a directory with -d DIR"},
+		{[]string{"render", "option.json", "-d", "out", "-o", "c.png"}, "-o and -d both say where the image goes: give one"},
+		{[]string{"render", "option.json", "-"}, "stdin (-) is an input alone: draw it on its own, with -o"},
+		{[]string{"render", "option.json", "x/option.json"}, "option.json and x/option.json would both be drawn to option.png: draw them in two runs, or rename one"},
+		{[]string{"render", "option.json", "OPTION.json", "-d", "out"}, "option.json and OPTION.json would both be drawn to out/OPTION.png"},
+		{[]string{"render", "option.json", "--jobs", "3"}, "--jobs is 1 or 2, and was given 3: the server draws two at once"},
+		{[]string{"render", "-", "--changed", "-o", "c.png"}, "--changed compares a file's time with its image's, and stdin has none"},
+		{[]string{"render", "option.json", "--changed", "-o", "-"}, "--changed compares an image file's time with its input's, and `-o -` writes no file"},
 		{[]string{"render", "-"}, "an option read from stdin needs `-o FILE`, or `-o -` for the image on stdout"},
 		{[]string{"render", "option.json", "--svg", "-o", "c.png"}, "--svg asks for an SVG, and `-o c.png` names a PNG: leave out --svg, or name the file .svg"},
 		{[]string{"render", "option.json", "-o", "c.jpg"}, "`-o c.jpg`: the file's extension is the format, and chartshot draws .png and .svg"},
@@ -478,7 +485,8 @@ func TestAnAnswerInAnotherFormatIsNotWritten(t *testing.T) {
 func TestRenderHelpSaysHowToAskForIt(t *testing.T) {
 	r := chartshot("help", "render")
 	for _, part := range []string{
-		"usage: chartshot render FILE\n",
+		"usage: chartshot render FILE...\n",
+		"-d DIR", "--jobs N", "--fail-fast", "--changed",
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
 		"-h PIXELS", "-o FILE", "--svg", "--strict", "--dpr RATIO", "--theme NAME", "--bg COLOUR", "--timeout TIME", "--no-retry",
 	} {

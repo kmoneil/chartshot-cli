@@ -20,7 +20,7 @@ import (
 var renderCommand = Command{
 	Name:    "render",
 	Summary: "draw a chart: its option in, a PNG or SVG file out",
-	Args:    "FILE",
+	Args:    "FILE...",
 	Help: "Sends the chart's option, the JSON in FILE, to the server and writes the\n" +
 		"image it draws. FILE - reads the option from stdin.\n" +
 		"\n" +
@@ -34,6 +34,16 @@ var renderCommand = Command{
 		"--strict a warning writes nothing: exit 5. The file is written whole or\n" +
 		"not at all, so a failure never leaves half an image or replaces a good one.\n" +
 		"\n" +
+		"Several FILEs are drawn one after another, each named as its input, into\n" +
+		"-d's directory (made if it is not there) or the working directory. They are\n" +
+		"paced to the plan's limit, so the server need not refuse one for coming too\n" +
+		"fast. One that fails does not stop the rest, unless --fail-fast; a failure\n" +
+		"every other would meet too (the day's charts spent, the server out of\n" +
+		"reach) does, and the rest are listed as not asked for. --changed skips an\n" +
+		"input whose image is newer than it. Each warning names its input; the exit\n" +
+		"is the worst failure, else 4 if any had warnings, so 0 and 4 still mean\n" +
+		"every image was written. With --json, inputs has a row for each.\n" +
+		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
 	Bind: bindRender,
 }
@@ -42,15 +52,31 @@ func bindRender(fs *flag.FlagSet) Run {
 	out := fs.String("o", "", "write the image to `file`, .png or .svg, or - for stdout")
 	svg := fs.Bool("svg", false, "draw an SVG, not a PNG")
 	strict := fs.Bool("strict", false, "write nothing, and exit 5, when the server finds a warning")
+	dir := fs.String("d", "", "draw each FILE into `dir`, named as its input")
+	jobs := fs.Int("jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
+	failFast := fs.Bool("fail-fast", false, "of several FILEs, stop at the first that is not drawn")
+	changed := fs.Bool("changed", false, "skip a FILE whose image is newer than it")
 	chart := bindChart(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
-		switch len(inv.Args) {
-		case 0:
+		if len(inv.Args) == 0 {
 			return inv.usagef("needs the option to draw: a file, or - for stdin")
-		case 1:
-		default:
-			return inv.usagef("draws one option a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
+		}
+		if *jobs < 1 || *jobs > maxJobs {
+			return inv.usagef("--jobs is 1 or %d, and was given %d: the server draws two at once", maxJobs, *jobs)
+		}
+		if len(inv.Args) > 1 || *dir != "" || *changed {
+			planned, bad := planJobs(inv.Args, *out, *dir, *svg, inv.JSON, *changed)
+			if bad != "" {
+				return inv.usagef("%s", bad)
+			}
+			c, rep := net.client(inv)
+			if rep != nil {
+				return *rep
+			}
+			return renderAll(ctx, inv, c, chart, planned, batch{
+				dir: *dir, jobs: *jobs, failFast: *failFast, changed: *changed, strict: *strict,
+			})
 		}
 		input := inv.Args[0]
 		dest, bad := destinationOf(input, *out, *svg, inv.JSON)
@@ -199,7 +225,7 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 func warningsOf(ws []api.Warning) []report.Warning {
 	out := make([]report.Warning, len(ws))
 	for i, w := range ws {
-		out[i] = report.Warning(w)
+		out[i] = report.Warning{Severity: w.Severity, Path: w.Path, Message: w.Message}
 	}
 	return out
 }

@@ -316,6 +316,7 @@ type object struct {
 	Build     *report.Build     `json:"build"`
 	Commands  []report.Command  `json:"commands"`
 	Exits     []report.Exit     `json:"exits"`
+	Inputs    []report.Input    `json:"inputs"`
 	// raw is the line as it was printed, for a field no test reads alone.
 	raw string
 }

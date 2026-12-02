@@ -505,6 +505,13 @@ func TestEveryErrorCodeTheGuideNamesExistsWithItsExit(t *testing.T) {
 			continue
 		}
 		named[code] = true
+		if code == report.CodeNotAsked {
+			// Its exit is the failure's that stopped the run.
+			if row[1] != "the stop's" {
+				t.Errorf("%s: exit %q, want the stop's", code, row[1])
+			}
+			continue
+		}
 		exit, err := strconv.Atoi(row[1])
 		if err != nil {
 			t.Errorf("%s: exit %q", code, row[1])
@@ -526,6 +533,9 @@ func TestEveryErrorCodeTheGuideNamesExistsWithItsExit(t *testing.T) {
 		if !named[code] {
 			t.Errorf("the server's %s is not in the guide's table", code)
 		}
+	}
+	if !named[report.CodeNotAsked] {
+		t.Errorf("chartshot's own %s is not in the guide's table", report.CodeNotAsked)
 	}
 	for code := range ownCodes {
 		if !named[code] {

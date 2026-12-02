@@ -39,14 +39,9 @@ var capabilitiesCommand = Command{
 			if rep != nil {
 				return *rep
 			}
-			raw := kept(c.BaseURL, time.Now())
-			if raw == nil || *fresh {
-				answer, age, err := c.Capabilities(ctx)
-				if err != nil {
-					return failure(err, c.BaseURL)
-				}
-				raw = answer
-				keep(c.BaseURL, raw, time.Now().Add(age))
+			raw, _, err := capabilitiesOf(ctx, c, *fresh)
+			if err != nil {
+				return failure(err, c.BaseURL)
 			}
 			text, err := capabilitiesText(raw)
 			if err != nil {
@@ -55,6 +50,23 @@ var capabilitiesCommand = Command{
 			return report.Report{Capabilities: raw, Text: text}
 		}
 	},
+}
+
+// capabilitiesOf is the server's capabilities: the copy kept while the
+// server said it may be, or unless fresh, and otherwise its answer, then
+// kept. asked is whether the server was asked.
+func capabilitiesOf(ctx context.Context, c *api.Client, fresh bool) (raw json.RawMessage, asked bool, err error) {
+	if !fresh {
+		if raw = kept(c.BaseURL, time.Now()); raw != nil {
+			return raw, false, nil
+		}
+	}
+	raw, age, err := c.Capabilities(ctx)
+	if err != nil {
+		return nil, true, err
+	}
+	keep(c.BaseURL, raw, time.Now().Add(age))
+	return raw, true, nil
 }
 
 // copyOf is the file a server's answer is kept in, under the user's cache
