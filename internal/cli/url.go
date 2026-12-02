@@ -35,82 +35,118 @@ var urlCommand = Command{
 }
 
 func bindURL(fs *flag.FlagSet) Run {
-	markdown := fs.Bool("markdown", false, "print the link as Markdown's ![alt](link)")
-	html := fs.Bool("html", false, "print the link as an HTML <img> with its width and height")
-	alt := fs.String("alt", "", "the image's alternative `text` for --markdown or --html; else the option's title")
-	svg := fs.Bool("svg", false, "link to an SVG, not a PNG")
-	strict := fs.Bool("strict", false, "print no link, and exit 5, when the server finds a warning")
-	noCheck := fs.Bool("no-check", false, "print the link without asking the server about the option first")
+	var ask urlAsk
+	fs.BoolVar(&ask.markdown, "markdown", false, "print the link as Markdown's ![alt](link)")
+	fs.BoolVar(&ask.html, "html", false, "print the link as an HTML <img> with its width and height")
+	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's title")
+	fs.BoolVar(&ask.svg, "svg", false, "link to an SVG, not a PNG")
+	fs.BoolVar(&ask.strict, "strict", false, "print no link, and exit 5, when the server finds a warning")
+	fs.BoolVar(&ask.noCheck, "no-check", false, "print the link without asking the server about the option first")
 	chart := bindChart(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
-		switch {
-		case len(inv.Args) == 0:
-			return inv.usagef("needs the option to link to: a file, or - for stdin")
-		case len(inv.Args) > 1:
-			return inv.usagef("links one option a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
-		case *markdown && *html:
-			return inv.usagef("--markdown and --html are two forms of the link: give one")
-		case *alt != "" && !*markdown && !*html:
-			return inv.usagef("--alt is the text of --markdown's or --html's image: give one of them with it")
+		if bad := ask.mistake(inv.Args); bad != "" {
+			return inv.usagef("%s", bad)
 		}
-		c, rep := net.client(inv)
-		if rep != nil {
-			return *rep
-		}
-		option, rep := readOption(inv, inv.Args[0])
-		if rep != nil {
-			return *rep
-		}
-		format := "png"
-		if *svg {
-			format = "svg"
-		}
-		r := chart.request(option, format)
-		link, rep := linkFor(c.BaseURL, r)
-		if rep != nil {
-			return *rep
-		}
-
-		out := report.Report{Exit: exitcode.OK, URL: link}
-		if !*noCheck {
-			// The same body a render sends, so a size the plan refuses is
-			// found now and not when the link is first opened.
-			out = validate(ctx, c, r, *strict)
-			if out.Error != nil {
-				// stdout is the link, and there is none: not validate's line.
-				out.Text = ""
-				return out
-			}
-			out.URL = link
-		}
-
-		text := link
-		width, height := api.DefaultWidth, api.DefaultHeight
-		if r.Width != nil {
-			width = *r.Width
-		}
-		if r.Height != nil {
-			height = *r.Height
-		}
-		words := *alt
-		if words == "" {
-			words = titleOf(option)
-		}
-		switch {
-		case *markdown:
-			out.Markdown = "![" + markdownText(words) + "](" + link + ")"
-			text = out.Markdown
-		case *html:
-			// The width and height are the size it is shown at, whatever
-			// --dpr drew it at.
-			out.HTML = `<img src="` + htmlText(link) + `" width="` + strconv.Itoa(width) +
-				`" height="` + strconv.Itoa(height) + `" alt="` + htmlText(words) + `">`
-			text = out.HTML
-		}
-		out.Text = text + "\n"
-		return out
+		return runURL(ctx, inv, net, chart, ask)
 	}
+}
+
+// urlAsk is what a url call asks for, from its options.
+type urlAsk struct {
+	markdown, html  bool
+	alt             string
+	svg             bool
+	strict, noCheck bool
+}
+
+// mistake is what is wrong with how url was called with args, "" for
+// nothing.
+func (a urlAsk) mistake(args []string) string {
+	switch {
+	case len(args) == 0:
+		return "needs the option to link to: a file, or - for stdin"
+	case len(args) > 1:
+		return fmt.Sprintf("links one option a call, and was given %d: %s", len(args), strings.Join(args, " "))
+	case a.markdown && a.html:
+		return "--markdown and --html are two forms of the link: give one"
+	case a.alt != "" && !a.markdown && !a.html:
+		return "--alt is the text of --markdown's or --html's image: give one of them with it"
+	case a.strict && a.noCheck:
+		return "--strict exits 5 on a warning, and --no-check asks for none: give one"
+	}
+	return ""
+}
+
+// runURL is url's work: the option in inv.Args[0], checked with the
+// server unless ask says not, and its link in the form ask names.
+func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartOptions, ask urlAsk) report.Report {
+	c, rep := net.client(inv)
+	if rep != nil {
+		return *rep
+	}
+	option, rep := readOption(inv, inv.Args[0])
+	if rep != nil {
+		return *rep
+	}
+	format := "png"
+	if ask.svg {
+		format = "svg"
+	}
+	r := chart.request(option, format)
+	link, rep := linkFor(c.BaseURL, r)
+	if rep != nil {
+		return *rep
+	}
+
+	out := report.Report{Exit: exitcode.OK}
+	if !ask.noCheck {
+		// The same body a render sends, so a size the plan refuses is
+		// found now and not when the link is first opened.
+		if out = validate(ctx, c, r, ask.strict); out.Error != nil {
+			// stdout is the link, and there is none: not validate's line.
+			out.Text = ""
+			return out
+		}
+	}
+	out.URL, out.Text = link, link+"\n"
+	switch {
+	case ask.markdown:
+		out.Markdown = markdownImage(link, altText(ask.alt, option))
+		out.Text = out.Markdown + "\n"
+	case ask.html:
+		out.HTML = htmlImage(link, altText(ask.alt, option), r)
+		out.Text = out.HTML + "\n"
+	}
+	return out
+}
+
+// altText is an image's alternative text: alt when it was given, else the
+// option's title.
+func altText(alt string, option []byte) string {
+	if alt != "" {
+		return alt
+	}
+	return titleOf(option)
+}
+
+// markdownImage is the link as Markdown's ![alt](link).
+func markdownImage(link, alt string) string {
+	return "![" + markdownText(alt) + "](" + link + ")"
+}
+
+// htmlImage is the link as an HTML <img>. Its width and height are the size
+// it is shown at, whatever --dpr drew it at.
+func htmlImage(link, alt string, r api.Request) string {
+	width, height := api.DefaultWidth, api.DefaultHeight
+	if r.Width != nil {
+		width = *r.Width
+	}
+	if r.Height != nil {
+		height = *r.Height
+	}
+	return `<img src="` + htmlText(link) + `" width="` + strconv.Itoa(width) +
+		`" height="` + strconv.Itoa(height) + `" alt="` + htmlText(alt) + `">`
 }
 
 // linkFor is the link for r, percent-encoded as the site writes one, or as

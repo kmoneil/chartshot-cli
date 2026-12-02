@@ -31,6 +31,9 @@ notes, and will not publish a version without one (RELEASING.md).
   its cells now, and an average four figures however small.
 - `csv -y` naming a column twice (`-y pro,free,pro`) drew it twice, as
   two series of one name. It is a usage error now.
+- `url --strict --no-check` printed the link and exited 0: --strict
+  refuses a link the server warns about, and --no-check asks the server
+  nothing, so --strict did nothing. The pair is a usage error now.
 
 ## [0.2.0] - 2026-12-02
 
