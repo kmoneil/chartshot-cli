@@ -470,6 +470,15 @@ func TestRetryAfter(t *testing.T) {
 		"soon":                          0,
 		"Wed, 02 Dec 2026 12:00:20 GMT": 20,
 		"Wed, 02 Dec 2026 11:59:00 GMT": 0,
+		// Past 2^31 s, a wait is 2^31 s: a date in 2700 came back as
+		// minus 292 years (t35), and 9223372037 s overflows as a Duration.
+		"Wed, 01 Oct 2700 00:00:00 GMT": maxDeltaSeconds,
+		"2147483647":                    maxDeltaSeconds - 1,
+		"2147483648":                    maxDeltaSeconds,
+		"9223372037":                    maxDeltaSeconds,
+		"18446744074":                   maxDeltaSeconds,
+		"99999999999999999999":          maxDeltaSeconds,
+		"-99999999999999999999":         0,
 	}
 	for header, want := range cases {
 		if got := retryAfter(header, now); got != want {
@@ -527,5 +536,30 @@ func TestARefusalSaysWhereTheKeySentCameFrom(t *testing.T) {
 	_, err = f.client.Validate(ctx, Request{Option: []byte(bars)})
 	if !errors.As(err, &p) || p.KeyFrom != "" {
 		t.Errorf("got %#v", err)
+	}
+}
+
+// A short wait is one a 429 or a 503 names, of MaxWait or less, counted
+// in seconds: 9223372037 s and 18446744074 s overflowed as a Duration into
+// a wait of less than none and of 290 ms, and were sat through and asked
+// again (t35).
+func TestShortWait(t *testing.T) {
+	for _, c := range []struct {
+		status, after int
+		want          bool
+	}{
+		{429, 1, true},
+		{503, 10, true},
+		{429, 11, false},
+		{429, 0, false},
+		{400, 5, false},
+		{429, maxDeltaSeconds, false},
+		{429, 9223372037, false},
+		{503, 18446744074, false},
+	} {
+		p := &Problem{Status: c.status, RetryAfter: c.after}
+		if got := p.shortWait(); got != c.want {
+			t.Errorf("%d with Retry-After %d: shortWait %v, want %v", c.status, c.after, got, c.want)
+		}
 	}
 }

@@ -112,6 +112,9 @@ func FuzzRefusal(f *testing.F) {
 	f.Add(302, "", "", []byte{})
 	f.Add(500, "text/plain", "-1", []byte("\xff\xfe not text"))
 	f.Add(403, "text/html", "", []byte("<TITLE>Forbidden &amp; gone</TITLE>"))
+	// Found by the fuzz campaign (t35): a date centuries out wrapped the
+	// wait to minus 292 years.
+	f.Add(400, "AppliCAtion/json", "Wed, 01 OCt 2700 0:00:00 GMT", []byte(`{"title":"0"}`))
 	f.Fuzz(func(t *testing.T, status int, contentType, retry string, body []byte) {
 		status = 300 + int(uint(status)%300)
 		res := &http.Response{
@@ -128,7 +131,7 @@ func FuzzRefusal(f *testing.F) {
 			t.Errorf("the error does not read as text: %q", err.Error())
 		}
 		var p *Problem
-		if errors.As(err, &p) && (p.RetryAfter < 0 || p.Status != status) {
+		if errors.As(err, &p) && (p.RetryAfter < 0 || p.RetryAfter > maxDeltaSeconds || p.Status != status) {
 			t.Errorf("problem: retryAfter %d, status %d (answered %d)", p.RetryAfter, p.Status, status)
 		}
 	})
@@ -159,7 +162,7 @@ func FuzzExcerpt(f *testing.F) {
 // less than none nor more than 2^31 seconds, and a max-age written as a
 // number of seconds in that range is that long exactly.
 func FuzzMaxAge(f *testing.F) {
-	for _, s := range []string{"max-age=300", "public, max-age=60", "no-store", `max-age="5"`, "max-age=-1", "MAX-AGE=10, no-cache", "max-age=99999999999"} {
+	for _, s := range []string{"max-age=300", "public, max-age=60", "no-store", `max-age="5"`, "max-age=-1", "MAX-AGE=10, no-cache", "max-age=99999999999", "Wed, 01 Oct 2700 00:00:00 GMT"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, header string) {
@@ -172,7 +175,7 @@ func FuzzMaxAge(f *testing.F) {
 				t.Errorf("maxAge(%q) = %v, want %d s", header, d, n)
 			}
 		}
-		if n := retryAfter(header, time.Unix(0, 0)); n < 0 {
+		if n := retryAfter(header, time.Unix(0, 0)); n < 0 || n > maxDeltaSeconds {
 			t.Errorf("retryAfter(%q) = %d", header, n)
 		}
 	})

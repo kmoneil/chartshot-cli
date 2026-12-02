@@ -6,7 +6,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- A `Retry-After` from the server, or a proxy in front of it, that named
+  a date centuries out or more than about 9.2 billion seconds overflowed
+  the wait: the `--json` report's `retryAfter` came out negative, and on
+  a 429 or a 503 a large enough number was taken for a wait of under a
+  second and asked again. A wait is read as at most 2^31 seconds (about
+  68 years) now, as a cache's max-age already was. Found by fuzzing.
 
 ## [0.2.1] - 2026-12-02
 

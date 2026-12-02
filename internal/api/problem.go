@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -53,12 +54,14 @@ func (p *Problem) Error() string {
 // shortWait reports whether the server asked for a wait short enough to
 // sit through here: a 429 or a 503 with a Retry-After of MaxWait or less.
 // The hour a spent day's quota asks for is not one, and neither is an
-// answer that names no wait.
+// answer that names no wait. It compares seconds with seconds: made a
+// Duration, a RetryAfter past 9.2e9 overflowed, and 9223372037 s read as
+// a wait of less than none.
 func (p *Problem) shortWait() bool {
 	if p.Status != http.StatusTooManyRequests && p.Status != http.StatusServiceUnavailable {
 		return false
 	}
-	return p.RetryAfter > 0 && time.Duration(p.RetryAfter)*time.Second <= MaxWait
+	return p.RetryAfter > 0 && p.RetryAfter <= int(MaxWait/time.Second)
 }
 
 // TransportError is a request that did not come back as an answer of the
@@ -104,17 +107,24 @@ func refusal(res *http.Response) error {
 
 // retryAfter reads a Retry-After header, which is a number of seconds or
 // a date, as seconds from now. It is 0 for none, for one that cannot be
-// read and for a date already past.
+// read and for a date already past. A wait past 2^31 seconds is read as
+// 2^31, as maxAge reads a max-age: as a Duration it would overflow, and a
+// date centuries out came back a wait of minus 292 years.
 func retryAfter(header string, now time.Time) int {
 	header = strings.TrimSpace(header)
 	if header == "" {
 		return 0
 	}
-	if n, err := strconv.Atoi(header); err == nil {
-		return max(n, 0)
+	// A number too large for an int comes back as the largest of its
+	// sign, with ErrRange: a long wait, or none.
+	if n, err := strconv.Atoi(header); err == nil || errors.Is(err, strconv.ErrRange) {
+		return min(max(n, 0), maxDeltaSeconds)
 	}
 	if at, err := http.ParseTime(header); err == nil {
-		if d := at.Sub(now); d > 0 {
+		switch d := at.Sub(now); {
+		case d > maxDeltaSeconds*time.Second:
+			return maxDeltaSeconds
+		case d > 0:
 			// Rounded up: a wait of 0.4 s is still a wait.
 			return int((d + time.Second - 1) / time.Second)
 		}
