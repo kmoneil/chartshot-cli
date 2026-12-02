@@ -12,9 +12,11 @@ notes, and will not publish a version without one (RELEASING.md).
   ASCII in an option one to three columns past it (`{"a": é}` said
   column 8, not 7): 1.27's JSON decoder reports such an error after the
   character's last byte, where 1.26 reported it after its first. It is
-  placed at its own column under either. The release builds use Go
-  1.26 and were never affected; `go install` with 1.27 was. Found by
-  fuzzing under 1.27.
+  placed at its own column under either. A bad escape in a string,
+  which 1.27 reports after the whole `\uXXXX` (sometimes partway into
+  a character) and quotes, is placed at its backslash. The release
+  builds use Go 1.26 and were never affected; `go install` with 1.27
+  was. Found by fuzzing under 1.27.
 
 ## [0.2.0] - 2026-12-02
 

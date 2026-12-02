@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
@@ -206,17 +207,63 @@ func pathReason(err error) string {
 // a character it did not expect, that one is the last read, whole or in
 // part: Go 1.26 stops after the first byte of one that is not ASCII, and
 // 1.27 after its last, so the place is the start of the character that
-// ends there. For input that ends too soon, the place is the end.
+// ends there. Go 1.27 stops after a bad escape's whole \uXXXX, which it
+// quotes, so the place is its backslash. For input that ends too soon,
+// the place is the end. Whatever the offset, the place is never inside a
+// character.
 func place(data []byte, err *json.SyntaxError) (line, col int) {
-	at := int(err.Offset)
-	if at > len(data) || err.Error() == "unexpected end of JSON input" {
+	return placeAt(data, int(err.Offset), err.Error())
+}
+
+// placeAt is place for an offset and the decoder's message, so the tests
+// can give it either Go's.
+func placeAt(data []byte, at int, msg string) (line, col int) {
+	switch {
+	case at > len(data) || msg == "unexpected end of JSON input":
 		at = len(data)
-	} else if at > 0 {
-		_, size := utf8.DecodeLastRune(data[:at])
-		at -= size
+	case at <= 0:
+		at = 0
+	default:
+		if seq := escapeIn(msg); seq != nil && bytes.HasSuffix(data[:at], seq) {
+			at -= len(seq)
+		} else {
+			_, size := utf8.DecodeLastRune(data[:at])
+			at -= size
+		}
+		at = runeStart(data, at)
 	}
 	before := data[:at]
 	line = 1 + bytes.Count(before, []byte("\n"))
 	start := bytes.LastIndexByte(before, '\n') + 1
 	return line, 1 + utf8.RuneCount(before[start:])
+}
+
+// escapeIn is the escape sequence a Go 1.27 decoder's message quotes,
+// "invalid escape sequence `\uZZZZ` in string", or nil.
+func escapeIn(msg string) []byte {
+	q, ok := strings.CutPrefix(msg, "invalid escape sequence ")
+	if !ok {
+		return nil
+	}
+	if q, ok = strings.CutSuffix(q, " in string"); !ok {
+		return nil
+	}
+	if s, err := strconv.Unquote(q); err == nil && s != "" {
+		return []byte(s)
+	}
+	return nil
+}
+
+// runeStart is at, or the start of the character at falls inside: a
+// decoder's window can end partway through one.
+func runeStart(data []byte, at int) int {
+	for s := at - 1; s >= 0 && s >= at-3; s-- {
+		if utf8.RuneStart(data[s]) {
+			if _, size := utf8.DecodeRune(data[s:]); s+size > at {
+				return s
+			}
+			break
+		}
+	}
+	return at
 }

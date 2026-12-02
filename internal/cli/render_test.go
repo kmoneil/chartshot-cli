@@ -355,6 +355,37 @@ func TestASyntaxErrorIsPlacedAtTheCharacterWhereverTheDecoderStops(t *testing.T)
 	}
 }
 
+// A bad escape in a string: Go 1.26 stops after the character that is
+// wrong in it and names that one; 1.27 stops after the escape's whole
+// window, which can end inside a character, and quotes the window. Each
+// is placed where its message points: the character, or the backslash.
+// The last case is fuzzing's, under 1.27: its window ends three bytes
+// into a four-byte character.
+func TestABadEscapeIsPlacedWhereEachGoSaysItIs(t *testing.T) {
+	const wide = "\"\\u0\U00093bd1\""
+	cases := []struct {
+		data string
+		at   int
+		msg  string
+		col  int
+	}{
+		{`"\u0x"`, 5, `invalid character 'x' in \u hexadecimal character escape`, 5},
+		{`"\u0x"`, 6, "invalid escape sequence `\\u0x\"` in string", 2},
+		{`{"a": "\u12G4"}`, 12, `invalid character 'G' in \u hexadecimal character escape`, 12},
+		{`{"a": "\u12G4"}`, 13, "invalid escape sequence `\\u12G4` in string", 8},
+		{`"\é"`, 3, `invalid escape sequence "\\\xc3" in string`, 2},
+		{wide, 5, `invalid character 'ò' in \u hexadecimal character escape`, 5},
+		{wide, 7, `invalid escape sequence "\\u0\xf2\x93\xaf" in string`, 2},
+		// A message neither Go writes: the place is still a character's.
+		{wide, 7, "something else", 5},
+	}
+	for _, c := range cases {
+		if line, col := placeAt([]byte(c.data), c.at, c.msg); line != 1 || col != c.col {
+			t.Errorf("placeAt(%q, %d, %q): line %d, column %d, want 1, %d", c.data, c.at, c.msg, line, col, c.col)
+		}
+	}
+}
+
 func TestAnOptionThatIsNotJSONSaysWhereAndSendsNothing(t *testing.T) {
 	cases := []struct {
 		content string
