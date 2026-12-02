@@ -289,12 +289,12 @@ func writeText(stdout, stderr io.Writer, r Report) {
 			}
 		}
 		_, _ = io.WriteString(stderr, Tally(r.Command, r.Inputs))
-		_, _ = io.WriteString(stderr, r.Aside)
+		_, _ = io.WriteString(stderr, eachLine(r.Aside))
 		return
 	}
 	switch {
 	case r.Aside != "":
-		_, _ = io.WriteString(stderr, r.Aside)
+		_, _ = io.WriteString(stderr, eachLine(r.Aside))
 	case r.Error != nil:
 		_, _ = io.WriteString(stderr, errorLines(r.Command, r.Error))
 	}
@@ -404,7 +404,8 @@ func errorLines(command string, e *Error) string {
 		fmt.Fprintf(&b, "try again in %d s\n", e.RetryAfter)
 	}
 	if e.Hint != "" {
-		b.WriteString(e.Hint + "\n")
+		// A hint may name what came from outside: a CSV's columns, a path.
+		b.WriteString(oneLine(e.Hint) + "\n")
 	}
 	if e.Docs != "" {
 		b.WriteString("see " + oneLine(e.Docs) + "\n")
@@ -413,6 +414,21 @@ func errorLines(command string, e *Error) string {
 		b.WriteString("request " + oneLine(e.RequestID) + "\n")
 	}
 	return b.String()
+}
+
+// eachLine is oneLine for text of several lines, an aside: each line is
+// made safe and the line ends are kept. An aside names what came from
+// outside too (csv's columns, as it says what it drew).
+func eachLine(s string) string {
+	lines := strings.SplitAfter(s, "\n")
+	for i, line := range lines {
+		text, end := strings.CutSuffix(line, "\n")
+		lines[i] = oneLine(text)
+		if end {
+			lines[i] += "\n"
+		}
+	}
+	return strings.Join(lines, "")
 }
 
 // oneLine makes text from outside this program safe to put on one line of a

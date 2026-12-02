@@ -512,3 +512,16 @@ func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
 		t.Errorf("three series: %d bytes, stderr %q", len(r.stdout), r.stderr)
 	}
 }
+
+// A CSV's header is text from outside: an escape sequence in a column's
+// name is written out on stderr, in the line that says what was drawn and
+// in the hint that lists the columns, as it is in a warning (t37).
+func TestCSVWritesOutTheControlCharactersOfItsColumns(t *testing.T) {
+	const escaped = "day,\x1b[31mRED\x1b[0m\n2026-01-01,1\n2026-01-02,2\n"
+	for _, args := range [][]string{nil, {"-y", "nope"}} {
+		r := csvIn(escaped, args...)
+		if strings.ContainsRune(r.stderr, 0x1b) || !strings.Contains(r.stderr, `\x1b[31mRED\x1b[0m`) {
+			t.Errorf("csv %v: stderr %q", args, r.stderr)
+		}
+	}
+}

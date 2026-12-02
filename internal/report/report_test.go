@@ -251,6 +251,31 @@ func TestWarningsComeBeforeTheError(t *testing.T) {
 	}
 }
 
+// A hint and an aside can name what came from outside (a CSV's columns, a
+// path), so they are written out as a warning's path is (t37). An aside
+// keeps its own line ends.
+func TestTextOfAHintAndAnAsideIsMadeSafe(t *testing.T) {
+	_, errb := write(false, Report{
+		Command: "csv",
+		Exit:    exitcode.Usage,
+		Error:   &Error{Code: CodeUsage, Detail: "-y names `nope`", Hint: "its columns are day, \x1b[31mRED\x1b[0m\nmore"},
+	})
+	want := "chartshot csv: -y names `nope`\n" +
+		"its columns are day, \\x1b[31mRED\\x1b[0m\\nmore\n"
+	if errb != want {
+		t.Errorf("stderr:\n%q\nwant:\n%q", errb, want)
+	}
+
+	_, errb = write(false, Report{
+		Command: "csv",
+		Aside:   "chartshot csv: line of \x1b[2J by day\nchartshot csv: a note\x07\n",
+	})
+	want = "chartshot csv: line of \\x1b[2J by day\nchartshot csv: a note\\x07\n"
+	if errb != want {
+		t.Errorf("stderr:\n%q\nwant:\n%q", errb, want)
+	}
+}
+
 func TestOneLine(t *testing.T) {
 	cases := map[string]string{
 		"plain":        "plain",

@@ -20,6 +20,11 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot mcp` stopped on Ctrl-C or SIGTERM only once its client sent
   another message or closed stdin: a signal while it waited for one was
   held until then. It ends the session at once now.
+- A CSV whose header held control characters, such as a terminal's
+  escape sequences, had them written raw to stderr in the hint that
+  lists its columns and in the lines on what was drawn. They are written
+  out (`\x1b`) there now, as everywhere else chartshot quotes a file's
+  text.
 
 ## [0.2.0] - 2026-12-02
 
