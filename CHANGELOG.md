@@ -6,7 +6,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- Built with Go 1.27, chartshot placed a stray character that is not
+  ASCII in an option one to three columns past it (`{"a": é}` said
+  column 8, not 7): 1.27's JSON decoder reports such an error after the
+  character's last byte, where 1.26 reported it after its first. It is
+  placed at its own column under either. The release builds use Go
+  1.26 and were never affected; `go install` with 1.27 was. Found by
+  fuzzing under 1.27.
 
 ## [0.2.0] - 2026-12-02
 

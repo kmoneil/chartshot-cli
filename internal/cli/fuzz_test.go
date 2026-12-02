@@ -120,7 +120,8 @@ func FuzzCell(f *testing.F) {
 // A syntax error's place is in the option: a line it has, and a column
 // from 1 to one past that line's end.
 func FuzzPlace(f *testing.F) {
-	for _, s := range []string{`{"a": }`, "{\n  \"a\": 1,\n}", `[1, 2`, "\xef\xbb\xbf{}", "{\"é\": x}", "\n\n\n{"} {
+	// 뻿, ﺿ and U+81CF3: what the first campaign found under Go 1.27.
+	for _, s := range []string{`{"a": }`, "{\n  \"a\": 1,\n}", `[1, 2`, "\xef\xbb\xbf{}", "{\"é\": x}", "\n\n\n{", "뻿", "ﺿ", "\U00081cf3", `{"a": é}`} {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {

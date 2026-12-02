@@ -328,6 +328,33 @@ func TestRenderUsageMistakesSendNothing(t *testing.T) {
 	}
 }
 
+// A stray character that is not ASCII is placed at its own column, where
+// Go 1.26's decoder stops after its first byte and 1.27's after its last.
+// Fuzzing under 1.27 found it: there, `{"a": é}` was column 8, and 뻿
+// alone column 3 of a line one character long.
+func TestASyntaxErrorIsPlacedAtTheCharacterWhereverTheDecoderStops(t *testing.T) {
+	cases := []struct {
+		data      string
+		offsets   []int64
+		line, col int
+	}{
+		{`{"a": x}`, []int64{7}, 1, 7},
+		{`{"a": é}`, []int64{7, 8}, 1, 7},
+		{`{"a": 뻿}`, []int64{7, 9}, 1, 7},
+		{"{\n  \"b\": ﺿ\n}", []int64{10, 12}, 2, 8},
+		{"\U00081cf3", []int64{1, 4}, 1, 1},
+		{"\xeb", []int64{1}, 1, 1},
+		{`{"é": x}`, []int64{8}, 1, 7},
+	}
+	for _, c := range cases {
+		for _, off := range c.offsets {
+			if line, col := place([]byte(c.data), &json.SyntaxError{Offset: off}); line != c.line || col != c.col {
+				t.Errorf("place(%q) at offset %d: line %d, column %d, want %d, %d", c.data, off, line, col, c.line, c.col)
+			}
+		}
+	}
+}
+
 func TestAnOptionThatIsNotJSONSaysWhereAndSendsNothing(t *testing.T) {
 	cases := []struct {
 		content string

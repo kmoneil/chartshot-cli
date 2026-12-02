@@ -203,14 +203,17 @@ func pathReason(err error) string {
 // from 1, and the character in the line from 1.
 //
 // The decoder's offset is how many bytes it had read when it stopped. For
-// a character it did not expect, that one is the last read; for input
-// that ends too soon, the place is the end.
+// a character it did not expect, that one is the last read, whole or in
+// part: Go 1.26 stops after the first byte of one that is not ASCII, and
+// 1.27 after its last, so the place is the start of the character that
+// ends there. For input that ends too soon, the place is the end.
 func place(data []byte, err *json.SyntaxError) (line, col int) {
 	at := int(err.Offset)
 	if at > len(data) || err.Error() == "unexpected end of JSON input" {
 		at = len(data)
 	} else if at > 0 {
-		at--
+		_, size := utf8.DecodeLastRune(data[:at])
+		at -= size
 	}
 	before := data[:at]
 	line = 1 + bytes.Count(before, []byte("\n"))
