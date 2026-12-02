@@ -1,0 +1,96 @@
+# Releasing
+
+A tag is the release. Pushing `v0.1.0` runs `.github/workflows/release.yml`:
+
+1. the gate again, on the tagged commit: `make ci` on Linux, the tests on
+   macOS and Windows; and the check that the binary says the tag, and that
+   CHANGELOG.md has a section for it;
+2. the six archives, from `scripts/dist.sh`, with `checksums.txt`;
+3. build provenance for each archive, and the GitHub release, with the
+   tag's section of CHANGELOG.md as its notes.
+
+None of that can be withdrawn once someone has fetched it, which is why
+the steps below are in this order.
+
+## Before you tag
+
+1. **`main` is green.** The release checks the tagged commit again rather
+   than trusting an earlier run, but a red there is a tag already public.
+2. **CHANGELOG.md has a section for the version**, `## [0.1.0] - <the day
+   you tag>`, saying what changed for someone deciding whether to take it.
+   The release publishes it as the notes and stops without it.
+   `sh scripts/notes.sh 0.1.0` prints what it will publish.
+3. **The archives build here:** `make dist VERSION=0.1.0` writes them and
+   `checksums.txt` to `dist/`, and runs the one for this machine, which must
+   say the version.
+4. **Nothing else names the version.** The README's install lines carry
+   none (`--pattern`, `@latest`), so CHANGELOG.md is the only file a release
+   changes.
+
+To try a change to the workflow before a tag depends on it,
+`gh workflow run release.yml` runs it on `main` as version 0.0.0-dryrun:
+everything but the provenance and the release, with the archives kept as
+the run's artifact for a week.
+
+## Cutting it
+
+```console
+$ git switch main && git pull
+$ $EDITOR CHANGELOG.md        # Unreleased becomes the new version, dated today
+$ git commit -am "CHANGELOG: 0.1.0" && git push
+$ git tag v0.1.0
+$ git push origin v0.1.0
+```
+
+The workflow reads CHANGELOG.md from the tagged commit, so the tag goes on
+after the changelog's commit, not before it.
+
+A tag with a pre-release part, as `v0.2.0-rc.1`, is published as a
+prerelease, which `releases/latest` and `@latest` pass over.
+
+## After
+
+`.github/workflows/release-check.yml` runs when the release ends well. On
+each of the six systems it downloads the archive as a user would, checks
+its checksum and `gh attestation verify`, unpacks it, checks that
+`chartshot version` says the tag, and draws a chart on the live API: six
+renders. A second job runs `go install ...@v0.1.0` with the runner's own Go
+and checks its version too. For any release, by hand:
+
+```console
+$ gh workflow run release-check.yml -f tag=v0.1.0
+```
+
+And on this machine:
+
+```console
+$ gh release download v0.1.0 --repo kmoneil/chartshot-cli --pattern 'chartshot_*_darwin_arm64.tar.gz' --pattern checksums.txt
+$ shasum -a 256 -c --ignore-missing checksums.txt
+$ gh attestation verify chartshot_0.1.0_darwin_arm64.tar.gz --repo kmoneil/chartshot-cli
+$ tar -xzf chartshot_0.1.0_darwin_arm64.tar.gz
+$ chartshot_0.1.0_darwin_arm64/chartshot version
+```
+
+A red release check does not unpublish anything: the release is out, and
+the red says what someone on that system meets. Fix it in a patch release.
+
+## What ships
+
+| Archive | Holds |
+| --- | --- |
+| `chartshot_<version>_linux_amd64.tar.gz`, `..._linux_arm64.tar.gz` | `chartshot`, LICENSE, NOTICE, README.md |
+| `chartshot_<version>_darwin_amd64.tar.gz`, `..._darwin_arm64.tar.gz` | the same |
+| `chartshot_<version>_windows_amd64.zip`, `..._windows_arm64.zip` | `chartshot.exe` and the same three |
+| `checksums.txt` | the SHA-256 of each archive |
+
+Each archive holds one directory named for itself, so unpacking one
+scatters nothing. Each binary is built with no cgo and `-trimpath`, with
+the version and the commit linked in (`make build`).
+
+## Which number
+
+While the version starts with 0: a change that breaks a script that uses
+chartshot moves the minor number, and anything else the patch. A script
+reads the exit status, the `--json` report and the flags; a change to the
+meaning of an exit status, a field gone from the report or of another
+kind, or a flag removed, breaks it. A new command, flag or field does not.

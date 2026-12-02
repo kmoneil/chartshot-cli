@@ -41,7 +41,7 @@ mkdir -p "$out"
 keep() {
     {
         printf 'HTTP %s\n' "$2"
-        tr -d '\r' < "$tmp/head" | tr 'A-Z' 'a-z' | grep -E '^(content-type|retry-after|cache-control):' |
+        tr -d '\r' < "$tmp/head" | tr '[:upper:]' '[:lower:]' | grep -E '^(content-type|retry-after|cache-control):' |
             sed -E 's/^retry-after: [0-9]+$/retry-after: 2/' | sort || true
         printf '\n'
         sed -E -e 's/"request_id":"[^"]*"/"request_id":"recorded0request"/' \

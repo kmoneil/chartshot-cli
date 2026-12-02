@@ -6,6 +6,9 @@
 #   make tools   install the two tools the gate needs, at the versions below
 #   make live    the contract test against the live API (by hand: renders)
 #   make record  rewrite internal/api/testdata from the live API
+#   make dist VERSION=0.1.0
+#                the six release archives and checksums.txt in dist/, as
+#                the release workflow makes them (RELEASING.md)
 #   make examples SITE=path
 #                rewrite internal/examples/data from the site's repo (needs
 #                Zig and the site; by hand, never in CI)
@@ -29,7 +32,7 @@ TOOLS := \
 	honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) \
 	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 
-.PHONY: build test ci fmt fmt-check vet lint vuln tools clean examples live record
+.PHONY: build test ci fmt fmt-check vet lint vuln tools clean examples live record dist
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
@@ -91,3 +94,9 @@ live:
 # changed on purpose; the diff is the review. Three renders.
 record:
 	sh scripts/record.sh
+
+# The release archives, as the release workflow makes them. VERSION is the
+# nearest tag unless given; RELEASING.md says what to check in them.
+dist:
+	@test -n "$(VERSION)" || { echo "usage: make dist VERSION=0.1.0"; exit 2; }
+	sh scripts/dist.sh "$(patsubst v%,%,$(VERSION))"

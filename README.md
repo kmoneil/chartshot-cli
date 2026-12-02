@@ -16,13 +16,34 @@ chartshot url signups.json -w 640 -h 320 --dpr 2 --html --alt "Signups this week
 
 ## Install
 
-Not released yet. Homebrew, Scoop and downloads for each system come
-with the first release. Until then, with Go (an older Go fetches the
-one it needs):
+Download the archive for your system from the
+[latest release](https://github.com/kmoneil/chartshot-cli/releases/latest):
+Linux, macOS and Windows, each on amd64 and arm64. Each holds `chartshot`
+(`chartshot.exe` on Windows), the licence and this README. With the
+GitHub CLI, on a Mac with Apple silicon:
+
+```sh
+gh release download --repo kmoneil/chartshot-cli --pattern 'chartshot_*_darwin_arm64.tar.gz'
+tar -xzf chartshot_*_darwin_arm64.tar.gz
+```
+
+That leaves `chartshot` in a directory named for the archive: move it
+to one on your `PATH`. A Mac will not run a binary that a browser
+downloaded until it is cleared, with `xattr -d com.apple.quarantine
+chartshot`; `gh` and `curl` do not mark what they download, so the lines
+above need nothing more.
+
+`checksums.txt` in each release has the SHA-256 of every archive, and
+`gh attestation verify ARCHIVE --repo kmoneil/chartshot-cli` shows that
+the archive was built by this repository's release workflow.
+
+With Go (an older Go fetches the one it needs):
 
 ```sh
 go install github.com/kmoneil/chartshot-cli/cmd/chartshot@latest
 ```
+
+Homebrew and Scoop are coming.
 
 ## The loop
 
@@ -145,6 +166,7 @@ make ci        # gofmt, go vet, staticcheck, govulncheck, the tests, the build
 make examples SITE=<path>   # rewrite the built-in examples from the site's repo (needs Zig)
 make live      # the contract test against the live API (spends three renders)
 make record    # rewrite the tests' recordings from the live API; the diff is the review
+make dist VERSION=0.1.0     # the release archives and checksums, as a release makes them
 ```
 
 `make live` and `make record` talk to the server, so they are by hand and
