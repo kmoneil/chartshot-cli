@@ -157,6 +157,9 @@ const (
 	CodeUnreadableInput  = "unreadable_input"
 	CodeUnwritableOutput = "unwritable_output"
 	CodeInvalidJSON      = "invalid_json"
+	// CodeInvalidCSV: the CSV given to `chartshot csv` is not a table of columns, or a
+	// column to draw holds something other than numbers.
+	CodeInvalidCSV = "invalid_csv"
 	// CodeInvalidOption: the option is JSON, and the server found a warning
 	// of severity error in it (validate's "ok": false).
 	CodeInvalidOption = "invalid_option"

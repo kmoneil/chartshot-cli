@@ -87,6 +87,7 @@ not a recognised colour`), and the chart still draws without it.
 | `chartshot validate` | what the server would warn about, nothing drawn |
 | `chartshot url` | the link that draws the chart wherever it is opened; `--markdown`, `--html` |
 | `chartshot examples` | a working option for each type of chart, to start from |
+| `chartshot csv` | an option with a CSV file's columns as its series, ready to check and draw |
 | `chartshot capabilities` | what the server draws, what it does not, each plan's limits |
 | `chartshot skill` | the guide for AI agents, built in |
 | `chartshot mcp` | the chart tools for an AI agent, over MCP on stdin and stdout |

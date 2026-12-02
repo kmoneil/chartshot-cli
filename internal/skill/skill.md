@@ -25,7 +25,9 @@ chart.png
 1. `chartshot examples` lists the examples, one a line with the type of
    chart it draws. `chartshot examples NAME` prints one option. Start
    from the nearest one rather than from memory: its keys are ones the
-   server reads.
+   server reads. When the data is a CSV, `chartshot csv data.csv -o
+   data.json` writes the option instead, its columns as the series, so
+   no table is typed out as JSON.
 2. Put the data in the option: the `data` of each series, the axis
    labels, the title. Keep it in a file beside the image it draws,
    `signups.json` for `signups.png`, so the chart can be drawn again
@@ -128,6 +130,7 @@ the file. `chartshot help COMMAND` lists a command's options.
 - `chartshot validate FILE`: what is wrong with it, nothing drawn.
 - `chartshot url FILE`: the link that draws it, `--markdown`, `--html`.
 - `chartshot examples [NAME]`: the examples, or one's option.
+- `chartshot csv FILE`: an option with a CSV's columns as its series.
 - `chartshot capabilities`: what the server draws and its limits.
 - `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
 - `chartshot mcp`: `render_chart`, `validate_chart` and `chart_reference`
@@ -141,6 +144,8 @@ before using a command beyond the calls above:
 - `chartshot skill validate`: the check, and what its answer means.
 - `chartshot skill url`: links, Markdown and HTML, and their limits.
 - `chartshot skill examples`: the examples and how to find one.
+- `chartshot skill csv`: a CSV's columns as an option, and what it
+  guesses.
 - `chartshot skill choose`: which chart suits the data, and how to make
   it read well.
 - `chartshot skill option`: the keys most charts need, themes, and what
@@ -334,6 +339,69 @@ network. An example drawn at another size than 600 by 400 says so on
 stderr, with the `-w` and `-h` to draw it at. `--json` lists them with
 their family, variants and sizes.
 
+## A CSV's columns as an option: chartshot csv
+
+```
+chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [-o FILE]
+```
+
+`chartshot csv data.csv -o data.json` writes an option with the
+CSV's columns as its series, styled as the example of its type. No
+table is typed out as JSON, and no network is needed. FILE `-` is
+stdin. Without `-o` the option goes to stdout; `-o` needs no shell
+redirect, which agents' command checks often stop.
+
+- The first row names the columns. `-x` is the column along the x
+  axis, the first when not given. `-y` is the columns drawn,
+  comma-separated: when not given, every one but x that holds numbers.
+  A column left out for holding something else is named on stderr,
+  with its first such cell, so a typo cannot drop a series unsaid.
+- `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
+  `bar-horizontal`, `scatter` or `pie`: `line` when x holds dates,
+  months, years or quarters, and `bar` otherwise. A scatter needs
+  numbers along x, and a pie draws one column.
+- Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, UTC unless they
+  give a zone) put a line on a time axis, spaced by time. Anything else
+  along x is a label, in the file's order.
+- A cell may be written `12,500` or `45%`. An empty cell, `NA` or
+  `null` is a gap.
+- The delimiter is a comma, a semicolon or a tab, whichever the first
+  line has most of.
+- One series is titled with its column's name. Give `--title` one that
+  says what to see.
+- stderr says what was read and drawn as what, and when a series is
+  under a tenth of another, so reads flat on their one axis: draw each
+  on its own chart, `-y` naming one.
+
+```console
+$ chartshot csv - --title "Signups rose each month" -o signups.json <<'EOF'
+month,free,pro
+Jan,1210,184
+Feb,1342,201
+Mar,1503,233
+EOF
+signups.json
+chartshot csv: line of free, pro by month (labels), 3 rows
+$ chartshot validate signups.json
+ok
+```
+
+Then add what a table cannot say (a colour to pick out one series, a
+label on the last point) and render it. A column drawn that is not
+numbers stops it at the cell:
+
+```console
+$ chartshot csv - -y free <<'EOF'
+month,free
+Jan,1210
+Feb,n/a?
+EOF
+chartshot csv: The CSV is not a table of columns: stdin, line 3: free is "n/a?", which is not a number (invalid_csv)
+a column drawn holds numbers; an empty cell, NA or null is a gap
+$ echo $?
+3
+```
+
 ## Which chart for the data: chartshot choose
 
 Decide what the reader must see before anything else; that picks the
@@ -435,6 +503,7 @@ read the `detail`, which says what was wrong in the server's words.
 | Code | Exit | What to change |
 |---|---|---|
 | `invalid_json` | 3 | the option is not JSON; the CLI gives the line and column |
+| `invalid_csv` | 3 | the CSV given to `chartshot csv` is not a table of columns, or a column drawn holds something other than numbers; the CLI gives the line |
 | `invalid_option` | 3 | a warning of severity `error`: fix the option where it points |
 | `bad_parameter` | 6 | a size, ratio, theme, format or background is wrong; the detail names it and what it may be |
 | `option_too_large` | 6 | the option is larger than the plan takes: fewer points, or sum them |
@@ -494,7 +563,8 @@ Seven fields are always there:
   renamed or removed, without it changing.
 - `command`, and `exit`: the process's exit status.
 - `outputs`: each file written, with its `path`, `format`, `bytes`,
-  `width`, `height` and `pixelRatio`. Empty when none was.
+  `width`, `height` and `pixelRatio`. Empty when none was. The option
+  `csv -o` writes has the format `json`, and 0 for its size.
 - `warnings`: each with `severity`, `path` and `message`.
 - `renderMs`: how long the server took to draw, or null.
 - `error`: null, or `code`, `title`, `detail`, `hint` (what to do next),

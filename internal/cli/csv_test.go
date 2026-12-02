@@ -1,0 +1,381 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/skill"
+)
+
+const signupsCSV = "month,free,pro,team\n" +
+	"Jan,1210,184,22\n" +
+	"Feb,1342,201,25\n" +
+	"Mar,1503,233,31\n"
+
+// csvIn runs csv on csv given as stdin.
+func csvIn(csv string, args ...string) result {
+	var out, errb bytes.Buffer
+	code := run(context.Background(), append([]string{"csv", "-"}, args...), Env{
+		Stdin:  strings.NewReader(csv),
+		Stdout: &out,
+		Stderr: &errb,
+		Getenv: func(string) string { return "" },
+	}, table)
+	return result{code, out.String(), errb.String()}
+}
+
+// optionOf is the option a run printed, decoded, or a failed test.
+func optionOf(t *testing.T, r result) map[string]any {
+	t.Helper()
+	if r.code != exitOK {
+		t.Fatalf("exit %d: %s", r.code, r.stderr)
+	}
+	var o map[string]any
+	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, r.stdout)
+	}
+	return o
+}
+
+// path walks a decoded option: a string is a key, an int an index.
+func path(t *testing.T, v any, steps ...any) any {
+	t.Helper()
+	for _, s := range steps {
+		switch s := s.(type) {
+		case string:
+			m, ok := v.(map[string]any)
+			if !ok {
+				t.Fatalf("no key %q in %v", s, v)
+			}
+			v = m[s]
+		case int:
+			a, ok := v.([]any)
+			if !ok || s >= len(a) {
+				t.Fatalf("no index %d in %v", s, v)
+			}
+			v = a[s]
+		}
+	}
+	return v
+}
+
+func jsonOf(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+func TestCSVDrawsEveryColumnOfNumbersAlongTheFirst(t *testing.T) {
+	r := csvIn(signupsCSV)
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "xAxis")); got != `{"boundaryGap":false,"data":["Jan","Feb","Mar"],"type":"category"}` {
+		t.Errorf("xAxis: %s", got)
+	}
+	for i, want := range []string{
+		`{"data":[1210,1342,1503],"lineStyle":{"width":3},"name":"free","showSymbol":true,"type":"line"}`,
+		`{"data":[184,201,233],"lineStyle":{"width":3},"name":"pro","showSymbol":true,"type":"line"}`,
+		`{"data":[22,25,31],"lineStyle":{"width":3},"name":"team","showSymbol":true,"type":"line"}`,
+	} {
+		if got := jsonOf(path(t, o, "series", i)); got != want {
+			t.Errorf("series %d: %s", i, got)
+		}
+	}
+	// Months are points in time: a line. Three series: a legend, the
+	// palette's first three, and no title made up for them.
+	if got := jsonOf(path(t, o, "color")); got != `["#2f6fe4","#d07a12","#0f9a7c"]` {
+		t.Errorf("color: %s", got)
+	}
+	if o["legend"] == nil || o["title"] != nil {
+		t.Errorf("legend %v, title %v", o["legend"], o["title"])
+	}
+	if !strings.HasPrefix(r.stderr, "chartshot csv: line of free, pro, team by month (labels), 3 rows\n") {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+}
+
+// The option reads as the examples do: a key a line, in their order, each
+// series on its own line.
+func TestCSVWritesTheOptionAsTheExamplesAre(t *testing.T) {
+	r := csvIn("team,closed\nPayments,42\nSearch,35\n", "--type", "bar")
+	want := `{
+  "color": ["#2f6fe4"],
+  "title": {"text": "closed", "left": 16, "top": 12},
+  "grid": {"left": 16, "right": 24, "top": 52, "bottom": 44, "containLabel": true},
+  "xAxis": {"type": "category", "data": ["Payments", "Search"]},
+  "yAxis": {"type": "value"},
+  "series": [
+    {"name": "closed", "type": "bar", "barMaxWidth": 40, "itemStyle": {"borderRadius": [4, 4, 0, 0]}, "data": [42, 35]}
+  ]
+}
+`
+	if r.code != exitOK || r.stdout != want {
+		t.Errorf("exit %d, printed:\n%s\nwant:\n%s", r.code, r.stdout, want)
+	}
+}
+
+func TestCSVPutsDatesOnATimeAxis(t *testing.T) {
+	ms := func(s string) float64 {
+		for _, layout := range []string{"2006-01-02", "2006-01-02 15:04", time.RFC3339} {
+			if t, err := time.Parse(layout, s); err == nil {
+				return float64(t.UnixMilli())
+			}
+		}
+		panic(s)
+	}
+	r := csvIn("week,signups\n2026-01-05,84\n2026-01-12 08:30,\n2026-01-19T00:00:00+01:00,101\n")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "xAxis")); got != `{"type":"time"}` {
+		t.Errorf("xAxis: %s", got)
+	}
+	want := jsonOf([]any{
+		[]any{ms("2026-01-05"), 84},
+		[]any{ms("2026-01-12 08:30"), nil},
+		[]any{ms("2026-01-19T00:00:00+01:00"), 101},
+	})
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != want {
+		t.Errorf("data %s, want %s", got, want)
+	}
+	if !strings.Contains(r.stderr, "line of signups by week (dates, on a time axis), 3 rows") {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	// A month alone is a date too, and bars keep dates as labels.
+	o = optionOf(t, csvIn("month,n\n2026-01,1\n2026-02,2\n", "--type", "bar"))
+	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["2026-01","2026-02"]` {
+		t.Errorf("bars on dates: %s", got)
+	}
+}
+
+func TestCSVGuessesTheTypeFromX(t *testing.T) {
+	for _, c := range []struct{ x, kind string }{
+		{"Jan", "line"}, {"January 2026", "line"}, {"2026", "line"}, {"Q1 2026", "line"},
+		{"2026-Q1", "line"}, {"2026-01-05", "line"}, {"Payments", "bar"}, {"7", "bar"},
+	} {
+		r := csvIn("x,n\n" + c.x + ",1\n")
+		if got := path(t, optionOf(t, r), "series", 0, "type"); got != c.kind {
+			t.Errorf("x %q: %v, want %s", c.x, got, c.kind)
+		}
+	}
+}
+
+func TestCSVEachType(t *testing.T) {
+	stacked := optionOf(t, csvIn(signupsCSV, "--type", "stacked-bars"))
+	for i := range 3 {
+		s := path(t, stacked, "series", i).(map[string]any)
+		if s["stack"] != "all" || s["type"] != "bar" || (s["itemStyle"] != nil) != (i == 2) {
+			t.Errorf("stacked-bars series %d: %v (only the top one rounded)", i, s)
+		}
+	}
+	areas := optionOf(t, csvIn(signupsCSV, "--type", "line-stacked"))
+	if s := path(t, areas, "series", 1).(map[string]any); s["stack"] != "all" || s["areaStyle"] == nil {
+		t.Errorf("line-stacked: %v", s)
+	}
+	horizontal := optionOf(t, csvIn("team,closed\nPayments,42\nSearch,35\n", "--type", "bar-horizontal"))
+	if got := jsonOf(path(t, horizontal, "yAxis")); got != `{"data":["Payments","Search"],"inverse":true,"type":"category"}` {
+		t.Errorf("bar-horizontal yAxis: %s", got)
+	}
+	if path(t, horizontal, "series", 0, "label") == nil {
+		t.Errorf("one horizontal series is labelled with its values")
+	}
+
+	r := csvIn("height,weight\n161,51\n167,\n170,63\n", "--type", "scatter")
+	scatter := optionOf(t, r)
+	if got := jsonOf(path(t, scatter, "series", 0, "data")); got != `[[161,51],[170,63]]` {
+		t.Errorf("scatter data: %s", got)
+	}
+	if path(t, scatter, "title", "text") != "weight by height" || path(t, scatter, "xAxis", "name") != "height" {
+		t.Errorf("scatter names: %v, %v", path(t, scatter, "title"), path(t, scatter, "xAxis"))
+	}
+	if !strings.Contains(r.stderr, "1 point left out for a gap in x or y") {
+		t.Errorf("scatter stderr: %q", r.stderr)
+	}
+
+	pie := optionOf(t, csvIn("source,share\nSearch,48\nDirect,\nEmail,14\n", "--type", "pie"))
+	if got := jsonOf(path(t, pie, "series", 0, "data")); got != `[{"name":"Search","value":48},{"name":"Email","value":14}]` {
+		t.Errorf("pie data: %s", got)
+	}
+}
+
+func TestCSVReadsNumbersAsTheyAreWritten(t *testing.T) {
+	r := csvIn("x;a;b\nP;\"12,500\";45%\nQ;NA;null\nR;-3.5;N/A\n")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[12500,null,-3.5]` {
+		t.Errorf("a: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 1, "data")); got != `[45,null,null]` {
+		t.Errorf("b: %s", got)
+	}
+	tabs := optionOf(t, csvIn("x\ty\nP\t1\n"))
+	if got := jsonOf(path(t, tabs, "series", 0, "data")); got != `[1]` {
+		t.Errorf("tab-separated: %s", got)
+	}
+}
+
+func TestCSVPicksColumnsByName(t *testing.T) {
+	o := optionOf(t, csvIn(signupsCSV, "-x", "month", "-y", "team, pro", "--title", "Paid plans grew"))
+	if path(t, o, "series", 0, "name") != "team" || path(t, o, "series", 1, "name") != "pro" || len(o["series"].([]any)) != 2 {
+		t.Errorf("series: %v", o["series"])
+	}
+	if path(t, o, "title", "text") != "Paid plans grew" {
+		t.Errorf("title: %v", o["title"])
+	}
+}
+
+// A column of numbers with a typo in it is left out of the default and
+// said on stderr; named with -y, it is an error at its line.
+func TestCSVNamesWhatItLeftOut(t *testing.T) {
+	typo := strings.Replace(signupsCSV, "Feb,1342,201", "Feb,1342,2O1", 1)
+	r := csvIn(typo)
+	o := optionOf(t, r)
+	if len(o["series"].([]any)) != 2 || !strings.Contains(r.stderr, "chartshot csv: pro left out: line 3 is \"2O1\", not a number\n") {
+		t.Errorf("series %v, stderr %q", o["series"], r.stderr)
+	}
+	r = csvIn(typo, "-y", "pro")
+	if r.code != exitcode.MalformedInput.Int() || r.stdout != "" ||
+		!strings.Contains(r.stderr, `stdin, line 3: pro is "2O1", which is not a number (invalid_csv)`) {
+		t.Errorf("-y pro: %+v", r)
+	}
+	// A label column is no typo: it is not mentioned.
+	r = csvIn("x,label,n\nP,first,1\n")
+	if strings.Contains(r.stderr, "left out") {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+}
+
+func TestCSVMistakes(t *testing.T) {
+	malformed := exitcode.MalformedInput.Int()
+	for _, c := range []struct {
+		csv  string
+		args []string
+		code int
+		want string
+	}{
+		{"", nil, malformed, "stdin is empty (invalid_csv)"},
+		{"month,free\n", nil, malformed, "stdin has no rows under its header"},
+		{"month\nJan\n", nil, malformed, "stdin has one column, month"},
+		{"month,free\nJan,1\nFeb,2,3\n", nil, malformed, "stdin, line 3: 3 fields, and the header has 2"},
+		{"month,free\nJan,1\nFeb,oops\n", nil, malformed, `stdin has no column of numbers besides month, so there is nothing to draw (free left out: line 3 is "oops", not a number)`},
+		{"month,free\nJan,x\n", nil, malformed, "stdin has no column of numbers besides month"},
+		{signupsCSV, []string{"-y", "pr"}, exitUsage, "-y names `pr`, and stdin has no column called that; did you mean `pro`?"},
+		{signupsCSV, []string{"-x", "Month"}, exitUsage, "its columns are month, free, pro, team"},
+		{signupsCSV, []string{"-y", "month"}, exitUsage, "-y names month, which is the x column"},
+		{signupsCSV, []string{"--type", "lines"}, exitUsage, "no type `lines`; did you mean `line`"},
+		{signupsCSV, []string{"--type", "pie"}, exitUsage, "a pie draws one column, and 3 are to be drawn (free, pro, team): give -y one of them"},
+		{"x,n\nP,-1\n", []string{"--type", "pie"}, malformed, "stdin, line 2: n is -1, and a slice cannot be less than nothing"},
+		{signupsCSV, []string{"--type", "scatter"}, malformed, "a scatter needs numbers along x, and stdin's month holds months, years or quarters"},
+		{"\xff\xfem\x00", nil, malformed, "stdin is UTF-16 text"},
+	} {
+		r := csvIn(c.csv, c.args...)
+		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%q %q: exit %d, stderr %q; want exit %d and %q", c.csv, c.args, r.code, r.stderr, c.code, c.want)
+		}
+	}
+	if r := chartshot("csv"); r.code != exitUsage || !strings.Contains(r.stderr, "needs the CSV file, or - for stdin") {
+		t.Errorf("no file: %+v", r)
+	}
+	inTempDir(t, nil)
+	if r := chartshot("csv", "missing.csv"); r.code != exitcode.File.Int() ||
+		!strings.Contains(r.stderr, "missing.csv could not be read: no such file or directory (unreadable_input)") {
+		t.Errorf("missing: %+v", r)
+	}
+}
+
+func TestCSVReadsAFileAndReportsInJSON(t *testing.T) {
+	inTempDir(t, map[string]string{"signups.csv": "\xef\xbb\xbf" + signupsCSV})
+	r := chartshot("csv", "signups.csv", "--json")
+	if r.code != exitOK || r.stderr != "" {
+		t.Fatalf("%+v", r)
+	}
+	o := parseObject(t, "csv --json", r)
+	var got struct {
+		Option map[string]any `json:"option"`
+	}
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || path(t, got.Option, "series", 0, "name") != "free" {
+		t.Errorf("option: %v, %s", err, o.raw)
+	}
+}
+
+// The colours are the guide's, in its order.
+func TestCSVColoursAreTheGuides(t *testing.T) {
+	choose, _ := skill.Topic("choose")
+	var guide []string
+	for _, m := range regexp.MustCompile("`(#[0-9a-f]{6})`").FindAllStringSubmatch(choose, -1) {
+		guide = append(guide, m[1])
+	}
+	if !slices.Equal(guide, palette) {
+		t.Errorf("the guide's colours %v, csv's %v", guide, palette)
+	}
+}
+
+func TestCSVWritesTheOptionToAFile(t *testing.T) {
+	inTempDir(t, map[string]string{"signups.csv": signupsCSV, "old.json": "old"})
+	want := chartshot("csv", "signups.csv").stdout
+	r := chartshot("csv", "signups.csv", "-o", "old.json")
+	if r.code != exitOK || r.stdout != "old.json\n" || !strings.Contains(r.stderr, "line of free, pro, team by month") {
+		t.Fatalf("%+v", r)
+	}
+	if got := readString(t, "old.json"); got != want {
+		t.Errorf("old.json holds %q, want what stdout had:\n%s", got, want)
+	}
+	o := parseObject(t, "csv -o --json", chartshot("csv", "signups.csv", "-o", "new.json", "--json"))
+	if len(o.Outputs) != 1 || !strings.Contains(string(o.Outputs[0]), `"path":"new.json","format":"json","bytes":`+strconv.Itoa(len(want))) {
+		t.Errorf("outputs: %s", o.raw)
+	}
+	if r := chartshot("csv", "signups.csv", "-o", "-"); r.stdout != want {
+		t.Errorf("-o - is stdout: %+v", r)
+	}
+}
+
+func TestCSVOutputMistakes(t *testing.T) {
+	inTempDir(t, map[string]string{"signups.csv": signupsCSV})
+	for _, c := range []struct {
+		args []string
+		code int
+		want string
+	}{
+		{[]string{"-o", "chart.png"}, exitUsage, "-o chart.png names an image, and csv writes the option, which is JSON"},
+		{[]string{"-o", "chart.SVG"}, exitUsage, "chartshot csv signups.csv -o chart.json, then chartshot render chart.json -o chart.SVG"},
+		{[]string{"-o", "./signups.csv"}, exitUsage, "-o ./signups.csv is the CSV it reads, and would be overwritten"},
+		{[]string{"-o", "no/such/dir/x.json"}, exitcode.File.Int(), "The option could not be written: no/such/dir/x.json could not be written"},
+	} {
+		r := chartshot(append([]string{"csv", "signups.csv"}, c.args...)...)
+		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%q: exit %d, stderr %q; want exit %d and %q", c.args, r.code, r.stderr, c.code, c.want)
+		}
+	}
+	if readString(t, "signups.csv") != signupsCSV {
+		t.Errorf("the CSV was changed")
+	}
+}
+
+// One series a tenth of another reads flat beside it; stacked, the parts
+// make one whole and nothing is said.
+func TestCSVSaysWhenASeriesWouldReadFlat(t *testing.T) {
+	traffic := "date,visits,signups\n2026-01-01,2100,84\n2026-01-02,2300,96\n"
+	want := "chartshot csv: signups is under a tenth of visits, and on one axis reads as flat: draw each on its own chart, with -y visits and -y signups; " +
+		"or, when the columns are parts of one total, run this again with --type stacked-bars\n"
+	if r := csvIn(traffic); !strings.HasSuffix(r.stderr, want) {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	for _, args := range [][]string{{"--type", "line-stacked"}, {"-y", "visits"}, {"-y", "signups"}} {
+		if r := csvIn(traffic, args...); strings.Contains(r.stderr, "flat") {
+			t.Errorf("%q: %q", args, r.stderr)
+		}
+	}
+	if r := csvIn(signupsCSV); !strings.Contains(r.stderr, "team is under a tenth of free") {
+		t.Errorf("signups: %q", r.stderr)
+	}
+}
+
+func TestCSVKeepsItsNotesWhateverTheType(t *testing.T) {
+	r := csvIn("height,weight,note\n161,51,x\n170,63,1\n", "--type", "scatter")
+	if !strings.Contains(r.stderr, `note left out: line 2 is "x", not a number`) {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+}

@@ -114,6 +114,7 @@ var table = []Command{
 	validateCommand,
 	urlCommand,
 	examplesCommand,
+	csvCommand,
 	capabilitiesCommand,
 	skillCommand,
 	mcpCommand,

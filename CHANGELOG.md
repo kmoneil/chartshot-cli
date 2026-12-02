@@ -6,7 +6,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+- `chartshot csv FILE` prints an option with a CSV's columns as
+  its series, ready for `validate` and `render`: `-x` and `-y` pick the
+  columns, `--type` the form (line, bar, stacked bars or areas,
+  horizontal bars, scatter, pie), and dates go on a time axis. Every
+  "chart this CSV" task had an agent type the table out as JSON; a long
+  one cost it the whole file twice. `-o FILE` writes the option with
+  no shell redirect. A column left out for a cell that is not a number
+  is named on stderr, and a column asked for with one is an error at
+  its line (`invalid_csv`, exit 3). stderr says, too, when one series
+  is under a tenth of another and would read flat on their one axis.
 
 ## [0.1.1] - 2026-12-02
 

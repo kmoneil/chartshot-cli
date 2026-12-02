@@ -180,13 +180,14 @@ func TestACredentialsFileOthersCanReadIsRefused(t *testing.T) {
 // No command prints the key: each one run with a key set, as text and
 // as JSON, against a server that answers and one that refuses the key.
 func TestNoCommandPrintsTheKey(t *testing.T) {
-	inTempDir(t, map[string]string{"option.json": bars})
+	inTempDir(t, map[string]string{"option.json": bars, "data.csv": "month,n\nJan,1\n"})
 	aCacheOfItsOwn(t)
 	runs := map[string][]string{
 		"render":       {"render", "option.json", "-o", "chart.png"},
 		"validate":     {"validate", "option.json"},
 		"url":          {"url", "option.json", "--markdown"},
 		"examples":     {"examples", "bar"},
+		"csv":          {"csv", "data.csv"},
 		"capabilities": {"capabilities", "--fresh"},
 		"skill":        {"skill", "--all"},
 		"mcp":          {"mcp"},

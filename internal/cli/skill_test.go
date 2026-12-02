@@ -521,6 +521,7 @@ var ownCodes = map[string]exitcode.Code{
 	report.CodeUnreadableInput:  exitcode.File,
 	report.CodeUnwritableOutput: exitcode.File,
 	report.CodeInvalidJSON:      exitcode.MalformedInput,
+	report.CodeInvalidCSV:       exitcode.MalformedInput,
 	report.CodeInvalidOption:    exitcode.MalformedInput,
 	report.CodeStrictRefusal:    exitcode.StrictRefusal,
 	report.CodeLinkTooLong:      exitcode.Refused,
