@@ -40,6 +40,9 @@ var csvCommand = Command{
 		"go on a time axis, spaced by time; anything else is a label, in the\n" +
 		"file's order. An empty cell, NA or null is a gap. The delimiter is a\n" +
 		"comma, a semicolon or a tab, whichever the first line has most of.\n" +
+		"--split puts each series in its own panel, one above the next, each\n" +
+		"with its own axis: for series whose sizes differ so much that one\n" +
+		"would read flat beside another.\n" +
 		"stderr says what was read and drawn as what, and when one series is so\n" +
 		"much smaller than another that it would read flat beside it. Nothing\n" +
 		"is sent: it needs no network.",
@@ -49,6 +52,7 @@ var csvCommand = Command{
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months or years; bar otherwise)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
+		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
 		return func(_ context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
 			case 1:
@@ -69,7 +73,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			rep := fromCSV(inv, table, *x, *y, *kind, *title)
+			rep := fromCSV(inv, table, *x, *y, *kind, *title, *split)
 			if rep.Error != nil || *out == "" || *out == "-" {
 				return rep
 			}
@@ -345,7 +349,7 @@ func (t *csvTable) column(inv *Invocation, flagName, name string) (int, *report.
 	return 0, &rep
 }
 
-func fromCSV(inv *Invocation, t *csvTable, xName, yNames, kind, title string) report.Report {
+func fromCSV(inv *Invocation, t *csvTable, xName, yNames, kind, title string, split bool) report.Report {
 	var leftOut []string
 	xi := 0
 	if xName != "" {
@@ -405,6 +409,17 @@ func fromCSV(inv *Invocation, t *csvTable, xName, yNames, kind, title string) re
 	for _, i := range ys {
 		names = append(names, t.header[i])
 	}
+	if split {
+		switch {
+		case kind != "line" && kind != "bar":
+			return inv.usagef("--split takes --type line or bar, and was given %s: a stack is one whole, and a scatter or a pie one panel", kind)
+		case len(ys) < 2:
+			return inv.usagef("--split puts each series in its own panel, and there is one to draw, %s", names[0])
+		case len(ys) > maxPanels:
+			return inv.usagef("--split draws up to %d panels, and %d series are to be drawn (%s): give -y up to %d of them",
+				maxPanels, len(ys), strings.Join(names, ", "), maxPanels)
+		}
+	}
 	if title == "" && len(ys) == 1 {
 		title = names[0]
 		if kind == "scatter" {
@@ -439,23 +454,41 @@ func fromCSV(inv *Invocation, t *csvTable, xName, yNames, kind, title string) re
 		axis = "numbers"
 	default:
 		timeAxis := xKind == "dates" && (kind == "line" || kind == "line-stacked")
-		option = axisOption(t, xi, ys, kind, title, timeAxis)
 		axis = "labels"
 		if timeAxis {
 			axis = "dates, on a time axis"
+		}
+		if split {
+			var height int
+			option, height = splitOption(t, xi, ys, kind, title, timeAxis)
+			axis += "; a panel each"
+			notes = append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(ys), height))
+		} else {
+			option = axisOption(t, xi, ys, kind, title, timeAxis)
 		}
 	}
 	notes = append(leftOut, notes...)
 	if len(ys) > len(palette) {
 		notes = append(notes, fmt.Sprintf("%d series is more than the %d colours, which repeat: fold the smallest into Other, or draw several charts", len(ys), len(palette)))
 	}
-	if kind == "line" || kind == "bar" || kind == "bar-horizontal" || kind == "scatter" {
-		if note := t.flat(ys); note != "" {
+	if !split && (kind == "line" || kind == "bar" || kind == "bar-horizontal" || kind == "scatter") {
+		if small, big, ok := t.flat(ys); ok {
+			note := fmt.Sprintf("%s is under a tenth of %s, and on one axis reads as flat: ", t.header[small], t.header[big])
+			if (kind == "line" || kind == "bar") && len(ys) <= maxPanels {
+				note += "run this again with --split, for each in its own panel with its own axis; " +
+					"or with --type stacked-bars, when the columns are parts of one total"
+			} else {
+				note += fmt.Sprintf("draw each on its own chart, with -y %s and -y %s", t.header[big], t.header[small])
+			}
 			notes = append(notes, note)
 		}
 	}
 
 	text := format(option)
+	if len(text) > freeOption {
+		notes = append(notes, fmt.Sprintf("the option is %d bytes, past the 16 KB the server takes without an account, "+
+			"and would be refused: draw fewer columns with -y, or fewer rows", len(text)))
+	}
 	aside := fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %d rows\n",
 		kind, strings.Join(names, ", "), t.header[xi], axis, len(t.rows))
 	for _, n := range notes {
@@ -467,31 +500,60 @@ func fromCSV(inv *Invocation, t *csvTable, xName, yNames, kind, title string) re
 // flat says when one series drawn is so much smaller than another that,
 // on the one axis they share, it reads as a flat line along the bottom.
 // Stacked forms are left alone: there the parts make one whole.
-func (t *csvTable) flat(ys []int) string {
-	peak := func(i int) float64 {
-		most := 0.0
-		for _, row := range t.rows {
-			if v, gap, _ := cell(row[i]); !gap {
-				most = max(most, math.Abs(v))
-			}
-		}
-		return most
-	}
-	big, small := ys[0], ys[0]
+func (t *csvTable) flat(ys []int) (small, big int, ok bool) {
+	big, small = ys[0], ys[0]
 	for _, i := range ys {
-		if peak(i) > peak(big) {
+		if t.peak(i) > t.peak(big) {
 			big = i
 		}
-		if peak(i) < peak(small) {
+		if t.peak(i) < t.peak(small) {
 			small = i
 		}
 	}
-	if peak(small)*10 >= peak(big) {
-		return ""
+	return small, big, t.peak(small)*10 < t.peak(big)
+}
+
+// peak is the largest of column i's numbers, by size: how far its axis
+// reaches from zero.
+func (t *csvTable) peak(i int) float64 {
+	most := 0.0
+	for _, row := range t.rows {
+		if v, gap, _ := cell(row[i]); !gap {
+			most = max(most, math.Abs(v))
+		}
 	}
-	return fmt.Sprintf("%s is under a tenth of %s, and on one axis reads as flat: draw each on its own chart, with -y %s and -y %s; "+
-		"or, when the columns are parts of one total, run this again with --type stacked-bars",
-		t.header[small], t.header[big], t.header[big], t.header[small])
+	return most
+}
+
+// labelChars is about how many characters the widest y axis label of the
+// columns takes. An axis's top label is a round number at or past its
+// largest, so a fifth more allows for the round up: 9,400 is labelled
+// 10,000.
+func (t *csvTable) labelChars(ys []int) int {
+	most := 0
+	for _, i := range ys {
+		whole, negative := true, false
+		for _, row := range t.rows {
+			if v, gap, _ := cell(row[i]); !gap {
+				whole = whole && v == math.Trunc(v)
+				negative = negative || v < 0
+			}
+		}
+		top := t.peak(i) * 1.2
+		digits := len(strconv.FormatFloat(math.Max(1, math.Ceil(top)), 'f', 0, 64))
+		chars := digits + (digits-1)/3
+		switch {
+		case top < 1:
+			chars = 4 // 0.05
+		case top < 10 && !whole:
+			chars = 3 // 2.5
+		}
+		if negative {
+			chars++
+		}
+		most = max(most, chars)
+	}
+	return most
 }
 
 func notNumbers(t *csvTable, i int) *report.Report {
@@ -575,7 +637,7 @@ func axisOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis bool
 		// The first row at the top, as the file reads.
 		category = append(category, kv{"inverse", true})
 	}
-	category = append(category, kv{"data", labels})
+	category = append(category, kv{"data", compact(labels)})
 	values := obj{{"type", "value"}}
 	switch {
 	case timeAxis:
@@ -588,46 +650,145 @@ func axisOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis bool
 
 	var series []any
 	for n, i := range ys {
-		var data []any
-		for _, row := range t.rows {
-			if timeAxis {
-				ms, _ := when(row[xi])
-				data = append(data, []any{ms, value(row[i])})
-			} else {
-				data = append(data, value(row[i]))
-			}
-		}
-		s := obj{{"name", t.header[i]}}
-		last := n == len(ys)-1
-		switch kind {
-		case "line":
-			// A point between two gaps is drawn only as its symbol, and a
-			// short series reads better with them; a long one is a line.
-			// A long series is dense: a thinner line keeps its days apart.
-			width := 3
-			if len(t.rows) > 60 {
-				width = 2
-			}
-			s = append(s, kv{"type", "line"}, kv{"showSymbol", len(t.rows) <= 24}, kv{"lineStyle", obj{{"width", width}}})
-		case "line-stacked":
-			s = append(s, kv{"type", "line"}, kv{"stack", "all"}, kv{"showSymbol", false},
-				kv{"areaStyle", obj{{"opacity", 0.85}}}, kv{"lineStyle", obj{{"width", 0}}})
-		case "bar":
-			s = append(s, kv{"type", "bar"}, kv{"barMaxWidth", 40}, kv{"itemStyle", obj{{"borderRadius", []any{4, 4, 0, 0}}}})
-		case "stacked-bars":
-			s = append(s, kv{"type", "bar"}, kv{"stack", "all"}, kv{"barMaxWidth", 44})
-			if last {
-				s = append(s, kv{"itemStyle", obj{{"borderRadius", []any{4, 4, 0, 0}}}})
-			}
-		case "bar-horizontal":
-			s = append(s, kv{"type", "bar"}, kv{"barMaxWidth", 28}, kv{"itemStyle", obj{{"borderRadius", []any{0, 4, 4, 0}}}})
-			if len(ys) == 1 {
-				s = append(s, kv{"label", obj{{"show", true}, {"position", "right"}}})
-			}
-		}
+		data := t.seriesData(xi, i, timeAxis)
+		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
 		series = append(series, append(s, kv{"data", data}))
 	}
 	return append(o, kv{"series", series})
+}
+
+// style is the keys a series is drawn with after its name: those of the
+// example of its type. n is its place among count series.
+func style(kind string, rows, n, count int) obj {
+	switch kind {
+	case "line":
+		// A point between two gaps is drawn only as its symbol, and a
+		// short series reads better with them; a long one is a line.
+		// A long series is dense: a thinner line keeps its days apart.
+		width := 3
+		if rows > 60 {
+			width = 2
+		}
+		return obj{{"type", "line"}, {"showSymbol", rows <= 24}, {"lineStyle", obj{{"width", width}}}}
+	case "line-stacked":
+		return obj{{"type", "line"}, {"stack", "all"}, {"showSymbol", false},
+			{"areaStyle", obj{{"opacity", 0.85}}}, {"lineStyle", obj{{"width", 0}}}}
+	case "bar":
+		return obj{{"type", "bar"}, {"barMaxWidth", 40}, {"itemStyle", obj{{"borderRadius", []any{4, 4, 0, 0}}}}}
+	case "stacked-bars":
+		s := obj{{"type", "bar"}, {"stack", "all"}, {"barMaxWidth", 44}}
+		if n == count-1 {
+			// The top of the stack is rounded, the parts under it square.
+			s = append(s, kv{"itemStyle", obj{{"borderRadius", []any{4, 4, 0, 0}}}})
+		}
+		return s
+	case "bar-horizontal":
+		s := obj{{"type", "bar"}, {"barMaxWidth", 28}, {"itemStyle", obj{{"borderRadius", []any{0, 4, 4, 0}}}}}
+		if count == 1 {
+			s = append(s, kv{"label", obj{{"show", true}, {"position", "right"}}})
+		}
+		return s
+	}
+	panic("csv: no style for " + kind)
+}
+
+// maxPanels is the most series --split stacks: past four, each panel is
+// too short to read at any height a page gives a chart.
+const maxPanels = 4
+
+// splitOption stacks each series in its own panel, one above the next,
+// each with a y axis named for it, and all on one x axis whose labels the
+// bottom panel alone shows. It is laid out for the height it returns, at
+// which the panels are equal and each has room; drawn at another, the
+// margins keep their pixels and the panels share the rest.
+func splitOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis bool) (obj, int) {
+	count := len(ys)
+	// Above each panel, room for its axis's name; below the last, for the
+	// x labels and the mark drawn there without an account.
+	top, bottom, gap, panel := 44, 44, 48, 160
+	o := obj{{"color", anys(palette[:min(count, len(palette))])}}
+	if title != "" {
+		o = append(o, kv{"title", obj{{"text", title}, {"left", 16}, {"top", 12}}})
+		top = 72
+	}
+	height := max(400, top+bottom+(count-1)*gap+count*panel)
+	height = (height + 49) / 50 * 50
+	panel = (height - top - bottom - (count-1)*gap) / count
+	share := func(px int) string {
+		return strconv.FormatFloat(math.Round(float64(px)*1000/float64(height))/10, 'f', -1, 64) + "%"
+	}
+	// One left edge for every panel, wide enough for the widest axis's
+	// labels, so a point falls at the same x in each. containLabel would
+	// fit each panel to its own labels, and they would not line up.
+	left := 16 + 10 + 7*t.labelChars(ys)
+
+	var labels []any
+	var first, last int64
+	for r, row := range t.rows {
+		labels = append(labels, strings.TrimSpace(row[xi]))
+		if ms, ok := when(row[xi]); ok && timeAxis {
+			if r == 0 || ms < first {
+				first = ms
+			}
+			if r == 0 || ms > last {
+				last = ms
+			}
+		}
+	}
+	var grids, xs, yAxes, series []any
+	for p, i := range ys {
+		upper := top + p*(panel+gap)
+		g := obj{{"left", left}, {"right", 24}}
+		if p == 0 {
+			g = append(g, kv{"top", top})
+		} else {
+			g = append(g, kv{"top", share(upper)})
+		}
+		if p == count-1 {
+			g = append(g, kv{"bottom", bottom})
+		} else {
+			g = append(g, kv{"bottom", share(height - upper - panel)})
+		}
+		grids = append(grids, g)
+
+		x := obj{{"type", "category"}, {"gridIndex", p}}
+		if timeAxis {
+			// Each panel's axis from the first date to the last, so a gap
+			// at one end of a series does not shift it against the rest.
+			x = obj{{"type", "time"}, {"gridIndex", p}, {"min", first}, {"max", last}}
+		} else if kind == "line" {
+			x = append(x, kv{"boundaryGap", false})
+		}
+		if p < count-1 {
+			x = append(x, kv{"axisLabel", obj{{"show", false}}})
+		}
+		if !timeAxis {
+			x = append(x, kv{"data", compact(labels)})
+		}
+		xs = append(xs, x)
+		yAxes = append(yAxes, obj{{"type", "value"}, {"gridIndex", p}, {"name", t.header[i]}})
+
+		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), 0, 1)...)
+		s = append(s, kv{"xAxisIndex", p}, kv{"yAxisIndex", p}, kv{"data", t.seriesData(xi, i, timeAxis)})
+		series = append(series, s)
+	}
+	o = append(o, kv{"grid", grids}, kv{"xAxis", xs}, kv{"yAxis", yAxes}, kv{"series", series})
+	return o, height
+}
+
+// seriesData is column i's cells as a series' data: a number or null
+// each, or on a time axis a [milliseconds, number] pair each.
+func (t *csvTable) seriesData(xi, i int, timeAxis bool) compact {
+	var data []any
+	for _, row := range t.rows {
+		if timeAxis {
+			ms, _ := when(row[xi])
+			data = append(data, []any{ms, value(row[i])})
+		} else {
+			data = append(data, value(row[i]))
+		}
+	}
+	return data
 }
 
 func scatterOption(t *csvTable, xi int, ys []int, title string) (obj, []string) {
@@ -710,6 +871,15 @@ func anys(ss []string) []any {
 	return out
 }
 
+// compact is a series' data or an axis's labels, written with no space
+// after each comma: a year of days in two series then fits the 16 KB the
+// server takes without an account, which with the spaces it does not.
+type compact []any
+
+// freeOption is the largest option the server draws without an account,
+// as the guide's Limits say: 16 KB.
+const freeOption = 16 << 10
+
 // obj is a JSON object whose keys keep the order they were written in, so
 // an option reads as the examples do: colours, title, legend, grid, axes,
 // series.
@@ -729,7 +899,8 @@ func format(o obj) string {
 		b.WriteString("  ")
 		writeJSON(&b, f.k)
 		b.WriteString(": ")
-		if series, ok := f.v.([]any); ok && f.k == "series" {
+		// A panel's grid and axes, as each series, take a line each.
+		if series, ok := f.v.([]any); ok && f.k != "color" {
 			b.WriteString("[\n")
 			for j, s := range series {
 				b.WriteString("    ")
@@ -766,6 +937,18 @@ func writeJSON(b *strings.Builder, v any) {
 			writeJSON(b, f.v)
 		}
 		b.WriteString("}")
+	case compact:
+		b.WriteString("[")
+		for i, x := range v {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			if pair, ok := x.([]any); ok {
+				x = compact(pair)
+			}
+			writeJSON(b, x)
+		}
+		b.WriteString("]")
 	case []any:
 		b.WriteString("[")
 		for i, x := range v {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -108,10 +109,10 @@ func TestCSVWritesTheOptionAsTheExamplesAre(t *testing.T) {
   "color": ["#2f6fe4"],
   "title": {"text": "closed", "left": 16, "top": 12},
   "grid": {"left": 16, "right": 24, "top": 52, "bottom": 44, "containLabel": true},
-  "xAxis": {"type": "category", "data": ["Payments", "Search"]},
+  "xAxis": {"type": "category", "data": ["Payments","Search"]},
   "yAxis": {"type": "value"},
   "series": [
-    {"name": "closed", "type": "bar", "barMaxWidth": 40, "itemStyle": {"borderRadius": [4, 4, 0, 0]}, "data": [42, 35]}
+    {"name": "closed", "type": "bar", "barMaxWidth": 40, "itemStyle": {"borderRadius": [4, 4, 0, 0]}, "data": [42,35]}
   ]
 }
 `
@@ -358,12 +359,16 @@ func TestCSVOutputMistakes(t *testing.T) {
 // make one whole and nothing is said.
 func TestCSVSaysWhenASeriesWouldReadFlat(t *testing.T) {
 	traffic := "date,visits,signups\n2026-01-01,2100,84\n2026-01-02,2300,96\n"
-	want := "chartshot csv: signups is under a tenth of visits, and on one axis reads as flat: draw each on its own chart, with -y visits and -y signups; " +
-		"or, when the columns are parts of one total, run this again with --type stacked-bars\n"
+	want := "chartshot csv: signups is under a tenth of visits, and on one axis reads as flat: run this again with --split, " +
+		"for each in its own panel with its own axis; or with --type stacked-bars, when the columns are parts of one total\n"
 	if r := csvIn(traffic); !strings.HasSuffix(r.stderr, want) {
 		t.Errorf("stderr: %q", r.stderr)
 	}
-	for _, args := range [][]string{{"--type", "line-stacked"}, {"-y", "visits"}, {"-y", "signups"}} {
+	// A scatter cannot be split: the note says to draw two charts.
+	if r := csvIn("x,a,b\n1,100,2\n2,200,3\n", "--type", "scatter"); !strings.Contains(r.stderr, "draw each on its own chart, with -y a and -y b\n") {
+		t.Errorf("scatter: %q", r.stderr)
+	}
+	for _, args := range [][]string{{"--type", "line-stacked"}, {"-y", "visits"}, {"-y", "signups"}, {"--split"}} {
 		if r := csvIn(traffic, args...); strings.Contains(r.stderr, "flat") {
 			t.Errorf("%q: %q", args, r.stderr)
 		}
@@ -377,5 +382,129 @@ func TestCSVKeepsItsNotesWhateverTheType(t *testing.T) {
 	r := csvIn("height,weight,note\n161,51,x\n170,63,1\n", "--type", "scatter")
 	if !strings.Contains(r.stderr, `note left out: line 2 is "x", not a number`) {
 		t.Errorf("stderr: %q", r.stderr)
+	}
+}
+
+const trafficCSV = "date,visits,signups\n2026-01-01,2100,84\n2026-01-02,,96\n2026-01-03,2300,\n"
+
+// --split stacks a panel for each series, each with its own axis, on one
+// x axis that only the bottom panel labels, laid out for the height
+// stderr names.
+func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
+	r := csvIn(trafficCSV, "--split", "--title", "Visits and signups")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "grid")); got != `[{"bottom":"52%","left":61,"right":24,"top":72},{"bottom":44,"left":61,"right":24,"top":"57.6%"}]` {
+		t.Errorf("grid: %s", got)
+	}
+	first, last := float64(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()), float64(time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC).UnixMilli())
+	if got, want := jsonOf(path(t, o, "xAxis")), jsonOf([]any{
+		map[string]any{"type": "time", "gridIndex": 0, "min": first, "max": last, "axisLabel": map[string]any{"show": false}},
+		map[string]any{"type": "time", "gridIndex": 1, "min": first, "max": last},
+	}); got != want {
+		t.Errorf("xAxis %s, want %s", got, want)
+	}
+	if got := jsonOf(path(t, o, "yAxis")); got != `[{"gridIndex":0,"name":"visits","type":"value"},{"gridIndex":1,"name":"signups","type":"value"}]` {
+		t.Errorf("yAxis: %s", got)
+	}
+	for p, name := range []string{"visits", "signups"} {
+		s := path(t, o, "series", p).(map[string]any)
+		if s["name"] != name || s["xAxisIndex"] != float64(p) || s["yAxisIndex"] != float64(p) || s["type"] != "line" {
+			t.Errorf("series %d: %v", p, s)
+		}
+	}
+	// Each panel's axis names its series: no legend.
+	if o["legend"] != nil {
+		t.Errorf("legend: %v", o["legend"])
+	}
+	want := "chartshot csv: line of visits, signups by date (dates, on a time axis; a panel each), 3 rows\n" +
+		"chartshot csv: 2 panels: render it -h 500 or taller, for room in each\n"
+	if r.stderr != want {
+		t.Errorf("stderr %q, want %q", r.stderr, want)
+	}
+	// A grid, an axis and a series a line.
+	if !strings.Contains(r.stdout, "\"grid\": [\n    {\"left\": 61,") || !strings.Contains(r.stdout, "\"yAxis\": [\n    {\"type\": \"value\", \"gridIndex\": 0,") {
+		t.Errorf("stdout:\n%s", r.stdout)
+	}
+}
+
+func TestCSVSplitsBarsAndLabels(t *testing.T) {
+	r := csvIn(signupsCSV, "--split", "--type", "bar", "-y", "free,pro,team")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "xAxis", 0)); got != `{"axisLabel":{"show":false},"data":["Jan","Feb","Mar"],"gridIndex":0,"type":"category"}` {
+		t.Errorf("xAxis 0: %s", got)
+	}
+	if got := jsonOf(path(t, o, "xAxis", 2)); got != `{"data":["Jan","Feb","Mar"],"gridIndex":2,"type":"category"}` {
+		t.Errorf("xAxis 2: %s", got)
+	}
+	// No title, so the first panel starts higher; three panels need more
+	// height than two.
+	if path(t, o, "grid", 0, "top") != float64(44) || o["title"] != nil {
+		t.Errorf("grid 0: %v, title %v", path(t, o, "grid", 0), o["title"])
+	}
+	if !strings.Contains(r.stderr, "3 panels: render it -h 700 or taller") {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	// One left edge for all, as wide as the widest panel's labels need.
+	if path(t, o, "grid", 0, "left") != path(t, o, "grid", 2, "left") {
+		t.Errorf("left edges differ: %v", o["grid"])
+	}
+}
+
+func TestCSVLeavesRoomForTheWidestLabel(t *testing.T) {
+	for _, c := range []struct {
+		column string
+		chars  int
+	}{
+		{"0.03\n0.05", 4}, {"2.5\n7.5", 3}, {"8\n9", 2}, {"95\n98", 3}, {"9400\n100", 6}, {"-120\n40", 4}, {"1250000\n1", 9},
+	} {
+		in := "x,n\nP," + strings.ReplaceAll(c.column, "\n", "\nQ,") + "\n"
+		r := csvIn(in)
+		tbl, rep := readCSV(&Invocation{Env: Env{Stdin: strings.NewReader(in)}}, "-")
+		if rep != nil {
+			t.Fatalf("%q: %+v", in, rep)
+		}
+		if got := tbl.labelChars([]int{1}); got != c.chars {
+			t.Errorf("%q: %d characters, want %d (%s)", c.column, got, c.chars, r.stderr)
+		}
+	}
+}
+
+func TestCSVSplitMistakes(t *testing.T) {
+	five := "x,a,b,c,d,e\nP,1,2,3,4,5\n"
+	for _, c := range []struct {
+		csv  string
+		args []string
+		want string
+	}{
+		{signupsCSV, []string{"--split", "--type", "line-stacked"}, "--split takes --type line or bar, and was given line-stacked: a stack is one whole"},
+		{signupsCSV, []string{"--split", "--type", "pie", "-y", "free"}, "--split takes --type line or bar, and was given pie"},
+		{signupsCSV, []string{"--split", "-y", "pro"}, "--split puts each series in its own panel, and there is one to draw, pro"},
+		{five, []string{"--split"}, "--split draws up to 4 panels, and 5 series are to be drawn (a, b, c, d, e): give -y up to 4 of them"},
+	} {
+		r := csvIn(c.csv, c.args...)
+		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%q: exit %d, stderr %q; want %q", c.args, r.code, r.stderr, c.want)
+		}
+	}
+}
+
+// A year of days in two series fits the 16 KB the server takes without an
+// account; three do not, and stderr says so before the server refuses it.
+func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
+	var two, three strings.Builder
+	two.WriteString("date,visits,signups\n")
+	three.WriteString("date,visits,signups,trials\n")
+	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := range 365 {
+		d := day.AddDate(0, 0, i).Format("2006-01-02")
+		fmt.Fprintf(&two, "%s,%d,%d\n", d, 3000+i, 130+i%50)
+		fmt.Fprintf(&three, "%s,%d,%d,%d\n", d, 3000+i, 130+i%50, 40+i%20)
+	}
+	if r := csvIn(two.String(), "--split"); len(r.stdout) > freeOption || strings.Contains(r.stderr, "16 KB") {
+		t.Errorf("two series: %d bytes, stderr %q", len(r.stdout), r.stderr)
+	}
+	r := csvIn(three.String())
+	if !strings.Contains(r.stderr, fmt.Sprintf("chartshot csv: the option is %d bytes, past the 16 KB the server takes without an account, and would be refused: draw fewer columns with -y, or fewer rows\n", len(r.stdout))) {
+		t.Errorf("three series: %d bytes, stderr %q", len(r.stdout), r.stderr)
 	}
 }

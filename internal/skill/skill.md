@@ -342,7 +342,7 @@ their family, variants and sizes.
 ## A CSV's columns as an option: chartshot csv
 
 ```
-chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [-o FILE]
+chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [--split] [-o FILE]
 ```
 
 `chartshot csv data.csv -o data.json` writes an option with the
@@ -370,8 +370,9 @@ redirect, which agents' command checks often stop.
 - One series is titled with its column's name. Give `--title` one that
   says what to see.
 - stderr says what was read and drawn as what, and when a series is
-  under a tenth of another, so reads flat on their one axis: draw each
-  on its own chart, `-y` naming one.
+  under a tenth of another, so reads flat on their one axis. `--split`
+  then puts each in its own panel, with its own axis (line or bar, 2
+  to 4 series), and stderr gives the `-h` to render it at.
 
 ```console
 $ chartshot csv - --title "Signups rose each month" -o signups.json <<'EOF'
@@ -387,20 +388,7 @@ ok
 ```
 
 Then add what a table cannot say (a colour to pick out one series, a
-label on the last point) and render it. A column drawn that is not
-numbers stops it at the cell:
-
-```console
-$ chartshot csv - -y free <<'EOF'
-month,free
-Jan,1210
-Feb,n/a?
-EOF
-chartshot csv: The CSV is not a table of columns: stdin, line 3: free is "n/a?", which is not a number (invalid_csv)
-a column drawn holds numbers; an empty cell, NA or null is a gap
-$ echo $?
-3
-```
+label on the last point) and render it.
 
 ## Which chart for the data: chartshot choose
 

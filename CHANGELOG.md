@@ -15,7 +15,14 @@ notes, and will not publish a version without one (RELEASING.md).
   no shell redirect. A column left out for a cell that is not a number
   is named on stderr, and a column asked for with one is an error at
   its line (`invalid_csv`, exit 3). stderr says, too, when one series
-  is under a tenth of another and would read flat on their one axis.
+  is under a tenth of another and would read flat on their one axis,
+  and when the option is past the 16 KB the server takes without an
+  account.
+- `chartshot csv --split` puts each series in its own panel, one above
+  the next, each with its own axis, for columns whose sizes are far
+  apart (visits and signups), and stderr gives the height to render it
+  at. An agent given a year of daily visits and signups built the two
+  panels by hand, retyping the 365 rows twice.
 
 ## [0.1.1] - 2026-12-02
 
