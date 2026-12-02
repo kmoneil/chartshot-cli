@@ -6,6 +6,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.2] - 2026-12-02
+
+One fix, found by fuzzing: a `Retry-After` past 2^31 seconds, as a date
+or a number, no longer overflows the wait.
+
 ### Fixed
 
 - A `Retry-After` from the server, or a proxy in front of it, that named
