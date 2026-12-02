@@ -1,0 +1,15 @@
+{
+  "color": ["#2f6fe4", "#d07a12"],
+  "legend": {"top": 12, "right": 16},
+  "grid": {"left": 52, "right": 24, "top": 48, "bottom": 44},
+  "xAxis": {"type": "value", "name": "min", "scale": true},
+  "yAxis": {"type": "category", "data": ["Mon", "Tue", "Wed", "Thu", "Fri"]},
+  "series": [
+    {"name": "Build", "type": "boxplot", "itemStyle": {"color": "rgba(47, 111, 228, 0.16)", "borderColor": "#2f6fe4", "borderWidth": 2},
+     "data": [[3.1, 4.2, 4.8, 5.5, 6.9], [2.8, 3.9, 4.4, 5.1, 6.2], [3.5, 4.4, 5.2, 6.0, 7.4],
+              [2.9, 3.7, 4.1, 4.9, 5.8], [3.3, 4.6, 5.4, 6.3, 7.9]]},
+    {"name": "Test", "type": "boxplot", "itemStyle": {"color": "rgba(208, 122, 18, 0.16)", "borderColor": "#d07a12", "borderWidth": 2},
+     "data": [[5.2, 6.8, 7.5, 8.6, 10.4], [4.9, 6.1, 7.0, 8.1, 9.6], [5.8, 7.2, 8.3, 9.2, 11.1],
+              [4.6, 5.9, 6.6, 7.7, 9.1], [5.5, 7.4, 8.7, 9.9, 12.0]]}
+  ]
+}

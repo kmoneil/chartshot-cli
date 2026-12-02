@@ -1,0 +1,19 @@
+{
+  "color": ["#2f6fe4", "#d07a12"],
+  "grid": {"left": 24, "right": 24, "top": 24, "bottom": 24},
+  "xAxis": {"type": "value", "min": 0, "max": 100, "show": false},
+  "yAxis": {"type": "value", "min": 0, "max": 60, "show": false},
+  "series": [
+    {"type": "lines", "coordinateSystem": "cartesian2d",
+     "symbol": ["none", "arrow"], "symbolSize": 9,
+     "lineStyle": {"curveness": 0.25, "width": 2, "opacity": 0.75},
+     "data": [{"coords": [[18, 30], [52, 50]]}, {"coords": [[18, 30], [50, 12]]},
+              {"coords": [[18, 30], [8, 52]]}, {"coords": [[52, 50], [84, 44]]},
+              {"coords": [[50, 12], [84, 44]]}, {"coords": [[50, 12], [88, 10]]}]},
+    {"type": "scatter", "symbolSize": 8,
+     "label": {"show": true, "position": "right", "formatter": "{b}"},
+     "data": [{"name": "Depot", "value": [18, 30]}, {"name": "North", "value": [52, 50]},
+              {"name": "South", "value": [50, 12]}, {"name": "Hill", "value": [8, 52]},
+              {"name": "Harbor", "value": [84, 44]}, {"name": "Mill", "value": [88, 10]}]}
+  ]
+}

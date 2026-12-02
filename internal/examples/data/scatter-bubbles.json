@@ -1,0 +1,11 @@
+{
+  "color": ["#7c62e6"],
+  "grid": {"left": 44, "right": 28, "top": 28, "bottom": 44},
+  "xAxis": {"type": "value", "name": "Price", "min": 0, "max": 15},
+  "yAxis": {"type": "value", "name": "Rating", "min": 2, "max": 12},
+  "series": [{
+    "type": "scatter", "symbolSize": 54, "itemStyle": {"opacity": 0.7},
+    "data": [[10, 8.0, 90], [8, 7.0, 55], [13, 7.6, 70], [9, 8.8, 42], [11, 8.3, 100], [14, 9.9, 24],
+             [6, 7.2, 66], [4, 4.3, 36], [12, 9.4, 80], [7, 4.8, 28], [5, 5.7, 50]]
+  }]
+}

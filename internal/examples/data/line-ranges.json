@@ -1,0 +1,14 @@
+{
+  "color": ["#2f6fe4"],
+  "grid": {"left": 44, "right": 24, "top": 32, "bottom": 44},
+  "xAxis": {"type": "category", "boundaryGap": false, "data": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]},
+  "yAxis": {"type": "value", "min": 6, "max": 18},
+  "series": [{
+    "name": "Temperature", "type": "line", "smooth": true, "symbolSize": 7, "lineStyle": {"width": 3},
+    "data": [11, 11, 15, 13, 12, 13, 10],
+    "markArea": {"itemStyle": {"color": "rgba(47, 111, 228, 0.1)"}, "data": [
+      [{"name": "Weekend", "xAxis": "Sat"}, {"xAxis": "Sun"}],
+      [{"name": "Comfortable", "yAxis": 12}, {"yAxis": 14}]
+    ]}
+  }]
+}

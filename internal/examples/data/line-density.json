@@ -1,0 +1,21 @@
+{
+  "color": ["#d07a12", "#0f9a7c"],
+  "legend": {"top": 12, "right": 16},
+  "grid": {"left": 24, "right": 40, "top": 48, "bottom": 44},
+  "dataset": [
+    {"source": [[393], [461], [473], [855], [601], [957], [663], [341], [558], [476], [462], [905], [455], [579], [505], [426], [465], [802], [392], [587],
+                [831], [564], [331], [620], [749], [597], [535], [410], [417], [427], [616], [517], [328], [659], [335], [451], [839], [443], [671], [567]]},
+    {"source": [[457], [390], [358], [230], [345], [311], [297], [340], [253], [304], [596], [300], [347], [218], [344], [668], [258], [279], [416], [338],
+                [446], [262], [401], [347], [206], [474], [498], [269], [337], [403], [423], [319], [282], [417], [307], [440], [388], [345], [352], [447]]},
+    {"fromDatasetIndex": 0, "transform": {"type": "density", "config": {"points": 120}}},
+    {"fromDatasetIndex": 1, "transform": {"type": "density", "config": {"points": 120}}}
+  ],
+  "xAxis": {"type": "value", "name": "ms", "scale": true},
+  "yAxis": {"type": "value", "show": false},
+  "series": [
+    {"name": "Before", "type": "line", "datasetIndex": 2, "showSymbol": false, "smooth": true,
+     "lineStyle": {"width": 2.5}, "areaStyle": {"opacity": 0.2}},
+    {"name": "After", "type": "line", "datasetIndex": 3, "showSymbol": false, "smooth": true,
+     "lineStyle": {"width": 2.5}, "areaStyle": {"opacity": 0.2}}
+  ]
+}
