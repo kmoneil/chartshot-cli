@@ -1,0 +1,134 @@
+package cli
+
+import (
+	"context"
+	"flag"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+var validateCommand = Command{
+	Name:    "validate",
+	Summary: "say what is wrong with a chart's option, nothing drawn",
+	Args:    "FILE",
+	Help: "Sends the chart's option, the JSON in FILE, to the server, which says what\n" +
+		"is wrong with it and draws nothing. FILE - reads the option from stdin.\n" +
+		"A validate counts toward the minute's limit and never the day's, so it is\n" +
+		"the loop to run while an option is written; -w, -h, --dpr, --theme and\n" +
+		"--bg are checked as render would send them.\n" +
+		"\n" +
+		"Each warning is a line on stderr, `severity path: message`. stdout is\n" +
+		"one line, `ok`, `ok, 2 warnings` or `not ok, 1 error, 2 warnings`.\n" +
+		"Exit 0 when there is nothing to say, 4 for warnings, 3 when a warning is\n" +
+		"an error or the file is not JSON, and with --strict 5 for any warning.\n" +
+		"\n" +
+		"-h is the height here, so this help is --help, or `chartshot help validate`.",
+	Bind: bindValidate,
+}
+
+func bindValidate(fs *flag.FlagSet) Run {
+	strict := fs.Bool("strict", false, "exit 5 when the server finds any warning")
+	chart := bindChart(fs)
+	net := bindNet(fs)
+	return func(ctx context.Context, inv *Invocation) report.Report {
+		switch len(inv.Args) {
+		case 0:
+			return inv.usagef("needs the option to check: a file, or - for stdin")
+		case 1:
+		default:
+			return inv.usagef("checks one option a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
+		}
+		c, rep := net.client(inv)
+		if rep != nil {
+			return *rep
+		}
+		option, rep := readOption(inv, inv.Args[0])
+		if rep != nil {
+			return *rep
+		}
+		return validate(ctx, c, chart.request(option, ""), *strict)
+	}
+}
+
+// validate asks the server what is wrong with r.
+func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) report.Report {
+	v, err := c.Validate(ctx, r)
+	if err != nil {
+		return failure(err, c.BaseURL)
+	}
+	warnings := warningsOf(v.Warnings)
+	errs, others := tally(warnings)
+	rep := report.Report{
+		Exit:     exitcode.OK,
+		Warnings: warnings,
+		Text:     verdict(v.OK, errs, others) + "\n",
+	}
+	switch {
+	case !v.OK:
+		// An error in the option says more than a refusal under --strict
+		// would, so it is 3 with --strict too.
+		rep.Exit = exitcode.MalformedInput
+		rep.Error = &report.Error{
+			Code:   report.CodeInvalidOption,
+			Title:  "The option has an error in it",
+			Detail: "the server found " + findings(errs, others),
+			Hint:   "fix the option where each error points",
+		}
+	case len(warnings) > 0 && strict:
+		rep.Exit = exitcode.StrictRefusal
+		rep.Error = &report.Error{
+			Code:   report.CodeStrictRefusal,
+			Title:  "Warnings under --strict",
+			Detail: "the server found " + findings(errs, others),
+			Hint:   "fix the option where each warning points, or leave out --strict",
+		}
+	case len(warnings) > 0:
+		rep.Exit = exitcode.Warnings
+	}
+	return rep
+}
+
+// verdict is validate's one line on stdout: "ok", "ok, 2 warnings" or
+// "not ok, 1 error, 2 warnings". ok is the server's word, and errs and
+// others are how many warnings are of severity error and how many not.
+func verdict(ok bool, errs, others int) string {
+	line := "ok"
+	if !ok {
+		line = "not ok"
+	}
+	if errs > 0 {
+		line += ", " + count(errs, "error")
+	}
+	if others > 0 {
+		line += ", " + count(others, "warning")
+	}
+	return line
+}
+
+// tally is how many warnings are of severity error, and how many of any
+// other.
+func tally(warnings []report.Warning) (errs, others int) {
+	for _, w := range warnings {
+		if w.Severity == "error" {
+			errs++
+		} else {
+			others++
+		}
+	}
+	return errs, others
+}
+
+// findings is "1 error and 2 warnings", or the one of them there is.
+func findings(errs, others int) string {
+	switch {
+	case errs > 0 && others > 0:
+		return count(errs, "error") + " and " + count(others, "warning")
+	case errs > 0:
+		return count(errs, "error")
+	default:
+		return count(others, "warning")
+	}
+}

@@ -102,7 +102,10 @@ const (
 	CodeUnreadableInput  = "unreadable_input"
 	CodeUnwritableOutput = "unwritable_output"
 	CodeInvalidJSON      = "invalid_json"
-	CodeStrictRefusal    = "strict_refusal"
+	// CodeInvalidOption: the option is JSON, and the server found a warning
+	// of severity error in it (validate's "ok": false).
+	CodeInvalidOption = "invalid_option"
+	CodeStrictRefusal = "strict_refusal"
 	// CodeNetwork: nothing came back from the server.
 	CodeNetwork = "network"
 	// CodeBadAnswer: something came back, and it was not the server's

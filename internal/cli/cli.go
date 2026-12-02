@@ -79,6 +79,7 @@ func usage(command, detail string) report.Report {
 // table is every command, in the order `chartshot help` lists them.
 var table = []Command{
 	renderCommand,
+	validateCommand,
 	versionCommand,
 	helpCommand,
 }

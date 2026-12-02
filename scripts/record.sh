@@ -61,6 +61,8 @@ record render_warnings /v1/chart    "{\"option\":$flawed,\"width\":160,\"height\
 record render_svg      /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":100,\"format\":\"svg\",\"pixelRatio\":2,\"theme\":\"dark\",\"background\":\"transparent\"}"
 record validate_clean    /v1/validate "{\"option\":$bars}"
 record validate_warnings /v1/validate "{\"option\":$flawed}"
+# A bar series with no axes to stand on: a warning of severity error, and ok false.
+record validate_error    /v1/validate '{"option":{"series":[{"type":"bar","data":[1]}]}}'
 
 record bad_parameter    /v1/chart "{\"option\":$bars,\"width\":99999}"
 record invalid_json     /v1/chart '{"option":{"series":[}}'

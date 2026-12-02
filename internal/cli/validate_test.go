@@ -1,0 +1,178 @@
+package cli
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+func TestValidateClean(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	srv := serveRecorded(t, "validate_clean")
+	if r := srv.chartshot("validate", "option.json"); r != (result{0, "ok\n", ""}) {
+		t.Errorf("%+v", r)
+	}
+	// Nothing is drawn, so no format is sent.
+	want := []sentRequest{{"/v1/validate", `{"option":` + bars + `}`}}
+	if got := srv.requests(); !slices.Equal(got, want) {
+		t.Errorf("sent %+v\nwant %+v", got, want)
+	}
+	if got := filesIn(t); !slices.Equal(got, []string{"option.json"}) {
+		t.Errorf("the directory holds %q", got)
+	}
+}
+
+// The live API's answer of 2026-12-02, printed as the design doc shows a
+// warning.
+func TestValidatePrintsEachWarningWhereItIs(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	r := serveRecorded(t, "validate_warnings").chartshot("validate", "option.json")
+	want := result{exitcode.Warnings.Int(), "ok, 2 warnings\n",
+		"warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
+			"warning bogus: unknown key ignored\n"}
+	if r != want {
+		t.Errorf("got  %+v\nwant %+v", r, want)
+	}
+
+	o := parseObject(t, "validate --json", serveRecorded(t, "validate_warnings").chartshot("validate", "option.json", "--json"))
+	if o.Command != "validate" || o.Exit != exitcode.Warnings.Int() || o.Error != nil || len(o.Warnings) != 2 || len(o.Outputs) != 0 {
+		t.Errorf("%+v", o)
+	}
+	if string(o.Warnings[1]) != `{"severity":"warning","path":"bogus","message":"unknown key ignored"}` {
+		t.Errorf("warning 1 is %s", o.Warnings[1])
+	}
+}
+
+func TestValidateErrorIsExit3EvenUnderStrict(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": `{"series":[{"type":"bar","data":[1]}]}`})
+	want := result{exitcode.MalformedInput.Int(), "not ok, 2 errors\n",
+		"error series[0].x_axis_index: bar series needs x_axis[0], but there are 0 x axes\n" +
+			"error series[0].y_axis_index: bar series needs y_axis[0], but there are 0 y axes\n" +
+			"chartshot validate: The option has an error in it: the server found 2 errors (invalid_option)\n" +
+			"fix the option where each error points\n"}
+	for _, argv := range [][]string{{"validate", "option.json"}, {"validate", "option.json", "--strict"}} {
+		if r := serveRecorded(t, "validate_error").chartshot(argv...); r != want {
+			t.Errorf("%s:\ngot  %+v\nwant %+v", strings.Join(argv, " "), r, want)
+		}
+	}
+	o := parseObject(t, "validate --json", serveRecorded(t, "validate_error").chartshot("validate", "option.json", "--json"))
+	if o.Exit != exitcode.MalformedInput.Int() || o.Error == nil || o.Error.Code != report.CodeInvalidOption || len(o.Warnings) != 2 {
+		t.Errorf("%+v", o)
+	}
+}
+
+func TestValidateStrictMakesAWarningExit5(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	r := serveRecorded(t, "validate_warnings").chartshot("validate", "option.json", "--strict")
+	if r.code != exitcode.StrictRefusal.Int() || r.stdout != "ok, 2 warnings\n" ||
+		!strings.Contains(r.stderr, "chartshot validate: Warnings under --strict: the server found 2 warnings (strict_refusal)\n") {
+		t.Errorf("%+v", r)
+	}
+	if r := serveRecorded(t, "validate_clean").chartshot("validate", "option.json", "--strict"); r != (result{0, "ok\n", ""}) {
+		t.Errorf("clean under --strict: %+v", r)
+	}
+}
+
+func TestValidateSendsTheChartOptionsAndReadsStdin(t *testing.T) {
+	inTempDir(t, nil)
+	srv := serveRecorded(t, "validate_clean")
+	r := srv.chartshotAt(context.Background(), bars, "validate", "-", "-w", "160", "-h", "100", "--dpr", "2", "--theme", "dark", "--bg", "transparent")
+	if r != (result{0, "ok\n", ""}) {
+		t.Fatalf("%+v", r)
+	}
+	want := `{"option":` + bars + `,"width":160,"height":100,"pixelRatio":2,"theme":"dark","background":"transparent"}`
+	if got := srv.requests(); len(got) != 1 || got[0].body != want {
+		t.Errorf("sent %+v\nwant %s", got, want)
+	}
+}
+
+func TestValidateOfWhatIsNotJSONSendsNothing(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": "{\n  \"series\": [\n}"})
+	srv := serveRecorded(t, "validate_clean")
+	r := srv.chartshot("validate", "option.json")
+	want := "chartshot validate: The option is not JSON: option.json, line 3, column 1: invalid character '}' looking for beginning of value (invalid_json)\n"
+	if r.code != exitcode.MalformedInput.Int() || r.stdout != "" || !strings.HasPrefix(r.stderr, want) {
+		t.Errorf("%+v\nwant stderr to open %q", r, want)
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("%d requests were sent", n)
+	}
+}
+
+func TestValidateRateLimitedSaysHowLongToWait(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	r := serveRecorded(t, "rate_limited").chartshot("validate", "option.json", "--no-retry")
+	want := result{exitcode.Limit.Int(), "",
+		"chartshot validate: Too many charts too fast: this plan draws 30 charts a minute; try again in 2 s (rate_limited)\n" +
+			"try again in 2 s\n" +
+			"see https://charts.littleguy.dev/docs/errors#rate_limited\n" +
+			"request recorded0request\n"}
+	if r != want {
+		t.Errorf("got  %+v\nwant %+v", r, want)
+	}
+	o := parseObject(t, "validate --json", serveRecorded(t, "rate_limited").chartshot("validate", "option.json", "--no-retry", "--json"))
+	if o.Exit != exitcode.Limit.Int() || o.Error == nil || o.Error.Code != "rate_limited" || o.Error.RetryAfter != 2 {
+		t.Errorf("%+v", o)
+	}
+}
+
+func TestValidateUsageMistakes(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	srv := serveRecorded(t, "validate_clean")
+	for argv, want := range map[string]string{
+		"validate":                   "chartshot validate: needs the option to check: a file, or - for stdin",
+		"validate a.json b.json":     "checks one option a call, and was given 2: a.json b.json",
+		"validate option.json --svg": "unknown option `--svg`",
+		"validate option.json -h":    "option `-h` needs a value",
+	} {
+		r := srv.chartshot(strings.Fields(argv)...)
+		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) || !strings.Contains(r.stderr, "run `chartshot help validate`") {
+			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)
+		}
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("%d requests were sent", n)
+	}
+}
+
+func TestVerdict(t *testing.T) {
+	for _, c := range []struct {
+		ok           bool
+		errs, others int
+		want         string
+	}{
+		{true, 0, 0, "ok"},
+		{true, 0, 1, "ok, 1 warning"},
+		{true, 0, 2, "ok, 2 warnings"},
+		{false, 1, 2, "not ok, 1 error, 2 warnings"},
+		{false, 2, 0, "not ok, 2 errors"},
+	} {
+		if got := verdict(c.ok, c.errs, c.others); got != c.want {
+			t.Errorf("verdict(%t, %d, %d) = %q, want %q", c.ok, c.errs, c.others, got, c.want)
+		}
+	}
+	errs, others := tally([]report.Warning{{Severity: "error"}, {Severity: "warning"}, {Severity: "notice"}})
+	if errs != 1 || others != 2 {
+		t.Errorf("tally: %d errors, %d others", errs, others)
+	}
+}
+
+func TestValidateHelpSaysHowToAskForIt(t *testing.T) {
+	r := chartshot("help", "validate")
+	for _, part := range []string{
+		"usage: chartshot validate FILE\n",
+		"-h is the height here, so this help is --help, or `chartshot help validate`.",
+		"-h PIXELS", "-w PIXELS", "--strict", "--dpr RATIO", "--theme NAME", "--bg COLOUR", "--timeout TIME", "--no-retry",
+	} {
+		if !strings.Contains(r.stdout, part) {
+			t.Errorf("help validate lacks %q:\n%s", part, r.stdout)
+		}
+	}
+	if got := chartshot("validate", "--help"); got != r {
+		t.Errorf("validate --help differs from help validate")
+	}
+}
