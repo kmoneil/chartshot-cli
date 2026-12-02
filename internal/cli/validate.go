@@ -87,9 +87,15 @@ func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) re
 		}
 	case len(warnings) > 0:
 		rep.Exit = exitcode.Warnings
+		rep.Aside = warningsHint
 	}
 	return rep
 }
+
+// warningsHint follows the warnings of a chart that was checked or drawn
+// with them: "ok, 2 warnings" read alone sounds like nothing is wrong
+// (seen in the fresh-agent trial, t10).
+const warningsHint = "the chart draws without what each warning names; fix each where its path points\n"
 
 // verdict is validate's one line on stdout: "ok", "ok, 2 warnings" or
 // "not ok, 1 error, 2 warnings". ok is the server's word, and errs and

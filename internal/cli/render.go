@@ -180,6 +180,7 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 		// too, and the image is written, so it is 4 as any warning is: 0
 		// and 4 always mean an image was written.
 		rep.Exit = exitcode.Warnings
+		rep.Aside = warningsHint
 	}
 	if file == nil {
 		if _, err := inv.Stdout.Write(a.Image); err != nil {

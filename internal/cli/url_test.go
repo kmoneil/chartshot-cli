@@ -52,7 +52,7 @@ func TestURLWithWarningsPrintsTheLinkAndThem(t *testing.T) {
 	if r.code != exitcode.Warnings.Int() || !strings.HasPrefix(r.stdout, srv.url+"/v1/chart.png?w=600&h=400&c=%7B") || strings.Count(r.stdout, "\n") != 1 {
 		t.Errorf("%+v", r)
 	}
-	if want := "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n"; r.stderr != want {
+	if want := "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n" + warningsHint; r.stderr != want {
 		t.Errorf("stderr %q, want %q", r.stderr, want)
 	}
 	r = serveRecorded(t, "validate_warnings").chartshot("url", "option.json", "--strict")

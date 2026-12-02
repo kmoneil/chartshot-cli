@@ -33,7 +33,7 @@ func TestValidatePrintsEachWarningWhereItIs(t *testing.T) {
 	r := serveRecorded(t, "validate_warnings").chartshot("validate", "option.json")
 	want := result{exitcode.Warnings.Int(), "ok, 2 warnings\n",
 		"warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
-			"warning bogus: unknown key ignored\n"}
+			"warning bogus: unknown key ignored\n" + warningsHint}
 	if r != want {
 		t.Errorf("got  %+v\nwant %+v", r, want)
 	}

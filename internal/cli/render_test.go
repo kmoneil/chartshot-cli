@@ -172,7 +172,7 @@ func TestRenderWritesTheImageWithItsWarnings(t *testing.T) {
 	r := serveRecorded(t, "render_warnings").chartshot("render", "option.json", "-o", "chart.png")
 	want := result{exitcode.Warnings.Int(), "chart.png\n",
 		"warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
-			"warning bogus: unknown key ignored\n"}
+			"warning bogus: unknown key ignored\n" + warningsHint}
 	if r != want {
 		t.Fatalf("got  %+v\nwant %+v", r, want)
 	}
@@ -251,7 +251,7 @@ func TestRenderToStdoutWritesTheImageAlone(t *testing.T) {
 		t.Errorf("exit %d, stderr %q, %d bytes on stdout", r.code, r.stderr, len(r.stdout))
 	}
 	r = serveRecorded(t, "render_warnings").chartshot("render", "option.json", "-o", "-")
-	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_warnings")) || strings.Count(r.stderr, "\n") != 2 {
+	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_warnings")) || r.stderr != "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n"+warningsHint {
 		t.Errorf("with warnings: exit %d, stderr %q, %d bytes on stdout", r.code, r.stderr, len(r.stdout))
 	}
 	r = serveRecorded(t, "render_svg").chartshot("render", "option.json", "--svg", "-o", "-")

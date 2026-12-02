@@ -101,6 +101,7 @@ func failure(err error, base string) report.Report {
 		if strings.HasPrefix(p.Type, "https://") || strings.HasPrefix(p.Type, "http://") {
 			e.Docs = p.Type
 		}
+		e.Hint = hints[p.Code]
 		return report.Report{Exit: exitcode.ForProblem(p.Code, p.Status), Error: e}
 	}
 
@@ -113,4 +114,15 @@ func failure(err error, base string) report.Report {
 		e.Hint = api.EnvBaseURL + " is set, and points chartshot at " + base
 	}
 	return report.Report{Exit: exitcode.Unavailable, Error: e}
+}
+
+// hints is what to do next for the refusals whose detail says what was
+// wrong and not what to change. The server's words are kept as they are;
+// a hint is a line under them.
+var hints = map[string]string{
+	"canvas_too_large":   "draw it smaller (-w, -h) or at a lower --dpr; for print, an SVG drawn small scales to any size",
+	"option_too_large":   "send fewer points: sum or sample them",
+	"option_too_complex": "send fewer values, or nest them less deeply",
+	"render_too_large":   "draw fewer points",
+	"render_timeout":     "draw fewer points, or a simpler type of chart",
 }

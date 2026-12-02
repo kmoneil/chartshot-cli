@@ -33,7 +33,8 @@ chart.png
    day's.
 4. `chartshot render option.json -o chart.png` (or `.svg`). Then look at
    the image: open the PNG and read it, to see that the chart says what
-   it should.
+   it should. An SVG is text, which can be read for its labels; to see
+   it, draw it once more as a PNG.
 5. For a page that should draw the chart itself:
    `chartshot url option.json --markdown` prints a Markdown image whose
    link draws the chart each time it is opened.
@@ -65,6 +66,7 @@ EOF
 ok, 2 warnings
 warning series[0].itemStyle.color: '#zz' is not a recognised colour
 warning bogus: unknown key ignored
+the chart draws without what each warning names; fix each where its path points
 $ echo $?
 4
 ```
@@ -110,7 +112,8 @@ validate counts toward the minute only. When a limit is reached the
 error says how long to wait (exit 7); a wait of up to 10 seconds
 chartshot sits through itself, twice at most. `chartshot capabilities`
 gives every plan's limits as the server has them now, and what does
-not draw.
+not draw. Accounts, and keys to raise the limits, are coming: there is
+no key to give yet.
 
 ## Every command
 
@@ -161,10 +164,25 @@ the image's bytes to stdout instead, for a pipe:
 $ chartshot render option.json -o - > copy.png
 ```
 
-- `-w` and `-h` are the size in pixels as it is shown, 600 by 400 when
-  not given. `-h` is the height, so help is `--help`.
-- `--dpr 2` draws a PNG with twice the pixels each way, for a sharp
-  image on a high-density screen, at the same shown size.
+- `-w` and `-h` are the size the chart is laid out at, in pixels as it
+  is shown: 600 by 400 when not given. The text keeps its size, so a
+  larger chart has smaller text in proportion. `-h` is the height, so
+  help is `--help`.
+- `--dpr 2` draws a PNG with twice the pixels each way, laid out the
+  same: sharp on a high-density screen. Any number from 1 to 3,
+  fractions too (1.5, 2.88). The image is `-w` times `--dpr` pixels
+  wide.
+- The image may have up to 4 million pixels without an account, width
+  times height times the ratio squared: 2000 by 2000, or 1000 by 1000
+  at `--dpr 2`. `chartshot capabilities` has each plan's limit.
+- For print or a poster, lay it out at about a screen's size and raise
+  `--dpr`: `-w 768 -h 576 --dpr 3` is a 2304 by 1728 PNG, the largest
+  4:3 without an account. Or draw an SVG, which scales to any size and
+  stays sharp: `-w 800 -h 600 --svg`. Either carries the mark.
+- In Markdown an image is shown at its width in pixels (or the page's,
+  if that is less), so a PNG drawn at `--dpr 2` shows twice as large.
+  An HTML `<img>` with a width and height shows it at its size:
+  `chartshot url --html` writes one.
 - `--theme NAME` picks one of the server's themes (`chartshot
   capabilities` lists them); `--bg` is the background, a CSS colour or
   `transparent`. When neither the option nor the theme sets one, a
@@ -256,6 +274,13 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
   After that it comes from a cache and counts against nothing, so a
   chart in a busy README costs one.
 
+For a README, a file or a link? Both hold the data as it was when they
+were made. A file (`chartshot render`, committed beside the README)
+shows whether or not charts.littleguy.dev is up, and can be looked at
+before it is committed. A link puts no image in the repository: the
+server draws it when the README is first opened. With no reason to
+prefer one, commit the file.
+
 ## Start from an example: chartshot examples
 
 `chartshot examples` lists them, a line each: the name, the type of
@@ -287,7 +312,7 @@ chart. Then name the example to start from.
 | how something changed over time | a line; steps for a value that jumps | `line`, `line-steps` |
 | amounts compared | bars, sorted largest first unless the order means something | `bar`, `bar-horizontal` for long names |
 | above or below zero, or a target | bars that go both ways from the line | `bar-diverging` |
-| parts of one whole | a pie or donut for up to five parts read at a glance; bars to compare the parts | `pie`, `bar` |
+| parts of one whole | a pie or donut for up to five parts read at a glance; bars to compare the parts | `pie` (a donut), `pie-whole`, `bar` |
 | parts of several wholes, or of a whole over time | stacked bars, or stacked areas | `stacked-bars`, `line-stacked` |
 | how two measures go together | a scatter; bubbles for a third | `scatter`, `scatter-groups`, `scatter-bubbles` |
 | how values spread | a histogram for one set; boxplots or violins to compare sets | `bar-histogram`, `boxplot`, `violin` |
@@ -322,7 +347,7 @@ Make it read well:
   dark. Above and below a middle is two colours with a grey middle.
 - A legend when there are two series or more; none for one, where the
   title names it. Label a few points (the last, the largest), not every
-  one.
+  one: `chartshot skill option` shows how.
 - A title that says what to see ("Signups rose all week"), and alt text
   that does too.
 - Without an account, keep the bottom 17 pixels free of labels: the
@@ -337,15 +362,30 @@ An option is a JSON object. Most charts need only these keys:
 - `xAxis` and `yAxis`, for a chart on two axes: `{"type": "category",
   "data": [...labels]}` for labels, `{"type": "value"}` for numbers,
   `{"type": "time"}` for dates.
-- `title`: `{"text": "...", "left": 16, "top": 14}`.
+- `title`: `{"text": "...", "left": 16, "top": 14}`. A title needs room
+  above the plot: `grid.top` of about 64, or 80 with a `subtext`. The
+  `bars-and-line` example has a title.
 - `legend`: `{}` to show one, with `top`, `right` or `left` to place it.
 - `grid`: the space around the plot, `{"left": 48, "right": 20, "top":
   52, "bottom": 44}`, when labels are cut off.
 - `color`: the series colours, in order.
 - `visualMap`: the colour scale of a heatmap or a calendar.
+- A label on one point: write that point's value as an object,
+  `{"value": 872, "label": {"show": true}}`, among the plain numbers.
+  A `\n` in a label's text does not break the line yet: it draws as a
+  space.
 
-`chartshot capabilities` lists every key the server reads, its themes,
-and what does not draw here, which is current. Among them: what shows
+A theme is not a key of the option: it is `--theme NAME` on render,
+validate and url (`dark` among ten; `chartshot capabilities` lists
+them). An option's own colours win over its theme's, so to take a
+theme's colours leave out the ones the option sets: `color`,
+`backgroundColor`, a series' `itemStyle` colours, a `visualMap`'s. The
+examples set their own, but for `themes`, which is one chart to draw
+with each `--theme`.
+
+`chartshot capabilities` lists the keys the server reads at the top of
+an option (not those inside a series), its themes, and what does not
+draw here, which is current. Among them: what shows
 only on hover, click or drag (tooltips, emphasis, brushing); a formatter that is a
 function (a template string such as `"{b}: {c}"` works); maps; and in a
 PNG, characters the font lacks, CJK and emoji among them, which draw as
@@ -367,7 +407,7 @@ read the `detail`, which says what was wrong in the server's words.
 | `bad_parameter` | 6 | a size, ratio, theme, format or background is wrong; the detail names it and what it may be |
 | `option_too_large` | 6 | the option is larger than the plan takes: fewer points, or sum them |
 | `option_too_complex` | 6 | more values, or deeper nesting, than the plan takes |
-| `canvas_too_large` | 6 | width times height times the ratio squared is past the plan's pixels: draw smaller |
+| `canvas_too_large` | 6 | width times height times the ratio squared is past the plan's pixels: draw smaller, or as an SVG for print |
 | `too_many_nodes` | 6 | a force graph with more nodes than the plan draws |
 | `render_too_large` | 6 | the chart needs more memory than a render has: fewer points |
 | `render_timeout` | 6 | the chart took too long to draw: fewer points, or a simpler type |

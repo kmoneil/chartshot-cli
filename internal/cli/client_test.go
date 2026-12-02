@@ -222,3 +222,18 @@ func TestAnAddressThatIsNotOneIsAUsageError(t *testing.T) {
 		}
 	}
 }
+
+// A refusal whose detail says what was wrong and not what to change has a
+// line under it that does (the fresh-agent trial, t10, met
+// canvas_too_large with nothing to go on).
+func TestARefusalSaysWhatToChange(t *testing.T) {
+	for _, name := range []string{"canvas_too_large", "option_too_large", "option_too_complex", "render_too_large.byhand", "render_timeout.byhand"} {
+		code := strings.TrimSuffix(name, ".byhand")
+		inTempDir(t, map[string]string{"option.json": bars})
+		r := serveRecorded(t, name).chartshot("render", "option.json", "-o", "chart.png")
+		lines := strings.Split(r.stderr, "\n")
+		if len(lines) < 2 || !strings.HasSuffix(lines[0], "("+code+")") || lines[1] != hints[code] {
+			t.Errorf("%s: %q", code, r.stderr)
+		}
+	}
+}
