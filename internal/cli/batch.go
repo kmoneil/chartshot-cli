@@ -256,7 +256,7 @@ func batchPace(ctx context.Context, inv *Invocation, c *api.Client, n int) *pace
 	if found, err := cred.Default(inv.Getenv).For(c.BaseURL); found != nil || err != nil {
 		return nil
 	}
-	raw, asked, err := capabilitiesOf(ctx, c, false)
+	raw, asked, err := capabilitiesOf(ctx, c, false, inv.now)
 	if err != nil {
 		return nil
 	}

@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
@@ -42,22 +43,13 @@ func (e Env) now() time.Time {
 	return time.Now()
 }
 
-// sleep waits d by Env's clock, or until ctx ends.
+// sleep waits d by Env's clock, or until ctx ends. Every wait of a run
+// goes through it: the pacer's, and the client's before it asks again.
 func (e Env) sleep(ctx context.Context, d time.Duration) error {
 	if e.Sleep != nil {
 		return e.Sleep(ctx, d)
 	}
-	if d <= 0 {
-		return ctx.Err()
-	}
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-t.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	return api.Sleep(ctx, d)
 }
 
 // Command is one row of the command table.

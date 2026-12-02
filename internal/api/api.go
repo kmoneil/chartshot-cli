@@ -71,10 +71,11 @@ type Client struct {
 	Authorize func(*http.Request) (from string, err error)
 	// HTTP sends the requests. New gives it one that follows no redirects.
 	HTTP *http.Client
-
-	// sleep waits, or returns early with the context's error. Tests
-	// replace it.
-	sleep func(context.Context, time.Duration) error
+	// Sleep is the wait before a request is sent again: d, or less with
+	// the context's error when ctx ends. nil is the real clock's, the
+	// package's Sleep; the CLI gives its own, so a test of a wait need
+	// not sit through it.
+	Sleep func(ctx context.Context, d time.Duration) error
 }
 
 // Wait is one pause before a request is sent again.
@@ -107,7 +108,6 @@ func New(baseURL, userAgent string) *Client {
 			// reported instead, with where it pointed.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		sleep: sleep,
 	}
 }
 
@@ -308,7 +308,11 @@ func (c *Client) call(ctx context.Context, method, path string, body []byte, out
 		if c.OnWait != nil {
 			c.OnWait(Wait{After: after, Try: try + 1, Of: c.Retries, Problem: p})
 		}
-		if err := c.sleep(ctx, after); err != nil {
+		wait := c.Sleep
+		if wait == nil {
+			wait = Sleep
+		}
+		if err := wait(ctx, after); err != nil {
 			return nil, &TransportError{Detail: "interrupted while waiting to ask again", Err: err}
 		}
 	}
@@ -385,7 +389,12 @@ func (c *Client) unreached(ctx context.Context, req *http.Request, err error) er
 	}
 }
 
-func sleep(ctx context.Context, d time.Duration) error {
+// Sleep waits d on the real clock, or until ctx ends, and then returns
+// the context's error. A wait of nothing or less does not wait.
+func Sleep(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {

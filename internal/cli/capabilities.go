@@ -39,7 +39,7 @@ var capabilitiesCommand = Command{
 			if rep != nil {
 				return *rep
 			}
-			raw, _, err := capabilitiesOf(ctx, c, *fresh)
+			raw, _, err := capabilitiesOf(ctx, c, *fresh, inv.now)
 			if err != nil {
 				return failure(err, c.BaseURL)
 			}
@@ -54,10 +54,10 @@ var capabilitiesCommand = Command{
 
 // capabilitiesOf is the server's capabilities: the copy kept while the
 // server said it may be, or unless fresh, and otherwise its answer, then
-// kept. asked is whether the server was asked.
-func capabilitiesOf(ctx context.Context, c *api.Client, fresh bool) (raw json.RawMessage, asked bool, err error) {
+// kept. asked is whether the server was asked. now is the run's clock.
+func capabilitiesOf(ctx context.Context, c *api.Client, fresh bool, now func() time.Time) (raw json.RawMessage, asked bool, err error) {
 	if !fresh {
-		if raw = kept(c.BaseURL, time.Now()); raw != nil {
+		if raw = kept(c.BaseURL, now()); raw != nil {
 			return raw, false, nil
 		}
 	}
@@ -65,7 +65,8 @@ func capabilitiesOf(ctx context.Context, c *api.Client, fresh bool) (raw json.Ra
 	if err != nil {
 		return nil, true, err
 	}
-	keep(c.BaseURL, raw, time.Now().Add(age))
+	at := now()
+	keep(c.BaseURL, raw, at.Add(age), at)
 	return raw, true, nil
 }
 
@@ -113,12 +114,12 @@ func kept(base string, now time.Time) json.RawMessage {
 	return k.Answer
 }
 
-// keep keeps an answer until the time the server gave. Keeping is a
-// convenience, so a failure to keep one is not reported: the next run
-// asks the server again.
-func keep(base string, answer json.RawMessage, until time.Time) {
+// keep keeps an answer until the time the server gave, if that is after
+// now. Keeping is a convenience, so a failure to keep one is not
+// reported: the next run asks the server again.
+func keep(base string, answer json.RawMessage, until, now time.Time) {
 	path := copyOf(base)
-	if path == "" || !until.After(time.Now()) {
+	if path == "" || !until.After(now) {
 		return
 	}
 	data, err := json.Marshal(keptCopy{Server: base, Until: until.UTC(), Answer: answer})

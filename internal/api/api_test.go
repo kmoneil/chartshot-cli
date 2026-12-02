@@ -51,7 +51,7 @@ func serve(t *testing.T, names ...string) *fake {
 	}))
 	t.Cleanup(srv.Close)
 	f.client = New(srv.URL, UserAgent("test"))
-	f.client.sleep = func(_ context.Context, d time.Duration) error {
+	f.client.Sleep = func(_ context.Context, d time.Duration) error {
 		f.slept = append(f.slept, d)
 		return nil
 	}
@@ -290,7 +290,7 @@ func TestOnlyAShortWaitTheServerNamedIsSatThrough(t *testing.T) {
 
 func TestAnInterruptedWaitStops(t *testing.T) {
 	f := serve(t, "rate_limited")
-	f.client.sleep = func(context.Context, time.Duration) error { return context.Canceled }
+	f.client.Sleep = func(context.Context, time.Duration) error { return context.Canceled }
 	_, err := f.client.Render(ctx, Request{Option: []byte(bars)})
 	var te *TransportError
 	if !errors.As(err, &te) || !errors.Is(err, context.Canceled) || len(f.seen) != 1 {

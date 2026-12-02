@@ -118,6 +118,15 @@ func askTable() []Command {
 // requests it got.
 func askWith(t *testing.T, answers []func(http.ResponseWriter), argv ...string) (result, int) {
 	t.Helper()
+	r, n, _ := askWaiting(t, answers, argv...)
+	return r, n
+}
+
+// askWaiting is askWith on a clock of its own, which never really waits:
+// it returns each wait the run asked of it too.
+func askWaiting(t *testing.T, answers []func(http.ResponseWriter), argv ...string) (result, int, []time.Duration) {
+	t.Helper()
+	var waits []time.Duration
 	n := 0
 	var agent string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -137,11 +146,15 @@ func askWith(t *testing.T, answers []func(http.ResponseWriter), argv ...string) 
 			}
 			return ""
 		},
+		Sleep: func(ctx context.Context, d time.Duration) error {
+			waits = append(waits, d)
+			return ctx.Err()
+		},
 	}, askTable())
 	if n > 0 && !strings.HasPrefix(agent, "chartshot-cli/") {
 		t.Errorf("the server was called by %q", agent)
 	}
-	return result{code, out.String(), errb.String()}, n
+	return result{code, out.String(), errb.String()}, n, waits
 }
 
 func clean(w http.ResponseWriter) {
@@ -182,10 +195,12 @@ func TestTimeoutIsSecondsOrATimeWithItsUnit(t *testing.T) {
 	}
 }
 
+// The wait is the run's clock's, as the pacer's is, so this takes no
+// second of its own (t41).
 func TestAWaitIsSaidOnStderrAndNotUnderJSON(t *testing.T) {
-	r, n := askWith(t, []func(http.ResponseWriter){busy, clean})
-	if r.code != 0 || n != 2 || r.stdout != "ok 5s\n" {
-		t.Fatalf("%+v after %d requests", r, n)
+	r, n, waits := askWaiting(t, []func(http.ResponseWriter){busy, clean})
+	if r.code != 0 || n != 2 || r.stdout != "ok 5s\n" || len(waits) != 1 || waits[0] != time.Second {
+		t.Fatalf("%+v after %d requests, waits %v", r, n, waits)
 	}
 	if want := "chartshot ask: the server asked for a wait of 1s; asking again after it (1 of 2)\n"; r.stderr != want {
 		t.Errorf("stderr %q, want %q", r.stderr, want)
