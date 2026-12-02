@@ -1,0 +1,492 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+const bars = `{"xAxis":{"type":"category","data":["a","b","c"]},"yAxis":{},"series":[{"type":"bar","data":[3,1,2]}]}`
+
+// recorded is a fake chartshot server that answers with the live API's
+// recorded answers, in order, the last repeating, and keeps what it was
+// sent.
+type recorded struct {
+	url  string
+	mu   sync.Mutex
+	sent []sentRequest
+}
+
+type sentRequest struct{ path, body string }
+
+func serveRecorded(t *testing.T, names ...string) *recorded {
+	t.Helper()
+	answers := make([]apitest.Recording, len(names))
+	for i, n := range names {
+		answers[i] = apitest.Load(t, n)
+	}
+	s := &recorded{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		s.mu.Lock()
+		s.sent = append(s.sent, sentRequest{r.URL.Path, string(body)})
+		a := answers[min(len(s.sent), len(answers))-1]
+		s.mu.Unlock()
+		a.Write(w)
+	}))
+	t.Cleanup(srv.Close)
+	s.url = srv.URL
+	return s
+}
+
+func (s *recorded) requests() []sentRequest {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.sent)
+}
+
+// chartshotAt runs chartshot against the server, with stdin.
+func (s *recorded) chartshotAt(ctx context.Context, stdin string, argv ...string) result {
+	var out, errb bytes.Buffer
+	code := Main(ctx, argv, Env{
+		Stdin:  strings.NewReader(stdin),
+		Stdout: &out,
+		Stderr: &errb,
+		Getenv: func(k string) string {
+			if k == api.EnvBaseURL {
+				return s.url
+			}
+			return ""
+		},
+	})
+	return result{code, out.String(), errb.String()}
+}
+
+func (s *recorded) chartshot(argv ...string) result {
+	return s.chartshotAt(context.Background(), "", argv...)
+}
+
+// inTempDir moves the test into a directory of its own, holding the files
+// given, and returns the directory.
+func inTempDir(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Chdir(dir)
+	for name, content := range files {
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// recordedImage is the image a recording of a drawn chart holds.
+func recordedImage(t *testing.T, name string) []byte {
+	t.Helper()
+	var a api.Answer
+	if err := json.Unmarshal(apitest.Load(t, name).Body, &a); err != nil || len(a.Image) == 0 {
+		t.Fatalf("%s holds no image: %v", name, err)
+	}
+	return a.Image
+}
+
+// filesIn is every name in the working directory, so a test can see that
+// nothing was left behind.
+func filesIn(t *testing.T) []string {
+	t.Helper()
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+func readString(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestRenderWritesTheImageAndSaysWhere(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars + "\n"})
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshot("render", "option.json", "-o", "chart.png", "-w", "160", "-h", "100")
+	if r != (result{0, "chart.png\n", ""}) {
+		t.Fatalf("%+v", r)
+	}
+	if got := readString(t, "chart.png"); got != string(recordedImage(t, "render_clean")) {
+		t.Errorf("chart.png is not the image the server drew (%d bytes)", len(got))
+	}
+	want := []sentRequest{{"/v1/chart", `{"option":` + bars + `,"width":160,"height":100,"format":"png"}`}}
+	if got := srv.requests(); !slices.Equal(got, want) {
+		t.Errorf("sent %+v\nwant %+v", got, want)
+	}
+	if got := filesIn(t); !slices.Equal(got, []string{"chart.png", "option.json"}) {
+		t.Errorf("the directory holds %q", got)
+	}
+}
+
+func TestRenderWithNoOutputNamesTheImageAfterTheOption(t *testing.T) {
+	inTempDir(t, map[string]string{"charts/sales.json": bars})
+	if r := serveRecorded(t, "render_clean").chartshot("render", "charts/sales.json"); r != (result{0, "sales.png\n", ""}) {
+		t.Errorf("render charts/sales.json: %+v", r)
+	}
+	srv := serveRecorded(t, "render_svg")
+	if r := srv.chartshot("render", "--svg", "charts/sales.json"); r != (result{0, "sales.svg\n", ""}) {
+		t.Errorf("render --svg charts/sales.json: %+v", r)
+	}
+	if !strings.HasPrefix(readString(t, "sales.svg"), "<svg") {
+		t.Error("sales.svg is not an SVG")
+	}
+	if body := srv.requests()[0].body; !strings.Contains(body, `"format":"svg"`) {
+		t.Errorf("asked for %s", body)
+	}
+}
+
+func TestRenderWritesTheImageWithItsWarnings(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	r := serveRecorded(t, "render_warnings").chartshot("render", "option.json", "-o", "chart.png")
+	want := result{exitcode.Warnings.Int(), "chart.png\n",
+		"warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
+			"warning bogus: unknown key ignored\n"}
+	if r != want {
+		t.Fatalf("got  %+v\nwant %+v", r, want)
+	}
+	if readString(t, "chart.png") != string(recordedImage(t, "render_warnings")) {
+		t.Error("chart.png is not the image the server drew")
+	}
+}
+
+func TestRenderJSONReportsTheFileAndTheWarnings(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	r := serveRecorded(t, "render_warnings").chartshot("render", "option.json", "-o", "chart.png", "--json")
+	o := parseObject(t, "render --json", r)
+	if o.Command != "render" || o.Exit != exitcode.Warnings.Int() || o.Error != nil || len(o.Warnings) != 2 {
+		t.Fatalf("%s", r.stdout)
+	}
+	var out report.Output
+	if err := json.Unmarshal(o.Outputs[0], &out); err != nil {
+		t.Fatal(err)
+	}
+	image := recordedImage(t, "render_warnings")
+	if want := (report.Output{Path: "chart.png", Format: "png", Bytes: int64(len(image)), Width: 160, Height: 100, PixelRatio: 1}); out != want {
+		t.Errorf("output %+v, want %+v", out, want)
+	}
+	if !strings.Contains(r.stdout, `"renderMs":`) || strings.Contains(r.stdout, `"renderMs":null`) {
+		t.Errorf("no renderMs: %s", r.stdout)
+	}
+}
+
+func TestStrictWritesNothingWhenThereAreWarnings(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars, "chart.png": "the old chart"})
+	r := serveRecorded(t, "render_warnings").chartshot("render", "option.json", "-o", "chart.png", "--strict")
+	if r.code != exitcode.StrictRefusal.Int() || r.stdout != "" {
+		t.Fatalf("%+v", r)
+	}
+	want := "warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
+		"warning bogus: unknown key ignored\n" +
+		"chartshot render: Warnings under --strict: the server found 2 warnings, so nothing was written (strict_refusal)\n" +
+		"fix the option where each warning points, or leave out --strict to write the image with them\n"
+	if r.stderr != want {
+		t.Errorf("stderr:\n%s\nwant:\n%s", r.stderr, want)
+	}
+	if readString(t, "chart.png") != "the old chart" {
+		t.Error("chart.png was written under --strict")
+	}
+	if got := filesIn(t); !slices.Equal(got, []string{"chart.png", "option.json"}) {
+		t.Errorf("the directory holds %q", got)
+	}
+
+	o := parseObject(t, "render --strict --json", serveRecorded(t, "render_warnings").chartshot("render", "option.json", "-o", "chart.png", "--strict", "--json"))
+	if o.Exit != exitcode.StrictRefusal.Int() || o.Error == nil || o.Error.Code != report.CodeStrictRefusal || len(o.Warnings) != 2 || len(o.Outputs) != 0 {
+		t.Errorf("%+v", o)
+	}
+
+	// With nothing to warn of, --strict changes nothing.
+	if r := serveRecorded(t, "render_clean").chartshot("render", "option.json", "-o", "chart.png", "--strict"); r != (result{0, "chart.png\n", ""}) {
+		t.Errorf("a clean render under --strict: %+v", r)
+	}
+}
+
+func TestRenderReadsTheOptionFromStdin(t *testing.T) {
+	inTempDir(t, nil)
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshotAt(context.Background(), "\n"+bars+"\n", "render", "-", "-o", "out.png")
+	if r != (result{0, "out.png\n", ""}) {
+		t.Fatalf("%+v", r)
+	}
+	if got := srv.requests(); len(got) != 1 || got[0].body != `{"option":`+bars+`,"format":"png"}` {
+		t.Errorf("sent %+v", got)
+	}
+}
+
+func TestRenderToStdoutWritesTheImageAlone(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	r := serveRecorded(t, "render_clean").chartshot("render", "option.json", "-o", "-")
+	if r.code != 0 || r.stderr != "" || r.stdout != string(recordedImage(t, "render_clean")) {
+		t.Errorf("exit %d, stderr %q, %d bytes on stdout", r.code, r.stderr, len(r.stdout))
+	}
+	r = serveRecorded(t, "render_warnings").chartshot("render", "option.json", "-o", "-")
+	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_warnings")) || strings.Count(r.stderr, "\n") != 2 {
+		t.Errorf("with warnings: exit %d, stderr %q, %d bytes on stdout", r.code, r.stderr, len(r.stdout))
+	}
+	r = serveRecorded(t, "render_svg").chartshot("render", "option.json", "--svg", "-o", "-")
+	if r.code != 0 || !strings.HasPrefix(r.stdout, "<svg") {
+		t.Errorf("--svg -o -: exit %d, stdout %.40q", r.code, r.stdout)
+	}
+	if got := filesIn(t); !slices.Equal(got, []string{"option.json"}) {
+		t.Errorf("the directory holds %q", got)
+	}
+}
+
+func TestRenderSendsEveryOptionGiven(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	srv := serveRecorded(t, "render_svg")
+	r := srv.chartshot("render", "option.json", "-o", "chart.svg", "-w", "160", "-h", "100", "--dpr", "2", "--theme", "dark", "--bg", "transparent")
+	if r != (result{0, "chart.svg\n", ""}) {
+		t.Fatalf("%+v", r)
+	}
+	want := `{"option":` + bars + `,"width":160,"height":100,"pixelRatio":2,"format":"svg","theme":"dark","background":"transparent"}`
+	if got := srv.requests(); len(got) != 1 || got[0].body != want {
+		t.Errorf("sent %+v\nwant %s", got, want)
+	}
+	if !strings.HasPrefix(readString(t, "chart.svg"), "<svg") {
+		t.Error("chart.svg is not an SVG")
+	}
+}
+
+func TestRenderUsageMistakesSendNothing(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars, "chart.png": bars})
+	cases := []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"render"}, "chartshot render: needs the option to draw: a file, or - for stdin"},
+		{[]string{"render", "a.json", "b.json"}, "draws one option a call, and was given 2: a.json b.json"},
+		{[]string{"render", "-"}, "an option read from stdin needs `-o FILE`, or `-o -` for the image on stdout"},
+		{[]string{"render", "option.json", "--svg", "-o", "c.png"}, "--svg asks for an SVG, and `-o c.png` names a PNG: leave out --svg, or name the file .svg"},
+		{[]string{"render", "option.json", "-o", "c.jpg"}, "`-o c.jpg`: the file's extension is the format, and chartshot draws .png and .svg"},
+		{[]string{"render", "option.json", "-o", "chart"}, "`-o chart`: the file's extension is the format"},
+		{[]string{"render", "chart.png", "-o", "./chart.png"}, "the image would be written over the option in chart.png"},
+		{[]string{"render", "option.json", "--dpr", "NaN"}, "option `--dpr` does not take \"NaN\": want a number"},
+		{[]string{"render", "option.json", "-w", "1.5"}, "option `-w` does not take \"1.5\": want a whole number"},
+		{[]string{"render", "option.json", "-h"}, "option `-h` needs a value"},
+	}
+	srv := serveRecorded(t, "render_clean")
+	for _, c := range cases {
+		name := strings.Join(c.argv, " ")
+		r := srv.chartshot(c.argv...)
+		if r.code != exitUsage || r.stdout != "" {
+			t.Errorf("%s: exit %d, stdout %q", name, r.code, r.stdout)
+		}
+		if !strings.Contains(r.stderr, c.want) || !strings.Contains(r.stderr, "run `chartshot help render`") {
+			t.Errorf("%s: stderr lacks %q:\n%s", name, c.want, r.stderr)
+		}
+	}
+	// Asked for as JSON, the mistake is told as JSON, on the stdout the
+	// image would have taken.
+	o := parseObject(t, "render -o - --json", srv.chartshot("render", "option.json", "-o", "-", "--json"))
+	if o.Exit != exitUsage || o.Error == nil || !strings.HasPrefix(o.Error.Detail, "--json and `-o -` both want stdout") {
+		t.Errorf("render -o - --json: %+v", o)
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("%d requests were sent", n)
+	}
+	if got := filesIn(t); !slices.Equal(got, []string{"chart.png", "option.json"}) {
+		t.Errorf("the directory holds %q", got)
+	}
+}
+
+func TestAnOptionThatIsNotJSONSaysWhereAndSendsNothing(t *testing.T) {
+	cases := []struct {
+		content string
+		want    string
+	}{
+		{`{"series": [1, 2,]}`, "option.json, line 1, column 18: invalid character ']' looking for beginning of value"},
+		{"{\n  \"a\": 1,\n  \"b\" 2\n}\n", "option.json, line 3, column 7: invalid character '2' after object key"},
+		{`{"a": [1, 2`, "option.json, line 1, column 12: unexpected end of JSON input"},
+		{"{}\n\nx", "option.json, line 3, column 1: invalid character 'x' after top-level value"},
+		// Columns are characters, not bytes.
+		{`{"é": 1,}`, "option.json, line 1, column 9: invalid character '}' looking for beginning of object key string"},
+		{"", "option.json is empty"},
+		{" \n\t\n", "option.json is empty"},
+		{"\xff\xfe{\x00}\x00", "option.json is UTF-16 text"},
+	}
+	srv := serveRecorded(t, "render_clean")
+	for _, c := range cases {
+		inTempDir(t, map[string]string{"option.json": c.content})
+		r := srv.chartshot("render", "option.json")
+		if r.code != exitcode.MalformedInput.Int() || r.stdout != "" {
+			t.Errorf("%q: exit %d, stdout %q", c.content, r.code, r.stdout)
+		}
+		if want := "chartshot render: The option is not JSON: " + c.want + " (invalid_json)\n"; !strings.HasPrefix(r.stderr, want) {
+			t.Errorf("%q: stderr:\n%s\nwant it to open:\n%s", c.content, r.stderr, want)
+		}
+		if !strings.Contains(r.stderr, "nothing was sent to the server") {
+			t.Errorf("%q: stderr does not say nothing was sent:\n%s", c.content, r.stderr)
+		}
+		if got := filesIn(t); !slices.Equal(got, []string{"option.json"}) {
+			t.Errorf("%q: the directory holds %q", c.content, got)
+		}
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("%d requests were sent", n)
+	}
+
+	inTempDir(t, map[string]string{"option.json": "{"})
+	o := parseObject(t, "render --json", srv.chartshot("render", "option.json", "--json"))
+	if o.Exit != exitcode.MalformedInput.Int() || o.Error == nil || o.Error.Code != report.CodeInvalidJSON {
+		t.Errorf("%+v", o)
+	}
+}
+
+func TestAByteOrderMarkIsNotSent(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": "\xef\xbb\xbf" + bars})
+	srv := serveRecorded(t, "render_clean")
+	if r := srv.chartshot("render", "option.json"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	if got := srv.requests(); len(got) != 1 || !strings.HasPrefix(got[0].body, `{"option":{"xAxis"`) {
+		t.Errorf("sent %+v", got)
+	}
+}
+
+func TestAnOptionThatCannotBeReadIsExit2(t *testing.T) {
+	inTempDir(t, map[string]string{"charts/a.json": bars})
+	srv := serveRecorded(t, "render_clean")
+	for argv, want := range map[string]string{
+		"render missing.json": "chartshot render: The option could not be read: missing.json could not be read: no such file or directory (unreadable_input)\n",
+		"render charts":       "chartshot render: The option could not be read: charts could not be read: is a directory (unreadable_input)\n",
+	} {
+		r := srv.chartshot(strings.Fields(argv)...)
+		if r != (result{exitcode.File.Int(), "", want}) {
+			t.Errorf("%s: %+v\nwant stderr %q", argv, r, want)
+		}
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("%d requests were sent", n)
+	}
+}
+
+func TestAnOutputThatCannotBeWrittenCostsNoChart(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshot("render", "option.json", "-o", "nowhere/chart.png")
+	want := "chartshot render: The image could not be written: nowhere/chart.png could not be written: no such file or directory (unwritable_output)\n"
+	if r != (result{exitcode.File.Int(), "", want}) {
+		t.Errorf("%+v\nwant stderr %q", r, want)
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("%d requests were sent for an image that could not be written", n)
+	}
+}
+
+func TestEachRefusalExitsAsTheTableSaysAndLeavesTheFileAlone(t *testing.T) {
+	cases := []struct {
+		recording string
+		exit      exitcode.Code
+		code      string
+	}{
+		{"bad_parameter", exitcode.Refused, "bad_parameter"},
+		{"invalid_json", exitcode.MalformedInput, "invalid_json"},
+		{"option_too_large", exitcode.Refused, "option_too_large"},
+		{"option_too_complex", exitcode.Refused, "option_too_complex"},
+		{"canvas_too_large", exitcode.Refused, "canvas_too_large"},
+		{"too_many_nodes", exitcode.Refused, "too_many_nodes"},
+		{"render_too_large.byhand", exitcode.Refused, "render_too_large"},
+		{"render_timeout.byhand", exitcode.Refused, "render_timeout"},
+		{"rate_limited", exitcode.Limit, "rate_limited"},
+		{"quota_exhausted.byhand", exitcode.Limit, "quota_exhausted"},
+		{"overloaded.byhand", exitcode.Unavailable, "overloaded"},
+		{"render_failed.byhand", exitcode.Unavailable, "render_failed"},
+		{"not_found", exitcode.Refused, "http_404"},
+		{"html_403.byhand", exitcode.Unavailable, report.CodeBadAnswer},
+		{"html_502.byhand", exitcode.Unavailable, report.CodeBadAnswer},
+	}
+	for _, c := range cases {
+		inTempDir(t, map[string]string{"option.json": bars, "chart.png": "the old chart"})
+		srv := serveRecorded(t, c.recording)
+		// --no-retry, so a short wait the server asks for is not sat through.
+		r := srv.chartshot("render", "option.json", "-o", "chart.png", "--no-retry")
+		if r.code != c.exit.Int() || r.stdout != "" || !strings.Contains(r.stderr, "("+c.code+")\n") {
+			t.Errorf("%s: %+v; want exit %d and (%s)", c.recording, r, c.exit, c.code)
+		}
+		if readString(t, "chart.png") != "the old chart" {
+			t.Errorf("%s: chart.png was changed", c.recording)
+		}
+		if got := filesIn(t); !slices.Equal(got, []string{"chart.png", "option.json"}) {
+			t.Errorf("%s: the directory holds %q", c.recording, got)
+		}
+		o := parseObject(t, c.recording+" --json", srv.chartshot("render", "option.json", "-o", "chart.png", "--no-retry", "--json"))
+		if o.Exit != c.exit.Int() || o.Error == nil || o.Error.Code != c.code || len(o.Outputs) != 0 {
+			t.Errorf("%s --json: %+v", c.recording, o)
+		}
+	}
+}
+
+func TestAnInterruptLeavesTheFileAlone(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars, "chart.png": "the old chart"})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r := serveRecorded(t, "render_clean").chartshotAt(ctx, "", "render", "option.json", "-o", "chart.png")
+	if r.code != exitcode.Unavailable.Int() || !strings.Contains(r.stderr, "interrupted") {
+		t.Errorf("%+v", r)
+	}
+	if readString(t, "chart.png") != "the old chart" {
+		t.Error("chart.png was changed")
+	}
+	if got := filesIn(t); !slices.Equal(got, []string{"chart.png", "option.json"}) {
+		t.Errorf("the directory holds %q", got)
+	}
+}
+
+func TestAnAnswerInAnotherFormatIsNotWritten(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	r := serveRecorded(t, "render_svg").chartshot("render", "option.json", "-o", "chart.png")
+	if r.code != exitcode.Unavailable.Int() || !strings.Contains(r.stderr, "asked for PNG, and the server's answer is SVG (bad_answer)") {
+		t.Errorf("%+v", r)
+	}
+	if got := filesIn(t); !slices.Equal(got, []string{"option.json"}) {
+		t.Errorf("the directory holds %q", got)
+	}
+}
+
+func TestRenderHelpSaysHowToAskForIt(t *testing.T) {
+	r := chartshot("help", "render")
+	for _, part := range []string{
+		"usage: chartshot render FILE\n",
+		"-h is the height here, so this help is --help, or `chartshot help render`.",
+		"-h PIXELS", "-o FILE", "--svg", "--strict", "--dpr RATIO", "--theme NAME", "--bg COLOUR", "--timeout TIME", "--no-retry",
+	} {
+		if !strings.Contains(r.stdout, part) {
+			t.Errorf("help render lacks %q:\n%s", part, r.stdout)
+		}
+	}
+	if got := chartshot("render", "--help"); got != r {
+		t.Errorf("render --help differs from help render")
+	}
+}

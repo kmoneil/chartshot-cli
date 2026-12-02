@@ -1,0 +1,198 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"strconv"
+	"unicode/utf8"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// maxOption is the most of an option read. It is not a plan's limit,
+// which is the server's to say: it is far past the largest any plan takes,
+// and is here so that a wrong file or an endless stdin is not read into
+// memory to the end.
+const maxOption = 64 << 20
+
+// chartOptions are the options of every command that sends the server a
+// chart: its size, its pixel ratio, its theme and its background. Each is
+// sent only when it was given, so what was not given is the server's
+// default and not a copy of it kept here.
+type chartOptions struct {
+	width, height optInt
+	dpr           optFloat
+	theme, bg     string
+}
+
+// bindChart declares them on a command's options.
+func bindChart(fs *flag.FlagSet) *chartOptions {
+	o := &chartOptions{}
+	fs.Var(&o.width, "w", "the width in `pixels`; the server's default when not given")
+	fs.Var(&o.height, "h", "the height in `pixels` (-h is not help here: that is --help)")
+	fs.Var(&o.dpr, "dpr", "the pixel `ratio`: 2 for a PNG that is sharp on a high-density screen")
+	fs.StringVar(&o.theme, "theme", "", "the `name` of a theme, such as dark; the server's default when not given")
+	fs.StringVar(&o.bg, "bg", "", "the background `colour`: a CSS colour, or transparent")
+	return o
+}
+
+// request is the chart to send: option, the JSON as read, and format,
+// "png", "svg" or "" for none.
+func (o *chartOptions) request(option []byte, format string) api.Request {
+	return api.Request{
+		Option:     option,
+		Width:      o.width.v,
+		Height:     o.height.v,
+		PixelRatio: o.dpr.v,
+		Format:     format,
+		Theme:      o.theme,
+		Background: o.bg,
+	}
+}
+
+// optInt is a whole number that may be left unset.
+type optInt struct{ v *int }
+
+func (o *optInt) String() string {
+	if o == nil || o.v == nil {
+		return ""
+	}
+	return strconv.Itoa(*o.v)
+}
+
+func (o *optInt) Set(s string) error {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return errors.New("want a whole number")
+	}
+	o.v = &n
+	return nil
+}
+
+// optFloat is a number that may be left unset.
+type optFloat struct{ v *float64 }
+
+func (o *optFloat) String() string {
+	if o == nil || o.v == nil {
+		return ""
+	}
+	return strconv.FormatFloat(*o.v, 'g', -1, 64)
+}
+
+func (o *optFloat) Set(s string) error {
+	f, err := strconv.ParseFloat(s, 64)
+	// NaN and the infinities parse, and have no place in JSON.
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		return errors.New("want a number, such as 2 or 1.5")
+	}
+	o.v = &f
+	return nil
+}
+
+// readOption reads a chart's option from the file name, or from stdin when
+// name is "-", and checks that it is JSON, which is all that is checked
+// here: the rest is the server's to find. A report is returned in place of
+// the option when it cannot be read (exit 2) or is not JSON (exit 3), and
+// then nothing has been sent.
+func readOption(inv *Invocation, name string) ([]byte, *report.Report) {
+	var (
+		data []byte
+		err  error
+	)
+	shown := name
+	if name == "-" {
+		shown = "stdin"
+		data, err = io.ReadAll(io.LimitReader(inv.Stdin, maxOption+1))
+	} else {
+		data, err = readFile(name)
+	}
+	switch {
+	case err != nil:
+		return nil, unreadable(fmt.Sprintf("%s could not be read: %s", shown, pathReason(err)))
+	case len(data) > maxOption:
+		return nil, unreadable(fmt.Sprintf("%s is larger than %d MB, far more than any chart's option", shown, maxOption>>20))
+	}
+	// A byte-order mark is not part of the JSON (RFC 8259 lets a reader
+	// skip it), and some editors on Windows write one.
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+
+	var raw json.RawMessage
+	err = json.Unmarshal(data, &raw)
+	if err == nil {
+		return data, nil
+	}
+	e := &report.Error{
+		Code:  report.CodeInvalidJSON,
+		Title: "The option is not JSON",
+		Hint:  "nothing was sent to the server",
+	}
+	var syn *json.SyntaxError
+	switch {
+	case len(bytes.TrimSpace(data)) == 0:
+		e.Detail = shown + " is empty"
+	case bytes.HasPrefix(data, []byte("\xff\xfe")) || bytes.HasPrefix(data, []byte("\xfe\xff")):
+		e.Detail = shown + " is UTF-16 text"
+		e.Hint = "save it as UTF-8; nothing was sent to the server"
+	case errors.As(err, &syn):
+		line, col := place(data, syn)
+		e.Detail = fmt.Sprintf("%s, line %d, column %d: %s", shown, line, col, syn.Error())
+	default:
+		e.Detail = shown + ": " + err.Error()
+	}
+	return nil, &report.Report{Exit: exitcode.MalformedInput, Error: e}
+}
+
+// readFile reads a file whole, or as much as is past maxOption.
+func readFile(name string) ([]byte, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, maxOption+1))
+}
+
+func unreadable(detail string) *report.Report {
+	return &report.Report{Exit: exitcode.File, Error: &report.Error{
+		Code:   report.CodeUnreadableInput,
+		Title:  "The option could not be read",
+		Detail: detail,
+	}}
+}
+
+// pathReason is why a file could not be opened, without the path and the
+// operation the error repeats: "no such file or directory".
+func pathReason(err error) string {
+	var pe *os.PathError
+	if errors.As(err, &pe) {
+		return pe.Err.Error()
+	}
+	return err.Error()
+}
+
+// place is where in data a syntax error is, as an editor counts: the line
+// from 1, and the character in the line from 1.
+//
+// The decoder's offset is how many bytes it had read when it stopped. For
+// a character it did not expect, that one is the last read; for input
+// that ends too soon, the place is the end.
+func place(data []byte, err *json.SyntaxError) (line, col int) {
+	at := int(err.Offset)
+	if at > len(data) || err.Error() == "unexpected end of JSON input" {
+		at = len(data)
+	} else if at > 0 {
+		at--
+	}
+	before := data[:at]
+	line = 1 + bytes.Count(before, []byte("\n"))
+	start := bytes.LastIndexByte(before, '\n') + 1
+	return line, 1 + utf8.RuneCount(before[start:])
+}

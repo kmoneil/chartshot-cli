@@ -7,56 +7,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
 )
-
-// A recording is one answer of the server's as testdata holds it: the
-// status, a few headers, a blank line, the body. scripts/record.sh writes
-// them from the live API; the *.byhand ones could not be recorded and say
-// why on their first lines.
-type recording struct {
-	status int
-	header http.Header
-	body   []byte
-}
-
-func load(t *testing.T, name string) recording {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", name+".http"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	head, body, ok := bytes.Cut(data, []byte("\n\n"))
-	if !ok {
-		t.Fatalf("%s: no blank line between the headers and the body", name)
-	}
-	r := recording{header: http.Header{}, body: body}
-	for _, line := range strings.Split(string(head), "\n") {
-		switch {
-		case strings.HasPrefix(line, "#"):
-		case strings.HasPrefix(line, "HTTP "):
-			if r.status, err = strconv.Atoi(strings.TrimPrefix(line, "HTTP ")); err != nil {
-				t.Fatalf("%s: status line %q", name, line)
-			}
-		default:
-			k, v, ok := strings.Cut(line, ": ")
-			if !ok {
-				t.Fatalf("%s: header line %q", name, line)
-			}
-			r.header.Set(k, v)
-		}
-	}
-	if r.status == 0 {
-		t.Fatalf("%s: no status line", name)
-	}
-	return r
-}
 
 // seen is one request as the fake server received it.
 type seen struct {
@@ -80,9 +37,9 @@ type fake struct {
 func serve(t *testing.T, names ...string) *fake {
 	t.Helper()
 	f := &fake{t: t}
-	answers := make([]recording, len(names))
+	answers := make([]apitest.Recording, len(names))
 	for i, n := range names {
-		answers[i] = load(t, n)
+		answers[i] = apitest.Load(t, n)
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -90,11 +47,7 @@ func serve(t *testing.T, names ...string) *fake {
 		f.seen = append(f.seen, seen{r.Method, r.URL.Path, r.Header.Clone(), string(body)})
 		a := answers[min(len(f.seen), len(answers))-1]
 		f.mu.Unlock()
-		for k, v := range a.header {
-			w.Header()[k] = v
-		}
-		w.WriteHeader(a.status)
-		_, _ = w.Write(a.body)
+		a.Write(w)
 	}))
 	t.Cleanup(srv.Close)
 	f.client = New(srv.URL, UserAgent("test"))
