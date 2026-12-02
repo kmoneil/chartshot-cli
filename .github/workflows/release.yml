@@ -128,3 +128,18 @@ jobs:
           # v0.2.0-rc.1 and the like are marked as prereleases.
           case $TAG in *-*) flags+=(--prerelease) ;; esac
           gh release create "$TAG" "${flags[@]}" dist/*.tar.gz dist/*.zip dist/checksums.txt
+
+  # Homebrew and Scoop: kmoneil/homebrew-tap and kmoneil/scoop-bucket move to
+  # the release themselves once told. After publish, and so never on a dry
+  # run, whose publish is skipped.
+  announce:
+    name: tell the tap and the bucket
+    needs: publish
+    # A prerelease is not something brew or scoop installs, and the bumps
+    # refuse one.
+    if: ${{ !contains(github.ref_name, '-') }}
+    uses: ./.github/workflows/announce.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      TAP_CHART_SHOT: ${{ secrets.TAP_CHART_SHOT }}
