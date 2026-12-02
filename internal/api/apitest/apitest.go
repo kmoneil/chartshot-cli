@@ -30,7 +30,14 @@ type Recording struct {
 // the shape record.sh writes.
 func Load(tb testing.TB, name string) Recording {
 	tb.Helper()
-	path := filepath.Join(dir(tb), name+".http")
+	return LoadFrom(tb, Dir(tb), name)
+}
+
+// LoadFrom reads the recording called name from dir: Dir, or a fresh set
+// that scripts/record.sh wrote elsewhere (make live).
+func LoadFrom(tb testing.TB, dir, name string) Recording {
+	tb.Helper()
+	path := filepath.Join(dir, name+".http")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		tb.Fatal(err)
@@ -75,10 +82,10 @@ func (r Recording) Write(w http.ResponseWriter) {
 // directory of its own (t.Chdir) before it loads a recording.
 var startDir, startErr = os.Getwd()
 
-// dir is internal/api/testdata, found from the module's root, which is
+// Dir is internal/api/testdata, found from the module's root, which is
 // the nearest directory above the package's with a go.mod, so that every
 // package's tests find the one set of recordings.
-func dir(tb testing.TB) string {
+func Dir(tb testing.TB) string {
 	tb.Helper()
 	if startErr != nil {
 		tb.Fatal(startErr)

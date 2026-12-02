@@ -4,6 +4,8 @@
 #   make test    the tests, with the race detector
 #   make ci      the gate: gofmt, go vet, staticcheck, govulncheck, the tests
 #   make tools   install the two tools the gate needs, at the versions below
+#   make live    the contract test against the live API (by hand: renders)
+#   make record  rewrite internal/api/testdata from the live API
 #   make examples SITE=path
 #                rewrite internal/examples/data from the site's repo (needs
 #                Zig and the site; by hand, never in CI)
@@ -27,7 +29,7 @@ TOOLS := \
 	honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) \
 	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 
-.PHONY: build test ci fmt fmt-check vet lint vuln tools clean examples
+.PHONY: build test ci fmt fmt-check vet lint vuln tools clean examples live record
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
@@ -50,10 +52,12 @@ fmt-check:
 vet:
 	go vet ./...
 	GOOS=windows go vet ./...
+	go vet -tags live ./internal/live
 
 lint:
 	staticcheck ./...
 	GOOS=windows staticcheck ./...
+	staticcheck -tags live ./internal/live
 
 vuln:
 	govulncheck ./...
@@ -71,3 +75,19 @@ examples:
 # widen what this removes.
 clean:
 	rm -rf bin dist coverage.out coverage.html
+
+# The contract test against the live API, or CHARTSHOT_URL's server: by
+# hand, never in ci. It records a fresh set of answers beside the
+# committed ones, compares their shapes, and validates every example.
+# A field gone or changed fails it; a new one is logged (-v shows it).
+# It costs three renders of the day's hundred; the rest are validates and
+# refusals, which count toward the minute only. About three minutes.
+live:
+	@dir="$$(mktemp -d)" && trap 'rm -rf "$$dir"' EXIT && \
+	CHARTSHOT_RECORD_OUT="$$dir" sh scripts/record.sh && \
+	CHARTSHOT_RECORDED="$$dir" go test -tags live -count=1 -v -timeout 10m ./internal/live
+
+# Rewrites internal/api/testdata from the live API, for when the server
+# changed on purpose; the diff is the review. Three renders.
+record:
+	sh scripts/record.sh

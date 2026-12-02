@@ -14,7 +14,9 @@
 #
 #   {"type":"https://charts.littleguy.dev/docs/errors#bad_parameter",...}
 #
-# The request id in a body is replaced by a fixed one, so that recording
+# The request id in a body is replaced by a fixed one, and a wait (the
+# Retry-After header, and the "try again in N s" of the detail) by 2 s,
+# which depends on where in the minute the burst ran, so that recording
 # again shows a difference only where the API's answer changed.
 #
 # What it costs, without an account: three renders of the day's hundred.
@@ -28,7 +30,9 @@
 set -eu
 
 base=${1:-${CHARTSHOT_URL:-https://charts.littleguy.dev}}
-out=$(dirname "$0")/../internal/api/testdata
+# CHARTSHOT_RECORD_OUT writes them elsewhere: make live records a fresh set
+# to compare with these.
+out=${CHARTSHOT_RECORD_OUT:-$(dirname "$0")/../internal/api/testdata}
 tmp=$(mktemp -d)
 mkdir -p "$out"
 
@@ -37,9 +41,11 @@ mkdir -p "$out"
 keep() {
     {
         printf 'HTTP %s\n' "$2"
-        tr -d '\r' < "$tmp/head" | tr 'A-Z' 'a-z' | grep -E '^(content-type|retry-after|cache-control):' | sort || true
+        tr -d '\r' < "$tmp/head" | tr 'A-Z' 'a-z' | grep -E '^(content-type|retry-after|cache-control):' |
+            sed -E 's/^retry-after: [0-9]+$/retry-after: 2/' | sort || true
         printf '\n'
-        sed -E 's/"request_id":"[^"]*"/"request_id":"recorded0request"/' "$tmp/answer"
+        sed -E -e 's/"request_id":"[^"]*"/"request_id":"recorded0request"/' \
+            -e 's/try again in [0-9]+ s/try again in 2 s/' "$tmp/answer"
     } > "$out/$1.http"
     printf '%s %s\n' "$2" "$1"
 }

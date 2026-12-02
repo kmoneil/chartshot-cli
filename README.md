@@ -132,7 +132,13 @@ make test      # the tests, with the race detector
 make tools     # staticcheck and govulncheck at the pinned versions
 make ci        # gofmt, go vet, staticcheck, govulncheck, the tests, the build
 make examples SITE=<path>   # rewrite the built-in examples from the site's repo (needs Zig)
+make live      # the contract test against the live API (spends three renders)
+make record    # rewrite the tests' recordings from the live API; the diff is the review
 ```
+
+`make live` and `make record` talk to the server, so they are by hand and
+never in `make ci`. `CHARTSHOT_URL=http://127.0.0.1:4000` points them at
+the server's dev build, to try a server change before it ships.
 
 ## Licence
 
