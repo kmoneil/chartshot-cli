@@ -17,7 +17,7 @@ func TestValidateClean(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 	// Nothing is drawn, so no format is sent.
-	want := []sentRequest{{"/v1/validate", `{"option":` + bars + `}`}}
+	want := []sentRequest{{"/v1/validate", `{"option":` + bars + `}`, ""}}
 	if got := srv.requests(); !slices.Equal(got, want) {
 		t.Errorf("sent %+v\nwant %+v", got, want)
 	}

@@ -65,9 +65,10 @@ type Client struct {
 	// OnWait, when set, is told of each wait before it starts.
 	OnWait func(Wait)
 	// Authorize, when set, is called with each request before it is sent
-	// and may add the caller's key to it. An error stops the request.
-	// Nothing sets it yet: the server has no accounts.
-	Authorize func(*http.Request) error
+	// and may add the caller's key to it. It returns where the key came
+	// from ("" for no key), which a refusal carries as KeyFrom. An error
+	// stops the request.
+	Authorize func(*http.Request) (from string, err error)
 	// HTTP sends the requests. New gives it one that follows no redirects.
 	HTTP *http.Client
 
@@ -324,10 +325,13 @@ func (c *Client) once(ctx context.Context, method, path string, body []byte, out
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.UserAgent)
+	keyFrom := ""
 	if c.Authorize != nil {
-		if err := c.Authorize(req); err != nil {
+		from, err := c.Authorize(req)
+		if err != nil {
 			return nil, err
 		}
+		keyFrom = from
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
@@ -336,7 +340,12 @@ func (c *Client) once(ctx context.Context, method, path string, body []byte, out
 	defer res.Body.Close()
 
 	if res.StatusCode/100 != 2 {
-		return res.Header, refusal(res)
+		err := refusal(res)
+		var p *Problem
+		if errors.As(err, &p) {
+			p.KeyFrom = keyFrom
+		}
+		return res.Header, err
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
 	switch {

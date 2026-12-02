@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -480,4 +482,27 @@ func TestJSONIsDecidedByTheOptionsOnceTheyAreRead(t *testing.T) {
 	if o.Command != "draw" || o.Exit != exitOK || o.Error != nil {
 		t.Errorf("draw a.json --json: %+v", o)
 	}
+}
+
+// TestMain gives the tests a home of their own: the user's config and
+// cache directories are under it, so no test reads the credentials or
+// the kept answers of whoever runs them, or leaves its own behind.
+func TestMain(m *testing.M) {
+	home, err := os.MkdirTemp("", "chartshot-cli-test-home")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	for name, value := range map[string]string{
+		"HOME":            home,
+		"XDG_CONFIG_HOME": filepath.Join(home, ".config"),
+		"XDG_CACHE_HOME":  filepath.Join(home, ".cache"),
+		"AppData":         filepath.Join(home, "AppData", "Roaming"),
+		"LocalAppData":    filepath.Join(home, "AppData", "Local"),
+	} {
+		_ = os.Setenv(name, value)
+	}
+	code := m.Run()
+	_ = os.RemoveAll(home)
+	os.Exit(code)
 }

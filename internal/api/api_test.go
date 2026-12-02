@@ -413,9 +413,9 @@ func TestAnInterruptStopsTheRequest(t *testing.T) {
 
 func TestAuthorizeSeesEveryRequestAndCanStopOne(t *testing.T) {
 	f := serve(t, "rate_limited", "validate_clean")
-	f.client.Authorize = func(r *http.Request) error {
+	f.client.Authorize = func(r *http.Request) (string, error) {
 		r.Header.Set("Authorization", "Bearer k")
-		return nil
+		return "the test", nil
 	}
 	if _, err := f.client.Validate(ctx, Request{Option: []byte(bars)}); err != nil {
 		t.Fatal(err)
@@ -428,7 +428,7 @@ func TestAuthorizeSeesEveryRequestAndCanStopOne(t *testing.T) {
 
 	f = serve(t, "validate_clean")
 	refused := errors.New("no key over plain http")
-	f.client.Authorize = func(*http.Request) error { return refused }
+	f.client.Authorize = func(*http.Request) (string, error) { return "", refused }
 	if _, err := f.client.Validate(ctx, Request{Option: []byte(bars)}); !errors.Is(err, refused) || len(f.seen) != 0 {
 		t.Errorf("got %v after %d requests; want Authorize's error and nothing sent", err, len(f.seen))
 	}
@@ -503,5 +503,24 @@ func TestUserAgent(t *testing.T) {
 	ua := UserAgent("0.1.0")
 	if !strings.HasPrefix(ua, "chartshot-cli/0.1.0 (") || !strings.HasSuffix(ua, ")") || !strings.Contains(ua, "/") {
 		t.Errorf("UserAgent = %q", ua)
+	}
+}
+
+func TestARefusalSaysWhereTheKeySentCameFrom(t *testing.T) {
+	f := serve(t, "key_refused.byhand")
+	f.client.Authorize = func(r *http.Request) (string, error) {
+		r.Header.Set("Authorization", "Bearer k")
+		return "CHARTSHOT_KEY", nil
+	}
+	_, err := f.client.Validate(ctx, Request{Option: []byte(bars)})
+	var p *Problem
+	if !errors.As(err, &p) || p.Status != http.StatusUnauthorized || p.KeyFrom != "CHARTSHOT_KEY" {
+		t.Errorf("got %#v", err)
+	}
+	// With no key sent, it says none was.
+	f = serve(t, "key_refused.byhand")
+	_, err = f.client.Validate(ctx, Request{Option: []byte(bars)})
+	if !errors.As(err, &p) || p.KeyFrom != "" {
+		t.Errorf("got %#v", err)
 	}
 }

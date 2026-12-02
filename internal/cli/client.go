@@ -4,12 +4,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/buildinfo"
+	"github.com/kmoneil/chartshot-cli/internal/cred"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -66,6 +68,20 @@ func (o *netOptions) client(inv *Invocation) (*api.Client, *report.Report) {
 	if o.noRetry {
 		c.Retries = 0
 	}
+	// Asked on every request, so a key is read where and when it is
+	// sent, and never kept in a report.
+	creds := cred.Default(inv.Getenv)
+	c.Authorize = func(req *http.Request) (string, error) {
+		found, err := creds.For(base)
+		if err != nil || found == nil {
+			return "", err
+		}
+		if err := cred.CheckTransport(req.URL, found.From); err != nil {
+			return "", err
+		}
+		req.Header.Set("Authorization", found.Key.Header())
+		return found.From, nil
+	}
 	if !inv.JSON {
 		// The one thing said before the end: a wait would otherwise look
 		// like a hang. Under --json the object is all there is, and the
@@ -82,6 +98,12 @@ func (o *netOptions) client(inv *Invocation) (*api.Client, *report.Report) {
 // refusal in its own words, or what stood in the way of an answer. base
 // is the server that was asked.
 func failure(err error, base string) report.Report {
+	var ce *cred.Error
+	if errors.As(err, &ce) {
+		return report.Report{Exit: exitcode.Auth, Error: &report.Error{
+			Code: ce.Code, Title: ce.Title, Detail: ce.Detail, Hint: ce.Hint,
+		}}
+	}
 	var p *api.Problem
 	if errors.As(err, &p) {
 		e := &report.Error{
@@ -102,6 +124,15 @@ func failure(err error, base string) report.Report {
 			e.Docs = p.Type
 		}
 		e.Hint = hints[p.Code]
+		if p.Status == http.StatusUnauthorized || p.Status == http.StatusForbidden {
+			if p.KeyFrom != "" {
+				// Where the key came from says which one to fix; the key
+				// itself is never in a report.
+				e.Hint = "the key from " + p.KeyFrom + " was refused"
+			} else {
+				e.Hint = "no key was sent; give one in " + cred.EnvKey
+			}
+		}
 		return report.Report{Exit: exitcode.ForProblem(p.Code, p.Status), Error: e}
 	}
 

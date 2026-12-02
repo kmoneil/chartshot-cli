@@ -33,6 +33,10 @@ type Problem struct {
 	RequestID string `json:"request_id"`
 	// RetryAfter is the seconds the Retry-After header asked for, 0 for none.
 	RetryAfter int `json:"-"`
+	// KeyFrom is where the key sent with the request came from
+	// (CHARTSHOT_KEY, or the credentials file), "" when none was sent:
+	// what a refused key is reported with, never the key.
+	KeyFrom string `json:"-"`
 }
 
 func (p *Problem) Error() string {

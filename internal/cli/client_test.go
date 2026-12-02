@@ -59,7 +59,11 @@ func TestFailureExitsAsTheTableSays(t *testing.T) {
 			t.Errorf("%v: exit %s, error %+v; want %s, %s", c.err, rep.Exit.Name(), rep.Error, c.exit.Name(), c.code)
 			continue
 		}
-		if rep.Error.Title == "" || rep.Error.Hint != "" {
+		wantHint := ""
+		if c.exit == exitcode.Auth {
+			wantHint = "no key was sent; give one in CHARTSHOT_KEY"
+		}
+		if rep.Error.Title == "" || rep.Error.Hint != wantHint {
 			t.Errorf("%v: title %q, hint %q", c.err, rep.Error.Title, rep.Error.Hint)
 		}
 	}

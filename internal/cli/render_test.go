@@ -31,7 +31,7 @@ type recorded struct {
 	sent []sentRequest
 }
 
-type sentRequest struct{ path, body string }
+type sentRequest struct{ path, body, auth string }
 
 func serveRecorded(t *testing.T, names ...string) *recorded {
 	t.Helper()
@@ -43,7 +43,7 @@ func serveRecorded(t *testing.T, names ...string) *recorded {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		s.mu.Lock()
-		s.sent = append(s.sent, sentRequest{r.URL.Path, string(body)})
+		s.sent = append(s.sent, sentRequest{r.URL.Path, string(body), r.Header.Get("Authorization")})
 		a := answers[min(len(s.sent), len(answers))-1]
 		s.mu.Unlock()
 		a.Write(w)
@@ -141,7 +141,7 @@ func TestRenderWritesTheImageAndSaysWhere(t *testing.T) {
 	if got := readString(t, "chart.png"); got != string(recordedImage(t, "render_clean")) {
 		t.Errorf("chart.png is not the image the server drew (%d bytes)", len(got))
 	}
-	want := []sentRequest{{"/v1/chart", `{"option":` + bars + `,"width":160,"height":100,"format":"png"}`}}
+	want := []sentRequest{{"/v1/chart", `{"option":` + bars + `,"width":160,"height":100,"format":"png"}`, ""}}
 	if got := srv.requests(); !slices.Equal(got, want) {
 		t.Errorf("sent %+v\nwant %+v", got, want)
 	}

@@ -18,6 +18,7 @@ import (
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
+	"github.com/kmoneil/chartshot-cli/internal/cred"
 	"github.com/kmoneil/chartshot-cli/internal/examples"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -487,6 +488,9 @@ var ownCodes = map[string]exitcode.Code{
 	report.CodeLinkTooLong:      exitcode.Refused,
 	report.CodeNetwork:          exitcode.Unavailable,
 	report.CodeBadAnswer:        exitcode.Unavailable,
+	cred.CodeInsecure:           exitcode.Auth,
+	cred.CodeUnsafe:             exitcode.Auth,
+	cred.CodeUnreadable:         exitcode.Auth,
 }
 
 func TestEveryErrorCodeTheGuideNamesExistsWithItsExit(t *testing.T) {

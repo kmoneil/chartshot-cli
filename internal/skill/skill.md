@@ -113,7 +113,8 @@ error says how long to wait (exit 7); a wait of up to 10 seconds
 chartshot sits through itself, twice at most. `chartshot capabilities`
 gives every plan's limits as the server has them now, and what does
 not draw. Accounts, and keys to raise the limits, are coming: there is
-no key to give yet.
+no key to give yet. When there is, it goes in `CHARTSHOT_KEY`, never on
+the command line, and an error never prints it.
 
 ## Every command
 
@@ -422,6 +423,9 @@ read the `detail`, which says what was wrong in the server's words.
 | `unreadable_input` | 2 | the option's file could not be read |
 | `unwritable_output` | 2 | the image's file could not be written: the directory, or its permissions |
 | `strict_refusal` | 5 | warnings under `--strict`: fix them, or drop `--strict` |
+| `key_over_http` | 8 | a key would go over plain http to another machine: use https, or unset the key |
+| `credentials_unsafe` | 8 | the credentials file is open to other users: the error gives the command that fixes it |
+| `credentials_unreadable` | 8 | the credentials file is not chartshot's JSON: fix it, or remove it |
 
 ```console
 $ chartshot render option.json -w 99999 -o big.png
