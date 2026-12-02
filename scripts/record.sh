@@ -32,18 +32,31 @@ out=$(dirname "$0")/../internal/api/testdata
 tmp=$(mktemp -d)
 mkdir -p "$out"
 
+# keep NAME STATUS: writes the answer in $tmp/head and $tmp/answer to
+# $out/NAME.http.
+keep() {
+    {
+        printf 'HTTP %s\n' "$2"
+        tr -d '\r' < "$tmp/head" | tr 'A-Z' 'a-z' | grep -E '^(content-type|retry-after|cache-control):' | sort || true
+        printf '\n'
+        sed -E 's/"request_id":"[^"]*"/"request_id":"recorded0request"/' "$tmp/answer"
+    } > "$out/$1.http"
+    printf '%s %s\n' "$2" "$1"
+}
+
 # post NAME PATH: sends $tmp/body and writes $out/NAME.http.
 post() {
     status=$(curl -sS -m 30 -o "$tmp/answer" -D "$tmp/head" -w '%{http_code}' \
         -X POST "$base$2" -H 'Content-Type: application/json' -H 'Accept: application/json' \
         -H 'User-Agent: chartshot-cli/record' --data-binary "@$tmp/body")
-    {
-        printf 'HTTP %s\n' "$status"
-        tr -d '\r' < "$tmp/head" | tr 'A-Z' 'a-z' | grep -E '^(content-type|retry-after|cache-control):' | sort || true
-        printf '\n'
-        sed -E 's/"request_id":"[^"]*"/"request_id":"recorded0request"/' "$tmp/answer"
-    } > "$out/$1.http"
-    printf '%s %s\n' "$status" "$1"
+    keep "$1" "$status"
+}
+
+# get NAME PATH: asks with a GET and writes $out/NAME.http.
+get() {
+    status=$(curl -sS -m 30 -o "$tmp/answer" -D "$tmp/head" -w '%{http_code}' \
+        "$base$2" -H 'Accept: application/json' -H 'User-Agent: chartshot-cli/record')
+    keep "$1" "$status"
 }
 
 # record NAME PATH BODY, then a pause that keeps the run under 30 a minute.
@@ -63,6 +76,8 @@ record validate_clean    /v1/validate "{\"option\":$bars}"
 record validate_warnings /v1/validate "{\"option\":$flawed}"
 # A bar series with no axes to stand on: a warning of severity error, and ok false.
 record validate_error    /v1/validate '{"option":{"series":[{"type":"bar","data":[1]}]}}'
+# What the server draws and each plan's limits; counts toward no limit.
+get capabilities /v1/capabilities
 
 record bad_parameter    /v1/chart "{\"option\":$bars,\"width\":99999}"
 record invalid_json     /v1/chart '{"option":{"series":[}}'

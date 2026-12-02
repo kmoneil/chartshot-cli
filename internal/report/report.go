@@ -54,6 +54,9 @@ type Report struct {
 	// Option that one's option.
 	Examples []Example       `json:"examples,omitempty"`
 	Option   json.RawMessage `json:"option,omitempty"`
+	// Capabilities is the server's answer to GET /v1/capabilities, as it
+	// came.
+	Capabilities json.RawMessage `json:"capabilities,omitempty"`
 
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`

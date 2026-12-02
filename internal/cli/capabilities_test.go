@@ -1,0 +1,167 @@
+package cli
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+)
+
+// aCacheOfItsOwn points the user's cache directory, on every system, at a
+// directory of the test's own.
+func aCacheOfItsOwn(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	t.Setenv("LocalAppData", filepath.Join(home, "AppData", "Local"))
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestCapabilitiesPrintsTheServersAnswer(t *testing.T) {
+	aCacheOfItsOwn(t)
+	srv := serveRecorded(t, "capabilities")
+	r := srv.chartshot("capabilities")
+	if r.code != 0 || r.stderr != "" {
+		t.Fatalf("%+v", r)
+	}
+	for _, part := range []string{
+		"  themes      default, dark, vintage, macarons, walden, westeros, wonderland, roma, shine, infographic\n",
+		"  defaults    width 600, height 400, format png, pixelRatio 1, theme default, background auto\n",
+		"  limits         anonymous  free       paid\n",
+		"  perMinute      30         60         300\n",
+		"  perDay         100        250        none\n",
+		"\nwhat does not draw here:\n  - The map series and the geo component:",
+	} {
+		if !strings.Contains(r.stdout, part) {
+			t.Errorf("stdout lacks %q:\n%s", part, r.stdout)
+		}
+	}
+	if got := srv.requests(); len(got) != 1 || got[0].path != "/v1/capabilities" || got[0].body != "" {
+		t.Errorf("sent %+v", got)
+	}
+
+	// --json is the server's answer as it came, field for field.
+	o := parseObject(t, "capabilities --json", srv.chartshot("capabilities", "--json"))
+	var got struct {
+		Capabilities json.RawMessage `json:"capabilities"`
+	}
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil {
+		t.Fatal(err)
+	}
+	recorded := apitest.Load(t, "capabilities").Body
+	var a, b any
+	if json.Unmarshal(got.Capabilities, &a) != nil || json.Unmarshal(recorded, &b) != nil {
+		t.Fatal("not JSON")
+	}
+	if ja, _ := json.Marshal(a); string(ja) != string(must(json.Marshal(b))) {
+		t.Errorf("--json reshaped the answer:\n%s", got.Capabilities)
+	}
+}
+
+func must(b []byte, err error) []byte {
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+func TestCapabilitiesAreKeptAsLongAsTheServerSays(t *testing.T) {
+	dir := aCacheOfItsOwn(t)
+	srv := serveRecorded(t, "capabilities")
+	first := srv.chartshot("capabilities")
+	second := srv.chartshot("capabilities")
+	if first.code != 0 || second != first || len(srv.requests()) != 1 {
+		t.Fatalf("asked %d times; runs differ: %v", len(srv.requests()), second != first)
+	}
+	if r := srv.chartshot("capabilities", "--fresh"); r != first || len(srv.requests()) != 2 {
+		t.Errorf("--fresh did not ask: %d requests", len(srv.requests()))
+	}
+
+	path := copyOf(srv.url)
+	if !strings.HasPrefix(path, filepath.Join(dir, "chartshot", "capabilities")+string(filepath.Separator)) {
+		t.Fatalf("kept at %s, outside %s", path, dir)
+	}
+	// A copy past its time is not used.
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var k keptCopy
+	if err := json.Unmarshal(data, &k); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Until(k.Until); d < 59*time.Minute || d > time.Hour {
+		t.Errorf("kept until %s, %s from now; the server said an hour", k.Until, d)
+	}
+	k.Until = time.Now().Add(-time.Second)
+	if err := os.WriteFile(path, must(json.Marshal(k)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	srv.chartshot("capabilities")
+	if n := len(srv.requests()); n != 3 {
+		t.Errorf("a copy past its time was used: %d requests", n)
+	}
+	// Nor one kept for another server.
+	if got := kept("http://127.0.0.1:1", time.Now()); got != nil {
+		t.Errorf("another server's copy: %s", got)
+	}
+}
+
+func TestCapabilitiesTheServerSaysNotToKeepAreNotKept(t *testing.T) {
+	aCacheOfItsOwn(t)
+	rec := apitest.Load(t, "capabilities")
+	var n atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n.Add(1)
+		rec.Header.Set("Cache-Control", "no-store")
+		rec.Write(w)
+	}))
+	defer srv.Close()
+	s := &recorded{url: srv.URL}
+	for range 2 {
+		if r := s.chartshot("capabilities"); r.code != 0 {
+			t.Fatalf("%+v", r)
+		}
+	}
+	if n.Load() != 2 {
+		t.Errorf("asked %d times, want 2", n.Load())
+	}
+	if _, err := os.Stat(copyOf(srv.URL)); err == nil {
+		t.Error("an answer the server said not to keep was kept")
+	}
+}
+
+func TestCapabilitiesFailures(t *testing.T) {
+	aCacheOfItsOwn(t)
+	r := serveRecorded(t, "html_502.byhand").chartshot("capabilities")
+	if r.code != exitcode.Unavailable.Int() || r.stdout != "" || !strings.Contains(r.stderr, "(bad_answer)") {
+		t.Errorf("%+v", r)
+	}
+	if r := chartshot("capabilities", "now"); r.code != exitUsage || !strings.Contains(r.stderr, "takes no arguments, and was given: now") {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestMaxAgeIsKeptByTheClient(t *testing.T) {
+	// The client reads how long it may keep an answer; here through the
+	// recording's own header.
+	srv := serveRecorded(t, "capabilities")
+	_, age, err := api.New(srv.url, "test").Capabilities(t.Context())
+	if err != nil || age != time.Hour {
+		t.Errorf("age %s, %v", age, err)
+	}
+}

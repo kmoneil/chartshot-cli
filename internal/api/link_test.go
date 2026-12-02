@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The docs' running example as the site's docs page writes it, and the
@@ -80,5 +81,22 @@ func TestBase64LinkDecodesToTheCompactOption(t *testing.T) {
 	got, err := base64.RawURLEncoding.DecodeString(c)
 	if err != nil || string(got) != string(Compact([]byte(docsOption))) {
 		t.Errorf("decoded %q, %v", got, err)
+	}
+}
+
+func TestMaxAgeIsHowLongCacheControlLetsAnAnswerBeKept(t *testing.T) {
+	for header, want := range map[string]time.Duration{
+		"public, max-age=3600":       time.Hour,
+		"max-age=\"60\"":             time.Minute,
+		"Max-Age=5, must-revalidate": 5 * time.Second,
+		"no-store, max-age=3600":     0,
+		"max-age=3600, no-cache":     0,
+		"max-age=-1":                 0,
+		"public":                     0,
+		"":                           0,
+	} {
+		if got := maxAge(header); got != want {
+			t.Errorf("maxAge(%q) = %s, want %s", header, got, want)
+		}
 	}
 }

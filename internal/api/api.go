@@ -233,7 +233,7 @@ type Validation struct {
 // warning in one JSON answer.
 func (c *Client) Render(ctx context.Context, r Request) (*Answer, error) {
 	var a Answer
-	if err := c.post(ctx, "/v1/chart", r, &a); err != nil {
+	if _, err := c.call(ctx, http.MethodPost, "/v1/chart", r.body(), &a); err != nil {
 		return nil, err
 	}
 	if len(a.Image) == 0 || a.Format() == "" {
@@ -248,68 +248,107 @@ func (c *Client) Render(ctx context.Context, r Request) (*Answer, error) {
 // Validate checks a chart and draws nothing: POST /v1/validate.
 func (c *Client) Validate(ctx context.Context, r Request) (*Validation, error) {
 	var v Validation
-	if err := c.post(ctx, "/v1/validate", r, &v); err != nil {
+	if _, err := c.call(ctx, http.MethodPost, "/v1/validate", r.body(), &v); err != nil {
 		return nil, err
 	}
 	return &v, nil
 }
 
-// post sends a request, again when the server asks for a short wait, and
-// decodes its answer into out.
-func (c *Client) post(ctx context.Context, path string, r Request, out any) error {
-	body := r.body()
+// Capabilities is what the server draws and each plan's limits: GET
+// /v1/capabilities, its answer as it came, and how long the server says it
+// may be kept (its Cache-Control max-age; 0 for not at all).
+func (c *Client) Capabilities(ctx context.Context) (json.RawMessage, time.Duration, error) {
+	var raw json.RawMessage
+	header, err := c.call(ctx, http.MethodGet, "/v1/capabilities", nil, &raw)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(raw) == 0 || raw[0] != '{' {
+		return nil, 0, &TransportError{Status: http.StatusOK, Detail: "the server's capabilities are not a JSON object: " + excerpt(raw)}
+	}
+	return raw, maxAge(header.Get("Cache-Control")), nil
+}
+
+// maxAge is how long a Cache-Control header lets an answer be kept: its
+// max-age, or 0 when it has none or says no-store or no-cache.
+func maxAge(header string) time.Duration {
+	age := time.Duration(0)
+	for _, part := range strings.Split(header, ",") {
+		name, value, _ := strings.Cut(strings.TrimSpace(part), "=")
+		switch strings.ToLower(name) {
+		case "no-store", "no-cache":
+			return 0
+		case "max-age":
+			if n, err := strconv.Atoi(strings.Trim(value, `"`)); err == nil && n > 0 {
+				age = time.Duration(n) * time.Second
+			}
+		}
+	}
+	return age
+}
+
+// call sends a request, again when the server asks for a short wait, and
+// decodes its answer into out. body is nil for a GET.
+func (c *Client) call(ctx context.Context, method, path string, body []byte, out any) (http.Header, error) {
 	for try := 0; ; try++ {
-		err := c.once(ctx, path, body, out)
+		header, err := c.once(ctx, method, path, body, out)
 		var p *Problem
 		if !errors.As(err, &p) || try >= c.Retries || !p.shortWait() {
-			return err
+			return header, err
 		}
 		after := time.Duration(p.RetryAfter) * time.Second
 		if c.OnWait != nil {
 			c.OnWait(Wait{After: after, Try: try + 1, Of: c.Retries, Problem: p})
 		}
 		if err := c.sleep(ctx, after); err != nil {
-			return &TransportError{Detail: "interrupted while waiting to ask again", Err: err}
+			return nil, &TransportError{Detail: "interrupted while waiting to ask again", Err: err}
 		}
 	}
 }
 
-// once sends a request one time.
-func (c *Client) once(ctx context.Context, path string, body []byte, out any) error {
+// once sends a request one time, and returns the answer's headers with
+// what it decoded.
+func (c *Client) once(ctx context.Context, method, path string, body []byte, out any) (http.Header, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+path, bytes.NewReader(body))
-	if err != nil {
-		return &TransportError{Detail: fmt.Sprintf("the request to %s could not be made: %v", c.BaseURL, err), Err: err}
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL+path, reader)
+	if err != nil {
+		return nil, &TransportError{Detail: fmt.Sprintf("the request to %s could not be made: %v", c.BaseURL, err), Err: err}
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.UserAgent)
 	if c.Authorize != nil {
 		if err := c.Authorize(req); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		return c.unreached(ctx, req, err)
+		return nil, c.unreached(ctx, req, err)
 	}
 	defer res.Body.Close()
 
 	if res.StatusCode/100 != 2 {
-		return refusal(res)
+		return res.Header, refusal(res)
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
 	switch {
 	case err != nil:
-		return c.unreached(ctx, req, err)
+		return nil, c.unreached(ctx, req, err)
 	case len(data) > maxAnswer:
-		return &TransportError{Status: res.StatusCode, Detail: fmt.Sprintf("the server's answer is larger than %d MB, more than any chart is", maxAnswer>>20)}
+		return nil, &TransportError{Status: res.StatusCode, Detail: fmt.Sprintf("the server's answer is larger than %d MB, more than any chart is", maxAnswer>>20)}
 	}
 	if err := json.Unmarshal(data, out); err != nil {
-		return &TransportError{Status: res.StatusCode, Detail: "the server answered " + res.Status + ", but not with the JSON of a chartshot answer: " + excerpt(data)}
+		return nil, &TransportError{Status: res.StatusCode, Detail: "the server answered " + res.Status + ", but not with the JSON of a chartshot answer: " + excerpt(data)}
 	}
-	return nil
+	return res.Header, nil
 }
 
 // unreached is the error for a request that got no answer, or lost it
