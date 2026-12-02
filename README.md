@@ -182,8 +182,9 @@ Needs Go 1.26.11 or newer; an older Go fetches it by itself.
 make build     # bin/chartshot
 make test      # the tests, with the race detector
 make test-next # the tests under the next Go minor, fetched by itself
-make tools     # staticcheck and govulncheck at the pinned versions
-make ci        # gofmt, go vet, staticcheck, govulncheck, the tests, the build
+make tools     # staticcheck, govulncheck and gocognit at the pinned versions
+make complexity # no function over cognitive complexity 25 (scripts/complexity.sh)
+make ci        # gofmt, go vet, staticcheck, complexity, govulncheck, the tests, the build
 make examples SITE=<path>   # rewrite the built-in examples from the site's repo (needs Zig)
 make live      # the contract test against the live API (spends three renders)
 make record    # rewrite the tests' recordings from the live API; the diff is the review

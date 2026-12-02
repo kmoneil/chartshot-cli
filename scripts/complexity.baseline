@@ -1,0 +1,17 @@
+# The functions over cognitive complexity 25 that scripts/complexity.sh
+# lets stand: the file, the function as gocognit names it, and why. A new
+# one is split, not added here. Each is a few points over, and each says
+# what would bring it under.
+
+# The worker pool, correct under -race: its points are the worker closure
+# reading the stop state, drawing and deciding to stop, four deep. The
+# loop's body as a named function brings it under.
+internal/cli/batch.go renderAll
+
+# Layout arithmetic for --split: each panel's grid, and the bounds of the
+# dates. Either one extracted brings it under.
+internal/cli/csv.go splitOption
+
+# Reading the CSV: the encoding checks, then the header loop, in the order
+# a file fails them. The header loop extracted brings it under.
+internal/cli/csv.go readCSV

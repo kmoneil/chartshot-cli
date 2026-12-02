@@ -4,8 +4,12 @@
 #   make test    the tests, with the race detector
 #   make test-next
 #                the tests under the next Go minor (GO_NEXT, below)
-#   make ci      the gate: gofmt, go vet, staticcheck, govulncheck, the tests
-#   make tools   install the two tools the gate needs, at the versions below
+#   make ci      the gate: gofmt, go vet, staticcheck, the complexity check,
+#                govulncheck, the tests
+#   make complexity
+#                no function over cognitive complexity 25 but the baseline's
+#                (scripts/complexity.sh)
+#   make tools   install the three tools the gate needs, at the versions below
 #   make live    the contract test against the live API (by hand: renders)
 #   make record  rewrite internal/api/testdata from the live API
 #   make dist VERSION=0.1.0
@@ -32,12 +36,14 @@ LDFLAGS := -s -w -X '$(INFO).version=$(VERSION)' -X '$(INFO).commit=$(COMMIT)'
 # Pinned, so the gate does not change under a commit that changed nothing.
 STATICCHECK_VERSION := v0.7.0
 GOVULNCHECK_VERSION := v1.6.0
+GOCOGNIT_VERSION    := v1.2.1
 
 TOOLS := \
 	honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) \
-	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) \
+	github.com/uudashr/gocognit/cmd/gocognit@$(GOCOGNIT_VERSION)
 
-.PHONY: build test test-next ci fmt fmt-check vet lint vuln tools clean examples live record dist fuzz
+.PHONY: build test test-next ci fmt fmt-check vet lint complexity vuln tools clean examples live record dist fuzz
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
@@ -56,7 +62,7 @@ GO_NEXT := go1.27.4
 test-next:
 	GOTOOLCHAIN=$(GO_NEXT) go test -race ./...
 
-ci: fmt-check vet lint vuln test build
+ci: fmt-check vet lint complexity vuln test build
 
 # go test -fuzz takes one target at a time, so each package's FuzzX are
 # found and run in turn. A failing input lands in the package's
@@ -91,6 +97,11 @@ lint:
 	staticcheck ./...
 	GOOS=windows staticcheck ./...
 	staticcheck -tags live ./internal/live
+
+# Cognitive complexity (gocognit) over 25, outside the tests, fails it but
+# for the functions scripts/complexity.baseline names; the script says how.
+complexity:
+	sh scripts/complexity.sh
 
 vuln:
 	govulncheck ./...
