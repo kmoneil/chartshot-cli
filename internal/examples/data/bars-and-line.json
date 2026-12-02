@@ -1,0 +1,14 @@
+{
+  "color": ["#2f6fe4", "#d07a12"],
+  "title": {"text": "Signups this week", "left": 16, "top": 14, "textStyle": {"fontSize": 16}},
+  "legend": {"top": 16, "right": 16},
+  "grid": {"left": 48, "right": 24, "top": 64, "bottom": 44},
+  "xAxis": {"type": "category", "data": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]},
+  "yAxis": {"type": "value"},
+  "series": [
+    {"name": "This week", "type": "bar", "barMaxWidth": 34, "itemStyle": {"borderRadius": [4, 4, 0, 0]},
+     "data": [120, 200, 150, 80, 70, 110, 130]},
+    {"name": "Last week", "type": "line", "smooth": true, "symbolSize": 7, "lineStyle": {"width": 3},
+     "data": [90, 140, 160, 120, 95, 100, 105]}
+  ]
+}

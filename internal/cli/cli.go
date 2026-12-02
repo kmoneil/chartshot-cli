@@ -81,6 +81,7 @@ var table = []Command{
 	renderCommand,
 	validateCommand,
 	urlCommand,
+	examplesCommand,
 	versionCommand,
 	helpCommand,
 }

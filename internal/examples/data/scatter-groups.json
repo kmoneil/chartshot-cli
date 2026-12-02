@@ -1,0 +1,13 @@
+{
+  "color": ["#2f6fe4", "#d8467b"],
+  "legend": {"top": 12, "right": 16},
+  "grid": {"left": 44, "right": 20, "top": 48, "bottom": 44},
+  "xAxis": {"type": "value", "scale": true},
+  "yAxis": {"type": "value", "scale": true},
+  "series": [
+    {"name": "Before", "type": "scatter", "symbolSize": 11, "itemStyle": {"opacity": 0.8},
+     "data": [[161, 51], [167, 59], [159, 49], [157, 63], [155, 53], [170, 59], [159, 47], [166, 69], [160, 50], [163, 57]]},
+    {"name": "After", "type": "scatter", "symbolSize": 11, "itemStyle": {"opacity": 0.8},
+     "data": [[176, 66], [172, 55], [170, 54], [172, 62], [180, 82], [178, 77], [174, 70], [183, 88], [175, 72], [179, 79]]}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "color": ["#2f6fe4"],
+  "series": [{
+    "type": "gauge", "min": 0, "max": 120,
+    "axisLine": {"lineStyle": {"width": 12}},
+    "progress": {"show": true, "width": 12},
+    "pointer": {"width": 5},
+    "detail": {"fontSize": 28, "fontWeight": 600, "offsetCenter": [0, "62%"], "formatter": "{value} ms"},
+    "title": {"offsetCenter": [0, "84%"]},
+    "data": [{"value": 42, "name": "Render time"}]
+  }]
+}

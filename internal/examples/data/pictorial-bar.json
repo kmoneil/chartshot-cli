@@ -1,0 +1,11 @@
+{
+  "color": ["#7c62e6"],
+  "grid": {"left": 44, "right": 20, "top": 24, "bottom": 44},
+  "xAxis": {"type": "category", "data": ["Mon", "Tue", "Wed", "Thu", "Fri"]},
+  "yAxis": {"type": "value", "max": 100},
+  "series": [{
+    "type": "pictorialBar", "symbol": "roundRect", "symbolRepeat": true,
+    "symbolSize": [30, 8], "symbolMargin": 3,
+    "data": [85, 42, 63, 27, 96]
+  }]
+}

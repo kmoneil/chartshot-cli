@@ -1,0 +1,15 @@
+{
+  "color": ["#2f6fe4", "#0f9a7c", "#d07a12", "#d8467b"],
+  "series": [{
+    "type": "chord",
+    "lineStyle": {"color": "gradient", "opacity": 0.4},
+    "data": [{"name": "North"}, {"name": "South"}, {"name": "East"}, {"name": "West"}],
+    "links": [
+      {"source": "North", "target": "South", "value": 20},
+      {"source": "North", "target": "East", "value": 12},
+      {"source": "South", "target": "West", "value": 8},
+      {"source": "East", "target": "West", "value": 14},
+      {"source": "West", "target": "North", "value": 6}
+    ]
+  }]
+}

@@ -1,0 +1,7 @@
+{
+  "color": ["#7c62e6"],
+  "polar": {"radius": [24, "78%"]},
+  "angleAxis": {"type": "category", "data": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]},
+  "radiusAxis": {},
+  "series": [{"type": "bar", "coordinateSystem": "polar", "data": [12, 8, 5, 9, 14, 18, 11, 7]}]
+}

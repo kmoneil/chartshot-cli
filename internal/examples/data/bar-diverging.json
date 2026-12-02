@@ -1,0 +1,13 @@
+{
+  "color": ["#0f9a7c", "#d8467b"],
+  "legend": {"top": 12, "right": 16},
+  "grid": {"left": 48, "right": 24, "top": 52, "bottom": 44},
+  "xAxis": {"type": "category", "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]},
+  "yAxis": {"type": "value"},
+  "series": [
+    {"name": "Joined", "type": "bar", "stack": "net", "barMaxWidth": 36, "itemStyle": {"borderRadius": [4, 4, 0, 0]},
+     "data": [64, 82, 71, 96, 110, 124]},
+    {"name": "Left", "type": "bar", "stack": "net", "barMaxWidth": 36, "itemStyle": {"borderRadius": [0, 0, 4, 4]},
+     "data": [-22, -35, -18, -41, -30, -27]}
+  ]
+}

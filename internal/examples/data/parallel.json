@@ -1,0 +1,11 @@
+{
+  "color": ["#7c62e6"],
+  "parallel": {"left": 40, "right": 70, "top": 36, "bottom": 28},
+  "parallelAxis": [{"dim": 0, "name": "Price"}, {"dim": 1, "name": "Weight"}, {"dim": 2, "name": "Stock"},
+                   {"dim": 3, "name": "Score", "type": "category", "data": ["Great", "Good", "OK", "Poor"]}],
+  "series": [{
+    "type": "parallel", "lineStyle": {"width": 2.5, "opacity": 0.7},
+    "data": [[12.99, 100, 82, "Good"], [9.99, 80, 77, "OK"], [20, 120, 60, "Great"],
+             [15.5, 95, 40, "Good"], [7.25, 60, 95, "Poor"], [18, 110, 70, "Great"], [11, 70, 55, "OK"]]
+  }]
+}

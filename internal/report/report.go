@@ -50,6 +50,10 @@ type Report struct {
 	URL      string `json:"url,omitempty"`
 	Markdown string `json:"markdown,omitempty"`
 	HTML     string `json:"html,omitempty"`
+	// Examples is `examples`'s list, or the one example asked for, and
+	// Option that one's option.
+	Examples []Example       `json:"examples,omitempty"`
+	Option   json.RawMessage `json:"option,omitempty"`
 
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`
@@ -145,6 +149,19 @@ type Option struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 	Help  string `json:"help"`
+}
+
+// Example is one example chart as `examples --json` gives it.
+type Example struct {
+	Slug    string `json:"slug"`
+	Name    string `json:"name"`
+	Type    string `json:"type"`
+	Family  string `json:"family"`
+	About   string `json:"about"`
+	Of      string `json:"of"`
+	Variant string `json:"variant"`
+	Width   int    `json:"width"`
+	Height  int    `json:"height"`
 }
 
 // Exit is one exit status as `help --json` gives it.

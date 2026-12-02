@@ -1,0 +1,12 @@
+{
+  "color": ["#d8467b", "#2f6fe4"],
+  "grid": {"left": 44, "right": 20, "top": 24, "bottom": 44},
+  "xAxis": {"type": "value", "scale": true},
+  "yAxis": {"type": "value", "scale": true},
+  "series": [
+    {"type": "effectScatter", "symbolSize": 18, "data": [[180, 82], [153, 42]]},
+    {"type": "scatter", "symbolSize": 10, "itemStyle": {"opacity": 0.7},
+     "data": [[161, 51], [167, 59], [159, 49], [157, 63], [155, 53], [170, 59], [159, 47],
+              [166, 69], [176, 66], [160, 75], [172, 55], [170, 54], [172, 62], [178, 77]]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "color": ["#aab6ca", "#2f6fe4"],
+  "legend": {"top": 12, "right": 16},
+  "grid": {"left": 48, "right": 20, "top": 52, "bottom": 44},
+  "xAxis": {"type": "category", "data": ["Q1", "Q2", "Q3", "Q4"]},
+  "yAxis": {"type": "value"},
+  "series": [
+    {"name": "2025", "type": "bar", "barMaxWidth": 40, "itemStyle": {"borderRadius": [4, 4, 0, 0]}, "data": [320, 302, 341, 374]},
+    {"name": "2026", "type": "bar", "barMaxWidth": 40, "itemStyle": {"borderRadius": [4, 4, 0, 0]}, "data": [360, 382, 401, 454]}
+  ]
+}

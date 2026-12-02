@@ -1,0 +1,14 @@
+{
+  "color": ["#2f6fe4", "#d07a12", "#0f9a7c", "#7c62e6", "#d8467b"],
+  "series": [{
+    "type": "pie", "radius": ["38%", "62%"], "itemStyle": {"borderRadius": 4},
+    "label": {"formatter": "{b}  {d}%"}, "labelLine": {"length": 10, "length2": 8},
+    "data": [
+      {"name": "Search", "value": 1048},
+      {"name": "Direct", "value": 735},
+      {"name": "Email", "value": 580},
+      {"name": "Social", "value": 484},
+      {"name": "Referral", "value": 300}
+    ]
+  }]
+}

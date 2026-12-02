@@ -4,6 +4,9 @@
 #   make test    the tests, with the race detector
 #   make ci      the gate: gofmt, go vet, staticcheck, govulncheck, the tests
 #   make tools   install the two tools the gate needs, at the versions below
+#   make examples SITE=path
+#                rewrite internal/examples/data from the site's repo (needs
+#                Zig and the site; by hand, never in CI)
 
 INFO := github.com/kmoneil/chartshot-cli/internal/buildinfo
 
@@ -24,7 +27,7 @@ TOOLS := \
 	honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) \
 	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 
-.PHONY: build test ci fmt fmt-check vet lint vuln tools clean
+.PHONY: build test ci fmt fmt-check vet lint vuln tools clean examples
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
@@ -53,6 +56,12 @@ vuln:
 
 tools:
 	@set -e; for t in $(TOOLS); do echo "go install $$t"; go install "$$t"; done
+
+# The examples are the site's (its app/examples.zig), read by Zig and
+# written out as files that are committed; the diff is the review.
+examples:
+	@test -n "$(SITE)" || { echo "usage: make examples SITE=<the site's repo>"; exit 2; }
+	go run ./tools/genexamples -site "$(SITE)"
 
 # Named outright, never through a variable: an empty one must not be able to
 # widen what this removes.

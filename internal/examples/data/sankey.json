@@ -1,0 +1,19 @@
+{
+  "color": ["#2f6fe4", "#0f9a7c", "#d07a12", "#7c62e6", "#d8467b", "#1a8fc0"],
+  "series": [{
+    "type": "sankey", "left": 16, "right": 96, "top": 20, "bottom": 20, "nodeWidth": 14, "nodeGap": 14,
+    "lineStyle": {"color": "gradient", "opacity": 0.35},
+    "data": [{"name": "Budget"}, {"name": "People"}, {"name": "Hosting"}, {"name": "Tools"},
+             {"name": "Engineering"}, {"name": "Support"}, {"name": "Servers"}, {"name": "Storage"}, {"name": "Licences"}],
+    "links": [
+      {"source": "Budget", "target": "People", "value": 60},
+      {"source": "Budget", "target": "Hosting", "value": 25},
+      {"source": "Budget", "target": "Tools", "value": 15},
+      {"source": "People", "target": "Engineering", "value": 44},
+      {"source": "People", "target": "Support", "value": 16},
+      {"source": "Hosting", "target": "Servers", "value": 18},
+      {"source": "Hosting", "target": "Storage", "value": 7},
+      {"source": "Tools", "target": "Licences", "value": 15}
+    ]
+  }]
+}

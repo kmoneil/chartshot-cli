@@ -1,0 +1,15 @@
+{
+  "color": ["#7c62e6"],
+  "series": [{
+    "type": "graph", "layout": "circular", "top": 40, "bottom": 40, "left": 48, "right": 48,
+    "symbolSize": 16,
+    "label": {"show": true, "position": "right"},
+    "lineStyle": {"curveness": 0.3, "width": 1.5, "opacity": 0.6},
+    "data": [{"name": "Zig"}, {"name": "Rust"}, {"name": "Go"}, {"name": "C"},
+             {"name": "Swift"}, {"name": "Kotlin"}, {"name": "Python"}, {"name": "Lua"}],
+    "links": [{"source": "Zig", "target": "C"}, {"source": "Rust", "target": "C"},
+              {"source": "Go", "target": "C"}, {"source": "Swift", "target": "C"},
+              {"source": "Kotlin", "target": "Go"}, {"source": "Python", "target": "C"},
+              {"source": "Lua", "target": "Python"}, {"source": "Zig", "target": "Python"}]
+  }]
+}

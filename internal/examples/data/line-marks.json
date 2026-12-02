@@ -1,0 +1,12 @@
+{
+  "color": ["#2f6fe4"],
+  "grid": {"left": 52, "right": 32, "top": 44, "bottom": 44},
+  "xAxis": {"type": "category", "data": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]},
+  "yAxis": {"type": "value"},
+  "series": [{
+    "name": "Builds", "type": "line", "smooth": true, "symbolSize": 7, "lineStyle": {"width": 3},
+    "data": [42, 58, 51, 74, 66, 31, 28],
+    "markPoint": {"data": [{"type": "max", "name": "Most"}, {"type": "min", "name": "Fewest"}]},
+    "markLine": {"data": [{"type": "average", "name": "Average"}]}
+  }]
+}

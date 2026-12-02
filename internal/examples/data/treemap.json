@@ -1,0 +1,17 @@
+{
+  "color": ["#2f6fe4", "#0f9a7c", "#d07a12", "#7c62e6"],
+  "series": [{
+    "type": "treemap", "top": 8, "bottom": 8, "left": 8, "right": 8, "breadcrumb": {"show": false},
+    "label": {"show": true, "fontSize": 12},
+    "upperLabel": {"show": true, "height": 22},
+    "levels": [{"itemStyle": {"borderWidth": 0, "gapWidth": 4, "borderColor": "rgba(0, 0, 0, 0)"}},
+               {"itemStyle": {"gapWidth": 2, "borderColor": "rgba(0, 0, 0, 0)"}}],
+    "data": [
+      {"name": "src", "children": [{"name": "api", "value": 1800}, {"name": "view", "value": 2150},
+                                   {"name": "scene", "value": 740}, {"name": "text", "value": 960}]},
+      {"name": "tests", "children": [{"name": "golden", "value": 1260}, {"name": "fuzz", "value": 510}, {"name": "unit", "value": 680}]},
+      {"name": "docs", "children": [{"name": "gallery", "value": 980}, {"name": "guides", "value": 420}]},
+      {"name": "tools", "children": [{"name": "cli", "value": 380}, {"name": "bench", "value": 290}]}
+    ]
+  }]
+}

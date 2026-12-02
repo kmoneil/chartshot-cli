@@ -1,0 +1,12 @@
+{
+  "grid": {"left": 36, "right": 12, "top": 16, "bottom": 40},
+  "xAxis": {"type": "category", "data": ["Q1", "Q2", "Q3"]},
+  "yAxis": {"type": "value", "splitNumber": 3},
+  "series": [
+    {"type": "bar", "data": [32, 41, 45]},
+    {"type": "bar", "data": [24, 30, 38]},
+    {"type": "bar", "data": [18, 22, 30]},
+    {"type": "bar", "data": [12, 19, 21]},
+    {"type": "bar", "data": [8, 11, 16]}
+  ]
+}

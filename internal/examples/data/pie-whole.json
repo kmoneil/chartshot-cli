@@ -1,0 +1,12 @@
+{
+  "color": ["#2f6fe4", "#d07a12", "#0f9a7c", "#7c62e6"],
+  "legend": {"bottom": 12},
+  "series": [{
+    "type": "pie", "radius": "62%", "center": ["50%", "46%"],
+    "label": {"formatter": "{d}%"},
+    "data": [
+      {"name": "PNG", "value": 64}, {"name": "SVG", "value": 21},
+      {"name": "JSON", "value": 10}, {"name": "Other", "value": 5}
+    ]
+  }]
+}

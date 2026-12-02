@@ -1,0 +1,15 @@
+{
+  "color": ["#2f6fe4"],
+  "series": [{
+    "type": "gauge",
+    "progress": {"show": true, "width": 18, "roundCap": true},
+    "axisLine": {"roundCap": true, "lineStyle": {"width": 18}},
+    "pointer": {"show": false},
+    "axisTick": {"show": false},
+    "splitLine": {"show": false},
+    "axisLabel": {"show": false},
+    "title": {"show": false},
+    "detail": {"fontSize": 40, "fontWeight": 600, "offsetCenter": [0, "8%"], "formatter": "{value}%"},
+    "data": [{"value": 72}]
+  }]
+}

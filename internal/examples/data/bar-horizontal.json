@@ -1,0 +1,11 @@
+{
+  "color": ["#2f6fe4"],
+  "grid": {"left": 84, "right": 48, "top": 20, "bottom": 44},
+  "xAxis": {"type": "value"},
+  "yAxis": {"type": "category", "data": ["Discord", "Notion", "Slack", "Email", "README"]},
+  "series": [{
+    "type": "bar", "barMaxWidth": 28, "itemStyle": {"borderRadius": [0, 4, 4, 0]},
+    "label": {"show": true, "position": "right"},
+    "data": [120, 210, 340, 460, 720]
+  }]
+}

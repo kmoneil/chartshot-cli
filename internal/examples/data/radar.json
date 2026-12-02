@@ -1,0 +1,12 @@
+{
+  "color": ["#2f6fe4", "#d8467b"],
+  "legend": {"top": 10},
+  "radar": {"radius": "56%", "center": ["50%", "57%"],
+    "indicator": [{"name": "Speed", "max": 10}, {"name": "Size", "max": 10}, {"name": "Cost", "max": 10},
+                  {"name": "Docs", "max": 10}, {"name": "Tests", "max": 10}]},
+  "series": [{
+    "type": "radar", "lineStyle": {"width": 2}, "symbolSize": 6,
+    "data": [{"name": "This", "value": [9, 8, 9, 6, 9], "areaStyle": {"opacity": 0.2}},
+             {"name": "That", "value": [6, 5, 4, 9, 7], "areaStyle": {"opacity": 0.12}}]
+  }]
+}

@@ -1,0 +1,13 @@
+{
+  "color": ["#1f4fb0", "#2f6fe4", "#6b97ee", "#a8c2f5"],
+  "series": [{
+    "type": "funnel", "left": "14%", "right": "14%", "top": 24, "bottom": 24, "gap": 4,
+    "label": {"position": "inside", "formatter": "{b}  {c}%"},
+    "data": [
+      {"name": "Visited", "value": 100},
+      {"name": "Signed up", "value": 64},
+      {"name": "Tried it", "value": 41},
+      {"name": "Paid", "value": 18}
+    ]
+  }]
+}

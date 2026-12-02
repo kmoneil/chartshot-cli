@@ -1,0 +1,13 @@
+{
+  "color": ["#2f6fe4", "#d07a12"],
+  "legend": {"top": 12, "right": 16},
+  "grid": {"left": 52, "right": 24, "top": 52, "bottom": 44},
+  "xAxis": {"type": "category", "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]},
+  "yAxis": {"type": "value"},
+  "series": [
+    {"name": "Price", "type": "line", "step": "end", "showSymbol": false, "lineStyle": {"width": 2.5},
+     "data": [12, 12, 14, 14, 14, 18, 18, 18, 18, 22, 22, 24]},
+    {"name": "Cost", "type": "line", "step": "end", "showSymbol": false, "lineStyle": {"width": 2.5},
+     "data": [8, 9, 9, 10, 10, 10, 12, 12, 13, 13, 14, 14]}
+  ]
+}

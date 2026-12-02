@@ -1,0 +1,12 @@
+{
+  "color": ["#0f9a7c"],
+  "series": [{
+    "type": "tree", "layout": "radial", "top": 40, "bottom": 40, "left": 40, "right": 40, "symbolSize": 8,
+    "lineStyle": {"width": 1.5},
+    "data": [{"name": "site", "children": [
+      {"name": "pages", "children": [{"name": "home"}, {"name": "gallery"}, {"name": "playground"}, {"name": "pricing"}]},
+      {"name": "api", "children": [{"name": "chart"}, {"name": "validate"}]},
+      {"name": "assets", "children": [{"name": "css"}, {"name": "fonts"}, {"name": "js"}]}
+    ]}]
+  }]
+}

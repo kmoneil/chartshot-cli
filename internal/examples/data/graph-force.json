@@ -1,0 +1,15 @@
+{
+  "color": ["#2f6fe4"],
+  "series": [{
+    "type": "graph", "layout": "force", "top": 24, "bottom": 24, "left": 24, "right": 24,
+    "force": {"repulsion": 160, "edgeLength": 56},
+    "symbolSize": 14, "label": {"show": true, "position": "right"},
+    "lineStyle": {"width": 1.5, "opacity": 0.6},
+    "data": [{"name": "auth"}, {"name": "render"}, {"name": "search"}, {"name": "web"}, {"name": "billing"},
+             {"name": "ledger"}, {"name": "cache"}, {"name": "queue"}, {"name": "admin"}],
+    "links": [{"source": "web", "target": "auth"}, {"source": "web", "target": "render"},
+              {"source": "render", "target": "search"}, {"source": "admin", "target": "auth"},
+              {"source": "web", "target": "cache"}, {"source": "web", "target": "queue"},
+              {"source": "billing", "target": "ledger"}, {"source": "web", "target": "billing"}]
+  }]
+}
