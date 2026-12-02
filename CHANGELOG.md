@@ -6,6 +6,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.0] - 2026-12-02
+
+`chartshot csv` makes the option from a CSV's columns, so a table is
+never typed out as JSON: in panels for series of far-apart sizes, and
+summed by week or month for a long file.
+
 - `chartshot csv FILE` prints an option with a CSV's columns as
   its series, ready for `validate` and `render`: `-x` and `-y` pick the
   columns, `--type` the form (line, bar, stacked bars or areas,
