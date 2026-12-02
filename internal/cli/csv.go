@@ -412,6 +412,11 @@ func fromCSV(inv *Invocation, t *csvTable, ask csvAsk) report.Report {
 			if i == xi {
 				return inv.usagef("-y names %s, which is the x column", t.header[i])
 			}
+			if slices.Contains(ys, i) {
+				// Drawn twice, it would be two series of one name, the
+				// second over the first (t39).
+				return inv.usagef("-y names %s twice", t.header[i])
+			}
 			if !t.numeric(i) {
 				return *notNumbers(t, i)
 			}

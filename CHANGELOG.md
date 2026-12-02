@@ -29,6 +29,8 @@ notes, and will not publish a version without one (RELEASING.md).
   values under a millionth came out wrong or as 0: a week of 1e-7 a day
   summed to 1e-6, not 7e-7, and averaged to 0. A sum keeps the places of
   its cells now, and an average four figures however small.
+- `csv -y` naming a column twice (`-y pro,free,pro`) drew it twice, as
+  two series of one name. It is a usage error now.
 
 ## [0.2.0] - 2026-12-02
 

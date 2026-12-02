@@ -266,6 +266,7 @@ func TestCSVMistakes(t *testing.T) {
 		{signupsCSV, []string{"-y", "pr"}, exitUsage, "-y names `pr`, and stdin has no column called that; did you mean `pro`?"},
 		{signupsCSV, []string{"-x", "Month"}, exitUsage, "its columns are month, free, pro, team"},
 		{signupsCSV, []string{"-y", "month"}, exitUsage, "-y names month, which is the x column"},
+		{signupsCSV, []string{"-y", "pro,free, pro"}, exitUsage, "-y names pro twice"},
 		{signupsCSV, []string{"--type", "lines"}, exitUsage, "no type `lines`; did you mean `line`"},
 		{signupsCSV, []string{"--type", "pie"}, exitUsage, "a pie draws one column, and 3 are to be drawn (free, pro, team): give -y one of them"},
 		{"x,n\nP,-1\n", []string{"--type", "pie"}, malformed, "stdin, line 2: n is -1, and a slice cannot be less than nothing"},
