@@ -7,7 +7,11 @@ never draws a chart itself, so the limits and the plans live in one place.
 It is being built. Today it has two commands:
 
     chartshot version    the version and the build
-    chartshot help       the commands, or what one does
+    chartshot help       the commands, what one does, and the exit statuses
+
+Every command takes `--json`, for one JSON object on stdout in place of text,
+and each exit status has one meaning that never changes (`chartshot help`
+lists them).
 
 Coming: `render`, `validate`, `url`, `examples`, and `skill`, the guide for AI
 agents that is compiled into the binary.

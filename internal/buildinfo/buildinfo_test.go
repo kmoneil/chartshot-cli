@@ -30,6 +30,8 @@ func TestLine(t *testing.T) {
 		{"go build with changes", "", "", info("(devel)", "vcs.revision", rev, "vcs.modified", "true"), "chartshot dev (abc1234, modified)"},
 		{"a version that says dirty is not said twice", "", "", info("v0.1.1-0.20261202121500-abc1234def56+dirty", "vcs.revision", rev, "vcs.modified", "true"), "chartshot 0.1.1-0.20261202121500-abc1234def56+dirty (abc1234)"},
 		{"a described version says dirty itself", "0.1.0-3-gabc1234-dirty", "abc1234", nil, "chartshot 0.1.0-3-gabc1234-dirty (abc1234)"},
+		{"no tag yet, so no version", "", "", info("v0.0.0-20261202123952-d09535df5613+dirty", "vcs.revision", rev, "vcs.modified", "true"), "chartshot dev (abc1234, modified)"},
+		{"linked commit, the toolchain knows of changes", "", "d09535d", info("v0.0.0-20261202123952-d09535df5613+dirty", "vcs.revision", rev, "vcs.modified", "true"), "chartshot dev (d09535d, modified)"},
 		{"nothing known", "", "", nil, "chartshot dev"},
 		{"nothing known, an empty record", "", "", info(""), "chartshot dev"},
 	}
@@ -52,5 +54,27 @@ func TestLineOfThisBuildIsOneLine(t *testing.T) {
 	}
 	if Version() == "" {
 		t.Error("Version() is empty")
+	}
+}
+
+func TestModifiedIsSaidInPartsWhereverItCameFrom(t *testing.T) {
+	const rev = "abc1234def5678abc1234def5678abc1234def56"
+	cases := []struct {
+		name            string
+		version, commit string
+		info            *debug.BuildInfo
+		v, c            string
+		modified        bool
+	}{
+		{"a clean release", "0.1.0", "abc1234", info("(devel)", "vcs.revision", rev, "vcs.modified", "false"), "0.1.0", "abc1234", false},
+		{"the version says dirty", "0.1.0-3-gabc1234-dirty", "abc1234", nil, "0.1.0-3-gabc1234-dirty", "abc1234", true},
+		{"the toolchain says modified", "", "", info("(devel)", "vcs.revision", rev, "vcs.modified", "true"), "dev", "abc1234", true},
+		{"nothing known", "", "", nil, "dev", "", false},
+	}
+	for _, c := range cases {
+		v, commit, modified := resolve(c.version, c.commit, c.info)
+		if v != c.v || commit != c.c || modified != c.modified {
+			t.Errorf("%s: got %q, %q, %t; want %q, %q, %t", c.name, v, commit, modified, c.v, c.c, c.modified)
+		}
 	}
 }

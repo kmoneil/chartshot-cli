@@ -1,0 +1,268 @@
+package report
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+)
+
+func write(asJSON bool, r Report) (stdout, stderr string) {
+	var out, errb bytes.Buffer
+	Write(&out, &errb, asJSON, r)
+	return out.String(), errb.String()
+}
+
+func ms(n int64) *int64 { return &n }
+
+// The golden objects below are the contract, field for field and in order.
+// A change to one is a change to what scripts and agents parse.
+
+func TestJSONOfACleanRender(t *testing.T) {
+	out, errb := write(true, Report{
+		Command:  "render",
+		Exit:     exitcode.OK,
+		Outputs:  []Output{{Path: "chart.png", Format: "png", Bytes: 18234, Width: 600, Height: 400, PixelRatio: 1}},
+		RenderMs: ms(5),
+		Text:     "chart.png\n",
+	})
+	want := `{"chartshot":1,"command":"render","exit":0,` +
+		`"outputs":[{"path":"chart.png","format":"png","bytes":18234,"width":600,"height":400,"pixelRatio":1}],` +
+		`"warnings":[],"renderMs":5,"error":null}` + "\n"
+	if out != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+	if errb != "" {
+		t.Errorf("--json wrote to stderr: %q", errb)
+	}
+}
+
+func TestJSONOfARenderWithWarnings(t *testing.T) {
+	out, errb := write(true, Report{
+		Command: "render",
+		Exit:    exitcode.Warnings,
+		Outputs: []Output{{Path: "c.svg", Format: "svg", Bytes: 2048, Width: 800, Height: 300, PixelRatio: 1.5}},
+		Warnings: []Warning{
+			{Severity: "warning", Path: "series[0].itemStyle.color", Message: "'#zz' is not a recognised colour"},
+			{Severity: "warning", Path: "bogus", Message: "unknown key ignored"},
+		},
+		RenderMs: ms(0),
+	})
+	want := `{"chartshot":1,"command":"render","exit":4,` +
+		`"outputs":[{"path":"c.svg","format":"svg","bytes":2048,"width":800,"height":300,"pixelRatio":1.5}],` +
+		`"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour"},` +
+		`{"severity":"warning","path":"bogus","message":"unknown key ignored"}],` +
+		`"renderMs":0,"error":null}` + "\n"
+	if out != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+	if errb != "" {
+		t.Errorf("--json wrote to stderr: %q", errb)
+	}
+}
+
+func TestJSONOfARefusal(t *testing.T) {
+	out, errb := write(true, Report{
+		Command: "render",
+		Exit:    exitcode.Limit,
+		Error: &Error{
+			Code:       "rate_limited",
+			Title:      "Too many charts too fast",
+			Detail:     "this plan draws 30 charts a minute; try again in 20 s",
+			Status:     429,
+			RetryAfter: 20,
+			Docs:       "https://charts.littleguy.dev/docs/errors#rate_limited",
+			RequestID:  "xzRhA9fUU0ewTeKW",
+		},
+	})
+	want := `{"chartshot":1,"command":"render","exit":7,"outputs":[],"warnings":[],"renderMs":null,` +
+		`"error":{"code":"rate_limited","title":"Too many charts too fast",` +
+		`"detail":"this plan draws 30 charts a minute; try again in 20 s","hint":"","status":429,"retryAfter":20,` +
+		`"docs":"https://charts.littleguy.dev/docs/errors#rate_limited","requestId":"xzRhA9fUU0ewTeKW"}}` + "\n"
+	if out != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+	if errb != "" {
+		t.Errorf("--json wrote to stderr: %q", errb)
+	}
+}
+
+func TestJSONOfAUsageError(t *testing.T) {
+	out, _ := write(true, func() Report {
+		r := Usage("unknown option `--thme`; did you mean `--theme`?", "run `chartshot help render` for how it is called")
+		r.Command = "render"
+		return r
+	}())
+	want := `{"chartshot":1,"command":"render","exit":1,"outputs":[],"warnings":[],"renderMs":null,` +
+		`"error":{"code":"usage","title":"The command was called wrongly",` +
+		"\"detail\":\"unknown option `--thme`; did you mean `--theme`?\",\"hint\":\"run `chartshot help render` for how it is called\"," +
+		`"status":0,"retryAfter":0,"docs":"","requestId":""}}` + "\n"
+	if out != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+}
+
+func TestJSONIsOneLineAndLeavesAnglesAlone(t *testing.T) {
+	out, _ := write(true, Report{
+		Command:  "validate",
+		Exit:     exitcode.Warnings,
+		Warnings: []Warning{{Severity: "warning", Path: "title.text", Message: "'<b>' & \"x\"\nsecond line"}},
+	})
+	if strings.Count(out, "\n") != 1 || !strings.HasSuffix(out, "\n") {
+		t.Errorf("want one line ending in a newline, got %q", out)
+	}
+	if !strings.Contains(out, `'<b>' & \"x\"\nsecond line`) {
+		t.Errorf("the message was not kept as written (escaped only as JSON needs): %s", out)
+	}
+	var back Report
+	if err := json.Unmarshal([]byte(out), &back); err != nil {
+		t.Fatalf("the object does not parse: %v", err)
+	}
+	if back.Warnings[0].Message != "'<b>' & \"x\"\nsecond line" {
+		t.Errorf("the message did not survive: %q", back.Warnings[0].Message)
+	}
+}
+
+func TestTextOfACleanResult(t *testing.T) {
+	out, errb := write(false, Report{Command: "render", Text: "chart.png\n", RenderMs: ms(5)})
+	if out != "chart.png\n" || errb != "" {
+		t.Errorf("stdout %q, stderr %q; want the path on stdout and nothing else", out, errb)
+	}
+}
+
+func TestTextOfWarningsIsOneLineEach(t *testing.T) {
+	out, errb := write(false, Report{
+		Command: "render",
+		Exit:    exitcode.Warnings,
+		Text:    "chart.png\n",
+		Warnings: []Warning{
+			{Severity: "warning", Path: "series[0].itemStyle.color", Message: "'#zz' is not a recognised colour"},
+			{Severity: "warning", Path: "bogus", Message: "unknown key ignored"},
+			{Severity: "error", Path: "series[2]", Message: "a\nb"},
+			{Severity: "warning", Path: "", Message: "no series to draw"},
+			{Severity: "warning", Path: "a\x1b[31mred", Message: "bell\x07 and\ttab"},
+		},
+	})
+	want := "warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
+		"warning bogus: unknown key ignored\n" +
+		"error series[2]: a\\nb\n" +
+		"warning: no series to draw\n" +
+		"warning a\\x1b[31mred: bell\\x07 and\\ttab\n"
+	if errb != want {
+		t.Errorf("stderr:\n%s\nwant:\n%s", errb, want)
+	}
+	if out != "chart.png\n" {
+		t.Errorf("stdout %q, want the path alone", out)
+	}
+}
+
+func TestTextOfErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		r    Report
+		want string
+	}{
+		{
+			"the server's refusal",
+			Report{Command: "render", Exit: exitcode.Refused, Error: &Error{
+				Code: "bad_parameter", Title: "A parameter is wrong",
+				Detail: "width is a whole number of pixels, from 16 to 8192", Status: 400,
+				Docs: "https://charts.littleguy.dev/docs/errors#bad_parameter", RequestID: "xzRhA9fUU0ewTeKW",
+			}},
+			"chartshot render: A parameter is wrong: width is a whole number of pixels, from 16 to 8192 (bad_parameter)\n" +
+				"see https://charts.littleguy.dev/docs/errors#bad_parameter\n" +
+				"request xzRhA9fUU0ewTeKW\n",
+		},
+		{
+			"a limit, with its wait",
+			Report{Command: "render", Exit: exitcode.Limit, Error: &Error{
+				Code: "rate_limited", Title: "Too many charts too fast",
+				Detail: "this plan draws 30 charts a minute", Status: 429, RetryAfter: 20,
+				Hint: "an account draws more: https://charts.littleguy.dev/pricing",
+			}},
+			"chartshot render: Too many charts too fast: this plan draws 30 charts a minute (rate_limited)\n" +
+				"try again in 20 s\n" +
+				"an account draws more: https://charts.littleguy.dev/pricing\n",
+		},
+		{
+			"a usage error is its detail and where to look",
+			func() Report {
+				r := Usage("unknown option `--thme`; did you mean `--theme`?", "run `chartshot help render` for how it is called")
+				r.Command = "render"
+				return r
+			}(),
+			"chartshot render: unknown option `--thme`; did you mean `--theme`?\n" +
+				"run `chartshot help render` for how it is called\n",
+		},
+		{
+			"no command was found",
+			Usage("unknown command `rendr`; did you mean `render`?", "run `chartshot help` for the commands"),
+			"chartshot: unknown command `rendr`; did you mean `render`?\n" +
+				"run `chartshot help` for the commands\n",
+		},
+		{
+			"one of this program's own",
+			Report{Command: "render", Exit: exitcode.File, Error: &Error{
+				Code: CodeUnreadableInput, Title: "The file could not be read", Detail: "open o.json: no such file or directory",
+			}},
+			"chartshot render: The file could not be read: open o.json: no such file or directory (unreadable_input)\n",
+		},
+		{
+			"a detail from outside cannot break the line or colour the terminal",
+			Report{Command: "render", Exit: exitcode.Unavailable, Error: &Error{
+				Code: "render_failed", Title: "The chart could not be drawn", Detail: "boom\n\x1b[2Jgone", Status: 500,
+			}},
+			"chartshot render: The chart could not be drawn: boom\\n\\x1b[2Jgone (render_failed)\n",
+		},
+		{
+			"an aside stands in for the error's lines",
+			func() Report {
+				r := Usage("no command given", "run `chartshot help` for the commands")
+				r.Aside = "the help\n"
+				return r
+			}(),
+			"the help\n",
+		},
+	}
+	for _, c := range cases {
+		out, errb := write(false, c.r)
+		if out != "" {
+			t.Errorf("%s: an error wrote to stdout: %q", c.name, out)
+		}
+		if errb != c.want {
+			t.Errorf("%s: stderr:\n%s\nwant:\n%s", c.name, errb, c.want)
+		}
+	}
+}
+
+func TestWarningsComeBeforeTheError(t *testing.T) {
+	_, errb := write(false, Report{
+		Command:  "render",
+		Exit:     exitcode.StrictRefusal,
+		Warnings: []Warning{{Severity: "warning", Path: "bogus", Message: "unknown key ignored"}},
+		Error:    &Error{Code: CodeStrictRefusal, Title: "Refused under --strict", Detail: "the option has 1 warning; nothing was written"},
+	})
+	want := "warning bogus: unknown key ignored\n" +
+		"chartshot render: Refused under --strict: the option has 1 warning; nothing was written (strict_refusal)\n"
+	if errb != want {
+		t.Errorf("stderr:\n%s\nwant:\n%s", errb, want)
+	}
+}
+
+func TestOneLine(t *testing.T) {
+	cases := map[string]string{
+		"plain":        "plain",
+		"séries[0] 日本": "séries[0] 日本",
+		"a\nb\r\nc":    `a\nb\r\nc`,
+		"\x00\x7f":     `\x00\x7f`,
+		"csi \u009b0m": `csi \x9b0m`,
+		"":             "",
+	}
+	for in, want := range cases {
+		if got := oneLine(in); got != want {
+			t.Errorf("oneLine(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
