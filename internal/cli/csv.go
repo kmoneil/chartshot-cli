@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
@@ -503,8 +504,8 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []string, bad *repor
 		case t.numeric(i):
 			ys = append(ys, i)
 		default:
-			if line, cellText, ok := t.firstNonNumber(i); ok {
-				leftOut = append(leftOut, fmt.Sprintf("%s left out: line %d is %q, not a number", t.header[i], line, cellText))
+			if note := t.leftOutNote(i); note != "" {
+				leftOut = append(leftOut, note)
 			}
 		}
 	}
@@ -516,6 +517,69 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []string, bad *repor
 		detail += " (" + strings.Join(leftOut, "; ") + ")"
 	}
 	return nil, nil, invalidCSV(detail, "-y names the columns to draw, and -x the one along the x axis")
+}
+
+// leftOutNote is what stderr says of column i, left out of a call with
+// no -y for holding something other than numbers: its first cell that is
+// not a number, or that it holds only gaps. Only a column of labels is
+// left out unsaid: one with no number in it and no cell written as one.
+// A column of numbers written with a decimal comma (1,5), or of nothing
+// but gaps, was left out unsaid too (t50).
+func (t *csvTable) leftOutNote(i int) string {
+	line, text, someNumber := t.firstNonNumber(i)
+	switch {
+	case text == "":
+		return fmt.Sprintf("%s left out: it holds no numbers, only gaps", t.header[i])
+	case !someNumber:
+		if line, text = t.firstNumberLike(i); text == "" {
+			return ""
+		}
+	}
+	note := fmt.Sprintf("%s left out: line %d is %q, not a number", t.header[i], line, text)
+	if fix := decimalPoint(text); fix != "" {
+		note += " (a decimal comma is not read; write " + fix + ")"
+	}
+	return note
+}
+
+// firstNumberLike is the line and text of column i's first cell that is
+// written as a number would be (digits, and no letter) and is not read
+// as one; text is "" when there is none.
+func (t *csvTable) firstNumberLike(i int) (line int, text string) {
+	for r, row := range t.rows {
+		s := strings.TrimSpace(row[i])
+		if _, _, ok := cell(s); !ok && numberLike(s) {
+			return t.lines[r], s
+		}
+	}
+	return 0, ""
+}
+
+// numberLike is whether s has a digit in it and no letter: 1,5 or $12
+// or 10:30, which someone meant as a number, and not Q1 or Payments.
+func numberLike(s string) bool {
+	digit := false
+	for _, r := range s {
+		if unicode.IsLetter(r) {
+			return false
+		}
+		digit = digit || unicode.IsDigit(r)
+	}
+	return digit
+}
+
+// decimalComma is a number written with a decimal comma, as a semicolon
+// CSV from a European Excel has them: 1,5, or 1.234,5 with a point
+// between the thousands.
+var decimalComma = regexp.MustCompile(`^[+-]?[\d.]*\d,\d+%?$`)
+
+// decimalPoint is s, a number written with a decimal comma, as it is read
+// (1,5 as 1.5), or "" when s is not one.
+func decimalPoint(s string) string {
+	if !decimalComma.MatchString(s) {
+		return ""
+	}
+	return strings.ReplaceAll(strings.ReplaceAll(s, ".", ""), ",", ".")
 }
 
 // inDateOrder is t with its rows in the order of the dates in column xi,
@@ -748,9 +812,12 @@ func (t *csvTable) labelChars(ys []int) int {
 }
 
 func notNumbers(t *csvTable, i int) *report.Report {
-	if line, bad, ok := t.firstNonNumber(i); ok || bad != "" {
-		return invalidCSV(fmt.Sprintf("%s, line %d: %s is %q, which is not a number", t.shown, line, t.header[i], bad),
-			"a column drawn holds numbers; an empty cell, NA or null is a gap")
+	if line, bad, _ := t.firstNonNumber(i); bad != "" {
+		hint := "a column drawn holds numbers; an empty cell, NA or null is a gap"
+		if fix := decimalPoint(bad); fix != "" {
+			hint = "a decimal comma is not read; write " + fix
+		}
+		return invalidCSV(fmt.Sprintf("%s, line %d: %s is %q, which is not a number", t.shown, line, t.header[i], bad), hint)
 	}
 	return invalidCSV(fmt.Sprintf("%s's %s holds no numbers, only gaps", t.shown, t.header[i]), "")
 }

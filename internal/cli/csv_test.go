@@ -293,9 +293,39 @@ func TestCSVNamesWhatItLeftOut(t *testing.T) {
 		t.Errorf("-y pro: %+v", r)
 	}
 	// A label column is no typo: it is not mentioned.
-	r = csvIn("x,label,n\nP,first,1\n")
+	r = csvIn("x,label,code,n\nP,first,Q1,1\nQ,second,A7,2\n")
 	if strings.Contains(r.stderr, "left out") {
 		t.Errorf("stderr: %q", r.stderr)
+	}
+}
+
+// A column with no number in it is named too, unless it is labels: one
+// written as numbers are not read (a decimal comma), or one of only gaps.
+// Each was left out unsaid (t50).
+func TestCSVNamesAColumnWithNoNumbersLeftOut(t *testing.T) {
+	r := csvIn("a;b;c\nx;1,5;2\ny;2,5;3\n")
+	if !strings.Contains(r.stderr, "chartshot csv: b left out: line 2 is \"1,5\", not a number (a decimal comma is not read; write 1.5)\n") {
+		t.Errorf("decimal comma: %q", r.stderr)
+	}
+	r = csvIn("a,b,c\nx,,2\ny,NA,3\n")
+	if !strings.Contains(r.stderr, "chartshot csv: b left out: it holds no numbers, only gaps\n") {
+		t.Errorf("gaps: %q", r.stderr)
+	}
+	// The first cell written as a number is named, not a word before it;
+	// one with points between its thousands is read as it would be.
+	r = csvIn("a;b;c\nx;none;2\ny;1.234,5;3\n")
+	if !strings.Contains(r.stderr, "b left out: line 3 is \"1.234,5\", not a number (a decimal comma is not read; write 1234.5)\n") {
+		t.Errorf("after a word: %q", r.stderr)
+	}
+	r = csvIn("a,b,c\nx,10:30,2\n")
+	if !strings.Contains(r.stderr, "b left out: line 2 is \"10:30\", not a number\n") {
+		t.Errorf("a time: %q", r.stderr)
+	}
+	// Named with -y, a decimal comma's error says how to write it.
+	r = csvIn("a;b\nx;1,5\n", "-y", "b")
+	if r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, `stdin, line 2: b is "1,5", which is not a number (invalid_csv)`+"\n"+
+		"a decimal comma is not read; write 1.5") {
+		t.Errorf("-y b: %+v", r)
 	}
 }
 
