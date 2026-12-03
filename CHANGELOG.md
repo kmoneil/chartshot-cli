@@ -6,6 +6,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.4] - 2026-12-03
+
 ### Changed
 
 - `chartshot csv` reads numbers as a spreadsheet in any country writes
@@ -40,10 +44,10 @@ notes, and will not publish a version without one (RELEASING.md).
   date order now (rows of one date keep the file's order), and stderr
   names the first row that was out of place.
 - `chartshot csv` named a column it left out only when the column held
-  a number besides: one written with a decimal comma (`1,5`, from a
-  semicolon CSV), or of nothing but gaps, was left out unsaid, though
-  the guide says each is named. stderr names them now. A column of
-  labels is still left out unsaid.
+  a number besides: one of nothing but gaps, or of cells written as
+  numbers but read as none (`10:30`), was left out unsaid, though the
+  guide says each is named. stderr names them now. A column of labels
+  is still left out unsaid.
 - `chartshot csv` kept years along x as labels, evenly spaced, so a gap
   of four years (2021, 2025) stood as wide as one. A year alone (`2026`,
   1000 to 2999) is a date now: a line puts it on a time axis, spaced by
