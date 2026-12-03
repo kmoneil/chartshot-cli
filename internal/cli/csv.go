@@ -46,7 +46,9 @@ var csvCommand = Command{
 		"2026) are drawn in date order, and a line puts them on a time axis,\n" +
 		"spaced by time; anything else is a label, in the file's order. An empty\n" +
 		"cell, NA or null is a gap. The delimiter is a comma, a semicolon or a\n" +
-		"tab, whichever the first line has most of.\n" +
+		"tab, whichever the first line has most of. In a file of semicolons or\n" +
+		"tabs, a number only a decimal comma explains (1,5) makes each number's\n" +
+		"comma its decimal point, so 12,500 is 12.5, and stderr says so.\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
 		"would read flat beside another. --every week (or day, month, quarter,\n" +
@@ -158,7 +160,10 @@ var palette = []string{"#2f6fe4", "#d07a12", "#0f9a7c", "#7c62e6", "#d8467b", "#
 // long as the header.
 type csvTable struct {
 	// shown is the file as an error names it: its path, or stdin.
-	shown  string
+	shown string
+	// comma is what the file's cells are divided by: a comma, a semicolon
+	// or a tab.
+	comma  rune
 	header []string
 	rows   [][]string
 	// lines is the line each row starts on, for an error to point at.
@@ -202,7 +207,7 @@ func readCSV(inv *Invocation, name string) (*csvTable, *report.Report) {
 	r := csv.NewReader(bytes.NewReader(data))
 	r.Comma = delimiter(data)
 	r.TrimLeadingSpace = true
-	t := &csvTable{shown: shown}
+	t := &csvTable{shown: shown, comma: r.Comma}
 	for {
 		record, err := r.Read()
 		if errors.Is(err, io.EOF) {
@@ -457,6 +462,7 @@ func csvUsage(format string, a ...any) *report.Report {
 // was drawn and the notes on how it will read; or the report of why it
 // cannot be drawn. Each step returns no more than its report.
 func fromCSV(t *csvTable, ask csvAsk) report.Report {
+	readNotes := t.decimalCommas()
 	xi, ys, leftOut, bad := t.columns(ask.x, ask.y)
 	if bad != nil {
 		return *bad
@@ -492,7 +498,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	text := format(option)
-	notes = slices.Concat(leftOut, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
+	notes = slices.Concat(readNotes, leftOut, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
 	aside := fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %s\n",
 		kind, strings.Join(names, ", "), t.header[xi], axis, ask.counted(len(t.rows), rows))
 	for _, n := range notes {
@@ -616,18 +622,67 @@ func numberLike(s string) bool {
 	return digit
 }
 
-// decimalComma is a number written with a decimal comma, as a semicolon
-// CSV from a European Excel has them: 1,5, or 1.234,5 with a point
-// between the thousands.
-var decimalComma = regexp.MustCompile(`^[+-]?[\d.]*\d,\d+%?$`)
+// decimalComma is a number that could be written with a decimal comma,
+// as a semicolon CSV from a European Excel has them: 1,5, 12,500, or
+// 1.234,5 with points between the thousands.
+var decimalComma = regexp.MustCompile(`^[+-]?(\d{1,3}(\.\d{3})+|\d+),\d+%?$`)
 
-// decimalPoint is s, a number written with a decimal comma, as it is read
-// (1,5 as 1.5), or "" when s is not one.
+// commaThousands is a number that could be written with commas between
+// its thousands: 12,500, 1,234.5, 1,234,567.
+var commaThousands = regexp.MustCompile(`^[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?%?$`)
+
+// pointThousands is a number with points between its thousands and no
+// decimal: 1.500, 1.234.567.
+var pointThousands = regexp.MustCompile(`^[+-]?\d{1,3}(\.\d{3})+%?$`)
+
+// decimalPoint is s, a number that could be written with a decimal comma,
+// as it is read with one (1,5 as 1.5, 1.234,5 as 1234.5), or "" when s
+// is not one.
 func decimalPoint(s string) string {
 	if !decimalComma.MatchString(s) {
 		return ""
 	}
 	return strings.ReplaceAll(strings.ReplaceAll(s, ".", ""), ",", ".")
+}
+
+// decimalCommas reads t's numbers with a decimal comma when the file is
+// divided by semicolons or tabs, as a European Excel writes one, and a
+// cell can only be read with a decimal comma (1,5, 1.234,5) and none only
+// with commas between thousands (1,234.5, 1,234,567). Each number's comma
+// is then its decimal point, so 12,500 is 12.5, and a point is between
+// thousands. Each such cell is rewritten as it is read, and the note says
+// so; otherwise t is left as it is written, and 12,500 is 12500 (t54).
+func (t *csvTable) decimalCommas() []string {
+	if t.comma != ';' && t.comma != '\t' {
+		return nil
+	}
+	line, sure := 0, ""
+	for r, row := range t.rows {
+		for _, c := range row {
+			s := strings.TrimSpace(c)
+			switch {
+			case commaThousands.MatchString(s) && !decimalComma.MatchString(s):
+				return nil
+			case sure == "" && decimalComma.MatchString(s) && !commaThousands.MatchString(s):
+				line, sure = t.lines[r], s
+			}
+		}
+	}
+	if sure == "" {
+		return nil
+	}
+	for _, row := range t.rows {
+		for i, c := range row {
+			s := strings.TrimSpace(c)
+			if fix := decimalPoint(s); fix != "" {
+				row[i] = fix
+			} else if pointThousands.MatchString(s) {
+				row[i] = strings.ReplaceAll(s, ".", "")
+			}
+		}
+	}
+	return []string{fmt.Sprintf("line %d's %q has a decimal comma, so each number's comma is read as its decimal point (%s as %s), and a point as between thousands",
+		line, sure, sure, decimalPoint(sure))}
 }
 
 // inDateOrder is t with its rows in the order of the dates in column xi,

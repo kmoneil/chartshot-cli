@@ -6,6 +6,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- `chartshot csv` reads a decimal comma, as a European Excel writes
+  one, in a file divided by semicolons or tabs that has a number only a
+  decimal comma explains (`1,5`, `1.234,5`) and none only commas
+  between thousands explain (`1,234.5`, `1,234,567`). Each number's
+  comma is then its decimal point, so `12,500` is 12.5, and a point is
+  between thousands; stderr says so, naming the cell. Any other file is
+  read as before: `12,500` is 12500.
+
 ### Fixed
 
 - `chartshot csv` drew dates in the file's order: rows out of date
@@ -16,9 +26,9 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv` named a column it left out only when the column held
   a number besides: one written with a decimal comma (`1,5`, from a
   semicolon CSV), or of nothing but gaps, was left out unsaid, though
-  the guide says each is named. stderr names them now; a decimal comma
-  is not read, and stderr and `-y`'s error say how to write the number.
-  A column of labels is still left out unsaid.
+  the guide says each is named. stderr names them now, and where a
+  decimal comma is not read (below), stderr and `-y`'s error say how to
+  write the number. A column of labels is still left out unsaid.
 - `chartshot csv` kept years along x as labels, evenly spaced, so a gap
   of four years (2021, 2025) stood as wide as one. A year alone (`2026`,
   1000 to 2999) is a date now: a line puts it on a time axis, spaced by

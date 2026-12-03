@@ -366,7 +366,8 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   time axis, spaced by time. Anything else along x is a label, in the
   file's order.
 - Cells are divided by commas, semicolons or tabs, and may be written
-  `12,500` or `45%`. An empty cell, `NA` or `null` is a gap.
+  `12,500` or `45%`; between semicolons or tabs, a `1,5` makes every
+  comma a decimal point. An empty cell, `NA` or `null` is a gap.
 - One series is titled with its column's name. Give `--title` one that
   says what to see.
 - stderr says what was read and drawn as what, and when a series is

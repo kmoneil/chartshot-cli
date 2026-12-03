@@ -341,6 +341,46 @@ func TestCSVReadsNumbersAsTheyAreWritten(t *testing.T) {
 	}
 }
 
+// A file divided by semicolons or tabs, with a cell only a decimal comma
+// explains and none only commas between thousands explain, is read with
+// a decimal comma: 12,500 is 12.5, and a point is between thousands, and
+// stderr says so (t54). Otherwise it is read as it is written.
+func TestCSVReadsADecimalCommaWhenTheFileShowsOne(t *testing.T) {
+	for _, c := range []struct{ csv, want string }{
+		{"a;b;c\nx;1,5;2\ny;2,5;3\n", `[1.5,2.5]`},
+		{"a;b\nx;12,500\ny;0,25\nz;-1,5%\n", `[12.5,0.25,-1.5]`},
+		{"a;b\nx;1.234,5\ny;1.500\nz;\n", `[1234.5,1500,null]`},
+		{"a\tb\nx\t\"1,5\"\n", `[1.5]`},
+	} {
+		r := csvIn(c.csv)
+		if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != c.want {
+			t.Errorf("%q: %s, want %s", c.csv, got, c.want)
+		}
+		if !strings.Contains(r.stderr, "has a decimal comma, so each number's comma is read as its decimal point") {
+			t.Errorf("%q: stderr %q", c.csv, r.stderr)
+		}
+	}
+	r := csvIn("a;b;c\nx;7;1,5\ny;12,500;2,5\n", "-y", "b")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[7,12.5]` ||
+		!strings.Contains(r.stderr, `chartshot csv: line 2's "1,5" has a decimal comma, so each number's comma is read as its decimal point (1,5 as 1.5), and a point as between thousands`+"\n") {
+		t.Errorf("-y b: %s, %q", path(t, optionOf(t, r), "series", 0, "data"), r.stderr)
+	}
+
+	// Read as written: commas divide the file, no cell only a decimal
+	// comma explains, or one only commas between thousands explain.
+	for _, c := range []struct{ csv, want string }{
+		{"a,b,c\nx,\"12,500\",\"1,5\"\n", `[12500]`},
+		{"a;b\nx;12,500\ny;1.500\n", `[12500,1.5]`},
+		{"a;b;c\nx;1,234.5;1,5\n", `[1234.5]`},
+		{"a;b;c\nx;1,234,567;1,5\n", `[1234567]`},
+	} {
+		r := csvIn(c.csv)
+		if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != c.want || strings.Contains(r.stderr, "has a decimal comma") {
+			t.Errorf("%q: %s, want %s; stderr %q", c.csv, got, c.want, r.stderr)
+		}
+	}
+}
+
 func TestCSVPicksColumnsByName(t *testing.T) {
 	o := optionOf(t, csvIn(signupsCSV, "-x", "month", "-y", "team, pro", "--title", "Paid plans grew"))
 	if path(t, o, "series", 0, "name") != "team" || path(t, o, "series", 1, "name") != "pro" || len(o["series"].([]any)) != 2 {
@@ -374,9 +414,11 @@ func TestCSVNamesWhatItLeftOut(t *testing.T) {
 
 // A column with no number in it is named too, unless it is labels: one
 // written as numbers are not read (a decimal comma), or one of only gaps.
-// Each was left out unsaid (t50).
+// Each was left out unsaid (t50). A decimal comma is not read in a file
+// divided by commas, nor beside a cell that only commas between thousands
+// explain (t54).
 func TestCSVNamesAColumnWithNoNumbersLeftOut(t *testing.T) {
-	r := csvIn("a;b;c\nx;1,5;2\ny;2,5;3\n")
+	r := csvIn("a,b,c\nx,\"1,5\",2\ny,\"2,5\",3\n")
 	if !strings.Contains(r.stderr, "chartshot csv: b left out: line 2 is \"1,5\", not a number (a decimal comma is not read; write 1.5)\n") {
 		t.Errorf("decimal comma: %q", r.stderr)
 	}
@@ -386,7 +428,7 @@ func TestCSVNamesAColumnWithNoNumbersLeftOut(t *testing.T) {
 	}
 	// The first cell written as a number is named, not a word before it;
 	// one with points between its thousands is read as it would be.
-	r = csvIn("a;b;c\nx;none;2\ny;1.234,5;3\n")
+	r = csvIn("a,b,c\nx,none,2\ny,\"1.234,5\",3\n")
 	if !strings.Contains(r.stderr, "b left out: line 3 is \"1.234,5\", not a number (a decimal comma is not read; write 1234.5)\n") {
 		t.Errorf("after a word: %q", r.stderr)
 	}
@@ -395,7 +437,7 @@ func TestCSVNamesAColumnWithNoNumbersLeftOut(t *testing.T) {
 		t.Errorf("a time: %q", r.stderr)
 	}
 	// Named with -y, a decimal comma's error says how to write it.
-	r = csvIn("a;b\nx;1,5\n", "-y", "b")
+	r = csvIn("a;b;c\nx;1,5;1,234.5\n", "-y", "b")
 	if r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, `stdin, line 2: b is "1,5", which is not a number (invalid_csv)`+"\n"+
 		"a decimal comma is not read; write 1.5") {
 		t.Errorf("-y b: %+v", r)
