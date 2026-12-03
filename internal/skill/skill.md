@@ -348,10 +348,9 @@ chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [--s
 ```
 
 `chartshot csv data.csv -o data.json` writes an option with the
-CSV's columns as its series, styled as the example of its type. No
-table is typed out as JSON, and no network is needed. FILE `-` is
-stdin. Without `-o` the option goes to stdout; `-o` needs no shell
-redirect, which agents' command checks often stop.
+CSV's columns as its series, styled as the example of its type, with
+no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
+`-o` needs no shell redirect, which agents' command checks often stop.
 
 - The first row names the columns. `-x` is the column along the x
   axis, the first when not given. `-y` is the columns drawn,
@@ -363,8 +362,8 @@ redirect, which agents' command checks often stop.
   months, years or quarters, and `bar` otherwise. A scatter needs
   numbers along x, and a pie draws one column.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, UTC unless they
-  give a zone) put a line on a time axis, spaced by time. Anything else
-  along x is a label, in the file's order.
+  give a zone) are drawn in date order, and put a line on a time axis,
+  spaced by time. Anything else along x is a label, in the file's order.
 - Cells are divided by commas, semicolons or tabs, and may be written
   `12,500` or `45%`. An empty cell, `NA` or `null` is a gap.
 - One series is titled with its column's name. Give `--title` one that

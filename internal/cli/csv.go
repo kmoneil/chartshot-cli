@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -41,9 +42,10 @@ var csvCommand = Command{
 		"first when not given; -y the columns drawn, every one but x that holds\n" +
 		"numbers when not given. --type is line when x holds dates, months or\n" +
 		"years, and bar otherwise. Dates (2026-01-05, 2026-01-05 08:30, 2026-01)\n" +
-		"go on a time axis, spaced by time; anything else is a label, in the\n" +
-		"file's order. An empty cell, NA or null is a gap. The delimiter is a\n" +
-		"comma, a semicolon or a tab, whichever the first line has most of.\n" +
+		"are drawn in date order, and a line puts them on a time axis, spaced\n" +
+		"by time; anything else is a label, in the file's order. An empty\n" +
+		"cell, NA or null is a gap. The delimiter is a comma, a semicolon or a\n" +
+		"tab, whichever the first line has most of.\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
 		"would read flat beside another. --every week (or day, month, quarter,\n" +
@@ -413,9 +415,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	xKind := t.xKind(xi)
 	kind := ask.kindFor(xKind)
 	rows := len(t.rows)
-	var everyNotes []string
+	// rowNotes say what was done to the rows: put in date order, or into
+	// --every's periods, which come out in order.
+	var rowNotes []string
 	if ask.every != "" {
-		if t, everyNotes, bad = t.periodic(xi, ys, xKind, ask); bad != nil {
+		if t, rowNotes, bad = t.periodic(xi, ys, xKind, ask); bad != nil {
 			return *bad
 		}
 		// The periods' table is the period, then the columns drawn.
@@ -424,6 +428,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 			ys[c] = c + 1
 		}
 		xKind = t.xKind(xi)
+	} else if xKind == "dates" {
+		t, rowNotes = t.inDateOrder(xi)
 	}
 	names := make([]string, len(ys))
 	for c, i := range ys {
@@ -437,7 +443,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	text := format(option)
-	notes = slices.Concat(leftOut, everyNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
+	notes = slices.Concat(leftOut, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
 	aside := fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %s\n",
 		kind, strings.Join(names, ", "), t.header[xi], axis, ask.counted(len(t.rows), rows))
 	for _, n := range notes {
@@ -510,6 +516,41 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []string, bad *repor
 		detail += " (" + strings.Join(leftOut, "; ") + ")"
 	}
 	return nil, nil, invalidCSV(detail, "-y names the columns to draw, and -x the one along the x axis")
+}
+
+// inDateOrder is t with its rows in the order of the dates in column xi,
+// earliest first, and a note naming the first row out of order when the
+// file had them in another. In the file's order, a line on a time axis
+// went back over itself to each date out of place, and bars along dates
+// stood out of order, with nothing said (t49). Rows of one date keep the
+// file's order.
+func (t *csvTable) inDateOrder(xi int) (*csvTable, []string) {
+	stamps := make([]int64, len(t.rows))
+	for r, row := range t.rows {
+		stamps[r], _ = when(row[xi])
+	}
+	first := 0
+	for r := 1; r < len(stamps) && first == 0; r++ {
+		if stamps[r] < stamps[r-1] {
+			first = r
+		}
+	}
+	if first == 0 {
+		return t, nil
+	}
+	order := make([]int, len(t.rows))
+	for r := range order {
+		order[r] = r
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(stamps[a], stamps[b]) })
+	out := &csvTable{shown: t.shown, header: t.header}
+	for _, r := range order {
+		out.rows = append(out.rows, t.rows[r])
+		out.lines = append(out.lines, t.lines[r])
+	}
+	note := fmt.Sprintf("the rows are drawn in date order: in the file, line %d's %s comes after line %d's %s",
+		t.lines[first], strings.TrimSpace(t.rows[first][xi]), t.lines[first-1], strings.TrimSpace(t.rows[first-1][xi]))
+	return out, []string{note}
 }
 
 // kindFor is the chart's type: --type's, or else a line along dates,

@@ -6,7 +6,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- `chartshot csv` drew dates in the file's order: rows out of date
+  order made a line on a time axis go back over itself, and bars along
+  dates stand out of order, with nothing on stderr. Rows are drawn in
+  date order now (rows of one date keep the file's order), and stderr
+  names the first row that was out of place.
 
 ## [0.2.3] - 2026-12-03
 

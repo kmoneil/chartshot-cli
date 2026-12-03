@@ -153,6 +153,56 @@ func TestCSVPutsDatesOnATimeAxis(t *testing.T) {
 	}
 }
 
+// Dates out of order are drawn in date order, and stderr names the first
+// row out of place: in the file's order, a line on a time axis went back
+// over itself, and bars stood out of order, with nothing said (t49).
+func TestCSVDrawsDatesInDateOrder(t *testing.T) {
+	ms := func(s string) float64 {
+		d, _ := time.Parse("2006-01-02", s)
+		return float64(d.UnixMilli())
+	}
+	const shuffled = "day,n\n2026-03-07,1\n2026-03-01,5\n2026-03-08,2\n"
+	const note = "chartshot csv: the rows are drawn in date order: in the file, line 3's 2026-03-01 comes after line 2's 2026-03-07\n"
+	r := csvIn(shuffled)
+	want := jsonOf([]any{[]any{ms("2026-03-01"), 5}, []any{ms("2026-03-07"), 1}, []any{ms("2026-03-08"), 2}})
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != want {
+		t.Errorf("line: %s, want %s", got, want)
+	}
+	if !strings.Contains(r.stderr, note) {
+		t.Errorf("line stderr: %q", r.stderr)
+	}
+	r = csvIn(shuffled, "--type", "bar")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["2026-03-01","2026-03-07","2026-03-08"]` {
+		t.Errorf("bar labels: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[5,1,2]` || !strings.Contains(r.stderr, note) {
+		t.Errorf("bar data %s, stderr %q", got, r.stderr)
+	}
+
+	// Rows of one date keep the file's order; in order already, nothing
+	// is said; and --every's periods come out in order with no note.
+	o = optionOf(t, csvIn("day,n\n2026-03-02,1\n2026-03-01,2\n2026-03-01,3\n", "--type", "bar"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[2,3,1]` {
+		t.Errorf("one date twice: %s", got)
+	}
+	for _, args := range [][]string{nil, {"--every", "week"}} {
+		in := "day,n\n2026-03-02,1\n2026-03-03,2\n2026-03-09,3\n2026-03-10,4\n2026-03-16,5\n2026-03-17,6\n"
+		if args != nil {
+			in = "day,n\n2026-03-10,4\n2026-03-02,1\n2026-03-16,5\n2026-03-03,2\n2026-03-17,6\n2026-03-09,3\n"
+		}
+		if r := csvIn(in, args...); r.code != exitOK || strings.Contains(r.stderr, "date order") {
+			t.Errorf("%q: exit %d, stderr %q", args, r.code, r.stderr)
+		}
+	}
+
+	// An error after the sort still points at the row's line in the file.
+	r = csvIn("day,n\n2026-03-02,1\n2026-03-01,-1\n", "--type", "pie")
+	if !strings.Contains(r.stderr, "stdin, line 3: n is -1") {
+		t.Errorf("pie: %q", r.stderr)
+	}
+}
+
 func TestCSVGuessesTheTypeFromX(t *testing.T) {
 	for _, c := range []struct{ x, kind string }{
 		{"Jan", "line"}, {"January 2026", "line"}, {"2026", "line"}, {"Q1 2026", "line"},
