@@ -77,9 +77,11 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
 ```
 
 `chartshot examples` lists an example for each type of chart. When the
-server cannot use part of an option it says so, a line each, with the
-path in the JSON to fix (`warning series[0].itemStyle.color: '#zz' is
-not a recognised colour`), and the chart still draws without it.
+server cannot draw part of an option as it asks, it says so, a line
+each, with the path in the JSON to fix (`warning
+series[0].itemStyle.color: '#zz' is not a recognised colour`, or text
+drawn over other text: `warning yAxis[0].name: 'days' overlaps
+title.subtext ...; increase grid[0].top`), and the chart still draws.
 
 | Command | What it does |
 |---|---|
@@ -185,7 +187,7 @@ make test-next # the tests under the next Go minor, fetched by itself
 make tools     # staticcheck, govulncheck and gocognit at the pinned versions
 make complexity # no function over cognitive complexity 25 (scripts/complexity.sh)
 make ci        # gofmt, go vet, staticcheck, complexity, govulncheck, the tests, the build
-make examples SITE=<path>   # rewrite the built-in examples from the site's repo (needs Zig)
+make examples  # rewrite the built-in examples, the fallback, from the server's; the diff is the review
 make live      # the contract test against the live API (spends three renders)
 make record    # rewrite the tests' recordings from the live API; the diff is the review
 make dist VERSION=0.1.0     # the release archives and checksums, as a release makes them

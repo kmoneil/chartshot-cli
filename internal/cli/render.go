@@ -36,13 +36,15 @@ var renderCommand = Command{
 		"\n" +
 		"Several FILEs are drawn one after another, each named as its input, into\n" +
 		"-d's directory (made if it is not there) or the working directory. They are\n" +
-		"paced to the plan's limit, so the server need not refuse one for coming too\n" +
-		"fast. One that fails does not stop the rest, unless --fail-fast; a failure\n" +
-		"every other would meet too (the day's charts spent, the server out of\n" +
-		"reach) does, and the rest are listed as not asked for. --changed skips an\n" +
-		"input whose image is newer than it. Each warning names its input; the exit\n" +
-		"is the worst failure, else 4 if any had warnings, so 0 and 4 still mean\n" +
-		"every image was written. With --json, inputs has a row for each.\n" +
+		"paced to the plan's limit, and to what the server says is left of it, so the\n" +
+		"server need not refuse one for coming too fast (one at most when another run\n" +
+		"has just spent it). One that fails does not stop the rest, unless\n" +
+		"--fail-fast; a failure every other would meet too (the day's charts spent,\n" +
+		"the server out of reach) does, and the rest are listed as not asked for.\n" +
+		"--changed skips an input whose image is newer than it. Each warning names\n" +
+		"its input; the exit is the worst failure, else 4 if any had warnings, so 0\n" +
+		"and 4 still mean every image was written. With --json, inputs has a row for\n" +
+		"each.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
 	Bind: bindRender,

@@ -8,6 +8,56 @@ notes, and will not publish a version without one (RELEASING.md).
 
 Nothing yet.
 
+## [0.2.3] - 2026-12-03
+
+`render` of several files no longer earns a 429 for nearly every file
+when the server's burst was spent before it began: the pacer learns from
+a refusal and from the server's new `RateLimit` header. `chartshot
+examples` gives the server's examples, with the built-in ones for when it
+cannot be asked, and the line after a chart's warnings fits the server's
+new warning of text drawn over other text.
+
+### Changed
+
+- The line after a chart's warnings said the chart "draws without what
+  each warning names". The server now also warns of text drawn over
+  other text (`warning yAxis[0].name: 'days' overlaps title.subtext
+  ...; increase grid[0].top`), which is drawn, so the line says the
+  chart draws, but not as asked where each warning points. The guide,
+  `help validate` and the MCP tools' descriptions say the same, and
+  that overlap depends on the size: validate at the `-w` and `-h` the
+  chart will be drawn at. The line is on stderr only; `--json` is
+  unchanged.
+- `chartshot examples` and the MCP tool `chart_reference` give the
+  server's examples (`GET /v1/examples`), kept in the user's cache
+  directory for the hour it says, as `capabilities` is. Until now they
+  gave a copy built into chartshot, which went stale when the site's
+  examples changed: 2 of the 50 had by this release. When the server
+  cannot be asked, the built-in copy stands in, and stderr says so
+  (`chart_reference` says so in a second text). `examples` takes
+  `--timeout` and `--no-retry`, and `chart_reference` is marked as one
+  that reaches the network.
+- A kept answer is kept byte for byte, so an example prints laid out as
+  the server wrote it from the cache too. A copy of the capabilities kept
+  by an older chartshot is asked for again, once.
+
+### Fixed
+
+- `render` of several files, begun when the server's burst was already
+  spent (by a run just before, a validate loop, another tool on the same
+  address), was refused once for nearly every file: each refusal's wait
+  of about 2 s kept pace with the pacer's own schedule, so its burst
+  never ran out. Seen live as 45 "the server asked for a wait" lines over
+  two runs. A refusal now spends the pacer's burst too, so such a run is
+  refused once at most. The pacer also reads the server's new `RateLimit`
+  header on every answer and slows to what it says is left, so a run
+  begun with part of the burst spent is refused nothing. A spent day's
+  wait of hours is not sat through: the run stops on the server's
+  refusal, as before.
+- The guide said `quota_exhausted`'s `retryAfter` lasts "until the day
+  turns". The server now sends when its count falls back under the
+  limit, which may be minutes.
+
 ## [0.2.2] - 2026-12-02
 
 One fix, found by fuzzing: a `Retry-After` past 2^31 seconds, as a date

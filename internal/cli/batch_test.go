@@ -60,6 +60,40 @@ type limited struct {
 	// left is the day's charts left, -1 for no end.
 	left                          int
 	charts, refused, capabilities int
+	// says is whether each answer to a POST carries RateLimit, as the
+	// live server's do: what the minute's limit lets through at once now
+	// and when one more, then the day's when it has an end.
+	says bool
+}
+
+// with changes the server between requests: to spend part of its burst
+// as another client would, or to have it say its limits.
+func (s *limited) with(change func(*limited)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	change(s)
+}
+
+// sayLimits writes the RateLimit header of an answer at now.
+func (s *limited) sayLimits(w http.ResponseWriter, now time.Time, every time.Duration, burst int) {
+	if !s.says {
+		return
+	}
+	first := s.tat.Add(-time.Duration(burst-1) * every)
+	left := 0
+	if !now.Before(first) {
+		left = min(burst, int(now.Sub(first)/every)+1)
+	}
+	header := fmt.Sprintf(`"minute";a=%d;w=%d`, left, ceilSeconds(first.Add(time.Duration(left)*every).Sub(now)))
+	if s.left >= 0 {
+		header += fmt.Sprintf(`, "day";a=%d;w=86400`, s.left)
+	}
+	w.Header().Set("RateLimit", header)
+}
+
+// ceilSeconds is d in whole seconds, rounded up, as the server writes w=.
+func ceilSeconds(d time.Duration) int {
+	return int((d + time.Second - 1) / time.Second)
 }
 
 func serveLimited(t *testing.T) *limited {
@@ -85,10 +119,12 @@ func serveLimited(t *testing.T) *limited {
 		}
 		switch {
 		case s.left == 0:
+			s.sayLimits(w, now, every, burst)
 			answers["quota_exhausted.byhand"].Write(w)
 			return
 		case now.Before(s.tat.Add(-(burst - 1) * every)):
 			s.refused++
+			s.sayLimits(w, now, every, burst)
 			answers["rate_limited"].Write(w)
 			return
 		}
@@ -97,6 +133,7 @@ func serveLimited(t *testing.T) *limited {
 		if s.left > 0 {
 			s.left--
 		}
+		s.sayLimits(w, now, every, burst)
 		switch {
 		case bytes.Contains(body, []byte("warn")):
 			answers["render_warnings"].Write(w)
@@ -206,6 +243,75 @@ func TestTwentyOptionsArePacedUnderTheLimit(t *testing.T) {
 	}
 	if !strings.Contains(o.raw, `"outputs":[{"input":"c01.json","path":`+jsonString(filepath.Join("out2", "c01.png"))+`,"format":"png",`) {
 		t.Errorf("an output does not name its input: %s", o.raw)
+	}
+}
+
+// A run begun with the server's burst spent by another (a run just
+// before, a validate loop) is refused once at most, not once for nearly
+// every input as it was: a 429's wait spends the pace's burst too (t47).
+// Whether or not the server says its limits, as an older one did not.
+func TestARunAfterAnotherIsRefusedOnceAtMost(t *testing.T) {
+	for _, says := range []bool{false, true} {
+		t.Run(fmt.Sprintf("says %v", says), func(t *testing.T) {
+			inTempDir(t, nil)
+			aCacheOfItsOwn(t)
+			srv := serveLimited(t)
+			srv.with(func(s *limited) {
+				s.says = says
+				s.tat = s.clock.Now().Add(10 * 2 * time.Second)
+			})
+			names := options(t, 20)
+			start := srv.clock.Now()
+			r := srv.chartshot(append([]string{"render", "-d", "out"}, names...)...)
+			charts, refused, _ := srv.counts()
+			if r.code != 0 || charts != 20 || refused > 1 {
+				t.Errorf("exit %d, %d drawn, %d refused:\n%s", r.code, charts, refused, r.stderr)
+			}
+			// No slower than the pace: the first 2 s off, then 20 at about 2 s each.
+			if took := srv.clock.Now().Sub(start); took > 45*time.Second {
+				t.Errorf("took %s", took)
+			}
+		})
+	}
+}
+
+// A run begun with half the server's burst spent is refused nothing when
+// the server says what is left: the first answer's RateLimit slows the
+// pace, before a request is refused for it.
+func TestARunHeedsWhatTheServerSaysIsLeft(t *testing.T) {
+	inTempDir(t, nil)
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	srv.with(func(s *limited) {
+		s.says = true
+		s.tat = s.clock.Now().Add(5 * 2 * time.Second)
+	})
+	names := options(t, 20)
+	r := srv.chartshot(append([]string{"render", "-d", "out"}, names...)...)
+	if charts, refused, _ := srv.counts(); r.code != 0 || charts != 20 || refused != 0 {
+		t.Errorf("exit %d, %d drawn, %d refused:\n%s", r.code, charts, refused, r.stderr)
+	}
+	if strings.Contains(r.stderr, "asked for a wait") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+}
+
+// A spent day says a wait of hours. The pace does not sit through it:
+// the next request is refused with the server's own words, and the run
+// stops on them, as it did before the server said its limits.
+func TestASpentDayStopsTheRunAndDoesNotWaitForIt(t *testing.T) {
+	inTempDir(t, nil)
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	srv.with(func(s *limited) { s.says, s.left = true, 2 })
+	names := options(t, 5)
+	start := srv.clock.Now()
+	r := srv.chartshot(append([]string{"render", "-d", "out"}, names...)...)
+	if charts, _, _ := srv.counts(); r.code != exitcode.Limit.Int() || charts != 2 || !strings.Contains(r.stderr, "quota_exhausted") {
+		t.Errorf("exit %d, %d drawn:\n%s", r.code, charts, r.stderr)
+	}
+	if took := srv.clock.Now().Sub(start); took > time.Minute {
+		t.Errorf("took %s", took)
 	}
 }
 

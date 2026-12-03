@@ -109,11 +109,11 @@ vuln:
 tools:
 	@set -e; for t in $(TOOLS); do echo "go install $$t"; go install "$$t"; done
 
-# The examples are the site's (its app/examples.zig), read by Zig and
-# written out as files that are committed; the diff is the review.
+# The built-in examples, which stand in when the server cannot be asked,
+# are the server's (GET /v1/examples), written out as files that are
+# committed; the diff is the review. CHARTSHOT_URL names another server.
 examples:
-	@test -n "$(SITE)" || { echo "usage: make examples SITE=<the site's repo>"; exit 2; }
-	go run ./tools/genexamples -site "$(SITE)"
+	go run ./tools/genexamples
 
 # Named outright, never through a variable: an empty one must not be able to
 # widen what this removes.

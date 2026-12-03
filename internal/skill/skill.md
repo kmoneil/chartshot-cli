@@ -35,8 +35,7 @@ chart.png
    tool, since a shell heredoc of JSON is what an agent's command
    checks often stop.
 3. `chartshot validate option.json` until it prints `ok`. A validate
-   draws nothing and counts toward the minute's limit only, never the
-   day's.
+   draws nothing and counts toward the minute's limit only.
 4. `chartshot render option.json -o chart.png` (or `.svg`). It is laid
    out at 600 by 400 unless `-w` and `-h` say otherwise: give the size
    it will be shown at. `--dpr 2` draws twice the pixels each way, sharp
@@ -55,9 +54,9 @@ another command prints:
 
 ## Warnings
 
-The server reads the whole option and says what it could not use, one
-warning a line on stderr, `severity path: message`. The path is where
-in the JSON to look: `series[0].itemStyle.color` is the `color` in the
+The server reads the whole option and says what is wrong, one warning
+a line on stderr, `severity path: message`. The path is where in the
+JSON to look: `series[0].itemStyle.color` is the `color` in the
 `itemStyle` of the first series.
 
 ```console
@@ -69,13 +68,15 @@ EOF
 ok, 2 warnings
 warning series[0].itemStyle.color: '#zz' is not a recognised colour
 warning bogus: unknown key ignored
-the chart draws without what each warning names; fix each where its path points
+the chart draws, but not as asked where each warning points; fix each there
 $ echo $?
 4
 ```
 
-A warning is a key or a value that was left out; the chart still
-draws, without it. Fix each where its path points. A warning of
+A warning is a part of the option not drawn as asked: a key or value
+left out, text over text, a layout cut short. The chart still draws.
+Fix each where its path points. Overlap depends on the size: validate
+at the `-w` and `-h` to draw. A warning of
 severity `error` means the chart cannot draw as meant (a bar series
 with no axes to stand on): `validate` says `not ok` and exits 3, and
 `render` writes what could be drawn and exits 4.
@@ -216,9 +217,9 @@ charts/sales.png
 charts/visits.png
 ```
 
-- They are paced to the plan's limit, so none is refused for coming
-  too fast: without an account the first 10 go at once and the rest
-  one each 2 seconds.
+- They are paced to the plan's limit and what the server says is left,
+  so none is refused for coming too fast (one at most after another
+  run): without an account, 10 at once, then one each 2 seconds.
 - One that fails does not stop the rest; `--fail-fast` does. A failure
   every other would meet too (the day's charts spent, a key refused,
   the server out of reach) stops the run, and the rest are `not_asked`.
@@ -505,7 +506,7 @@ read the `detail`, which says what was wrong in the server's words.
 | `render_timeout` | 6 | the chart took too long to draw: fewer points, or a simpler type |
 | `link_too_long` | 6 | the option is too large for a link: `chartshot render` it instead |
 | `rate_limited` | 7 | too many too fast: wait `retryAfter` seconds |
-| `quota_exhausted` | 7 | none left today: wait `retryAfter` seconds (until the day turns) |
+| `quota_exhausted` | 7 | none left for now: wait `retryAfter` seconds (it may be minutes) |
 | `overloaded` | 9 | the server is busy: try again in a moment |
 | `render_failed` | 9 | the server could not draw it, its own fault: try again, and give the request id with a bug |
 | `network` | 9 | no answer: the network, or the server, is down |

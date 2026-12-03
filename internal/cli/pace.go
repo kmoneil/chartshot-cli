@@ -5,13 +5,16 @@ import (
 	"encoding/json"
 	"sync"
 	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
 )
 
 // pacer spaces a run's requests to a plan's limits, so that a render of
 // several is not refused for going too fast: a burst at once, and then
 // one each 60/perMinute seconds, as the server counts them. It counts
-// only this run's requests. Another's in the same minute can still earn
-// a 429, and the client's wait for Retry-After covers that.
+// this run's requests, and slows for what the server says of its own
+// count: the RateLimit header of each answer (heard), and a 429 (refused),
+// since another's requests in the same minute spend the same limit.
 type pacer struct {
 	env Env
 	// every is the time between requests once the burst is spent, and
@@ -60,6 +63,53 @@ func (p *pacer) wait(ctx context.Context) error {
 		return ctx.Err()
 	}
 	return p.env.sleep(ctx, at.Sub(now))
+}
+
+// heard is what an answer said of one of the server's limits: left more
+// go through at once now, and one more after reset. The pace slows to
+// it and never speeds up for it, since an answer that comes back while
+// others are on their way has not counted them. A wait longer than the
+// client sits through (a spent day) is not kept here: the next request
+// is refused, and the run stops on what the server says.
+func (p *pacer) heard(left int, reset time.Duration) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.env.now()
+	var tat time.Time
+	switch {
+	case left >= p.burst:
+		return
+	case left > 0:
+		tat = now.Add(time.Duration(p.burst-left) * p.every)
+	case reset <= api.MaxWait:
+		tat = now.Add(reset + time.Duration(p.burst-1)*p.every)
+	default:
+		return
+	}
+	if tat.After(p.tat) {
+		p.tat = tat
+	}
+}
+
+// refused is a request the server refused for coming too fast, which the
+// client sends again after a wait of after. The server's burst is spent
+// (another run, or a validate loop, spent it before this one began), so
+// that resend takes the place the server frees, and the next request
+// goes one interval after it. Without this the pace's own burst outlived
+// the server's, and nearly every request of such a run was refused once
+// (t47).
+func (p *pacer) refused(after time.Duration) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if tat := p.env.now().Add(after + time.Duration(p.burst)*p.every); tat.After(p.tat) {
+		p.tat = tat
+	}
 }
 
 // planPace is the pace of the plan without an account, from the server's

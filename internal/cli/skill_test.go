@@ -278,6 +278,9 @@ func serveTheGuide(t *testing.T) string {
 				name = "render_clean"
 			}
 		default:
+			if examplesAsServed(t, w, r) {
+				return
+			}
 			t.Errorf("the guide asked %s %s", r.Method, r.URL.Path)
 			name = "not_found"
 		}

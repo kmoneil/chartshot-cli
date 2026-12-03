@@ -57,7 +57,7 @@ var capabilitiesCommand = Command{
 // kept. asked is whether the server was asked. now is the run's clock.
 func capabilitiesOf(ctx context.Context, c *api.Client, fresh bool, now func() time.Time) (raw json.RawMessage, asked bool, err error) {
 	if !fresh {
-		if raw = kept(c.BaseURL, now()); raw != nil {
+		if raw = kept(c.BaseURL, answerCapabilities, now()); raw != nil {
 			return raw, false, nil
 		}
 	}
@@ -66,15 +66,24 @@ func capabilitiesOf(ctx context.Context, c *api.Client, fresh bool, now func() t
 		return nil, true, err
 	}
 	at := now()
-	keep(c.BaseURL, raw, at.Add(age), at)
+	keep(c.BaseURL, answerCapabilities, raw, at.Add(age), at)
 	return raw, true, nil
 }
 
-// copyOf is the file a server's answer is kept in, under the user's cache
-// directory, named for the server's host and port, so that a dev server's
-// answer is never taken for the public one's. "" when there is no cache
-// directory.
-func copyOf(base string) string {
+// answer names one of the server's answers that is kept: its directory
+// under the cache, and the file's name after the server's ("" for none).
+type answer struct{ dir, name string }
+
+// answerCapabilities is GET /v1/capabilities, kept as it always was.
+var answerCapabilities = answer{dir: "capabilities"}
+
+// copyOf is the file an answer from a server is kept in, under the user's
+// cache directory, named for the server's host and port, so that a dev
+// server's answer is never taken for the public one's:
+// capabilities/https_charts.littleguy.dev.json, or
+// examples/https_charts.littleguy.dev/bar.json. "" when there is no cache
+// directory, or the name is not one a file may safely have.
+func copyOf(base string, a answer) string {
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return ""
@@ -83,8 +92,28 @@ func copyOf(base string) string {
 	if err != nil || u.Host == "" {
 		return ""
 	}
-	name := strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(u.Scheme + "_" + u.Host)
-	return filepath.Join(dir, "chartshot", "capabilities", name+".json")
+	server := strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(u.Scheme + "_" + u.Host)
+	if a.name == "" {
+		return filepath.Join(dir, "chartshot", a.dir, server+".json")
+	}
+	if !safeName(a.name) {
+		return ""
+	}
+	return filepath.Join(dir, "chartshot", a.dir, server, a.name+".json")
+}
+
+// safeName is whether a name from the server, an example's slug, may name
+// a file: lower-case letters, digits and dashes, not first, and not long.
+func safeName(s string) bool {
+	if s == "" || len(s) > 100 || s[0] == '-' {
+		return false
+	}
+	for _, c := range []byte(s) {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 // keptCopy is how an answer is kept.
@@ -92,14 +121,18 @@ type keptCopy struct {
 	// Server is the address it came from.
 	Server string `json:"server"`
 	// Until is when the server said it stops being current.
-	Until  time.Time       `json:"until"`
-	Answer json.RawMessage `json:"answer"`
+	Until time.Time `json:"until"`
+	// Answer is its body, byte for byte: as a string, since JSON kept as
+	// JSON is written back compacted, and an example's option is printed
+	// laid out as the server wrote it.
+	Answer string `json:"answer"`
 }
 
 // kept is the server's answer as it was kept, or nil when there is none
-// still current. A copy that cannot be read is no copy.
-func kept(base string, now time.Time) json.RawMessage {
-	path := copyOf(base)
+// still current. A copy that cannot be read is no copy, and so is one
+// kept in the shape before the answer was a string.
+func kept(base string, a answer, now time.Time) []byte {
+	path := copyOf(base, a)
 	if path == "" {
 		return nil
 	}
@@ -108,21 +141,21 @@ func kept(base string, now time.Time) json.RawMessage {
 		return nil
 	}
 	var k keptCopy
-	if json.Unmarshal(data, &k) != nil || k.Server != base || !now.Before(k.Until) || len(k.Answer) == 0 {
+	if json.Unmarshal(data, &k) != nil || k.Server != base || !now.Before(k.Until) || k.Answer == "" {
 		return nil
 	}
-	return k.Answer
+	return []byte(k.Answer)
 }
 
 // keep keeps an answer until the time the server gave, if that is after
 // now. Keeping is a convenience, so a failure to keep one is not
 // reported: the next run asks the server again.
-func keep(base string, answer json.RawMessage, until, now time.Time) {
-	path := copyOf(base)
+func keep(base string, a answer, body []byte, until, now time.Time) {
+	path := copyOf(base, a)
 	if path == "" || !until.After(now) {
 		return
 	}
-	data, err := json.Marshal(keptCopy{Server: base, Until: until.UTC(), Answer: answer})
+	data, err := json.Marshal(keptCopy{Server: base, Until: until.UTC(), Answer: string(body)})
 	if err != nil || os.MkdirAll(filepath.Dir(path), 0o700) != nil {
 		return
 	}

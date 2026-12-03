@@ -26,6 +26,9 @@ the steps below are in this order.
 4. **Nothing else names the version.** The README's install lines carry
    none (`--pattern`, `@latest`), so CHANGELOG.md is the only file a release
    changes.
+5. **The built-in examples are the server's.** `make examples` rewrites
+   them from it; commit any change first, so the fallback a release
+   carries for when the server cannot be asked is the server's of that day.
 
 To try a change to the workflow before a tag depends on it,
 `gh workflow run release.yml` runs it on `main` as version 0.0.0-dryrun:

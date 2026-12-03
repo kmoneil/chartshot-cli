@@ -1,8 +1,8 @@
 {
   "color": ["#2f6fe4", "#d07a12"],
-  "grid": {"left": 24, "right": 24, "top": 24, "bottom": 24},
-  "xAxis": {"type": "value", "min": 0, "max": 100, "show": false},
-  "yAxis": {"type": "value", "min": 0, "max": 60, "show": false},
+  "grid": {"left": 16, "right": 64, "top": 16, "bottom": 32},
+  "xAxis": {"type": "value", "min": 6, "max": 88, "show": false},
+  "yAxis": {"type": "value", "min": 8, "max": 54, "show": false},
   "series": [
     {"type": "lines", "coordinateSystem": "cartesian2d",
      "symbol": ["none", "arrow"], "symbolSize": 9,

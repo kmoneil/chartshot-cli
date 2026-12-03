@@ -64,6 +64,10 @@ type Client struct {
 	Retries int
 	// OnWait, when set, is told of each wait before it starts.
 	OnWait func(Wait)
+	// OnRateLimits, when set, is told what each answer's RateLimit header
+	// says of the server's limits, a refusal's included and before the
+	// wait it asks for. An answer with none tells it nothing.
+	OnRateLimits func([]RateLimit)
 	// Authorize, when set, is called with each request before it is sent
 	// and may add the caller's key to it. It returns where the key came
 	// from ("" for no key), which a refusal carries as KeyFrom. An error
@@ -270,6 +274,36 @@ func (c *Client) Capabilities(ctx context.Context) (json.RawMessage, time.Durati
 	return raw, maxAge(header.Get("Cache-Control")), nil
 }
 
+// Examples is the server's list of example charts, GET /v1/examples, as
+// it came, with how long it may be kept. It is a JSON array of objects,
+// each an example's slug, name, type and size; the caller reads them.
+func (c *Client) Examples(ctx context.Context) (json.RawMessage, time.Duration, error) {
+	var raw json.RawMessage
+	header, err := c.call(ctx, http.MethodGet, "/v1/examples", nil, &raw)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(raw) == 0 || raw[0] != '[' {
+		return nil, 0, &TransportError{Status: http.StatusOK, Detail: "the server's examples are not a JSON array: " + excerpt(raw)}
+	}
+	return raw, maxAge(header.Get("Cache-Control")), nil
+}
+
+// Example is the option of the server's example called slug, GET
+// /v1/examples/{slug}, laid out as the server wrote it and ending in a
+// newline, with how long it may be kept.
+func (c *Client) Example(ctx context.Context, slug string) ([]byte, time.Duration, error) {
+	var raw json.RawMessage
+	header, err := c.call(ctx, http.MethodGet, "/v1/examples/"+url.PathEscape(slug), nil, &raw)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(raw) == 0 || raw[0] != '{' {
+		return nil, 0, &TransportError{Status: http.StatusOK, Detail: "the server's example " + slug + " is not a JSON object: " + excerpt(raw)}
+	}
+	return append(bytes.TrimRight(raw, " \t\r\n"), '\n'), maxAge(header.Get("Cache-Control")), nil
+}
+
 // maxAge is how long a Cache-Control header lets an answer be kept: its
 // max-age, or 0 when it has none or says no-store or no-cache. A max-age
 // past 2^31 seconds is taken as 2^31, as RFC 9111 has a cache do, rather
@@ -300,6 +334,9 @@ const maxDeltaSeconds = 1 << 31
 func (c *Client) call(ctx context.Context, method, path string, body []byte, out any) (http.Header, error) {
 	for try := 0; ; try++ {
 		header, err := c.once(ctx, method, path, body, out)
+		if limits := RateLimits(header); len(limits) > 0 && c.OnRateLimits != nil {
+			c.OnRateLimits(limits)
+		}
 		var p *Problem
 		if !errors.As(err, &p) || try >= c.Retries || !p.shortWait() {
 			return header, err

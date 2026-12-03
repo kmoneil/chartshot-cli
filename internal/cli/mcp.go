@@ -9,10 +9,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/buildinfo"
-	"github.com/kmoneil/chartshot-cli/internal/examples"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/mcp"
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -77,7 +77,8 @@ var mcpCommand = Command{
 const mcpInstructions = "chartshot draws charts. A chart is described by its option: JSON with " +
 	"its series, axes and title. Start with chart_reference: with no type it lists the types " +
 	"of chart; with one it gives a working option to change. validate_chart says what the " +
-	"server would leave out, and where, without drawing; render_chart returns the PNG and " +
+	"server would not draw as asked (a key left out, text over text), and where, without " +
+	"drawing; render_chart returns the PNG and " +
 	"those warnings. Each warning has a path into the option: fix the option there and draw again."
 
 // chartArgFlags is each argument of render_chart and validate_chart that is
@@ -121,7 +122,7 @@ func chartTools(c *api.Client) []mcp.Tool {
 			Name:  "render_chart",
 			Title: "Draw a chart",
 			Description: "Draws a chart from its option and returns the PNG, with each warning the server " +
-				"found: something in the option it drew without, at its path in the option.",
+				"found: something in the option it did not draw as asked, at its path in the option.",
 			InputSchema: chartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
@@ -151,8 +152,9 @@ func chartTools(c *api.Client) []mcp.Tool {
 		{
 			Name:  "validate_chart",
 			Title: "Check a chart's option",
-			Description: "Says what the server would leave out of a chart, and where in its option, " +
-				"without drawing it: ok, ok with warnings, or not ok with an error.",
+			Description: "Says what in a chart the server would not draw as asked, and where in its " +
+				"option, without drawing it: ok, ok with warnings, or not ok with an error. " +
+				"Text over other text depends on the size: check at the width and height to draw.",
 			InputSchema: chartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
@@ -178,8 +180,10 @@ func chartTools(c *api.Client) []mcp.Tool {
 			Title:       "Start from a working chart",
 			Description: "With no type, lists the types of chart and their examples. With a type, gives a working option for it, to change rather than write from nothing.",
 			InputSchema: referenceSchema,
-			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": false},
-			Call:        chartReference,
+			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
+			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
+				return chartReference(ctx, &exampleSource{c: c, now: time.Now}, args)
+			},
 		},
 	}
 }
@@ -255,8 +259,10 @@ func toolFailure(tool string, rep report.Report) mcp.Result {
 	return mcp.Failed(b.String())
 }
 
-// chartReference is chart_reference: the list, or one type's option.
-func chartReference(_ context.Context, args json.RawMessage) mcp.Result {
+// chartReference is chart_reference: the list, or one type's option, from
+// src. When the built-in examples stood in for the server's, a second
+// text says so, which leaves the first an option to copy whole.
+func chartReference(ctx context.Context, src *exampleSource, args json.RawMessage) mcp.Result {
 	var a struct {
 		Type string `json:"type"`
 	}
@@ -265,9 +271,11 @@ func chartReference(_ context.Context, args json.RawMessage) mcp.Result {
 	if err := dec.Decode(&a); err != nil {
 		return mcp.Failed("the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: "))
 	}
+	x := src.index(ctx)
+	var text string
 	if a.Type == "" {
 		var rows [][]string
-		for _, e := range examples.All() {
+		for _, e := range x.All() {
 			what := e.About
 			if what == "" {
 				what = e.Name
@@ -277,18 +285,27 @@ func chartReference(_ context.Context, args json.RawMessage) mcp.Result {
 		var b strings.Builder
 		b.WriteString("Each example is a working option; call chart_reference with its name (the first column) or a type (the second) for it.\n\n")
 		writeColumns(&b, rows)
-		return mcp.Result{Content: []mcp.Content{mcp.Text(b.String())}}
+		text = b.String()
+	} else {
+		e, ok := x.Find(a.Type)
+		if !ok {
+			return mcp.Failed(fmt.Sprintf("no example or chart type is called %q%s\nchart_reference with no type lists them",
+				a.Type, didYouMean(nearest(a.Type, x.Names()))))
+		}
+		option, err := src.option(ctx, e)
+		if err != nil {
+			return toolFailure("chart_reference", failure(err, src.c.BaseURL))
+		}
+		what := e.About
+		if what == "" {
+			what = e.Name + "."
+		}
+		text = fmt.Sprintf("%s: %s It is drawn at %d by %d (width and height). Change its data and labels, and keep its shape:\n\n%s",
+			e.Slug, what, e.Width, e.Height, option)
 	}
-	e, ok := examples.Find(a.Type)
-	if !ok {
-		return mcp.Failed(fmt.Sprintf("no example or chart type is called %q%s\nchart_reference with no type lists them",
-			a.Type, didYouMean(nearest(a.Type, examples.Names()))))
+	content := []mcp.Content{mcp.Text(text)}
+	if note := src.note(); note != "" {
+		content = append(content, mcp.Text(strings.ToUpper(note[:1])+note[1:]+".\n"))
 	}
-	what := e.About
-	if what == "" {
-		what = e.Name + "."
-	}
-	head := fmt.Sprintf("%s: %s It is drawn at %d by %d (width and height). Change its data and labels, and keep its shape:\n\n",
-		e.Slug, what, e.Width, e.Height)
-	return mcp.Result{Content: []mcp.Content{mcp.Text(head + string(examples.Option(e)))}}
+	return mcp.Result{Content: content}
 }

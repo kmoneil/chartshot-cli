@@ -158,6 +158,21 @@ func FuzzExcerpt(f *testing.F) {
 	})
 }
 
+// A RateLimit header, whatever it holds, gives limits with a name, none
+// left below zero and a wait of none to 2^31 seconds.
+func FuzzRateLimits(f *testing.F) {
+	for _, s := range []string{`"minute";a=9;w=2, "day";a=99;w=25910`, `minute;a=0;w=2`, `"a,b;c";a=1;w=1`, `"d\"e";a=2;w=2`, `"x\`, `limit=10, remaining=1, reset=7`, `"m";a=99999999999999999999;w=-1`} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, line string) {
+		for _, l := range RateLimits(http.Header{"Ratelimit": {line}}) {
+			if l.Policy == "" || l.Left < 0 || l.Reset < 0 || l.Reset > maxDeltaSeconds*time.Second || l.Reset%time.Second != 0 {
+				t.Errorf("RateLimits(%q) gave %+v", line, l)
+			}
+		}
+	})
+}
+
 // A Cache-Control header lets an answer be kept for no time, or some: never
 // less than none nor more than 2^31 seconds, and a max-age written as a
 // number of seconds in that range is that long exactly.

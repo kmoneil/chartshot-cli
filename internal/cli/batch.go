@@ -3,10 +3,12 @@ package cli
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/cred"
@@ -95,18 +97,17 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 		}
 		todo = append(todo, i)
 	}
-	if b.jobs > 1 && c.OnWait != nil {
-		var mu sync.Mutex
-		say := c.OnWait
-		c.OnWait = func(w api.Wait) {
-			mu.Lock()
-			defer mu.Unlock()
-			say(w)
-		}
-	}
 	// The pace is found when the first input has been read and is about
-	// to be sent, so a run in which none can be read asks nothing.
-	pace := sync.OnceValue(func() *pacer { return batchPace(ctx, inv, c, len(todo)) })
+	// to be sent, so a run in which none can be read asks nothing. Until
+	// then paced holds none, and what the server says is not kept: the
+	// capabilities' own answer comes back from inside pace.
+	var paced atomic.Pointer[pacer]
+	pace := sync.OnceValue(func() *pacer {
+		p := batchPace(ctx, inv, c, len(todo))
+		paced.Store(p)
+		return p
+	})
+	heedTheServer(c, &paced)
 
 	var (
 		mu      sync.Mutex
@@ -243,6 +244,31 @@ func batchReport(rows []report.Input, drawn []report.Report) report.Report {
 		rep.Aside = warningsHint
 	}
 	return rep
+}
+
+// heedTheServer has the run's pace hear what each answer says of the
+// server's limits, and slow after a request refused for coming too fast.
+// The client's word of a wait is said one at a time, as two jobs may
+// wait at once.
+func heedTheServer(c *api.Client, paced *atomic.Pointer[pacer]) {
+	var mu sync.Mutex
+	say := c.OnWait
+	c.OnWait = func(w api.Wait) {
+		if w.Problem != nil && w.Problem.Status == http.StatusTooManyRequests {
+			paced.Load().refused(w.After)
+		}
+		if say != nil {
+			mu.Lock()
+			defer mu.Unlock()
+			say(w)
+		}
+	}
+	c.OnRateLimits = func(limits []api.RateLimit) {
+		p := paced.Load()
+		for _, l := range limits {
+			p.heard(l.Left, l.Reset)
+		}
+	}
 }
 
 // batchPace is the pace for n renders: the plan's without an account, as

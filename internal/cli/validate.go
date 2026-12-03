@@ -18,7 +18,8 @@ var validateCommand = Command{
 		"is wrong with it and draws nothing. FILE - reads the option from stdin.\n" +
 		"A validate counts toward the minute's limit and never the day's, so it is\n" +
 		"the loop to run while an option is written; -w, -h, --dpr, --theme and\n" +
-		"--bg are checked as render would send them.\n" +
+		"--bg are checked as render would send them. Whether text is drawn over\n" +
+		"other text depends on the size, so give the -w and -h render will use.\n" +
 		"\n" +
 		"Each warning is a line on stderr, `severity path: message`. stdout is\n" +
 		"one line, `ok`, `ok, 2 warnings` or `not ok, 1 error, 2 warnings`.\n" +
@@ -94,8 +95,10 @@ func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) re
 
 // warningsHint follows the warnings of a chart that was checked or drawn
 // with them: "ok, 2 warnings" read alone sounds like nothing is wrong
-// (seen in the fresh-agent trial, t10).
-const warningsHint = "the chart draws without what each warning names; fix each where its path points\n"
+// (seen in the fresh-agent trial, t10). It does not say the chart draws
+// without what a warning names: text drawn over other text is drawn, and
+// so is a layout cut short (t32).
+const warningsHint = "the chart draws, but not as asked where each warning points; fix each there\n"
 
 // verdict is validate's one line on stdout: "ok", "ok, 2 warnings" or
 // "not ok, 1 error, 2 warnings". ok is the server's word, and errs and

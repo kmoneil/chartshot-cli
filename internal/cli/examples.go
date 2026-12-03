@@ -24,41 +24,68 @@ var examplesCommand = Command{
 		"\n" +
 		"The name is an example's (line-steps) or a chart type's, which gives\n" +
 		"that type's own example (effectScatter). Each example draws with nothing\n" +
-		"to warn about. They are the site's, built into chartshot, so this needs\n" +
-		"no network.",
-	Bind: func(*flag.FlagSet) Run { return runExamples },
+		"to warn about. They are the server's, kept in the user's cache directory\n" +
+		"for as long as it says (an hour), so asking again costs nothing. When\n" +
+		"the server cannot be asked, the examples built into chartshot stand in,\n" +
+		"and stderr says so: they need no network, and may be older.",
+	Bind: func(fs *flag.FlagSet) Run {
+		net := bindNet(fs)
+		return func(ctx context.Context, inv *Invocation) report.Report {
+			if len(inv.Args) > 1 {
+				return inv.usagef("prints one example a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
+			}
+			c, rep := net.client(inv)
+			if rep != nil {
+				return *rep
+			}
+			src := &exampleSource{c: c, now: inv.now}
+			if len(inv.Args) == 0 {
+				rep = listExamples(src.index(ctx))
+			} else {
+				rep = oneExample(ctx, inv, src, inv.Args[0])
+			}
+			if note := src.note(); note != "" && rep.Error == nil {
+				rep.Aside = "chartshot examples: " + note + "\n" + rep.Aside
+			}
+			return *rep
+		}
+	},
 }
 
-func runExamples(_ context.Context, inv *Invocation) report.Report {
-	switch len(inv.Args) {
-	case 0:
-		rep := report.Report{}
-		var rows [][]string
-		for _, e := range examples.All() {
-			rep.Examples = append(rep.Examples, report.Example(e))
-			what := e.About
-			if what == "" {
-				what = e.Name
-			}
-			rows = append(rows, []string{e.Slug, e.Type, what})
+// listExamples is the list: a line each, and a row each under --json.
+func listExamples(x examples.Index) *report.Report {
+	rep := &report.Report{}
+	var rows [][]string
+	for _, e := range x.All() {
+		rep.Examples = append(rep.Examples, report.Example(e))
+		what := e.About
+		if what == "" {
+			what = e.Name
 		}
-		var b strings.Builder
-		writeColumns(&b, rows)
-		rep.Text = b.String()
-		return rep
-	case 1:
-	default:
-		return inv.usagef("prints one example a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
+		rows = append(rows, []string{e.Slug, e.Type, what})
 	}
-	e, ok := examples.Find(inv.Args[0])
+	var b strings.Builder
+	writeColumns(&b, rows)
+	rep.Text = b.String()
+	return rep
+}
+
+// oneExample is the option of the example a name means, on stdout.
+func oneExample(ctx context.Context, inv *Invocation, src *exampleSource, name string) *report.Report {
+	x := src.index(ctx)
+	e, ok := x.Find(name)
 	if !ok {
 		rep := usage(inv.Command.Name, fmt.Sprintf("no example or chart type is called `%s`%s",
-			inv.Args[0], didYouMean(nearest(inv.Args[0], examples.Names()))))
+			name, didYouMean(nearest(name, x.Names()))))
 		rep.Error.Hint = "run `chartshot examples` for the list"
-		return rep
+		return &rep
 	}
-	option := examples.Option(e)
-	rep := report.Report{
+	option, err := src.option(ctx, e)
+	if err != nil {
+		rep := failure(err, src.c.BaseURL)
+		return &rep
+	}
+	rep := &report.Report{
 		Examples: []report.Example{report.Example(e)},
 		Option:   option,
 		Text:     string(option),

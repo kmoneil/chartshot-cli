@@ -91,7 +91,7 @@ func TestCapabilitiesAreKeptAsLongAsTheServerSays(t *testing.T) {
 		t.Errorf("--fresh did not ask: %d requests", len(srv.requests()))
 	}
 
-	path := copyOf(srv.url)
+	path := copyOf(srv.url, answerCapabilities)
 	if !strings.HasPrefix(path, filepath.Join(dir, "chartshot", "capabilities")+string(filepath.Separator)) {
 		t.Fatalf("kept at %s, outside %s", path, dir)
 	}
@@ -116,7 +116,7 @@ func TestCapabilitiesAreKeptAsLongAsTheServerSays(t *testing.T) {
 		t.Errorf("a copy past its time was used: %d requests", n)
 	}
 	// Nor one kept for another server.
-	if got := kept("http://127.0.0.1:1", time.Now()); got != nil {
+	if got := kept("http://127.0.0.1:1", answerCapabilities, time.Now()); got != nil {
 		t.Errorf("another server's copy: %s", got)
 	}
 }
@@ -140,7 +140,7 @@ func TestCapabilitiesTheServerSaysNotToKeepAreNotKept(t *testing.T) {
 	if n.Load() != 2 {
 		t.Errorf("asked %d times, want 2", n.Load())
 	}
-	if _, err := os.Stat(copyOf(srv.URL)); err == nil {
+	if _, err := os.Stat(copyOf(srv.URL, answerCapabilities)); err == nil {
 		t.Error("an answer the server said not to keep was kept")
 	}
 }

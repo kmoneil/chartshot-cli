@@ -230,26 +230,36 @@ func TestArgumentsNotTheSchemasAreRefusedAndSendNothing(t *testing.T) {
 	}
 }
 
+// chart_reference gives the server's examples, and with no server the
+// built-in ones, in a first text to copy whole, with a second that says
+// so.
 func TestChartReferenceListsAndGivesAWorkingOption(t *testing.T) {
-	c := startMCP(t, "http://127.0.0.1:1")
-	content, isError := c.call("chart_reference", `{}`)
-	list, _ := content[0]["text"].(string)
-	if isError || !strings.HasPrefix(list, "Each example is a working option;") || !strings.Contains(list, "\n  bar ") || !strings.Contains(list, "\n  line-stacked ") {
-		t.Errorf("%v\n%s", isError, list)
-	}
+	aCacheOfItsOwn(t)
 	bar, _ := examples.Find("bar")
-	content, isError = c.call("chart_reference", `{"type":"bar"}`)
-	text, _ := content[0]["text"].(string)
-	if isError || !strings.HasPrefix(text, "bar: "+bar.About+" It is drawn at ") || !strings.HasSuffix(text, string(examples.Option(bar))) {
-		t.Errorf("%v\n%s", isError, text)
-	}
-	content, isError = c.call("chart_reference", `{"type":"barz"}`)
-	if text, _ := content[0]["text"].(string); !isError || text != "no example or chart type is called \"barz\"; did you mean `bar`?\nchart_reference with no type lists them" {
-		t.Errorf("%v %q", isError, text)
-	}
-	// Nothing here asks the server, which is not there.
-	if code, _, stderr := c.end(); code != 0 || stderr != "" {
-		t.Errorf("exit %d, stderr %q", code, stderr)
+	for _, base := range []string{serveExamples(t, nil).url, noServer} {
+		c := startMCP(t, base)
+		content, isError := c.call("chart_reference", `{}`)
+		list, _ := content[0]["text"].(string)
+		if isError || !strings.HasPrefix(list, "Each example is a working option;") || !strings.Contains(list, "\n  bar ") || !strings.Contains(list, "\n  line-stacked ") {
+			t.Errorf("%s: %v\n%s", base, isError, list)
+		}
+		content, isError = c.call("chart_reference", `{"type":"bar"}`)
+		text, _ := content[0]["text"].(string)
+		if isError || !strings.HasPrefix(text, "bar: "+bar.About+" It is drawn at ") || !strings.HasSuffix(text, string(examples.Option(bar))) {
+			t.Errorf("%s: %v\n%s", base, isError, text)
+		}
+		wantNote := base == noServer
+		if note, _ := content[len(content)-1]["text"].(string); (len(content) == 2) != wantNote ||
+			wantNote && !strings.HasPrefix(note, "The server's examples could not be had (") {
+			t.Errorf("%s: %d texts, the last %q", base, len(content), note)
+		}
+		content, isError = c.call("chart_reference", `{"type":"barz"}`)
+		if text, _ := content[0]["text"].(string); !isError || text != "no example or chart type is called \"barz\"; did you mean `bar`?\nchart_reference with no type lists them" {
+			t.Errorf("%s: %v %q", base, isError, text)
+		}
+		if code, _, stderr := c.end(); code != 0 || stderr != "" {
+			t.Errorf("%s: exit %d, stderr %q", base, code, stderr)
+		}
 	}
 }
 

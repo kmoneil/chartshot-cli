@@ -1,15 +1,16 @@
-// Package examples holds the site's example charts, compiled into the
-// binary, so that an agent can start from an option that draws, with no
-// network.
+// Package examples holds the example charts: the server's, as an Index,
+// and a copy of them compiled into the binary, so that an agent can start
+// from an option that draws even with no network.
 //
-// The files in data are written by tools/genexamples from the site's own
-// examples (make examples SITE=...) and are not edited by hand. Each
-// draws with nothing to warn about, which is the site's rule for them.
+// The files in data are written by tools/genexamples from the server's
+// examples (make examples) and are not edited by hand. Each draws with
+// nothing to warn about, which is the site's rule for them.
 package examples
 
 import (
 	"embed"
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -37,39 +38,56 @@ type Example struct {
 	Height int `json:"height"`
 }
 
-// all is the index, in the site's order.
-var all = func() []Example {
+// Index is a list of examples in the site's order: the one built into
+// chartshot (Builtin), or the server's.
+type Index []Example
+
+// all is the index built into chartshot.
+var all = func() Index {
 	raw, err := data.ReadFile("data/index.json")
 	if err != nil {
 		panic("examples: the index is not in the binary: " + err.Error())
 	}
-	var list []Example
+	var list Index
 	if err := json.Unmarshal(raw, &list); err != nil {
 		panic("examples: the index is not JSON: " + err.Error())
 	}
 	return list
 }()
 
+// Builtin is the index built into chartshot. The slice is the caller's
+// own.
+func Builtin() Index { return slices.Clone(all) }
+
+// All is every built-in example in the order to read them (Index.All).
+func All() []Example { return all.All() }
+
+// Find is the built-in example a name means (Index.Find).
+func Find(name string) (Example, bool) { return all.Find(name) }
+
+// Names is every built-in slug and chart type (Index.Names).
+func Names() []string { return all.Names() }
+
 // All is every example in the order to read them: each chart type the
 // gallery shows, followed by its variants, then the examples of no one
 // type. The slice is the caller's own.
-func All() []Example {
+func (x Index) All() []Example {
 	var list []Example
 	placed := map[string]bool{}
-	for _, t := range all {
+	for _, t := range x {
 		if t.Family == "" {
 			continue
 		}
 		list = append(list, t)
 		placed[t.Slug] = true
-		for _, v := range all {
+		for _, v := range x {
 			if v.Of == t.Slug {
 				list = append(list, v)
 				placed[v.Slug] = true
 			}
 		}
 	}
-	for _, e := range all {
+	for _, e := range x {
 		if !placed[e.Slug] {
 			list = append(list, e)
 		}
@@ -81,24 +99,24 @@ func All() []Example {
 // which gives that type's own example ("effectScatter" is the slug
 // "effect-scatter"); or either written with other case or separators
 // ("Effect_Scatter").
-func Find(name string) (Example, bool) {
-	for _, e := range all {
+func (x Index) Find(name string) (Example, bool) {
+	for _, e := range x {
 		if e.Slug == name {
 			return e, true
 		}
 	}
-	for _, e := range all {
+	for _, e := range x {
 		if e.Family != "" && e.Type == name {
 			return e, true
 		}
 	}
 	n := fold(name)
-	for _, e := range all {
+	for _, e := range x {
 		if fold(e.Slug) == n {
 			return e, true
 		}
 	}
-	for _, e := range all {
+	for _, e := range x {
 		if e.Family != "" && fold(e.Type) == n {
 			return e, true
 		}
@@ -108,10 +126,10 @@ func Find(name string) (Example, bool) {
 
 // Names is every slug and every chart type, for naming the near misses of
 // a name that is neither.
-func Names() []string {
+func (x Index) Names() []string {
 	var names []string
 	seen := map[string]bool{}
-	for _, e := range all {
+	for _, e := range x {
 		for _, n := range []string{e.Slug, e.Type} {
 			if !seen[n] {
 				seen[n] = true
@@ -122,14 +140,24 @@ func Names() []string {
 	return names
 }
 
-// Option is the example's option as the site writes it, indented, ending
-// in a newline.
+// Option is the built-in example's option as the site writes it,
+// indented, ending in a newline.
 func Option(e Example) []byte {
-	raw, err := data.ReadFile("data/" + e.Slug + ".json")
-	if err != nil {
+	raw, ok := OptionOf(e.Slug)
+	if !ok {
 		panic("examples: " + e.Slug + " is in the index and not in the binary")
 	}
 	return raw
+}
+
+// OptionOf is the option of the built-in example called slug, and false
+// when none is: the server may have an example this chartshot does not.
+func OptionOf(slug string) ([]byte, bool) {
+	if !slices.ContainsFunc(all, func(e Example) bool { return e.Slug == slug }) {
+		return nil, false
+	}
+	raw, err := data.ReadFile("data/" + slug + ".json")
+	return raw, err == nil
 }
 
 // fold is a name with its case and its separators taken out.
