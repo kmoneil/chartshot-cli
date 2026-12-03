@@ -148,6 +148,25 @@ func TestCSVEveryTakesRowsAsTheyCome(t *testing.T) {
 	}
 }
 
+// Dates a period apart with one on two rows are put together: --every
+// day sums a day's rows of daily dates, where it refused them as a day
+// apart already, and the stderr of a line along them sent there (t53).
+// A date written no finer than the period is a whole one, never part.
+func TestCSVEveryPutsADateOnTwoRowsIntoOne(t *testing.T) {
+	for _, c := range []struct {
+		csv, period, want string
+	}{
+		{"day,n\n2026-03-01,1\n2026-03-01,5\n2026-03-02,2\n2026-03-03,4\n", "day", `[6,2,4]`},
+		{"m,n\n2026-06,1\n2026-06,5\n2026-07,2\n", "month", `[6,2]`},
+		{"y,n\n2023,1\n2023,5\n2024,2\n", "year", `[6,2]`},
+	} {
+		r := csvIn(c.csv, "--every", c.period, "--type", "bar")
+		if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != c.want || strings.Contains(r.stderr, "part") {
+			t.Errorf("--every %s: %s, want %s; stderr %q", c.period, got, c.want, r.stderr)
+		}
+	}
+}
+
 // Ten days are part weeks at both ends: left out, nothing would be left,
 // so they stay and stderr says their sums read low.
 func TestCSVKeepsPartPeriodsWhenNothingElseIsLeft(t *testing.T) {

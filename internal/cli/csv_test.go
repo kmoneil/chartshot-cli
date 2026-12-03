@@ -249,6 +249,31 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 	}
 }
 
+// A date on two rows is joined straight up or down by a line on a time
+// axis, a jump that is not in the data: stderr names it, and the --every
+// that puts its rows into one (t53). Bars draw each row as it is.
+func TestCSVSaysWhenADateIsOnTwoRows(t *testing.T) {
+	for _, c := range []struct{ csv, want string }{
+		{"day,n\n2026-03-02,2\n2026-03-01,1\n2026-03-01,5\n",
+			"chartshot csv: 2026-03-01 is on lines 3 and 4, and the line joins them straight up or down: " +
+				"--every day sums each day's rows into one, and with --mean averages them\n"},
+		{"day,n\n2026-03-01,1\n2026-03-01,5\n2026-03-01,2\n2026-03-02,4\n2026-03-02,1\n2026-03-03,1\n2026-03-03,3\n",
+			"chartshot csv: 2026-03-01 is on lines 2, 3 and 4 (2 other dates are on more than one line too), and the line"},
+		{"m,n\n2026-01,1\n2026-01,5\n2026-02,2\n", "--every month sums each month's rows into one"},
+		{"y,n\n2025,1\n2026,5\n2026,2\n", "2026 is on lines 3 and 4, and the line joins them straight up or down: --every year sums"},
+		{"t,n\n2026-03-01 08:00,1\n2026-03-01 08:00,5\n", "the line joins them straight up or down: sum or average them into one row first\n"},
+	} {
+		if r := csvIn(c.csv); r.code != exitOK || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%q: exit %d, stderr %q", c.csv, r.code, r.stderr)
+		}
+	}
+	for _, args := range [][]string{{"--type", "bar"}, {"--every", "day"}} {
+		if r := csvIn("day,n\n2026-03-01,1\n2026-03-01,5\n2026-03-02,2\n", args...); r.code != exitOK || strings.Contains(r.stderr, "straight up") {
+			t.Errorf("%q: exit %d, stderr %q", args, r.code, r.stderr)
+		}
+	}
+}
+
 func TestCSVGuessesTheTypeFromX(t *testing.T) {
 	for _, c := range []struct{ x, kind string }{
 		{"Jan", "line"}, {"January 2026", "line"}, {"2026", "line"}, {"Q1 2026", "line"},

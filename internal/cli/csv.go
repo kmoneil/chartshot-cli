@@ -741,12 +741,55 @@ func draw(t *csvTable, xi int, ys []int, kind, xKind, title string, split bool) 
 	axis = "labels"
 	if timeAxis {
 		axis = "dates, on a time axis"
+		notes = t.sameDates(xi)
 	}
 	if !split {
-		return axisOption(t, xi, ys, kind, title, timeAxis), axis, nil, nil
+		return axisOption(t, xi, ys, kind, title, timeAxis), axis, notes, nil
 	}
 	option, height := splitOption(t, xi, ys, kind, title, timeAxis)
-	return option, axis + "; a panel each", []string{fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(ys), height)}, nil
+	return option, axis + "; a panel each", append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(ys), height)), nil
+}
+
+// sameDates says when a date is on two rows or more, which a line on a
+// time axis joins straight up or down, a jump that is not in the data,
+// and how to put them into one: --every at the step the dates are written
+// to. Bars keep each row as a label of its own, which reads as it is.
+// The rows are in date order, so rows of one date are side by side.
+func (t *csvTable) sameDates(xi int) []string {
+	stamps := make([]int64, len(t.rows))
+	for r, row := range t.rows {
+		stamps[r], _ = when(row[xi])
+	}
+	// runs are the rows, from and to, of each date on more than one.
+	var runs [][2]int
+	for from := 0; from < len(stamps); {
+		to := from + 1
+		for to < len(stamps) && stamps[to] == stamps[from] {
+			to++
+		}
+		if to-from > 1 {
+			runs = append(runs, [2]int{from, to})
+		}
+		from = to
+	}
+	if len(runs) == 0 {
+		return nil
+	}
+	var shown []string
+	for _, l := range t.lines[runs[0][0]:runs[0][1]] {
+		shown = append(shown, strconv.Itoa(l))
+	}
+	note := fmt.Sprintf("%s is on lines %s and %s", strings.TrimSpace(t.rows[runs[0][0]][xi]),
+		strings.Join(shown[:len(shown)-1], ", "), shown[len(shown)-1])
+	if others := len(runs) - 1; others > 0 {
+		note += fmt.Sprintf(" (%d other %s on more than one line too)", others, plural(others, "date is", "dates are"))
+	}
+	note += ", and the line joins them straight up or down: "
+	period := map[time.Duration]string{365 * 24 * time.Hour: "year", 28 * 24 * time.Hour: "month", 24 * time.Hour: "day"}[t.dateStep(xi)]
+	if period == "" {
+		return []string{note + "sum or average them into one row first"}
+	}
+	return []string{note + fmt.Sprintf("--every %s sums each %s's rows into one, and with --mean averages them", period, period)}
 }
 
 // advice is the notes on how the chart will read: more series than there

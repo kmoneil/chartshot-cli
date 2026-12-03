@@ -28,6 +28,13 @@ notes, and will not publish a version without one (RELEASING.md).
   years, the days between two months and the hours between two days. Its
   labels are no finer than the dates are written now (`minInterval`): a
   year, a month or a day, and no limit when a time of day is given.
+- A date on two rows or more drew a line of `chartshot csv` straight up
+  or down between them, a jump that is not in the data, with nothing on
+  stderr. stderr names the date and its lines now, and the `--every`
+  that sums them into one. `--every day` refused daily dates as "1 day
+  apart already" even when a day was on two rows; it sums them now, as
+  `--every month` and `year` do for months and years, and a date written
+  no finer than the period is never taken for part of one.
 - The guide (`chartshot skill option`) said a `\n` in a label's text
   does not break the line and draws as a space. The server breaks the
   line there now, in an axis's labels, a bar's and a pie's, and the

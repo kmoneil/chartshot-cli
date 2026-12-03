@@ -87,15 +87,19 @@ type bucket struct {
 // leaves out a part period at either end, since part of a week summed
 // reads as a dip, and notes say so.
 // problem is set, and nothing else, when the dates are already a period
-// or more apart.
+// or more apart and no period holds two rows.
 func (t *csvTable) every(xi int, ys []int, period string, mean bool) (out *csvTable, notes []string, problem string) {
 	stamps := t.stamps(xi)
 	step := spacing(stamps)
-	if step >= shortest[period] {
+	buckets := t.bucketize(stamps, ys, period)
+	// A date on two rows is two to put into one, however far apart the
+	// dates are: --every day sums a day's rows of daily dates (t53).
+	if step >= shortest[period] && len(buckets) == len(t.rows) {
 		return nil, nil, fmt.Sprintf("--every %s puts the dates into %ss, and they are %s apart already", period, period, howLong(step))
 	}
-	buckets := t.bucketize(stamps, ys, period)
-	if !mean && step > 0 {
+	// A date written no finer than the period (2026-03 for a month) is a
+	// whole one, never part of one.
+	if !mean && step > 0 && t.dateStep(xi) < shortest[period] {
 		buckets, notes = partPeriods(buckets, stamps, step, period)
 	}
 	return t.periodTable(buckets, ys, period, mean), notes, ""
