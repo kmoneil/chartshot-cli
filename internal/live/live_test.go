@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -179,6 +180,29 @@ func TestTheClientReadsTheCapabilities(t *testing.T) {
 	}
 	if age <= 0 {
 		t.Errorf("the server says not to keep it (max-age %s)", age)
+	}
+}
+
+// A \n in a label's text breaks the line: an axis's label, a bar's and a
+// pie's. The guide said it drew as a space, which held until the renderer
+// broke the line, and then misled (t51); it says nothing of it now, and
+// this says when that is wrong. In an SVG each line is a tspan of its own.
+// One render.
+func TestANewlineInALabelBreaksTheLine(t *testing.T) {
+	option := []byte(`{"grid": {"left": 40, "right": "55%"},
+		"xAxis": {"type": "category", "data": ["one\nline two", "b"]}, "yAxis": {"type": "value"},
+		"series": [{"type": "bar", "data": [{"value": 3, "label": {"show": true, "formatter": "top\nbottom"}}, 2]},
+			{"type": "pie", "center": ["75%", "50%"], "radius": "35%", "data": [{"name": "first\nsecond", "value": 3}, {"name": "x", "value": 2}]}]}`)
+	w, h := 600, 300
+	a, err := client(t).Render(t.Context(), api.Request{Option: option, Width: &w, Height: &h, Format: "svg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, lines := range [][2]string{{"one", "line two"}, {"top", "bottom"}, {"first", "second"}} {
+		broken := regexp.MustCompile(">" + lines[0] + "</tspan><tspan [^>]*>" + lines[1] + "</tspan>")
+		if !broken.Match(a.Image) {
+			t.Errorf("%q and %q are not two lines of one text in the SVG", lines[0], lines[1])
+		}
 	}
 }
 

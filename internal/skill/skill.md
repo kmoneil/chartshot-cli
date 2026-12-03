@@ -464,8 +464,6 @@ An option is a JSON object. Most charts need only these keys:
 - `visualMap`: the colour scale of a heatmap or a calendar.
 - A label on one point: write that point's value as an object,
   `{"value": 872, "label": {"show": true}}`, among the plain numbers.
-  A `\n` in a label's text does not break the line yet: it draws as a
-  space.
 
 A theme is not a key of the option: it is `--theme NAME` on render,
 validate and url (`dark` among ten; `chartshot capabilities` lists

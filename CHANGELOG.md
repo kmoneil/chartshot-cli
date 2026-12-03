@@ -28,6 +28,10 @@ notes, and will not publish a version without one (RELEASING.md).
   years, the days between two months and the hours between two days. Its
   labels are no finer than the dates are written now (`minInterval`): a
   year, a month or a day, and no limit when a time of day is given.
+- The guide (`chartshot skill option`) said a `\n` in a label's text
+  does not break the line and draws as a space. The server breaks the
+  line there now, in an axis's labels, a bar's and a pie's, and the
+  sentence is gone.
 
 ## [0.2.3] - 2026-12-03
 
