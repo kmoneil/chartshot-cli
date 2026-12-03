@@ -75,7 +75,7 @@ $ echo $?
 
 A warning is a part of the option not drawn as asked: a key or value
 left out, text over text, a layout cut short. The chart still draws.
-Fix each where its path points. Overlap depends on the size: validate
+Overlap depends on the size: validate
 at the `-w` and `-h` to draw. A warning of
 severity `error` means the chart cannot draw as meant (a bar series
 with no axes to stand on): `validate` says `not ok` and exits 3, and
@@ -138,8 +138,8 @@ the file. `chartshot help COMMAND` lists a command's options.
   over MCP on stdio, for an agent whose client starts it and gives no shell.
 - `chartshot version`, `chartshot help [COMMAND]`.
 
-Each has a part of this guide with what it does in full. Read the part
-before using a command beyond the calls above:
+Each has a part of this guide, to read before using it beyond the
+calls above:
 
 - `chartshot skill render`: sizes, formats, stdin and stdout, files.
 - `chartshot skill validate`: the check, and what its answer means.
@@ -344,7 +344,7 @@ their family, variants and sizes.
 
 ```
 chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [--split]
-              [--every PERIOD [--mean]] [-o FILE]
+              [--every PERIOD [--mean]] [--decimal MARK] [-o FILE]
 ```
 
 `chartshot csv data.csv -o data.json` writes an option with the
@@ -365,9 +365,11 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   unless they give a zone) are drawn in date order, and put a line on a
   time axis, spaced by time. Anything else along x is a label, in the
   file's order.
-- Cells are divided by commas, semicolons or tabs, and may be written
-  `12,500` or `45%`; between semicolons or tabs, a `1,5` makes every
-  comma a decimal point. An empty cell, `NA` or `null` is a gap.
+- Cells are divided by commas, semicolons or tabs; a number may be
+  written `1.234,5`, `$1,234.50`, `(12)` or `45%`. Its decimal mark is
+  the one the file shows, else a comma between semicolons and a point
+  otherwise: `--decimal comma` or `point` names it. An empty cell, `NA`,
+  `-` or `#N/A` is a gap.
 - One series is titled with its column's name. Give `--title` one that
   says what to see.
 - stderr says what was read and drawn as what, and when a series is
@@ -483,8 +485,8 @@ PNG, characters the font lacks, CJK and emoji among them, which draw as
 boxes (an SVG uses its viewer's fonts).
 
 An option over 16 KB, or with more than 10,000 values, is refused
-without an account. Ten thousand points are more than an image of 600
-pixels can show anyway: sum or sample them first.
+without an account. Ten thousand points are more than 600 pixels can
+show: sum or sample them first.
 
 ## When it fails: chartshot errors
 
@@ -494,7 +496,7 @@ read the `detail`, which says what was wrong in the server's words.
 | Code | Exit | What to change |
 |---|---|---|
 | `invalid_json` | 3 | the option is not JSON; the CLI gives the line and column |
-| `invalid_csv` | 3 | the CSV given to `chartshot csv` is not a table of columns, or a column drawn holds something other than numbers; the CLI gives the line |
+| `invalid_csv` | 3 | the CSV is not a table of columns, or a column drawn holds a cell that is not a number; the CLI gives the line |
 | `invalid_option` | 3 | a warning of severity `error`: fix the option where it points |
 | `bad_parameter` | 6 | a size, ratio, theme, format or background is wrong; the detail names it and what it may be |
 | `option_too_large` | 6 | the option is larger than the plan takes: fewer points, or sum them |

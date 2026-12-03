@@ -126,18 +126,18 @@ func (t *csvTable) bucketize(stamps []time.Time, ys []int, period string) []*buc
 			b = &bucket{start: start, line: t.lines[r], sums: make([]float64, len(ys)), counts: make([]int, len(ys))}
 			byStart[start] = b
 		}
-		b.add(row, ys)
+		b.add(t, row, ys)
 	}
 	buckets := slices.Collect(maps.Values(byStart))
 	slices.SortFunc(buckets, func(a, b *bucket) int { return a.start.Compare(b.start) })
 	return buckets
 }
 
-// add counts row's cells in columns ys into the period: a number to its
-// column's sum, and a gap not at all.
-func (b *bucket) add(row []string, ys []int) {
+// add counts row's cells in columns ys of t into the period: a number to
+// its column's sum, and a gap not at all.
+func (b *bucket) add(t *csvTable, row []string, ys []int) {
 	for c, i := range ys {
-		if v, gap, _ := cell(row[i]); !gap {
+		if v, gap, _ := t.cell(i, row[i]); !gap {
 			b.sums[c] += v
 			b.counts[c]++
 		}
@@ -204,7 +204,7 @@ func (t *csvTable) places(ys []int) []int {
 	places := make([]int, len(ys))
 	for c, i := range ys {
 		for _, row := range t.rows {
-			if v, gap, _ := cell(row[i]); !gap {
+			if v, gap, _ := t.cell(i, row[i]); !gap {
 				places[c] = max(places[c], placesOf(v))
 			}
 		}

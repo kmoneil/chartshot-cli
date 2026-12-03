@@ -24,9 +24,11 @@ func FuzzCSV(f *testing.F) {
 		"time,load\n2026-03-02 08:00,1\n2026-03-02 09:00,2\n2026-03-03T10:00:00+01:00,3\n",
 		"\xef\xbb\xbfsource,share\nSearch,48\nDirect,22\n",
 		"a,b\n\"x\"y,1\n", "", "a\n", "month,free\nJan,1\nFeb,2,3\n",
+		"Monat;Umsatz;Kosten\n03.2026;1.234,50 €;(12)\n04.2026;12.500;#DIV/0!\n05.2026;-;1,5\n",
 	} {
 		f.Add([]byte(s), uint16(0), "", "", "")
 		f.Add([]byte(s), uint16(0b1_0001_1001), "", "", "A title")
+		f.Add([]byte(s), uint16(0b10_0000_0000_0000), "", "", "")
 	}
 	f.Fuzz(func(t *testing.T, data []byte, opts uint16, x, y, title string) {
 		var args []string
@@ -54,6 +56,9 @@ func FuzzCSV(f *testing.F) {
 		}
 		if opts&(1<<11) != 0 {
 			args = append(args, "--title", title)
+		}
+		if mark := int(opts>>12) & 3; mark > 0 {
+			args = append(args, "--decimal", []string{"comma", "point", "dot"}[mark-1])
 		}
 		var out, errb bytes.Buffer
 		code := run(context.Background(), append([]string{"csv", "-"}, args...), Env{
@@ -95,23 +100,32 @@ func FuzzCSV(f *testing.F) {
 	})
 }
 
-// A cell is a number, a gap, or neither; never a number that is not
-// finite; and whatever strconv reads as a finite number, cell reads alike.
+// A cell is a number, a gap, or neither, with either decimal mark; never
+// a number that is not finite; and whatever strconv reads as a finite
+// decimal number, cell with a point reads alike. (A hexadecimal float,
+// which strconv reads, is not a number a spreadsheet writes.)
 func FuzzCell(f *testing.F) {
-	for _, s := range []string{"12", " -3.5 ", "12,500", "1,2", "45%", "NA", "null", "NaN", "inf", "1e400", "0x1p-2", "", "%"} {
+	for _, s := range []string{"12", " -3.5 ", "12,500", "1,2", "45%", "NA", "null", "NaN", "inf", "1e400", "0x1p-2", "", "%",
+		"1.234,5", "1 234,5", "1'234.5", "$1,234.50", "(12)", "12-", "−3,5", "1,23,456.78", "#DIV/0!", "1,5E+03", "€ -5", "."} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		v, gap, ok := cell(s)
-		switch {
-		case gap && (!ok || v != 0):
-			t.Errorf("cell(%q): a gap, with ok %v and value %v", s, ok, v)
-		case ok && (math.IsNaN(v) || math.IsInf(v, 0)):
-			t.Errorf("cell(%q) = %v", s, v)
+		for _, mark := range []rune{'.', ','} {
+			v, gap, ok := cell(s, mark)
+			switch {
+			case gap && (!ok || v != 0):
+				t.Errorf("cell(%q, %q): a gap, with ok %v and value %v", s, mark, ok, v)
+			case ok && (math.IsNaN(v) || math.IsInf(v, 0)):
+				t.Errorf("cell(%q, %q) = %v", s, mark, v)
+			}
 		}
+		if strings.ContainsAny(s, "xX") {
+			return
+		}
+		v, gap, ok := cell(s, '.')
 		if want, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil && !math.IsNaN(want) && !math.IsInf(want, 0) {
 			if !ok || gap || v != want {
-				t.Errorf("cell(%q) = %v, gap %v, ok %v; strconv reads %v", s, v, gap, ok, want)
+				t.Errorf("cell(%q, '.') = %v, gap %v, ok %v; strconv reads %v", s, v, gap, ok, want)
 			}
 		}
 	})

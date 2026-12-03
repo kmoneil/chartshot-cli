@@ -8,13 +8,29 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
-- `chartshot csv` reads a decimal comma, as a European Excel writes
-  one, in a file divided by semicolons or tabs that has a number only a
-  decimal comma explains (`1,5`, `1.234,5`) and none only commas
-  between thousands explain (`1,234.5`, `1,234,567`). Each number's
-  comma is then its decimal point, so `12,500` is 12.5, and a point is
-  between thousands; stderr says so, naming the cell. Any other file is
-  read as before: `12,500` is 12500.
+- `chartshot csv` reads numbers as a spreadsheet in any country writes
+  them. Before, it read `12,500`, `45%` and plain decimals only: a
+  German `1.234,56`, a French `1 234,56`, a Swiss `1'234.50`, an Indian
+  `1,23,456.78`, a currency (`$1,234.50`, `1.234,50 €`, `CHF 12`), an
+  accountant's `(12)` or SAP's `12-` for a negative, and a `−` minus,
+  each left its column out, and a German `1.234` was read as 1.234.
+  - The decimal mark is the one the file's numbers show: a cell only a
+    decimal comma explains (`1,5`, `1.234,5`) or only a point does
+    (`3.14`, `1,234.5`). When none shows one, it is a comma in a file of
+    semicolons, as a European Excel writes one, and a point otherwise;
+    stderr names the cell that decided, or the one the delimiter did, and
+    what `--decimal` would read it as. Numbers that show both are read
+    each column with its own, and stderr says so. The x column, often
+    months or versions that read as numbers (`03.2026`), decides no
+    other column's mark.
+  - `--decimal comma` or `point` names the mark, over all of these.
+  - A currency is taken off its numbers, and stderr names it once a
+    column. A column left out for a number another mark would read says
+    which, and the cell that showed the mark.
+  - `-`, `:`, `n.a.` and `#N/A` are gaps, as an empty cell, `NA`
+    and `null` were; so is a formula that failed (`#DIV/0!`, `#VALUE!`,
+    LibreOffice's `Err:502`), which stderr counts with the first one's
+    line.
 
 ### Fixed
 
@@ -26,9 +42,8 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv` named a column it left out only when the column held
   a number besides: one written with a decimal comma (`1,5`, from a
   semicolon CSV), or of nothing but gaps, was left out unsaid, though
-  the guide says each is named. stderr names them now, and where a
-  decimal comma is not read (below), stderr and `-y`'s error say how to
-  write the number. A column of labels is still left out unsaid.
+  the guide says each is named. stderr names them now. A column of
+  labels is still left out unsaid.
 - `chartshot csv` kept years along x as labels, evenly spaced, so a gap
   of four years (2021, 2025) stood as wide as one. A year alone (`2026`,
   1000 to 2999) is a date now: a line puts it on a time axis, spaced by

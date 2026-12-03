@@ -341,43 +341,84 @@ func TestCSVReadsNumbersAsTheyAreWritten(t *testing.T) {
 	}
 }
 
-// A file divided by semicolons or tabs, with a cell only a decimal comma
-// explains and none only commas between thousands explain, is read with
-// a decimal comma: 12,500 is 12.5, and a point is between thousands, and
-// stderr says so (t54). Otherwise it is read as it is written.
-func TestCSVReadsADecimalCommaWhenTheFileShowsOne(t *testing.T) {
-	for _, c := range []struct{ csv, want string }{
-		{"a;b;c\nx;1,5;2\ny;2,5;3\n", `[1.5,2.5]`},
-		{"a;b\nx;12,500\ny;0,25\nz;-1,5%\n", `[12.5,0.25,-1.5]`},
-		{"a;b\nx;1.234,5\ny;1.500\nz;\n", `[1234.5,1500,null]`},
-		{"a\tb\nx\t\"1,5\"\n", `[1.5]`},
+// Each country's spreadsheet export reads as its numbers are, and stderr
+// says what was decided and what was taken off (t55). Each of these was
+// refused, left out, or read a thousand times off before.
+func TestCSVReadsEachCountrysExport(t *testing.T) {
+	const nb, narrow = " ", " "
+	for _, c := range []struct{ name, csv, want, note string }{
+		{"German", "Monat;Umsatz\nJan;1.234,56\nFeb;987,5\n", `[1234.56,987.5]`,
+			`line 2's "1.234,56" has a decimal comma, so the file's numbers are read with one`},
+		{"German, whole numbers", "Monat;Umsatz\nJan;1.234\nFeb;12.500\n", `[1234,12500]`,
+			`line 2's "1.234" is read as 1234, not 1.234, as a file divided by semicolons has a decimal comma: --decimal point reads it as 1.234`},
+		{"French", "mois;ventes;part\njanv;1" + narrow + "234,5;12,5 %\nfévr;2" + nb + "000;7 %\n", `[1234.5,2000]`, "has a decimal comma"},
+		{"Swiss", "Monat;Umsatz\nJan;CHF 1'234.50\nFeb;CHF 980.00\n", `[1234.5,980]`, "Umsatz is in CHF, taken off its numbers"},
+		{"US accounts", "month,net\nJan,\"$1,234.50\"\nFeb,($200.00)\n", `[1234.5,-200]`, "net is in $, taken off its numbers"},
+		{"SAP", "Monat;Betrag\nJan;1234,50-\nFeb;99,00\n", `[-1234.5,99]`, "has a decimal comma"},
+		{"Indian", "month,sales\nJan,\"₹1,23,456.78\"\nFeb,\"₹2,000.00\"\n", `[123456.78,2000]`, "sales is in ₹"},
+		{"Unicode minus", "x,n\nP,−3.5\nQ,2.25\n", `[-3.5,2.25]`, ""},
+		{"no value and a failed formula", "x,n\nP,-\nQ,#N/A\nR,:\nS,#DIV/0!\nT,4.5\n", `[null,null,null,null,4.5]`,
+			"n: line 5's #DIV/0! is a formula that failed, drawn as a gap"},
 	} {
 		r := csvIn(c.csv)
 		if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != c.want {
-			t.Errorf("%q: %s, want %s", c.csv, got, c.want)
+			t.Errorf("%s: %s, want %s; stderr %q", c.name, got, c.want, r.stderr)
 		}
-		if !strings.Contains(r.stderr, "has a decimal comma, so each number's comma is read as its decimal point") {
-			t.Errorf("%q: stderr %q", c.csv, r.stderr)
+		if !strings.Contains(r.stderr, c.note) {
+			t.Errorf("%s: stderr %q, want %q", c.name, r.stderr, c.note)
 		}
 	}
-	r := csvIn("a;b;c\nx;7;1,5\ny;12,500;2,5\n", "-y", "b")
-	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[7,12.5]` ||
-		!strings.Contains(r.stderr, `chartshot csv: line 2's "1,5" has a decimal comma, so each number's comma is read as its decimal point (1,5 as 1.5), and a point as between thousands`+"\n") {
-		t.Errorf("-y b: %s, %q", path(t, optionOf(t, r), "series", 0, "data"), r.stderr)
+	r := csvIn("x,n\nP,#VALUE!\nQ,#REF!\nR,1\n")
+	if !strings.Contains(r.stderr, "n: 2 cells are formulas that failed (the first on line 2, #VALUE!), drawn as gaps\n") {
+		t.Errorf("two errors: %q", r.stderr)
 	}
+	r = csvIn("x,n\nP,$1\nQ,€2\n")
+	if !strings.Contains(r.stderr, "n is in $ and €, taken off its numbers and drawn on one axis as if one\n") {
+		t.Errorf("two currencies: %q", r.stderr)
+	}
+}
 
-	// Read as written: commas divide the file, no cell only a decimal
-	// comma explains, or one only commas between thousands explain.
-	for _, c := range []struct{ csv, want string }{
-		{"a,b,c\nx,\"12,500\",\"1,5\"\n", `[12500]`},
-		{"a;b\nx;12,500\ny;1.500\n", `[12500,1.5]`},
-		{"a;b;c\nx;1,234.5;1,5\n", `[1234.5]`},
-		{"a;b;c\nx;1,234,567;1,5\n", `[1234567]`},
+// The decimal mark is the one the file's numbers show; when none shows
+// one, the delimiter's, said in a file of semicolons or tabs; when they
+// show both, each column's own; and --decimal's over all of these (t55).
+func TestCSVDecidesTheDecimalMark(t *testing.T) {
+	for _, c := range []struct {
+		name, csv string
+		args      []string
+		want      string // each series' data
+		note      string // on stderr, or "" for none about the mark
+	}{
+		{"a tab file, undecided", "x\tn\nP\t12,500\n", nil, `[12500]`,
+			`line 2's "12,500" is read as 12500, not 12.5, as no number in the file has a decimal comma: --decimal comma reads it as 12.5`},
+		{"a comma file, undecided, unsaid", "x,n\nP,\"12,500\"\nQ,1.234\n", nil, `[12500,1.234]`, ""},
+		{"a comma file with a decimal comma", "a,b,c\nx,\"12,500\",\"1,5\"\n", nil, `[12.5] [1.5]`,
+			`line 2's "1,5" has a decimal comma, so the file's numbers are read with one: line 2's "12,500" is 12.5`},
+		{"a point beside it", "x;a;b\nP;1,5;3.25\nQ;2,5;4.75\n", nil, `[1.5,2.5] [3.25,4.75]`,
+			`the file's numbers have both decimal marks, line 2's "1,5" a comma and line 2's "3.25" a point, so each column's are read with its own: --decimal comma or point reads them all with one`},
+		// Along x, a month (03.2026) or a version (1.2) reads as a number
+		// with a point: it decides no other column's mark, and x has its
+		// own when its cells show one.
+		{"months along x", "Monat;Umsatz\n03.2026;1.234\n04.2026;12.500\n", nil, `[1234,12500]`,
+			`line 2's "1.234" is read as 1234, not 1.234, as a file divided by semicolons has a decimal comma`},
+		{"a scatter's x", "x;y\n3.25;1,5\n4.5;2,5\n", []string{"--type", "scatter"}, `[[3.25,1.5],[4.5,2.5]]`, `line 2's "1,5" has a decimal comma`},
+		{"--decimal point", "Monat;Umsatz\nJan;1.234\nFeb;12.500\n", []string{"--decimal", "point"}, `[1.234,12.5]`, ""},
+		{"--decimal ,", "x,n\nP,\"12,500\"\n", []string{"--decimal", ","}, `[12.5]`, ""},
 	} {
-		r := csvIn(c.csv)
-		if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != c.want || strings.Contains(r.stderr, "has a decimal comma") {
-			t.Errorf("%q: %s, want %s; stderr %q", c.csv, got, c.want, r.stderr)
+		r := csvIn(c.csv, c.args...)
+		var got []string
+		for i := range len(path(t, optionOf(t, r), "series").([]any)) {
+			got = append(got, jsonOf(path(t, optionOf(t, r), "series", i, "data")))
 		}
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("%s: %s, want %s; stderr %q", c.name, strings.Join(got, " "), c.want, r.stderr)
+		}
+		hasNote := strings.Contains(r.stderr, "decimal")
+		if (c.note == "" && hasNote) || !strings.Contains(r.stderr, c.note) {
+			t.Errorf("%s: stderr %q, want %q", c.name, r.stderr, c.note)
+		}
+	}
+	if r := csvIn("x,n\nP,1\n", "--decimal", "dot"); r.code != exitUsage || !strings.Contains(r.stderr, "--decimal takes comma or point, and was given `dot`") {
+		t.Errorf("--decimal dot: %+v", r)
 	}
 }
 
@@ -413,34 +454,36 @@ func TestCSVNamesWhatItLeftOut(t *testing.T) {
 }
 
 // A column with no number in it is named too, unless it is labels: one
-// written as numbers are not read (a decimal comma), or one of only gaps.
-// Each was left out unsaid (t50). A decimal comma is not read in a file
-// divided by commas, nor beside a cell that only commas between thousands
-// explain (t54).
+// written as numbers but read as none, or one of only gaps, was left out
+// unsaid (t50). So is one whose numbers have both decimal marks, with
+// why, and one --decimal reads none of (t55).
 func TestCSVNamesAColumnWithNoNumbersLeftOut(t *testing.T) {
-	r := csvIn("a,b,c\nx,\"1,5\",2\ny,\"2,5\",3\n")
-	if !strings.Contains(r.stderr, "chartshot csv: b left out: line 2 is \"1,5\", not a number (a decimal comma is not read; write 1.5)\n") {
-		t.Errorf("decimal comma: %q", r.stderr)
-	}
-	r = csvIn("a,b,c\nx,,2\ny,NA,3\n")
+	r := csvIn("a,b,c\nx,,2\ny,NA,3\n")
 	if !strings.Contains(r.stderr, "chartshot csv: b left out: it holds no numbers, only gaps\n") {
 		t.Errorf("gaps: %q", r.stderr)
 	}
-	// The first cell written as a number is named, not a word before it;
-	// one with points between its thousands is read as it would be.
-	r = csvIn("a,b,c\nx,none,2\ny,\"1.234,5\",3\n")
-	if !strings.Contains(r.stderr, "b left out: line 3 is \"1.234,5\", not a number (a decimal comma is not read; write 1234.5)\n") {
+	// The first cell written as a number is named, not a word before it.
+	r = csvIn("a,b,c\nx,none,2\ny,1:30,3\n")
+	if !strings.Contains(r.stderr, "b left out: line 3 is \"1:30\", not a number\n") {
 		t.Errorf("after a word: %q", r.stderr)
 	}
 	r = csvIn("a,b,c\nx,10:30,2\n")
 	if !strings.Contains(r.stderr, "b left out: line 2 is \"10:30\", not a number\n") {
 		t.Errorf("a time: %q", r.stderr)
 	}
-	// Named with -y, a decimal comma's error says how to write it.
-	r = csvIn("a;b;c\nx;1,5;1,234.5\n", "-y", "b")
-	if r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, `stdin, line 2: b is "1,5", which is not a number (invalid_csv)`+"\n"+
-		"a decimal comma is not read; write 1.5") {
+	const both = "a;b;c\nx;1,5;7\ny;3.25;8\n"
+	r = csvIn(both)
+	if !strings.Contains(r.stderr, "b left out: line 3 is \"3.25\", not a number (with a decimal point it is 3.25, but line 2's \"1,5\" has a decimal comma)\n") {
+		t.Errorf("both marks: %q", r.stderr)
+	}
+	r = csvIn(both, "-y", "b")
+	if r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, `stdin, line 3: b is "3.25", which is not a number (invalid_csv)`+"\n"+
+		`with a decimal point it is 3.25, but line 2's "1,5" has a decimal comma`) {
 		t.Errorf("-y b: %+v", r)
+	}
+	r = csvIn("a,b,c\nx,\"1,5\",7\n", "--decimal", "point")
+	if !strings.Contains(r.stderr, "b left out: line 2 is \"1,5\", not a number (with a decimal comma it is 1.5: --decimal comma reads the file so)\n") {
+		t.Errorf("--decimal point: %q", r.stderr)
 	}
 }
 

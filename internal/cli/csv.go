@@ -44,11 +44,17 @@ var csvCommand = Command{
 		"numbers when not given. --type is line when x holds dates, months or\n" +
 		"years, and bar otherwise. Dates (2026-01-05, 2026-01-05 08:30, 2026-01,\n" +
 		"2026) are drawn in date order, and a line puts them on a time axis,\n" +
-		"spaced by time; anything else is a label, in the file's order. An empty\n" +
-		"cell, NA or null is a gap. The delimiter is a comma, a semicolon or a\n" +
-		"tab, whichever the first line has most of. In a file of semicolons or\n" +
-		"tabs, a number only a decimal comma explains (1,5) makes each number's\n" +
-		"comma its decimal point, so 12,500 is 12.5, and stderr says so.\n" +
+		"spaced by time; anything else is a label, in the file's order. The\n" +
+		"delimiter is a comma, a semicolon or a tab, whichever the first line\n" +
+		"has most of.\n" +
+		"Numbers are read as a spreadsheet in any country writes them: 1,234.5\n" +
+		"or 1.234,5, 1 234,5 or 1'234.5, $1,234.50 or 1.234,50 €, (12) or 12-\n" +
+		"for a negative, 45%. The decimal mark is the one the file's numbers\n" +
+		"show (1,5 or 3.14); when none shows one (12,500), a comma in a file of\n" +
+		"semicolons and a point otherwise; --decimal comma or point names it.\n" +
+		"stderr says which, and names a currency taken off. An empty cell, NA,\n" +
+		"null, - or #N/A is a gap, and so is a formula that failed (#DIV/0!),\n" +
+		"which stderr counts.\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
 		"would read flat beside another. --every week (or day, month, quarter,\n" +
@@ -66,6 +72,7 @@ var csvCommand = Command{
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "with --every, average each period's cells in place of summing them")
+		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		return func(_ context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
 			case 1:
@@ -90,17 +97,36 @@ var csvCommand = Command{
 				rep.Error.Hint = "the types are " + strings.Join(csvTypes, ", ")
 				return rep
 			}
+			mark, bad := decimalMark(*decimal)
+			if bad != nil {
+				return *bad
+			}
 			table, bad := readCSV(inv, inv.Args[0])
 			if bad != nil {
 				return *bad
 			}
-			rep := fromCSV(table, csvAsk{x: *x, y: *y, kind: *kind, title: *title, split: *split, every: *every, mean: *mean})
+			rep := fromCSV(table, csvAsk{x: *x, y: *y, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, decimal: mark})
 			if rep.Error != nil || *out == "" || *out == "-" {
 				return rep
 			}
 			return writeOption(*out, rep)
 		}
 	},
+}
+
+// decimalMark is the mark --decimal names, comma or point (or the mark
+// itself), or 0 when it names none and the file decides.
+func decimalMark(name string) (rune, *report.Report) {
+	switch name {
+	case "":
+		return 0, nil
+	case "comma", ",":
+		return ',', nil
+	case "point", ".":
+		return '.', nil
+	}
+	rep := csvUsage("--decimal takes comma or point, and was given `%s`%s", name, didYouMean(nearest(name, []string{"comma", "point"})))
+	return 0, rep
 }
 
 // csvOutput refuses an -o that would overwrite the CSV, or that names an
@@ -168,6 +194,9 @@ type csvTable struct {
 	rows   [][]string
 	// lines is the line each row starts on, for an error to point at.
 	lines []int
+	// numbers is what each column's cells show of how its numbers are
+	// written, and the decimal mark they are read with (readNumbers).
+	numbers []columnNumbers
 }
 
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
@@ -290,34 +319,12 @@ func invalidCSV(detail, hint string) *report.Report {
 	}}
 }
 
-// cell is a CSV cell read as a number. gap is an empty cell, NA, N/A, null
-// or NaN; ok is whether it is a number or a gap.
-func cell(s string) (v float64, gap, ok bool) {
-	s = strings.TrimSpace(s)
-	switch strings.ToLower(s) {
-	case "", "na", "n/a", "null", "nan":
-		return 0, true, true
-	}
-	s = strings.TrimSuffix(s, "%")
-	if thousands.MatchString(s) {
-		s = strings.ReplaceAll(s, ",", "")
-	}
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
-		return 0, false, false
-	}
-	return f, false, true
-}
-
-// thousands is a number written with commas between its thousands, 12,500.
-var thousands = regexp.MustCompile(`^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$`)
-
 // numeric is whether every cell of column i is a number or a gap, and at
 // least one a number.
 func (t *csvTable) numeric(i int) bool {
 	found := false
 	for _, row := range t.rows {
-		_, gap, ok := cell(row[i])
+		_, gap, ok := t.cell(i, row[i])
 		if !ok {
 			return false
 		}
@@ -413,7 +420,7 @@ func (t *csvTable) xKind(i int) string {
 		if !timeish.MatchString(v) {
 			times = false
 		}
-		if _, gap, ok := cell(v); !ok || gap {
+		if _, gap, ok := t.cell(i, v); !ok || gap {
 			numbers = false
 		}
 	}
@@ -448,6 +455,9 @@ type csvAsk struct {
 	split             bool
 	every             string
 	mean              bool
+	// decimal is the decimal mark --decimal names, or 0 for the file to
+	// decide.
+	decimal rune
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -462,11 +472,16 @@ func csvUsage(format string, a ...any) *report.Report {
 // was drawn and the notes on how it will read; or the report of why it
 // cannot be drawn. Each step returns no more than its report.
 func fromCSV(t *csvTable, ask csvAsk) report.Report {
-	readNotes := t.decimalCommas()
-	xi, ys, leftOut, bad := t.columns(ask.x, ask.y)
+	xi, bad := t.xColumn(ask.x)
 	if bad != nil {
 		return *bad
 	}
+	readNotes := t.readNumbers(ask.decimal, xi)
+	ys, leftOut, bad := t.columns(xi, ask.y)
+	if bad != nil {
+		return *bad
+	}
+	readNotes = append(readNotes, t.numberNotes(ys)...)
 	xKind := t.xKind(xi)
 	kind := ask.kindFor(xKind)
 	rows := len(t.rows)
@@ -507,21 +522,23 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	return report.Report{Option: json.RawMessage(text), Text: text, Aside: aside}
 }
 
-// columns are the x column, -x's or the first, and the columns drawn:
-// those -y names, or else every column of numbers but x, with a note for
-// each left out for a cell that is not a number.
-func (t *csvTable) columns(x, y string) (xi int, ys []int, leftOut []string, bad *report.Report) {
-	if x != "" {
-		if xi, bad = t.column("-x", x); bad != nil {
-			return 0, nil, nil, bad
-		}
+// xColumn is the x column: -x's, or the first.
+func (t *csvTable) xColumn(x string) (int, *report.Report) {
+	if x == "" {
+		return 0, nil
 	}
+	return t.column("-x", x)
+}
+
+// columns are the columns drawn, beside x: those -y names, or else every
+// column of numbers but x, with a note for each left out for a cell that
+// is not a number.
+func (t *csvTable) columns(xi int, y string) (ys []int, leftOut []string, bad *report.Report) {
 	if y != "" {
 		ys, bad = t.named(y, xi)
-		return xi, ys, nil, bad
+		return ys, nil, bad
 	}
-	ys, leftOut, bad = t.numberColumns(xi)
-	return xi, ys, leftOut, bad
+	return t.numberColumns(xi)
 }
 
 // named is the columns -y names, in its order: each one a column, not x,
@@ -590,8 +607,8 @@ func (t *csvTable) leftOutNote(i int) string {
 		}
 	}
 	note := fmt.Sprintf("%s left out: line %d is %q, not a number", t.header[i], line, text)
-	if fix := decimalPoint(text); fix != "" {
-		note += " (a decimal comma is not read; write " + fix + ")"
+	if hint := t.markHint(i, text); hint != "" {
+		note += " (" + hint + ")"
 	}
 	return note
 }
@@ -602,7 +619,7 @@ func (t *csvTable) leftOutNote(i int) string {
 func (t *csvTable) firstNumberLike(i int) (line int, text string) {
 	for r, row := range t.rows {
 		s := strings.TrimSpace(row[i])
-		if _, _, ok := cell(s); !ok && numberLike(s) {
+		if _, _, ok := t.cell(i, s); !ok && numberLike(s) {
 			return t.lines[r], s
 		}
 	}
@@ -620,69 +637,6 @@ func numberLike(s string) bool {
 		digit = digit || unicode.IsDigit(r)
 	}
 	return digit
-}
-
-// decimalComma is a number that could be written with a decimal comma,
-// as a semicolon CSV from a European Excel has them: 1,5, 12,500, or
-// 1.234,5 with points between the thousands.
-var decimalComma = regexp.MustCompile(`^[+-]?(\d{1,3}(\.\d{3})+|\d+),\d+%?$`)
-
-// commaThousands is a number that could be written with commas between
-// its thousands: 12,500, 1,234.5, 1,234,567.
-var commaThousands = regexp.MustCompile(`^[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?%?$`)
-
-// pointThousands is a number with points between its thousands and no
-// decimal: 1.500, 1.234.567.
-var pointThousands = regexp.MustCompile(`^[+-]?\d{1,3}(\.\d{3})+%?$`)
-
-// decimalPoint is s, a number that could be written with a decimal comma,
-// as it is read with one (1,5 as 1.5, 1.234,5 as 1234.5), or "" when s
-// is not one.
-func decimalPoint(s string) string {
-	if !decimalComma.MatchString(s) {
-		return ""
-	}
-	return strings.ReplaceAll(strings.ReplaceAll(s, ".", ""), ",", ".")
-}
-
-// decimalCommas reads t's numbers with a decimal comma when the file is
-// divided by semicolons or tabs, as a European Excel writes one, and a
-// cell can only be read with a decimal comma (1,5, 1.234,5) and none only
-// with commas between thousands (1,234.5, 1,234,567). Each number's comma
-// is then its decimal point, so 12,500 is 12.5, and a point is between
-// thousands. Each such cell is rewritten as it is read, and the note says
-// so; otherwise t is left as it is written, and 12,500 is 12500 (t54).
-func (t *csvTable) decimalCommas() []string {
-	if t.comma != ';' && t.comma != '\t' {
-		return nil
-	}
-	line, sure := 0, ""
-	for r, row := range t.rows {
-		for _, c := range row {
-			s := strings.TrimSpace(c)
-			switch {
-			case commaThousands.MatchString(s) && !decimalComma.MatchString(s):
-				return nil
-			case sure == "" && decimalComma.MatchString(s) && !commaThousands.MatchString(s):
-				line, sure = t.lines[r], s
-			}
-		}
-	}
-	if sure == "" {
-		return nil
-	}
-	for _, row := range t.rows {
-		for i, c := range row {
-			s := strings.TrimSpace(c)
-			if fix := decimalPoint(s); fix != "" {
-				row[i] = fix
-			} else if pointThousands.MatchString(s) {
-				row[i] = strings.ReplaceAll(s, ".", "")
-			}
-		}
-	}
-	return []string{fmt.Sprintf("line %d's %q has a decimal comma, so each number's comma is read as its decimal point (%s as %s), and a point as between thousands",
-		line, sure, sure, decimalPoint(sure))}
 }
 
 // inDateOrder is t with its rows in the order of the dates in column xi,
@@ -710,7 +664,7 @@ func (t *csvTable) inDateOrder(xi int) (*csvTable, []string) {
 		order[r] = r
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(stamps[a], stamps[b]) })
-	out := &csvTable{shown: t.shown, header: t.header}
+	out := &csvTable{shown: t.shown, comma: t.comma, header: t.header, numbers: t.numbers}
 	for _, r := range order {
 		out.rows = append(out.rows, t.rows[r])
 		out.lines = append(out.lines, t.lines[r])
@@ -919,7 +873,7 @@ func (t *csvTable) flat(ys []int) (small, big int, ok bool) {
 func (t *csvTable) peak(i int) float64 {
 	most := 0.0
 	for _, row := range t.rows {
-		if v, gap, _ := cell(row[i]); !gap {
+		if v, gap, _ := t.cell(i, row[i]); !gap {
 			most = max(most, math.Abs(v))
 		}
 	}
@@ -935,7 +889,7 @@ func (t *csvTable) labelChars(ys []int) int {
 	for _, i := range ys {
 		whole, negative := true, false
 		for _, row := range t.rows {
-			if v, gap, _ := cell(row[i]); !gap {
+			if v, gap, _ := t.cell(i, row[i]); !gap {
 				whole = whole && v == math.Trunc(v)
 				negative = negative || v < 0
 			}
@@ -959,9 +913,9 @@ func (t *csvTable) labelChars(ys []int) int {
 
 func notNumbers(t *csvTable, i int) *report.Report {
 	if line, bad, _ := t.firstNonNumber(i); bad != "" {
-		hint := "a column drawn holds numbers; an empty cell, NA or null is a gap"
-		if fix := decimalPoint(bad); fix != "" {
-			hint = "a decimal comma is not read; write " + fix
+		hint := "a column drawn holds numbers; an empty cell, NA, - or #N/A is a gap"
+		if markHint := t.markHint(i, bad); markHint != "" {
+			hint = markHint
 		}
 		return invalidCSV(fmt.Sprintf("%s, line %d: %s is %q, which is not a number", t.shown, line, t.header[i], bad), hint)
 	}
@@ -973,7 +927,7 @@ func notNumbers(t *csvTable, i int) *report.Report {
 // all; bad is "" when every cell is a number or a gap.
 func (t *csvTable) firstNonNumber(i int) (line int, bad string, someNumber bool) {
 	for r, row := range t.rows {
-		_, gap, ok := cell(row[i])
+		_, gap, ok := t.cell(i, row[i])
 		switch {
 		case !ok && bad == "":
 			line, bad = t.lines[r], strings.TrimSpace(row[i])
@@ -982,15 +936,6 @@ func (t *csvTable) firstNonNumber(i int) (line int, bad string, someNumber bool)
 		}
 	}
 	return line, bad, someNumber && bad != ""
-}
-
-// value is a cell that numeric has passed: its number, or nil for a gap.
-func value(s string) any {
-	v, gap, _ := cell(s)
-	if gap {
-		return nil
-	}
-	return v
 }
 
 // frame is what every chart on axes shares: the colours, the title and
@@ -1187,9 +1132,9 @@ func (t *csvTable) seriesData(xi, i int, timeAxis bool) compact {
 	for _, row := range t.rows {
 		if timeAxis {
 			ms, _ := when(row[xi])
-			data = append(data, []any{ms, value(row[i])})
+			data = append(data, []any{ms, t.value(i, row[i])})
 		} else {
-			data = append(data, value(row[i]))
+			data = append(data, t.value(i, row[i]))
 		}
 	}
 	return data
@@ -1211,7 +1156,7 @@ func scatterOption(t *csvTable, xi int, ys []int, title string) (obj, []string) 
 	for _, i := range ys {
 		var data []any
 		for _, row := range t.rows {
-			x, y := value(row[xi]), value(row[i])
+			x, y := t.value(xi, row[xi]), t.value(i, row[i])
 			if x == nil || y == nil {
 				skipped++
 				continue
@@ -1231,7 +1176,7 @@ func scatterOption(t *csvTable, xi int, ys []int, title string) (obj, []string) 
 func pieOption(t *csvTable, xi, yi int, title string) (obj, []string, *report.Report) {
 	var data []any
 	for r, row := range t.rows {
-		v := value(row[yi])
+		v := t.value(yi, row[yi])
 		if v == nil {
 			continue
 		}
