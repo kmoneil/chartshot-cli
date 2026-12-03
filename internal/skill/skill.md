@@ -361,9 +361,10 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   `bar-horizontal`, `scatter` or `pie`: `line` when x holds dates,
   months, years or quarters, and `bar` otherwise. A scatter needs
   numbers along x, and a pie draws one column.
-- Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, UTC unless they
-  give a zone) are drawn in date order, and put a line on a time axis,
-  spaced by time. Anything else along x is a label, in the file's order.
+- Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, UTC
+  unless they give a zone) are drawn in date order, and put a line on a
+  time axis, spaced by time. Anything else along x is a label, in the
+  file's order.
 - Cells are divided by commas, semicolons or tabs, and may be written
   `12,500` or `45%`. An empty cell, `NA` or `null` is a gap.
 - One series is titled with its column's name. Give `--title` one that

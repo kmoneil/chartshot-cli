@@ -19,6 +19,15 @@ notes, and will not publish a version without one (RELEASING.md).
   the guide says each is named. stderr names them now; a decimal comma
   is not read, and stderr and `-y`'s error say how to write the number.
   A column of labels is still left out unsaid.
+- `chartshot csv` kept years along x as labels, evenly spaced, so a gap
+  of four years (2021, 2025) stood as wide as one. A year alone (`2026`,
+  1000 to 2999) is a date now: a line puts it on a time axis, spaced by
+  time, and bars keep it as a label, as they keep dates. A line of
+  `--every year` is on a time axis too.
+- A time axis `chartshot csv` drew labelled the months between two
+  years, the days between two months and the hours between two days. Its
+  labels are no finer than the dates are written now (`minInterval`): a
+  year, a month or a day, and no limit when a time of day is given.
 
 ## [0.2.3] - 2026-12-03
 

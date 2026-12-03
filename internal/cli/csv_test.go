@@ -203,10 +203,58 @@ func TestCSVDrawsDatesInDateOrder(t *testing.T) {
 	}
 }
 
+// Years are dates: a line spaces them by time, so a gap of four years is
+// as wide as four, where as labels it stood as wide as one (t52). A time
+// axis is labelled no finer than its dates are written, as it labelled
+// the months between two years, the days between two months, and the
+// hours between two days.
+func TestCSVSpacesYearsByTime(t *testing.T) {
+	year := func(y int) float64 { return float64(time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()) }
+	const gaps = "y,n\n2020,4\n2021,5\n2025,6\n"
+	r := csvIn(gaps)
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "xAxis")); got != `{"minInterval":31536000000,"type":"time"}` {
+		t.Errorf("xAxis: %s", got)
+	}
+	if got, want := jsonOf(path(t, o, "series", 0, "data")), jsonOf([]any{
+		[]any{year(2020), 4}, []any{year(2021), 5}, []any{year(2025), 6},
+	}); got != want {
+		t.Errorf("data %s, want %s", got, want)
+	}
+	if !strings.Contains(r.stderr, "line of n by y (dates, on a time axis), 3 rows") {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	// Bars keep years as labels, as they keep dates; out of order, they
+	// are put in order.
+	o = optionOf(t, csvIn("y,n\n2021,5\n2020,4\n", "--type", "bar"))
+	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["2020","2021"]` {
+		t.Errorf("bars: %s", got)
+	}
+	// --every year writes its periods as years: a line of them is on a
+	// time axis too, where a year with no rows is left as a gap of time.
+	o = optionOf(t, csvIn(days("2024-01-01", 1096), "--every", "year", "-y", "visits"))
+	if got := jsonOf(path(t, o, "xAxis")); got != `{"minInterval":31536000000,"type":"time"}` {
+		t.Errorf("--every year: %s", got)
+	}
+
+	for _, c := range []struct{ csv, want string }{
+		{"m,n\n2026-01,1\n2026-02,2\n", `{"minInterval":2419200000,"type":"time"}`},
+		{"m,n\n2025,1\n2026-02,2\n", `{"minInterval":2419200000,"type":"time"}`},
+		{"d,n\n2026-01-05,1\n2026-01-06,2\n", `{"minInterval":86400000,"type":"time"}`},
+		{"d,n\n2026-01-05,1\n2026-01-05 08:30,2\n", `{"type":"time"}`},
+	} {
+		if got := jsonOf(path(t, optionOf(t, csvIn(c.csv)), "xAxis")); got != c.want {
+			t.Errorf("%q: %s, want %s", c.csv, got, c.want)
+		}
+	}
+}
+
 func TestCSVGuessesTheTypeFromX(t *testing.T) {
 	for _, c := range []struct{ x, kind string }{
 		{"Jan", "line"}, {"January 2026", "line"}, {"2026", "line"}, {"Q1 2026", "line"},
 		{"2026-Q1", "line"}, {"2026-01-05", "line"}, {"Payments", "bar"}, {"7", "bar"},
+		// Past the years timeish takes, a number of four digits is not one.
+		{"5000", "bar"}, {"0042", "bar"},
 	} {
 		r := csvIn("x,n\n" + c.x + ",1\n")
 		if got := path(t, optionOf(t, r), "series", 0, "type"); got != c.kind {
@@ -482,8 +530,8 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	}
 	first, last := float64(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()), float64(time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC).UnixMilli())
 	if got, want := jsonOf(path(t, o, "xAxis")), jsonOf([]any{
-		map[string]any{"type": "time", "gridIndex": 0, "min": first, "max": last, "axisLabel": map[string]any{"show": false}},
-		map[string]any{"type": "time", "gridIndex": 1, "min": first, "max": last},
+		map[string]any{"type": "time", "gridIndex": 0, "min": first, "max": last, "minInterval": 86400000, "axisLabel": map[string]any{"show": false}},
+		map[string]any{"type": "time", "gridIndex": 1, "min": first, "max": last, "minInterval": 86400000},
 	}); got != want {
 		t.Errorf("xAxis %s, want %s", got, want)
 	}

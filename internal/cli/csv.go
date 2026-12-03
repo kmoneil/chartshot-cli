@@ -42,9 +42,9 @@ var csvCommand = Command{
 		"The first row names the columns. -x is the column along the x axis, the\n" +
 		"first when not given; -y the columns drawn, every one but x that holds\n" +
 		"numbers when not given. --type is line when x holds dates, months or\n" +
-		"years, and bar otherwise. Dates (2026-01-05, 2026-01-05 08:30, 2026-01)\n" +
-		"are drawn in date order, and a line puts them on a time axis, spaced\n" +
-		"by time; anything else is a label, in the file's order. An empty\n" +
+		"years, and bar otherwise. Dates (2026-01-05, 2026-01-05 08:30, 2026-01,\n" +
+		"2026) are drawn in date order, and a line puts them on a time axis,\n" +
+		"spaced by time; anything else is a label, in the file's order. An empty\n" +
 		"cell, NA or null is a gap. The delimiter is a comma, a semicolon or a\n" +
 		"tab, whichever the first line has most of.\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
@@ -328,16 +328,64 @@ var timeLayouts = []string{
 	"2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02T15:04", "2006-01-02 15:04",
 }
 
+// year is a year alone, 2026, which is a date too: from 1000 to 2999, as
+// timeish takes a year, so that a column of numbers such as 5000 is not
+// one. Kept as a label, years with some missing stood evenly apart, a gap
+// of four years as wide as one (t52).
+var year = regexp.MustCompile(`^[12]\d{3}$`)
+
 // when is a cell read as a date: milliseconds since 1970, UTC, which is
 // what the server's time axis reads (it does not read the strings yet).
 func when(s string) (int64, bool) {
 	s = strings.TrimSpace(s)
+	if year.MatchString(s) {
+		y, _ := strconv.Atoi(s)
+		return time.Date(y, time.January, 1, 0, 0, 0, 0, time.UTC).UnixMilli(), true
+	}
 	for _, layout := range timeLayouts {
 		if t, err := time.ParseInLocation(layout, s, time.UTC); err == nil {
 			return t.UnixMilli(), true
 		}
 	}
 	return 0, false
+}
+
+// dateStep is the least step between the labels of a time axis along
+// column xi: the finest part its dates are written to, a year (2026), a
+// month (2026-01) or a day (2026-01-05); 0 when one gives a time of day.
+// Without it, the axis labelled the months between two years, the days
+// between two months, and the hours between two days.
+func (t *csvTable) dateStep(xi int) time.Duration {
+	const day = 24 * time.Hour
+	step := 365 * day
+	for _, row := range t.rows {
+		s := strings.TrimSpace(row[xi])
+		switch {
+		case year.MatchString(s):
+		case writtenAs("2006-01", s):
+			step = min(step, 28*day)
+		case writtenAs("2006-01-02", s):
+			step = min(step, day)
+		default:
+			return 0
+		}
+	}
+	return step
+}
+
+func writtenAs(layout, s string) bool {
+	_, err := time.Parse(layout, s)
+	return err == nil
+}
+
+// timeAxis is an x axis of time along column xi, with keys after its
+// type, and its labels no closer than its dates are written.
+func (t *csvTable) timeAxis(xi int, keys ...kv) obj {
+	x := append(obj{{"type", "time"}}, keys...)
+	if step := t.dateStep(xi); step > 0 {
+		x = append(x, kv{"minInterval", step.Milliseconds()})
+	}
+	return x
 }
 
 // timeish matches labels that are points in time without being dates:
@@ -899,7 +947,7 @@ func axisOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis bool
 	values := obj{{"type", "value"}}
 	switch {
 	case timeAxis:
-		o = append(o, kv{"xAxis", obj{{"type", "time"}}}, kv{"yAxis", values})
+		o = append(o, kv{"xAxis", t.timeAxis(xi)}, kv{"yAxis", values})
 	case kind == "bar-horizontal":
 		o = append(o, kv{"xAxis", values}, kv{"yAxis", category})
 	default:
@@ -1013,7 +1061,7 @@ func splitOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis boo
 		if timeAxis {
 			// Each panel's axis from the first date to the last, so a gap
 			// at one end of a series does not shift it against the rest.
-			x = obj{{"type", "time"}, {"gridIndex", p}, {"min", first}, {"max", last}}
+			x = t.timeAxis(xi, kv{"gridIndex", p}, kv{"min", first}, kv{"max", last})
 		} else if kind == "line" {
 			x = append(x, kv{"boundaryGap", false})
 		}
