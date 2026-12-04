@@ -6,7 +6,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- `chartshot capabilities` lays out a field of the server's answer that
+  holds lists of its own (a row for each item) or limits by plan as a
+  section, a table each, as it does the plans. Before, such a field ran
+  on in one line. A kind of drawing no command here makes yet is left
+  out of the text; `--json` is the answer as it came.
 
 ## [0.2.4] - 2026-12-03
 

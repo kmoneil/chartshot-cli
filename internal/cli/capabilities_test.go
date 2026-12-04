@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -69,6 +70,73 @@ func TestCapabilitiesPrintsTheServersAnswer(t *testing.T) {
 	}
 	if ja, _ := json.Marshal(a); string(ja) != string(must(json.Marshal(b))) {
 		t.Errorf("--json reshaped the answer:\n%s", got.Capabilities)
+	}
+}
+
+// A field the server adds in a shape of nested objects prints as a section
+// of its own, its lists of objects and objects of objects as tables, and
+// not as one run-on line. The recorded answer's diagrams is such a field,
+// and is left out of the text while no command here draws one.
+func TestCapabilitiesLaysOutANestedField(t *testing.T) {
+	recorded := apitest.Load(t, "capabilities").Body
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(recorded, &all); err != nil || all["diagrams"] == nil {
+		t.Fatalf("the recording has no diagrams to lay out (%v)", err)
+	}
+	text, err := capabilitiesText(recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text, "diagrams") || strings.Contains(text, "sequenceDiagram") {
+		t.Errorf("diagrams printed:\n%s", text)
+	}
+
+	answer := `{"renderer":"abc","drawings":` + string(all["diagrams"]) + `,"empty":[],"none":{}}`
+	text, err = capabilitiesText(json.RawMessage(answer))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "  renderer  abc\n" +
+		"  empty     \n" +
+		"  none      \n" +
+		"\n" +
+		"  drawings\n" +
+		"    renderer  ceab14f\n" +
+		"    themes    default, neutral, dark, forest, base\n" +
+		"    defaults  width none, format svg, pixelRatio 1, theme default, background auto\n" +
+		"\n" +
+		"    types      keyword          formats\n" +
+		"    pie        pie              svg\n" +
+		"    sequence   sequenceDiagram  svg\n" +
+		"    flowchart  flowchart        svg\n" +
+		"\n" +
+		"    limits       anonymous  free   paid\n" +
+		"    sourceBytes  50000      50000  50000\n" +
+		"    nodes        2000       2000   2000\n" +
+		"    edges        500        500    500\n"
+	if text != want {
+		t.Errorf("got:\n%s\nwant:\n%s", text, want)
+	}
+}
+
+func TestATableTakesWhatItsRowsHave(t *testing.T) {
+	// Rows of differing names: a column for each, in the order first seen,
+	// and a blank where a row has none.
+	got, err := tableOf("kinds", json.RawMessage(`[{"name":"a","x":1},{"name":"b","y":[1,2]},{}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{"kinds", "x", "y"}, {"a", "1", ""}, {"b", "", "1, 2"}, {"", "", ""}}
+	if !slices.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got, err := tableOf("kinds", json.RawMessage(`[{}]`)); err != nil || len(got) != 1 || !slices.Equal(got[0], []string{"kinds"}) {
+		t.Errorf("objects with no names: %q, %v", got, err)
+	}
+	for _, v := range []string{`[]`, `{}`, `[1]`, `[{}, 2]`, `{"a":{},"b":3}`, `"x"`, `null`} {
+		if isTable(json.RawMessage(v)) {
+			t.Errorf("%s is taken for a table", v)
+		}
 	}
 }
 

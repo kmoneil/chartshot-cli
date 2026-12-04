@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -167,10 +168,17 @@ func keep(base string, a answer, body []byte, until, now time.Time) {
 	_ = file.commit(append(data, '\n'))
 }
 
+// notDrawnHere names the fields of the server's answer that are about
+// drawings no command here makes yet: the text leaves them out, so as not
+// to offer what chartshot cannot do, and --json keeps them.
+var notDrawnHere = map[string]bool{"diagrams": true}
+
 // capabilitiesText is the server's answer as text: each field on a line
 // of its own, the plans' limits as a table, and what does not draw as a
 // list at the end. It reads the answer by its shapes and not a copy of
-// its fields, so a field the server adds is printed too.
+// its fields, so a field the server adds is printed too: a list of
+// objects as a table, and an object holding either as a section of its
+// own, laid out the same way.
 func capabilitiesText(raw json.RawMessage) (string, error) {
 	fields, err := objectFields(raw)
 	if err != nil {
@@ -183,17 +191,24 @@ func capabilitiesText(raw json.RawMessage) (string, error) {
 	)
 	for _, f := range fields {
 		switch {
+		case notDrawnHere[f.name]:
 		case f.name == "unsupported":
 			if err := json.Unmarshal(f.value, &sentence); err != nil {
 				return "", fmt.Errorf("unsupported: %w", err)
 			}
-		case f.name == "plans":
-			table, err := plansTable(f.value)
+		case isTable(f.value):
+			table, err := tableOf(f.name, f.value)
 			if err != nil {
-				return "", fmt.Errorf("plans: %w", err)
+				return "", fmt.Errorf("%s: %w", f.name, err)
 			}
 			tail.WriteString("\n")
 			writeColumns(&tail, table)
+		case holdsTables(f.value):
+			text, err := sectionText(f.name, f.value)
+			if err != nil {
+				return "", err
+			}
+			tail.WriteString(text)
 		default:
 			text, err := inline(f.value)
 			if err != nil {
@@ -214,14 +229,128 @@ func capabilitiesText(raw json.RawMessage) (string, error) {
 	return b.String(), nil
 }
 
-// plansTable is the plans' limits, a row for each limit and a column for
-// each plan.
-func plansTable(raw json.RawMessage) ([][]string, error) {
+// sectionText is the field called name, an object that holdsTables, as a
+// section of its own: its name, then its fields laid out as the answer's
+// are, further in.
+func sectionText(name string, raw json.RawMessage) (string, error) {
+	text, err := capabilitiesText(raw)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", name, err)
+	}
+	var b strings.Builder
+	b.WriteString("\n  " + name + "\n")
+	for line := range strings.Lines(text) {
+		if line != "\n" {
+			line = "  " + line
+		}
+		b.WriteString(line)
+	}
+	return b.String(), nil
+}
+
+// isTable is whether a value prints as a table: an object whose values
+// are all objects (the plans), or a list of objects, neither empty.
+func isTable(raw json.RawMessage) bool {
+	raw = bytes.TrimSpace(raw)
+	var values []json.RawMessage
+	switch {
+	case len(raw) > 0 && raw[0] == '[':
+		if json.Unmarshal(raw, &values) != nil {
+			return false
+		}
+	default:
+		fields, err := objectFields(raw)
+		if err != nil {
+			return false
+		}
+		for _, f := range fields {
+			values = append(values, f.value)
+		}
+	}
+	for _, v := range values {
+		if v = bytes.TrimSpace(v); len(v) == 0 || v[0] != '{' {
+			return false
+		}
+	}
+	return len(values) > 0
+}
+
+// holdsTables is whether a value is an object with a table in it, at any
+// depth.
+func holdsTables(raw json.RawMessage) bool {
+	fields, err := objectFields(raw)
+	if err != nil {
+		return false
+	}
+	for _, f := range fields {
+		if isTable(f.value) || holdsTables(f.value) {
+			return true
+		}
+	}
+	return false
+}
+
+// tableOf is the field called name, which isTable, as a table: a list's
+// objects a row each, and an object's a column each (a row for each of
+// their names), so that the plans are columns and their limits rows. The
+// top left cell names the rows.
+func tableOf(name string, raw json.RawMessage) ([][]string, error) {
+	if raw = bytes.TrimSpace(raw); raw[0] == '[' {
+		return listTable(name, raw)
+	}
+	if name == "plans" {
+		name = "limits"
+	}
+	return columnsTable(name, raw)
+}
+
+// listTable is a list of objects, a row for each and a column for each
+// name in them, in the order they first appear. The first is the row's
+// own name, under corner.
+func listTable(corner string, raw json.RawMessage) ([][]string, error) {
+	var items []json.RawMessage
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, err
+	}
+	var names []string
+	cells := make([]map[string]string, len(items))
+	for i, item := range items {
+		fields, err := objectFields(item)
+		if err != nil {
+			return nil, err
+		}
+		cells[i] = map[string]string{}
+		for _, f := range fields {
+			if !slices.Contains(names, f.name) {
+				names = append(names, f.name)
+			}
+			if cells[i][f.name], err = inline(f.value); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if len(names) == 0 {
+		return [][]string{{corner}}, nil
+	}
+	table := [][]string{append([]string{corner}, names[1:]...)}
+	for _, c := range cells {
+		row := make([]string, len(names))
+		for j, n := range names {
+			row[j] = c[n]
+		}
+		table = append(table, row)
+	}
+	return table, nil
+}
+
+// columnsTable is an object of objects, a column for each and a row for
+// each name in them, under corner.
+func columnsTable(corner string, raw json.RawMessage) ([][]string, error) {
 	plans, err := objectFields(raw)
 	if err != nil {
 		return nil, err
 	}
-	header := []string{"limits"}
+	header := []string{corner}
 	var names []string
 	values := map[string][]string{}
 	for _, p := range plans {
