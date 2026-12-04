@@ -16,7 +16,8 @@ func TestValidateClean(t *testing.T) {
 	if r := srv.chartshot("validate", "option.json"); r != (result{0, "ok\n", ""}) {
 		t.Errorf("%+v", r)
 	}
-	// Nothing is drawn, so no format is sent.
+	// No format is sent without --svg: the server checks as for a PNG, its
+	// default.
 	want := []sentRequest{{"/v1/validate", `{"option":` + bars + `}`, ""}}
 	if got := srv.requests(); !slices.Equal(got, want) {
 		t.Errorf("sent %+v\nwant %+v", got, want)
@@ -80,11 +81,11 @@ func TestValidateStrictMakesAWarningExit5(t *testing.T) {
 func TestValidateSendsTheChartOptionsAndReadsStdin(t *testing.T) {
 	inTempDir(t, nil)
 	srv := serveRecorded(t, "validate_clean")
-	r := srv.chartshotAt(context.Background(), bars, "validate", "-", "-w", "160", "-h", "100", "--dpr", "2", "--theme", "dark", "--bg", "transparent")
+	r := srv.chartshotAt(context.Background(), bars, "validate", "-", "-w", "160", "-h", "100", "--dpr", "2", "--theme", "dark", "--bg", "transparent", "--svg")
 	if r != (result{0, "ok\n", ""}) {
 		t.Fatalf("%+v", r)
 	}
-	want := `{"option":` + bars + `,"width":160,"height":100,"pixelRatio":2,"theme":"dark","background":"transparent"}`
+	want := `{"option":` + bars + `,"width":160,"height":100,"pixelRatio":2,"format":"svg","theme":"dark","background":"transparent"}`
 	if got := srv.requests(); len(got) != 1 || got[0].body != want {
 		t.Errorf("sent %+v\nwant %s", got, want)
 	}
@@ -124,10 +125,10 @@ func TestValidateUsageMistakes(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
 	srv := serveRecorded(t, "validate_clean")
 	for argv, want := range map[string]string{
-		"validate":                   "chartshot validate: needs the option to check: a file, or - for stdin",
-		"validate a.json b.json":     "checks one option a call, and was given 2: a.json b.json",
-		"validate option.json --svg": "unknown option `--svg`",
-		"validate option.json -h":    "option `-h` needs a value",
+		"validate":                        "chartshot validate: needs the option to check: a file, or - for stdin",
+		"validate a.json b.json":          "checks one option a call, and was given 2: a.json b.json",
+		"validate option.json -o out.png": "unknown option `-o`",
+		"validate option.json -h":         "option `-h` needs a value",
 	} {
 		r := srv.chartshot(strings.Fields(argv)...)
 		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) || !strings.Contains(r.stderr, "run `chartshot help validate`") {

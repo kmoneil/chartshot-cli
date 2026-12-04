@@ -6,6 +6,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot validate --svg` checks the option as an SVG is drawn, as
+  `render --svg` sends it. A PNG and an SVG can warn differently: text a
+  PNG's font lacks, CJK and emoji among it, warns in a PNG and not in an
+  SVG, so `validate` of such a chart warned (exit 4, and 5 under
+  `--strict`) where `render --svg` drew it with nothing to say.
+
 ### Changed
 
 - The README, the guide and `chartshot help mcp` name the server's own
@@ -27,7 +35,8 @@ notes, and will not publish a version without one (RELEASING.md).
 - The guide (`chartshot skill option`) said only that text a PNG's font
   lacks, CJK and emoji among it, draws as boxes. The server warns of it
   now in a PNG (exit 4, and `--strict` refuses it), and not in an SVG,
-  whose viewer draws it; `validate` checks as for a PNG.
+  whose viewer draws it; `validate` checks as for a PNG, and with
+  `--svg` as for an SVG.
 - The guide's `validate` example showed an error's path as the server
   wrote it before, `series[0].x_axis_index`; it names the option's own
   key now, `series[0].xAxisIndex`.

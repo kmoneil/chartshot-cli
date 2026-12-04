@@ -17,9 +17,11 @@ var validateCommand = Command{
 	Help: "Sends the chart's option, the JSON in FILE, to the server, which says what\n" +
 		"is wrong with it and draws nothing. FILE - reads the option from stdin.\n" +
 		"A validate counts toward the minute's limit and never the day's, so it is\n" +
-		"the loop to run while an option is written; -w, -h, --dpr, --theme and\n" +
-		"--bg are checked as render would send them. Whether text is drawn over\n" +
-		"other text depends on the size, so give the -w and -h render will use.\n" +
+		"the loop to run while an option is written; -w, -h, --dpr, --theme, --bg\n" +
+		"and --svg are checked as render would send them. Whether text is drawn\n" +
+		"over other text depends on the size, so give the -w and -h render will\n" +
+		"use, and --svg for an SVG: text the PNG's font lacks (CJK, emoji) warns in\n" +
+		"a PNG, and not in an SVG, whose viewer draws it.\n" +
 		"\n" +
 		"Each warning is a line on stderr, `severity path: message`. stdout is\n" +
 		"one line, `ok`, `ok, 2 warnings` or `not ok, 1 error, 2 warnings`.\n" +
@@ -32,6 +34,7 @@ var validateCommand = Command{
 
 func bindValidate(fs *flag.FlagSet) Run {
 	strict := fs.Bool("strict", false, "exit 5 when the server finds any warning")
+	svg := fs.Bool("svg", false, "check as an SVG is drawn, not a PNG")
 	chart := bindChart(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
@@ -50,7 +53,11 @@ func bindValidate(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		return validate(ctx, c, chart.request(option, ""), *strict)
+		format := ""
+		if *svg {
+			format = "svg"
+		}
+		return validate(ctx, c, chart.request(option, format), *strict)
 	}
 }
 

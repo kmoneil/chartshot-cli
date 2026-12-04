@@ -247,7 +247,7 @@ nothing was sent to the server
 ## Check an option: chartshot validate
 
 ```
-chartshot validate FILE [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR] [--strict]
+chartshot validate FILE [--svg] [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR] [--strict]
 ```
 
 The server reads the option as it would to draw it, and draws nothing.
@@ -481,8 +481,8 @@ draw here, which is current. Among them: what shows
 only on hover, click or drag (tooltips, emphasis, brushing); a formatter that is a
 function (a template string such as `"{b}: {c}"` works); maps; and in a
 PNG, characters the font lacks, CJK and emoji among them: boxes, and a
-warning (an SVG draws them in its viewer's fonts, but `validate` checks
-as for a PNG).
+warning (an SVG draws them in its viewer's fonts; `validate --svg` checks
+as for one).
 
 An option over 16 KB, or with more than 10,000 values, is refused
 without an account. Ten thousand points are more than 600 pixels can
