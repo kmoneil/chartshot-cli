@@ -38,7 +38,12 @@ var mcpCommand = Command{
 		"\n" +
 		"A key goes in the server's environment as CHARTSHOT_KEY:\n" +
 		"`claude mcp add chartshot -e CHARTSHOT_KEY=... -- chartshot mcp`, or\n" +
-		"\"env\": {\"CHARTSHOT_KEY\": \"...\"} beside \"args\".",
+		"\"env\": {\"CHARTSHOT_KEY\": \"...\"} beside \"args\".\n" +
+		"\n" +
+		"With nothing installed, the server serves the same tools itself, over\n" +
+		"HTTP:\n" +
+		"\n" +
+		"  claude mcp add --transport http chartshot https://charts.littleguy.dev/mcp",
 	Bind: func(fs *flag.FlagSet) Run {
 		net := bindNet(fs)
 		return func(ctx context.Context, inv *Invocation) report.Report {
@@ -115,7 +120,9 @@ var referenceSchema = json.RawMessage(`{
 	"additionalProperties": false
 }`)
 
-// chartTools is the three tools, asking the server through c.
+// chartTools is the three tools, asking the server through c. The
+// server's own MCP endpoint copies them, their names, schemas and words:
+// a change here is one to make there too.
 func chartTools(c *api.Client) []mcp.Tool {
 	return []mcp.Tool{
 		{

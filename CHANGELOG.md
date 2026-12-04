@@ -6,6 +6,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- The README, the guide and `chartshot help mcp` name the server's own
+  MCP endpoint, `https://charts.littleguy.dev/mcp`: the same three tools
+  as `chartshot mcp`, by the same names, over HTTP, with nothing to
+  install.
+
 ### Fixed
 
 - `chartshot capabilities` lays out a field of the server's answer that
@@ -13,6 +20,10 @@ notes, and will not publish a version without one (RELEASING.md).
   section, a table each, as it does the plans. Before, such a field ran
   on in one line. A kind of drawing no command here makes yet is left
   out of the text; `--json` is the answer as it came.
+- The guide said the mark is drawn in the bottom right corner, and to
+  keep the bottom 17 pixels of a chart free of labels for it. The server
+  puts it in a corner clear of the chart's text now, and the advice is
+  gone.
 
 ## [0.2.4] - 2026-12-03
 

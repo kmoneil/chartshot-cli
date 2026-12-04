@@ -111,7 +111,7 @@ code means and what to change.
 Without an account, each address may draw 30 charts a minute (10 of
 them in a burst) and 100 a day, from an option of up to 16 KB, at up to
 4 million pixels, with `charts.littleguy.dev` in small grey letters in
-the bottom right corner. A chart refused or failed counts nothing; a
+a corner clear of its text. A chart refused or failed counts nothing; a
 validate counts toward the minute only. When a limit is reached the
 error says how long to wait (exit 7); a wait of up to 10 seconds
 chartshot sits through itself, twice at most. `chartshot capabilities`
@@ -136,6 +136,7 @@ the file. `chartshot help COMMAND` lists a command's options.
 - `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
 - `chartshot mcp`: `render_chart`, `validate_chart` and `chart_reference`
   over MCP on stdio, for an agent whose client starts it and gives no shell.
+  The same, with nothing installed: `https://charts.littleguy.dev/mcp`.
 - `chartshot version`, `chartshot help [COMMAND]`.
 
 Each has a part of this guide, to read before using it beyond the
@@ -445,8 +446,6 @@ Make it read well:
   one: `chartshot skill option` shows how.
 - A title that says what to see ("Signups rose all week"), and alt text
   that does too.
-- Without an account, keep the bottom 17 pixels free of labels: the
-  mark is drawn there. A `grid` with `"bottom": 44` leaves room.
 
 ## Writing an option: chartshot option
 

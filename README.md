@@ -126,6 +126,15 @@ for other clients.
 claude mcp add chartshot -- chartshot mcp
 ```
 
+With nothing installed, the server serves the same three tools itself,
+by the same names and with the same answers, over HTTP at
+`https://charts.littleguy.dev/mcp`. It suits a client that cannot start
+a program, or a machine chartshot is not on:
+
+```sh
+claude mcp add --transport http chartshot https://charts.littleguy.dev/mcp
+```
+
 ## Exit status
 
 Each status has one meaning that never changes. 0 and 4 mean the work was
