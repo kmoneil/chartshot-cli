@@ -24,6 +24,13 @@ notes, and will not publish a version without one (RELEASING.md).
   keep the bottom 17 pixels of a chart free of labels for it. The server
   puts it in a corner clear of the chart's text now, and the advice is
   gone.
+- The guide (`chartshot skill option`) said only that text a PNG's font
+  lacks, CJK and emoji among it, draws as boxes. The server warns of it
+  now in a PNG (exit 4, and `--strict` refuses it), and not in an SVG,
+  whose viewer draws it; `validate` checks as for a PNG.
+- The guide's `validate` example showed an error's path as the server
+  wrote it before, `series[0].x_axis_index`; it names the option's own
+  key now, `series[0].xAxisIndex`.
 
 ## [0.2.4] - 2026-12-03
 

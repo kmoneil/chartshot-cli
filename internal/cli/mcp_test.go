@@ -174,8 +174,8 @@ func TestValidateChartSaysOkOrNotAndWhere(t *testing.T) {
 	for _, want := range []string{
 		"ok\n",
 		"ok, 2 warnings\n" + warningsHint + "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n",
-		"not ok, 2 errors\n" + warningsHint + "error series[0].x_axis_index: bar series needs x_axis[0], but there are 0 x axes\n" +
-			"error series[0].y_axis_index: bar series needs y_axis[0], but there are 0 y axes\n",
+		"not ok, 2 errors\n" + warningsHint + "error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
+			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n",
 	} {
 		content, isError := c.call("validate_chart", `{"option":`+bars+`}`)
 		if isError || len(content) != 1 || content[0]["text"] != want {

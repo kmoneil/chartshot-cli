@@ -2,4 +2,4 @@ HTTP 422
 cache-control: no-store
 content-type: application/problem+json
 
-{"type":"https://charts.littleguy.dev/docs/errors#too_many_nodes","title":"The graph has too many nodes","status":422,"detail":"a force-layout graph may have 200 nodes on this plan","code":"too_many_nodes","request_id":"recorded0request"}
+{"type":"https://charts.littleguy.dev/docs/errors#too_many_nodes","title":"Too many nodes to lay out","status":422,"detail":"a force-layout graph may have 200 nodes on this plan","code":"too_many_nodes","request_id":"recorded0request"}

@@ -1,4 +1,5 @@
 HTTP 200
+cache-control: no-store
 content-type: application/json
 
-{"ok":false,"warnings":[{"severity":"error","path":"series[0].x_axis_index","message":"bar series needs x_axis[0], but there are 0 x axes"},{"severity":"error","path":"series[0].y_axis_index","message":"bar series needs y_axis[0], but there are 0 y axes"}]}
+{"ok":false,"warnings":[{"severity":"error","path":"series[0].xAxisIndex","message":"bar series needs xAxis[0], but there are 0 x axes"},{"severity":"error","path":"series[0].yAxisIndex","message":"bar series needs yAxis[0], but there are 0 y axes"}]}

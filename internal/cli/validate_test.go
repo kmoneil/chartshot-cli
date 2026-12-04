@@ -50,8 +50,8 @@ func TestValidatePrintsEachWarningWhereItIs(t *testing.T) {
 func TestValidateErrorIsExit3EvenUnderStrict(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": `{"series":[{"type":"bar","data":[1]}]}`})
 	want := result{exitcode.MalformedInput.Int(), "not ok, 2 errors\n",
-		"error series[0].x_axis_index: bar series needs x_axis[0], but there are 0 x axes\n" +
-			"error series[0].y_axis_index: bar series needs y_axis[0], but there are 0 y axes\n" +
+		"error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
+			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n" +
 			"chartshot validate: The option has an error in it: the server found 2 errors (invalid_option)\n" +
 			"fix the option where each error points\n"}
 	for _, argv := range [][]string{{"validate", "option.json"}, {"validate", "option.json", "--strict"}} {

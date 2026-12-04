@@ -266,8 +266,8 @@ $ chartshot validate - <<'EOF'
 {"series": [{"type": "bar", "data": [1]}]}
 EOF
 not ok, 2 errors
-error series[0].x_axis_index: bar series needs x_axis[0], but there are 0 x axes
-error series[0].y_axis_index: bar series needs y_axis[0], but there are 0 y axes
+error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes
+error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes
 chartshot validate: The option has an error in it: the server found 2 errors (invalid_option)
 fix the option where each error points
 ```
@@ -480,8 +480,9 @@ an option (not those inside a series), its themes, and what does not
 draw here, which is current. Among them: what shows
 only on hover, click or drag (tooltips, emphasis, brushing); a formatter that is a
 function (a template string such as `"{b}: {c}"` works); maps; and in a
-PNG, characters the font lacks, CJK and emoji among them, which draw as
-boxes (an SVG uses its viewer's fonts).
+PNG, characters the font lacks, CJK and emoji among them: boxes, and a
+warning (an SVG draws them in its viewer's fonts, but `validate` checks
+as for a PNG).
 
 An option over 16 KB, or with more than 10,000 values, is refused
 without an account. Ten thousand points are more than 600 pixels can
