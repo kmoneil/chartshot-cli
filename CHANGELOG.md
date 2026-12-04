@@ -6,6 +6,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.5] - 2026-12-04
+
 ### Added
 
 - `chartshot validate --svg` checks the option as an SVG is drawn, as
