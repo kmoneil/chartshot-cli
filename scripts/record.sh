@@ -14,10 +14,13 @@
 #
 #   {"type":"https://charts.littleguy.dev/docs/errors#bad_parameter",...}
 #
-# The request id in a body is replaced by a fixed one, and a wait (the
+# The request id in a body is replaced by a fixed one; a wait (the
 # Retry-After header, and the "try again in N s" of the detail) by 2 s,
-# which depends on where in the minute the burst ran, so that recording
-# again shows a difference only where the API's answer changed.
+# which depends on where in the minute the burst ran; and a render's time
+# (renderMs) by 2 ms, which depends on the server's load. 2, not 0, so a
+# test can tell the value came through from a field lost, which reads as
+# 0. Recording again then shows a difference only where the API's answer
+# changed.
 #
 # What it costs, without an account: three renders of the day's hundred.
 # The rest are refusals and validates, which count toward the minute only.
@@ -45,7 +48,8 @@ keep() {
             sed -E 's/^retry-after: [0-9]+$/retry-after: 2/' | sort || true
         printf '\n'
         sed -E -e 's/"request_id":"[^"]*"/"request_id":"recorded0request"/' \
-            -e 's/try again in [0-9]+ s/try again in 2 s/' "$tmp/answer"
+            -e 's/try again in [0-9]+ s/try again in 2 s/' \
+            -e 's/"renderMs":[0-9]+/"renderMs":2/' "$tmp/answer"
     } > "$out/$1.http"
     printf '%s %s\n' "$2" "$1"
 }

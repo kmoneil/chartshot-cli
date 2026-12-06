@@ -196,8 +196,10 @@ func TestRenderJSONReportsTheFileAndTheWarnings(t *testing.T) {
 	if want := (report.Output{Path: "chart.png", Format: "png", Bytes: int64(len(image)), Width: 160, Height: 100, PixelRatio: 1}); out != want {
 		t.Errorf("output %+v, want %+v", out, want)
 	}
-	if !strings.Contains(r.stdout, `"renderMs":`) || strings.Contains(r.stdout, `"renderMs":null`) {
-		t.Errorf("no renderMs: %s", r.stdout)
+	// record.sh pins a render's time to 2 ms, so 2 is the server's value come
+	// through, where 0 would be a field lost.
+	if !strings.Contains(r.stdout, `"renderMs":2,`) {
+		t.Errorf("renderMs is not the recorded 2: %s", r.stdout)
 	}
 }
 
