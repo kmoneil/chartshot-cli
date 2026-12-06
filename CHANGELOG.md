@@ -30,6 +30,12 @@ notes, and will not publish a version without one (RELEASING.md).
   others. Before, each row stood along x on its own, under one label
   repeated.
 - `n.v.`, `k.A.` and `n.d.` are gaps, as `n.a.` and `#N/A` are.
+- `chartshot csv` reads dates written with dots, day first, as German,
+  Russian and much of Europe's exports write them: `31.01.2026`,
+  `1.2.2026`, `01.2026`, and with a time. They are drawn as dates, a
+  line on a time axis, where before they were labels and drew as bars.
+  Dates with slashes are still labels: `01/02/2026` is January or
+  February by country.
 - The guide says how to mark a release or an outage (`markLine`,
   `markArea`; on a time axis in milliseconds, since a date written as
   text draws no mark yet), how to draw a README's light and dark pair

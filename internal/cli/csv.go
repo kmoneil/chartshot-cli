@@ -43,7 +43,8 @@ var csvCommand = Command{
 		"first when not given; -y the columns drawn, every one but x that holds\n" +
 		"numbers when not given. --type is line when x holds dates, months or\n" +
 		"years, and bar otherwise. Dates (2026-01-05, 2026-01-05 08:30, 2026-01,\n" +
-		"2026) are drawn in date order, and a line puts them on a time axis,\n" +
+		"2026, and with dots, day first: 05.01.2026, 01.2026) are drawn in date\n" +
+		"order, and a line puts them on a time axis,\n" +
 		"spaced by time; anything else is a label, in the file's order. The\n" +
 		"delimiter is a comma, a semicolon or a tab, whichever the first line\n" +
 		"with any has most of. Rows above the header (a title, a date) and\n" +
@@ -510,11 +511,15 @@ func (t *csvTable) numeric(i int) bool {
 	return found
 }
 
-// timeLayouts are the dates a time axis takes, the ISO 8601 forms a CSV
-// writes them in. One without a zone is UTC.
+// timeLayouts are the dates a time axis takes: the ISO 8601 forms a CSV
+// writes them in, and the dotted ones of German, Russian and much of
+// Europe's exports (31.01.2026, 1.2.2026, 01.2026), where a dot always
+// has the day first (t87). Not slashes: 01/02/2026 is January or
+// February by country. One without a zone is UTC.
 var timeLayouts = []string{
 	"2006-01-02", "2006-01", time.RFC3339Nano,
 	"2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02T15:04", "2006-01-02 15:04",
+	"2.1.2006", "1.2006", "2.1.2006 15:04:05", "2.1.2006 15:04",
 }
 
 // year is a year alone, 2026, which is a date too: from 1000 to 2999, as
@@ -541,7 +546,8 @@ func when(s string) (int64, bool) {
 
 // dateStep is the least step between the labels of a time axis along
 // column xi: the finest part its dates are written to, a year (2026), a
-// month (2026-01) or a day (2026-01-05); 0 when one gives a time of day.
+// month (2026-01, 01.2026) or a day (2026-01-05, 05.01.2026); 0 when one
+// gives a time of day.
 // Without it, the axis labelled the months between two years, the days
 // between two months, and the hours between two days.
 func (t *csvTable) dateStep(xi int) time.Duration {
@@ -551,9 +557,9 @@ func (t *csvTable) dateStep(xi int) time.Duration {
 		s := strings.TrimSpace(row[xi])
 		switch {
 		case year.MatchString(s):
-		case writtenAs("2006-01", s):
+		case writtenAs("2006-01", s) || writtenAs("1.2006", s):
 			step = min(step, 28*day)
-		case writtenAs("2006-01-02", s):
+		case writtenAs("2006-01-02", s) || writtenAs("2.1.2006", s):
 			step = min(step, day)
 		default:
 			return 0

@@ -303,6 +303,44 @@ func TestCSVLabelsTimeAsItReads(t *testing.T) {
 	}
 }
 
+// Dates with dots, as German, Russian and much of Europe's exports write
+// them, day first, are dates: a line on a time axis, in date order (t87).
+// What only looks like one (a decimal, a thirteenth month) is not.
+func TestCSVReadsDatesWithDots(t *testing.T) {
+	ms := func(y int, m time.Month, d, h int) float64 {
+		return float64(time.Date(y, m, d, h, 0, 0, 0, time.UTC).UnixMilli())
+	}
+	for _, c := range []struct{ name, csv, axis, data string }{
+		{"months", "Monat;n\n02.2026;2\n01.2026;1\n",
+			`{"axisLabel":{"formatter":"{MMM}"},"minInterval":2419200000,"type":"time"}`,
+			jsonOf([]any{[]any{ms(2026, 1, 1, 0), 1}, []any{ms(2026, 2, 1, 0), 2}})},
+		{"days, padded or not", "Tag;n\n31.01.2026;1\n1.2.2026;2\n",
+			`{"minInterval":86400000,"type":"time"}`,
+			jsonOf([]any{[]any{ms(2026, 1, 31, 0), 1}, []any{ms(2026, 2, 1, 0), 2}})},
+		{"times", "Zeit;n\n31.01.2026 08:00;1\n31.01.2026 09:00;2\n",
+			`{"type":"time"}`,
+			jsonOf([]any{[]any{ms(2026, 1, 31, 8), 1}, []any{ms(2026, 1, 31, 9), 2}})},
+	} {
+		r := csvIn(c.csv)
+		o := optionOf(t, r)
+		if got := jsonOf(path(t, o, "xAxis")); got != c.axis {
+			t.Errorf("%s: xAxis %s, want %s", c.name, got, c.axis)
+		}
+		if got := jsonOf(path(t, o, "series", 0, "data")); got != c.data {
+			t.Errorf("%s: data %s, want %s", c.name, got, c.data)
+		}
+	}
+	for _, c := range []struct{ name, csv string }{
+		{"decimals", "x,n\n1.5,1\n2.5,2\n"},
+		{"a thirteenth month", "x;n\n12.2026;1\n13.2026;2\n"},
+		{"a year first", "x;n\n2026.01;1\n2026.02;2\n"},
+	} {
+		if r := csvIn(c.csv); r.code != 0 || strings.Contains(r.stderr, "(dates") {
+			t.Errorf("%s: read as dates: %q", c.name, r.stderr)
+		}
+	}
+}
+
 // A date on two rows is joined straight up or down by a line on a time
 // axis, a jump that is not in the data: stderr names it, and the --every
 // that puts its rows into one (t53). Bars draw each row as it is.
@@ -452,7 +490,8 @@ func TestCSVDecidesTheDecimalMark(t *testing.T) {
 		// Along x, a month (03.2026) or a version (1.2) reads as a number
 		// with a point: it decides no other column's mark, and x has its
 		// own when its cells show one.
-		{"months along x", "Monat;Umsatz\n03.2026;1.234\n04.2026;12.500\n", nil, `[1234,12500]`,
+		// Months with dots are dates (t87), and decide no column's mark.
+		{"months along x", "Monat;Umsatz\n03.2026;1.234\n04.2026;12.500\n", nil, `[[1772323200000,1234],[1775001600000,12500]]`,
 			`line 2's "1.234" is read as 1234, not 1.234, as a file divided by semicolons has a decimal comma`},
 		{"a scatter's x", "x;y\n3.25;1,5\n4.5;2,5\n", []string{"--type", "scatter"}, `[[3.25,1.5],[4.5,2.5]]`, `line 2's "1,5" has a decimal comma`},
 		{"--decimal point", "Monat;Umsatz\nJan;1.234\nFeb;12.500\n", []string{"--decimal", "point"}, `[1.234,12.5]`, ""},

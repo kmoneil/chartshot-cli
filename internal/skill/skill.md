@@ -335,7 +335,7 @@ beside it) shows whether or not charts.littleguy.dev is up, and can be
 looked at first; a link puts no image in the repository. With no reason
 to prefer one, commit the file. An email that shows the chart without
 loading it carries the PNG, attached or inline (`cid:`); many mail
-readers, Gmail's among them, show no `data:` image.
+readers, Gmail's too, show no `data:` image.
 
 ## Start from an example: chartshot examples
 
@@ -379,8 +379,9 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   `bar-horizontal`, `scatter` or `pie`: `line` when x holds dates,
   months, years or quarters, and `bar` otherwise. A scatter needs
   numbers along x, and a pie draws one column.
-- Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, UTC
-  unless they give a zone) are drawn in date order, and put a line on a
+- Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
+  day first, `05.01.2026`, `01.2026`; UTC unless they give a zone) are
+  drawn in date order, and put a line on a
   time axis, spaced by time. Anything else along x is a label, in the
   file's order.
 - A long table, a row for each x and name, draws a series for each
