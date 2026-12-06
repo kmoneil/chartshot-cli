@@ -67,6 +67,8 @@ type Report struct {
 	// Inputs is a render of several's: a row for each input, in the
 	// order given.
 	Inputs []Input `json:"inputs,omitempty"`
+	// Sheet is render --sheet's page of the images, its path.
+	Sheet string `json:"sheet,omitempty"`
 	// Notes are csv's: what it read and drew as what, then each note on
 	// how the chart will read, as stderr says them without --json.
 	Notes []string `json:"notes,omitempty"`

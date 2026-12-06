@@ -29,6 +29,8 @@ type batch struct {
 	// changed skips an input whose image is newer than it.
 	changed bool
 	strict  bool
+	// sheet writes dir's index.html, a page of every image.
+	sheet bool
 }
 
 // job is one input of a render of several, and where its image goes.
@@ -77,6 +79,27 @@ func planJobs(inputs []string, out, dir string, svg, asJSON, changed bool) ([]jo
 		jobs = append(jobs, job{in, d})
 	}
 	return jobs, ""
+}
+
+// renderSeveral is render with several inputs, or one under -d, --changed
+// or --sheet: what is wrong with how they were asked for is said before
+// anything is sent.
+func renderSeveral(ctx context.Context, inv *Invocation, net *netOptions, chart *chartOptions, out string, svg bool, b batch) report.Report {
+	if b.sheet && b.dir == "" {
+		return inv.usagef("--sheet writes index.html beside the images: give -d DIR")
+	}
+	planned, bad := planJobs(inv.Args, out, b.dir, svg, inv.JSON, b.changed)
+	if bad == "" && b.sheet {
+		bad = sheetFree(b.dir)
+	}
+	if bad != "" {
+		return inv.usagef("%s", bad)
+	}
+	c, rep := net.client(inv)
+	if rep != nil {
+		return *rep
+	}
+	return renderAll(ctx, inv, c, chart, planned, b)
 }
 
 // renderAll draws each job, in the order given, and reports each.
@@ -142,7 +165,24 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	}
 	close(work)
 	wg.Wait()
-	return batchReport(rows, drawn)
+	rep := batchReport(rows, drawn)
+	if b.sheet {
+		sheet, err := writeSheet(b.dir, rows, drawn, b.changed)
+		if err != nil {
+			rep.Exit = exitcode.Worst(rep.Exit, exitcode.File)
+			if rep.Error == nil {
+				rep.Error = &report.Error{
+					Code:   report.CodeUnwritableOutput,
+					Title:  "The sheet could not be written",
+					Detail: fmt.Sprintf("%s could not be written: %s", sheet, pathReason(err)),
+				}
+			}
+		} else {
+			rep.Sheet = sheet
+			rep.Text += sheet + "\n"
+		}
+	}
+	return rep
 }
 
 // drawOne reads one input and draws it, as render does one alone.

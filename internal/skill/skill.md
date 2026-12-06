@@ -169,7 +169,7 @@ calls above:
 ```
 chartshot render FILE [-o OUT] [--svg] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
                       [--theme NAME] [--bg COLOUR] [--strict] [--check-colors]
-chartshot render FILE... [-d DIR] [--changed] [--fail-fast] [--jobs 2] [...]
+chartshot render FILE... [-d DIR] [--changed] [--sheet] [--fail-fast] [--jobs 2] [...]
 ```
 
 FILE is the option, or `-` for stdin. The image goes to `-o`'s file,
@@ -231,6 +231,9 @@ charts/visits.png
   the server out of reach) stops the run, and the rest are `not_asked`.
 - `--changed` skips an input whose image is newer than it, so a
   rebuild asks only for what changed.
+- `--sheet` also writes `DIR/index.html`: every image on one page, with
+  its input and warnings, to check them as a set (one palette, one
+  title style); a transparent one on light and dark.
 - Each warning names its input, `warning sales.json bogus: unknown key
   ignored`, and when not all drew clean the last line on stderr counts
   them: `drew 18 of 20, 1 with warnings; 2 failed: a.json, b.json`.
@@ -575,6 +578,7 @@ A `render` of several adds `inputs`, a row for each in the order given:
 `exit` (its own), `output` (the image's file, or ""), `warnings` and
 `error`. Each of `outputs` and `warnings` has its `input` too, and
 `error` is the worst input's, its detail led by the input's name.
+`--sheet` adds `sheet`, the page's path.
 
 ## This guide: chartshot skill
 

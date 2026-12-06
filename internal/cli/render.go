@@ -41,7 +41,10 @@ var renderCommand = Command{
 		"has just spent it). One that fails does not stop the rest, unless\n" +
 		"--fail-fast; a failure every other would meet too (the day's charts spent,\n" +
 		"the server out of reach) does, and the rest are listed as not asked for.\n" +
-		"--changed skips an input whose image is newer than it. Each warning names\n" +
+		"--changed skips an input whose image is newer than it. --sheet also writes\n" +
+		"index.html in -d's directory, its path stdout's last line: every image on\n" +
+		"one page, with its input and its warnings, to look at them as a set (a\n" +
+		"transparent one on a light and a dark ground). Each warning names\n" +
 		"its input; the exit is the worst failure, else 4 if any had warnings, so 0\n" +
 		"and 4 still mean every image was written. With --json, inputs has a row for\n" +
 		"each.\n" +
@@ -54,10 +57,12 @@ func bindRender(fs *flag.FlagSet) Run {
 	out := fs.String("o", "", "write the image to `file`, .png or .svg, or - for stdout")
 	svg := fs.Bool("svg", false, "draw an SVG, not a PNG")
 	strict := fs.Bool("strict", false, "write nothing, and exit 5, when the server finds a warning")
-	dir := fs.String("d", "", "draw each FILE into `dir`, named as its input")
-	jobs := fs.Int("jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
-	failFast := fs.Bool("fail-fast", false, "of several FILEs, stop at the first that is not drawn")
-	changed := fs.Bool("changed", false, "skip a FILE whose image is newer than it")
+	var b batch
+	fs.StringVar(&b.dir, "d", "", "draw each FILE into `dir`, named as its input")
+	fs.IntVar(&b.jobs, "jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
+	fs.BoolVar(&b.failFast, "fail-fast", false, "of several FILEs, stop at the first that is not drawn")
+	fs.BoolVar(&b.changed, "changed", false, "skip a FILE whose image is newer than it")
+	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
 	net := bindNet(fs)
@@ -65,21 +70,12 @@ func bindRender(fs *flag.FlagSet) Run {
 		if len(inv.Args) == 0 {
 			return inv.usagef("needs the option to draw: a file, or - for stdin")
 		}
-		if *jobs < 1 || *jobs > maxJobs {
-			return inv.usagef("--jobs is 1 or %d, and was given %d: the server draws two at once", maxJobs, *jobs)
+		if b.jobs < 1 || b.jobs > maxJobs {
+			return inv.usagef("--jobs is 1 or %d, and was given %d: the server draws two at once", maxJobs, b.jobs)
 		}
-		if len(inv.Args) > 1 || *dir != "" || *changed {
-			planned, bad := planJobs(inv.Args, *out, *dir, *svg, inv.JSON, *changed)
-			if bad != "" {
-				return inv.usagef("%s", bad)
-			}
-			c, rep := net.client(inv)
-			if rep != nil {
-				return *rep
-			}
-			return renderAll(ctx, inv, c, chart, planned, batch{
-				dir: *dir, jobs: *jobs, failFast: *failFast, changed: *changed, strict: *strict,
-			})
+		if len(inv.Args) > 1 || b.dir != "" || b.changed || b.sheet {
+			b.strict = *strict
+			return renderSeveral(ctx, inv, net, chart, *out, *svg, b)
 		}
 		input := inv.Args[0]
 		dest, bad := destinationOf(input, *out, *svg, inv.JSON)

@@ -26,6 +26,16 @@ notes, and will not publish a version without one (RELEASING.md).
   a colour-blind reader. Worth asking before a chart is shipped; not
   asked, nothing changes.
 
+- `chartshot render FILE... -d DIR --sheet` also writes `DIR/index.html`:
+  every image of the run on one page, each with its input's name and
+  its warnings, or why it was not drawn, to check a set of charts as a
+  set. A transparent chart is shown on a light and a dark ground side
+  by side. Nothing on it is fetched but the images beside it. With
+  `--changed`, the images drawn again are marked. stdout's last line is
+  the page's path, and `--json` has it as `sheet`. An `index.html` there
+  that chartshot did not write is never written over: the run stops
+  before anything is sent.
+
 ### Changed
 
 - The built-in examples, the fallback when the server cannot be asked,
