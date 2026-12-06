@@ -6,7 +6,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- The server refuses a key it does not hold, whichever version of
+  chartshot sends it: a stale or mistyped `CHARTSHOT_KEY`, or a
+  credentials file's, exits 8 (`unauthorized`) where the chart was
+  drawn as if no key were sent. Drawing needs no key. chartshot knows
+  the code, `chartshot skill errors` lists it, and the hint says which
+  key to fix: `the key from CHARTSHOT_KEY was refused: correct it, or
+  unset it`, or for the file's, take it out of that file.
 
 ## [0.2.6] - 2026-12-06
 

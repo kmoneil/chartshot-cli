@@ -1,9 +1,0 @@
-# Written by hand, not recorded: the server has no accounts or keys yet (the
-# site's t13). The shape is the server's problem document; the code and the
-# words are a guess, and the CLI places this by its status (401, exit 8), so
-# nothing here depends on them. Record it when keys exist.
-HTTP 401
-cache-control: no-store
-content-type: application/problem+json
-
-{"type":"https://charts.littleguy.dev/docs/errors#invalid_key","title":"The key was refused","status":401,"detail":"no key matches this one","code":"invalid_key","request_id":"recorded0request"}

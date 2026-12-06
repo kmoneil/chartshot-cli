@@ -521,7 +521,7 @@ func TestUserAgent(t *testing.T) {
 }
 
 func TestARefusalSaysWhereTheKeySentCameFrom(t *testing.T) {
-	f := serve(t, "key_refused.byhand")
+	f := serve(t, "unauthorized")
 	f.client.Authorize = func(r *http.Request) (string, error) {
 		r.Header.Set("Authorization", "Bearer k")
 		return "CHARTSHOT_KEY", nil
@@ -532,7 +532,7 @@ func TestARefusalSaysWhereTheKeySentCameFrom(t *testing.T) {
 		t.Errorf("got %#v", err)
 	}
 	// With no key sent, it says none was.
-	f = serve(t, "key_refused.byhand")
+	f = serve(t, "unauthorized")
 	_, err = f.client.Validate(ctx, Request{Option: []byte(bars)})
 	if !errors.As(err, &p) || p.KeyFrom != "" {
 		t.Errorf("got %#v", err)

@@ -92,6 +92,7 @@ func TestForProblem(t *testing.T) {
 		{"render_timeout", 422, Refused},
 		{"rate_limited", 429, Limit},
 		{"quota_exhausted", 429, Limit},
+		{"unauthorized", 401, Auth},
 		{"overloaded", 503, Unavailable},
 		{"render_failed", 500, Unavailable},
 

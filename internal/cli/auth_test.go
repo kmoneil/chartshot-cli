@@ -135,10 +135,10 @@ func TestAKeyNeverGoesOverPlainHTTPToAnotherMachine(t *testing.T) {
 func TestARefusedKeyIsExit8AndSaysWhichKey(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
 	file := aConfigOfItsOwn(t)
-	srv := serveRecorded(t, "key_refused.byhand")
+	srv := serveRecorded(t, "unauthorized")
 	env := map[string]string{api.EnvBaseURL: srv.url, cred.EnvKey: testKey}
 	r := runEnv(env, "validate", "option.json")
-	if r.code != exitcode.Auth.Int() || !strings.Contains(r.stderr, "\nthe key from CHARTSHOT_KEY was refused\n") || leaks(r.stderr) {
+	if r.code != exitcode.Auth.Int() || !strings.Contains(r.stderr, "\nthe key from CHARTSHOT_KEY was refused: correct it, or unset it\n") || leaks(r.stderr) {
 		t.Errorf("environment: %+v", r)
 	}
 	if err := file.Save(srv.url, cred.NewKey(testKey)); err != nil {
@@ -146,7 +146,7 @@ func TestARefusedKeyIsExit8AndSaysWhichKey(t *testing.T) {
 	}
 	delete(env, cred.EnvKey)
 	r = runEnv(env, "validate", "option.json")
-	if r.code != exitcode.Auth.Int() || !strings.Contains(r.stderr, "\nthe key from "+file.Path+" was refused\n") || leaks(r.stderr) {
+	if r.code != exitcode.Auth.Int() || !strings.Contains(r.stderr, "\nthe key from "+file.Path+" was refused: correct it, or take it out of that file\n") || leaks(r.stderr) {
 		t.Errorf("file: %+v", r)
 	}
 	o := parseObject(t, "--json", runEnv(env, "validate", "option.json", "--json"))
@@ -200,7 +200,7 @@ func TestNoCommandPrintsTheKey(t *testing.T) {
 		}
 	}
 	answers := serveTheGuide(t)
-	refuses := serveRecorded(t, "key_refused.byhand")
+	refuses := serveRecorded(t, "unauthorized")
 	for _, base := range []string{answers, refuses.url} {
 		env := map[string]string{api.EnvBaseURL: base, cred.EnvKey: testKey}
 		for name, argv := range runs {

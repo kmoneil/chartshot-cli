@@ -126,12 +126,15 @@ func failure(err error, base string) report.Report {
 		}
 		e.Hint = hints[p.Code]
 		if p.Status == http.StatusUnauthorized || p.Status == http.StatusForbidden {
-			if p.KeyFrom != "" {
+			switch p.KeyFrom {
+			case "":
+				e.Hint = "no key was sent; give one in " + cred.EnvKey
+			case cred.EnvKey:
 				// Where the key came from says which one to fix; the key
 				// itself is never in a report.
-				e.Hint = "the key from " + p.KeyFrom + " was refused"
-			} else {
-				e.Hint = "no key was sent; give one in " + cred.EnvKey
+				e.Hint = "the key from " + p.KeyFrom + " was refused: correct it, or unset it"
+			default:
+				e.Hint = "the key from " + p.KeyFrom + " was refused: correct it, or take it out of that file"
 			}
 		}
 		return report.Report{Exit: exitcode.ForProblem(p.Code, p.Status), Error: e}

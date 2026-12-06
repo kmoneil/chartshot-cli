@@ -103,6 +103,7 @@ var problems = map[string]Code{
 	"render_timeout":     Refused,
 	"rate_limited":       Limit,
 	"quota_exhausted":    Limit,
+	"unauthorized":       Auth,
 	"overloaded":         Unavailable,
 	"render_failed":      Unavailable,
 }

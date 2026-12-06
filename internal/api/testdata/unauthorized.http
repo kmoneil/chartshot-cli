@@ -1,0 +1,5 @@
+HTTP 401
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#unauthorized","title":"The key was refused","status":401,"detail":"the Authorization header holds no key chartshot knows; drawing needs no key, so send the request without it","code":"unauthorized","request_id":"recorded0request"}

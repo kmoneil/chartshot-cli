@@ -347,7 +347,7 @@ chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [--s
 `chartshot csv data.csv -o data.json` writes an option with the
 CSV's columns as its series, styled as the example of its type, with
 no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
-`-o` needs no shell redirect, which agents' command checks often stop.
+`-o` needs no shell redirect, which command checks often stop.
 
 - The first row names the columns. `-x` is the column along the x
   axis, the first when not given. `-y` is the columns drawn,
@@ -396,8 +396,8 @@ label on the last point) and render it.
 
 ## Which chart for the data: chartshot choose
 
-Decide what the reader must see before anything else; that picks the
-chart. Then name the example to start from.
+Decide what the reader must see; that picks the chart. Then name the
+example to start from.
 
 | The reader must see | Draw | Start from |
 |---|---|---|
@@ -493,7 +493,7 @@ read the `detail`, which says what was wrong in the server's words.
 | Code | Exit | What to change |
 |---|---|---|
 | `invalid_json` | 3 | the option is not JSON; the CLI gives the line and column |
-| `invalid_csv` | 3 | the CSV is not a table of columns, or a column drawn holds a cell that is not a number; the CLI gives the line |
+| `invalid_csv` | 3 | the CSV is not a table, or a column drawn holds a cell that is not a number; the CLI gives the line |
 | `invalid_option` | 3 | a warning of severity `error`: fix the option where it points |
 | `bad_parameter` | 6 | a size, ratio, theme, format or background is wrong; the detail names it and what it may be |
 | `option_too_large` | 6 | the option is larger than the plan takes: fewer points, or sum them |
@@ -511,9 +511,10 @@ read the `detail`, which says what was wrong in the server's words.
 | `bad_answer` | 9 | what came back was not the server's: a proxy's page, a redirect |
 | `usage` | 1 | the call was wrong; the error names the near misses |
 | `unreadable_input` | 2 | the option's file could not be read |
-| `unwritable_output` | 2 | the image's file, or the skill's, could not be written: the directory, its permissions, or a link where the skill goes |
+| `unwritable_output` | 2 | the image's or the skill's file could not be written: the directory, its permissions, or a link where the skill goes |
 | `strict_refusal` | 5 | warnings under `--strict`: fix them, or drop `--strict` |
 | `not_asked` | the stop's | a render of several stopped before this input: fix what stopped it, and run again with `--changed` |
+| `unauthorized` | 8 | a key the server does not hold: correct it, or send none |
 | `key_over_http` | 8 | a key would go over plain http to another machine: use https, or unset the key |
 | `credentials_unsafe` | 8 | the credentials file is open to other users: the error gives the command that fixes it |
 | `credentials_unreadable` | 8 | the credentials file is not chartshot's JSON: fix it, or remove it |
@@ -527,10 +528,10 @@ $ echo $?
 6
 ```
 
-A code from the server that this chartshot has never heard of is
-placed by its HTTP status: 401 and 403 are exit 8, 429 is 7, another
-4xx 6, the rest 9; its code is the server's, or `http_` and the status
-(`http_404`) when it gave none. `CHARTSHOT_URL` points chartshot at
+A code this chartshot has never heard of is placed by its HTTP
+status: 401 and 403 are exit 8, 429 is 7, another 4xx 6, the rest 9;
+its code is the server's, or `http_` and the status (`http_404`)
+when it gave none. `CHARTSHOT_URL` points chartshot at
 another server (a dev server); a failure to reach it says it is set.
 
 ## The JSON report: chartshot json

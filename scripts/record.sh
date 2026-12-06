@@ -54,12 +54,15 @@ keep() {
     printf '%s %s\n' "$2" "$1"
 }
 
-# post NAME PATH: sends $tmp/body and writes $out/NAME.http.
+# post NAME PATH [CURL_ARG...]: sends $tmp/body, with any further
+# arguments given to curl (a header), and writes $out/NAME.http.
 post() {
+    name=$1 path=$2
+    shift 2
     status=$(curl -sS -m 30 -o "$tmp/answer" -D "$tmp/head" -w '%{http_code}' \
-        -X POST "$base$2" -H 'Content-Type: application/json' -H 'Accept: application/json' \
-        -H 'User-Agent: chartshot-cli/record' --data-binary "@$tmp/body")
-    keep "$1" "$status"
+        -X POST "$base$path" -H 'Content-Type: application/json' -H 'Accept: application/json' \
+        -H 'User-Agent: chartshot-cli/record' "$@" --data-binary "@$tmp/body")
+    keep "$name" "$status"
 }
 
 # get NAME PATH: asks with a GET and writes $out/NAME.http.
@@ -69,10 +72,13 @@ get() {
     keep "$1" "$status"
 }
 
-# record NAME PATH BODY, then a pause that keeps the run under 30 a minute.
+# record NAME PATH BODY [CURL_ARG...], then a pause that keeps the run
+# under 30 a minute.
 record() {
     printf '%s' "$3" > "$tmp/body"
-    post "$1" "$2"
+    name=$1 path=$2
+    shift 3
+    post "$name" "$path" "$@"
     sleep 2.2
 }
 
@@ -106,6 +112,12 @@ record option_too_large /v1/chart "{\"option\":{\"series\":[{\"type\":\"line\",\
 # An option 40 arrays deep, past the 32 any plan may send.
 deep=$(awk 'BEGIN { for (i = 0; i < 40; i++) printf "["; for (i = 0; i < 40; i++) printf "]" }')
 record option_too_complex /v1/chart "{\"option\":{\"series\":[{\"type\":\"line\",\"data\":$deep}]}}"
+
+# A key the server holds none of: refused before anything is read (401,
+# unauthorized), the minute's rate spent on it. Drawing needs no key, and
+# one sent must be the server's.
+record unauthorized /v1/validate "{\"option\":$bars}" \
+    -H 'Authorization: Bearer recorded0key0the0server0holds0none0of0these'
 
 # A force-layout graph of 201 nodes, one past what no account may draw.
 nodes=$(awk 'BEGIN { printf "["; for (i = 0; i < 201; i++) printf "%s{\"name\":\"n%d\"}", (i ? "," : ""), i; printf "]" }')
