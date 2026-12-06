@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4", "#d07a12"],
+  "color": ["#075fc9", "#cf7e05"],
   "legend": {"top": 12, "right": 16},
   "grid": {"left": 52, "right": 24, "top": 52, "bottom": 44},
   "xAxis": {"type": "category", "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]},

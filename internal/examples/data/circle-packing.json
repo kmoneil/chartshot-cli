@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4", "#0f9a7c", "#d07a12"],
+  "color": ["#075fc9", "#189772", "#cf7e05"],
   "series": [{
     "type": "circlePacking", "radius": "96%", "padding": 4,
     "label": {"fontSize": 11},

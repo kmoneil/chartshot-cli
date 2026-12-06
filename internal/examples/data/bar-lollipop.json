@@ -5,8 +5,8 @@
             "axisTick": {"show": false}},
   "series": [
     {"type": "bar", "barWidth": 2, "itemStyle": {"color": "#aab6ca"},
-     "label": {"show": true, "position": "right", "distance": 14, "formatter": "{c}%", "color": "#2f6fe4"},
+     "label": {"show": true, "position": "right", "distance": 14, "formatter": "{c}%", "color": "#075fc9"},
      "data": [94, 88, 81, 76, 69, 63, 48]},
-    {"type": "scatter", "symbolSize": 14, "itemStyle": {"color": "#2f6fe4", "opacity": 1}, "data": [94, 88, 81, 76, 69, 63, 48]}
+    {"type": "scatter", "symbolSize": 14, "itemStyle": {"color": "#075fc9", "opacity": 1}, "data": [94, 88, 81, 76, 69, 63, 48]}
   ]
 }

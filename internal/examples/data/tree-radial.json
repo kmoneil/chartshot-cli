@@ -1,5 +1,5 @@
 {
-  "color": ["#0f9a7c"],
+  "color": ["#189772"],
   "series": [{
     "type": "tree", "layout": "radial", "top": 40, "bottom": 40, "left": 40, "right": 40, "symbolSize": 8,
     "lineStyle": {"width": 1.5},

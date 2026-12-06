@@ -28,6 +28,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- The built-in examples, the fallback when the server cannot be asked,
+  are the server's of 2026-12-06: drawn in its retuned palette, whose
+  seven colours stay apart for colour-blind readers. Its themes have
+  names of their own now (`chartshot capabilities` lists them: paper,
+  pastel, cool, soft, mint, crimson, vivid, bold, beside default and
+  dark); the old names still draw.
+
 - The guide, its description an agent sees first, the README, `chartshot
   help` and the MCP instructions say what draws the chart:
   charts.littleguy.dev's own charting engine, written from scratch in

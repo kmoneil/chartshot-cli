@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4"],
+  "color": ["#075fc9"],
   "series": [{
     "type": "gauge", "min": 0, "max": 120,
     "axisLine": {"lineStyle": {"width": 12}},

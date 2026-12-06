@@ -1,5 +1,5 @@
 {
-  "color": ["#7c62e6"],
+  "color": ["#8865f3"],
   "polar": {"radius": [24, "78%"]},
   "angleAxis": {"type": "category", "data": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]},
   "radiusAxis": {},

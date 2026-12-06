@@ -1,5 +1,5 @@
 {
-  "color": ["#7c62e6"],
+  "color": ["#8865f3"],
   "series": [{
     "type": "graph", "layout": "circular", "top": 40, "bottom": 40, "left": 48, "right": 48,
     "symbolSize": 16,

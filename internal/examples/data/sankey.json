@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4", "#0f9a7c", "#d07a12", "#7c62e6", "#d8467b", "#1a8fc0"],
+  "color": ["#075fc9", "#189772", "#cf7e05", "#8865f3", "#e759a5", "#3496d4"],
   "series": [{
     "type": "sankey", "left": 16, "right": 96, "top": 20, "bottom": 20, "nodeWidth": 14, "nodeGap": 14,
     "lineStyle": {"color": "gradient", "opacity": 0.35},

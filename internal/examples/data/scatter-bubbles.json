@@ -1,5 +1,5 @@
 {
-  "color": ["#7c62e6"],
+  "color": ["#8865f3"],
   "grid": {"left": 44, "right": 28, "top": 28, "bottom": 44},
   "xAxis": {"type": "value", "name": "Price", "min": 0, "max": 15},
   "yAxis": {"type": "value", "name": "Rating", "min": 2, "max": 12},

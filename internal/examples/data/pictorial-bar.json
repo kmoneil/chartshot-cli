@@ -1,5 +1,5 @@
 {
-  "color": ["#7c62e6"],
+  "color": ["#8865f3"],
   "grid": {"left": 44, "right": 20, "top": 24, "bottom": 44},
   "xAxis": {"type": "category", "data": ["Mon", "Tue", "Wed", "Thu", "Fri"]},
   "yAxis": {"type": "value", "max": 100},

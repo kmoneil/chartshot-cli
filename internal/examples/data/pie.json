@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4", "#d07a12", "#0f9a7c", "#7c62e6", "#d8467b"],
+  "color": ["#075fc9", "#cf7e05", "#189772", "#8865f3", "#e759a5"],
   "series": [{
     "type": "pie", "radius": ["38%", "62%"], "itemStyle": {"borderRadius": 4},
     "label": {"formatter": "{b}  {d}%"}, "labelLine": {"length": 10, "length2": 8},

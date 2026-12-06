@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4", "#d07a12", "#0f9a7c", "#7c62e6"],
+  "color": ["#075fc9", "#cf7e05", "#189772", "#8865f3"],
   "aria": {"enabled": true, "decal": {"show": true}},
   "legend": {"top": 12, "right": 16},
   "grid": {"left": 48, "right": 24, "top": 52, "bottom": 44},

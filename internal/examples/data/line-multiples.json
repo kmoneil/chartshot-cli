@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4"],
+  "color": ["#075fc9"],
   "title": {"text": "Signups a month, by region", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
   "graphic": [
     {"type": "text", "left": 40, "top": 48, "style": {"text": "Virginia", "fontSize": 12, "fontWeight": "bold", "fill": "#464a53"}},

@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4"],
+  "color": ["#075fc9"],
   "grid": {"left": 84, "right": 48, "top": 20, "bottom": 44},
   "xAxis": {"type": "value"},
   "yAxis": {"type": "category", "data": ["Discord", "Notion", "Slack", "Email", "README"]},

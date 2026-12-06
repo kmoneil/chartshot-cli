@@ -4,7 +4,7 @@
   "yAxis": {"type": "category", "data": ["db", "worker", "web", "api"]},
   "visualMap": {"min": 0, "max": 20, "orient": "horizontal", "left": "center", "bottom": 12,
                 "itemHeight": 180, "text": ["More errors", "Fewer"],
-                "inRange": {"color": ["#fdf0ef", "#ee9c94", "#d8433a"]}},
+                "inRange": {"color": ["#fdf0ef", "#ee9c94", "#d8312e"]}},
   "series": [{
     "type": "heatmap", "itemStyle": {"borderColor": "#fff", "borderWidth": 2},
     "data": [[0,0,1],[1,0,0],[2,0,2],[3,0,4],[4,0,3],[5,0,1],

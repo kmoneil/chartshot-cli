@@ -6,9 +6,9 @@
   "yAxis": {"type": "category", "inverse": true, "axisLine": {"show": false}, "axisTick": {"show": false},
             "data": ["API  99.91%", "", "Website  99.99%", "", "Webhooks  99.95%", "", "Docs  100.00%"]},
   "visualMap": {"type": "piecewise", "dimension": 2, "orient": "horizontal", "left": "center", "bottom": 20, "pieces": [
-    {"value": 0, "label": "Up", "color": "#0f9a7c"},
-    {"value": 1, "label": "Degraded", "color": "#d07a12"},
-    {"value": 2, "label": "Down", "color": "#d8433a"}]},
+    {"value": 0, "label": "Up", "color": "#189772"},
+    {"value": 1, "label": "Degraded", "color": "#cf7e05"},
+    {"value": 2, "label": "Down", "color": "#d8312e"}]},
   "series": [{
     "type": "heatmap", "itemStyle": {"borderColor": "#fff", "borderWidth": 1},
     "data": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0], [4, 0, 0], [5, 0, 0], [6, 0, 0], [7, 0, 0], [8, 0, 0], [9, 0, 0], [10, 0, 0], [11, 0, 0], [12, 0, 0], [13, 0, 0], [14, 0, 0],

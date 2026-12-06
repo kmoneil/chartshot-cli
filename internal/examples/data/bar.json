@@ -1,5 +1,5 @@
 {
-  "color": ["#aab6ca", "#2f6fe4"],
+  "color": ["#aab6ca", "#075fc9"],
   "legend": {"top": 12, "right": 16},
   "grid": {"left": 48, "right": 20, "top": 52, "bottom": 44},
   "xAxis": {"type": "category", "data": ["Q1", "Q2", "Q3", "Q4"]},

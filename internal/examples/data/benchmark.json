@@ -7,6 +7,6 @@
   "series": [{
     "type": "bar", "barWidth": 18, "itemStyle": {"color": "rgba(138, 147, 163, 0.45)", "borderRadius": [0, 4, 4, 0]},
     "label": {"show": true, "position": "right", "formatter": "{c} s"},
-    "data": [{"value": 1.2, "itemStyle": {"color": "#2f6fe4"}}, 2.4, 3.1, 7.8]
+    "data": [{"value": 1.2, "itemStyle": {"color": "#075fc9"}}, 2.4, 3.1, 7.8]
   }]
 }

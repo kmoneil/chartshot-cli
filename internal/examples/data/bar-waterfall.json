@@ -6,11 +6,11 @@
   "yAxis": {"type": "value"},
   "series": [
     {"type": "bar", "stack": "w", "itemStyle": {"color": "transparent"}, "data": [0, 260, 150, 105, 105, 100, 0]},
-    {"name": "Total", "type": "bar", "stack": "w", "itemStyle": {"color": "#2f6fe4", "borderRadius": [3, 3, 0, 0]},
+    {"name": "Total", "type": "bar", "stack": "w", "itemStyle": {"color": "#075fc9", "borderRadius": [3, 3, 0, 0]},
      "label": {"show": true, "position": "top"}, "data": [420, "-", "-", "-", "-", "-", 100]},
-    {"name": "Up", "type": "bar", "stack": "w", "itemStyle": {"color": "#0f9a7c"},
+    {"name": "Up", "type": "bar", "stack": "w", "itemStyle": {"color": "#189772"},
      "label": {"show": true, "position": "top", "formatter": "+{c}"}, "data": ["-", "-", "-", "-", 30, "-", "-"]},
-    {"name": "Down", "type": "bar", "stack": "w", "itemStyle": {"color": "#d8433a"},
+    {"name": "Down", "type": "bar", "stack": "w", "itemStyle": {"color": "#d8312e"},
      "label": {"show": true, "position": "bottom", "formatter": "−{c}"}, "data": ["-", 160, 110, 45, "-", 35, "-"]}
   ]
 }

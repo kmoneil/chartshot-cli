@@ -1,5 +1,5 @@
 {
-  "color": ["#1f4fb0", "#2f6fe4", "#6b97ee", "#a8c2f5"],
+  "color": ["#1f4fb0", "#075fc9", "#6b97ee", "#a8c2f5"],
   "series": [{
     "type": "funnel", "orient": "horizontal", "left": 12, "right": 12, "top": 16, "bottom": 28,
     "minSize": "30%", "gap": 4,

@@ -19,15 +19,15 @@
      "lineStyle": {"color": "rgba(138, 147, 163, 0.75)", "width": 1.5}, "itemStyle": {"color": "rgba(138, 147, 163, 0.75)"},
      "endLabel": {"show": true, "formatter": "{a}", "color": "#8a93a3"}},
     {"name": "READMEs", "type": "line", "symbol": "none", "data": [40, 55, 70, 95, 140, 190, 240, 290, 345, 400, 460, 520],
-     "lineStyle": {"color": "#2f6fe4", "width": 3}, "itemStyle": {"color": "#2f6fe4"},
-     "endLabel": {"show": true, "formatter": "{a}", "color": "#2f6fe4", "fontWeight": "bold"},
+     "lineStyle": {"color": "#075fc9", "width": 3}, "itemStyle": {"color": "#075fc9"},
+     "endLabel": {"show": true, "formatter": "{a}", "color": "#075fc9", "fontWeight": "bold"},
      "markArea": {"itemStyle": {"color": "rgba(138, 147, 163, 0.14)"}, "label": {"color": "#8a93a3", "position": "insideBottom"},
                   "data": [[{"name": "Launch", "xAxis": "Apr"}, {"xAxis": "Jun"}]]},
      "markLine": {"symbol": "none", "lineStyle": {"color": "#8a93a3", "type": "dashed"},
                   "label": {"formatter": "Goal: 500 a month", "position": "insideStartTop", "color": "#8a93a3"},
                   "data": [{"yAxis": 500}]},
-     "markPoint": {"symbol": "circle", "symbolSize": 9, "itemStyle": {"color": "#2f6fe4"},
-                   "label": {"show": true, "position": "left", "formatter": "Passes search", "color": "#2f6fe4"},
+     "markPoint": {"symbol": "circle", "symbolSize": 9, "itemStyle": {"color": "#075fc9"},
+                   "label": {"show": true, "position": "left", "formatter": "Passes search", "color": "#075fc9"},
                    "data": [{"coord": ["Sep", 345]}]}}
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4"],
+  "color": ["#075fc9"],
   "series": [{
     "type": "graph", "layout": "force", "top": 24, "bottom": 24, "left": 24, "right": 24,
     "force": {"repulsion": 160, "edgeLength": 56},

@@ -1,5 +1,5 @@
 {
-  "color": ["#0f9a7c", "#d07a12"],
+  "color": ["#189772", "#cf7e05"],
   "legend": {"top": 10},
   "radar": {"shape": "circle", "radius": "56%", "center": ["50%", "57%"],
     "indicator": [{"name": "Speed", "max": 10}, {"name": "Size", "max": 10}, {"name": "Cost", "max": 10},

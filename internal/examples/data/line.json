@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4", "#0f9a7c"],
+  "color": ["#075fc9", "#189772"],
   "legend": {"top": 12, "right": 16},
   "grid": {"left": 52, "right": 24, "top": 52, "bottom": 44},
   "xAxis": {"type": "category", "boundaryGap": false,
@@ -8,11 +8,11 @@
   "series": [
     {"name": "Visits", "type": "line", "smooth": true, "showSymbol": false, "lineStyle": {"width": 3},
      "areaStyle": {"color": {"type": "linear", "x": 0, "y": 0, "x2": 0, "y2": 1, "colorStops": [
-       {"offset": 0, "color": "rgba(47, 111, 228, 0.32)"}, {"offset": 1, "color": "rgba(47, 111, 228, 0)"}]}},
+       {"offset": 0, "color": "rgba(7, 95, 201, 0.32)"}, {"offset": 1, "color": "rgba(7, 95, 201, 0)"}]}},
      "data": [820, 932, 901, 1034, 1290, 1330, 1420, 1380, 1510, 1620, 1580, 1790]},
     {"name": "Signups", "type": "line", "smooth": true, "showSymbol": false, "lineStyle": {"width": 3},
      "areaStyle": {"color": {"type": "linear", "x": 0, "y": 0, "x2": 0, "y2": 1, "colorStops": [
-       {"offset": 0, "color": "rgba(15, 154, 124, 0.28)"}, {"offset": 1, "color": "rgba(15, 154, 124, 0)"}]}},
+       {"offset": 0, "color": "rgba(24, 151, 114, 0.28)"}, {"offset": 1, "color": "rgba(24, 151, 114, 0)"}]}},
      "data": [320, 402, 380, 434, 520, 560, 610, 590, 650, 720, 700, 810]}
   ]
 }

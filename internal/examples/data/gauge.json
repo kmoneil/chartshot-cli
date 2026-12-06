@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4"],
+  "color": ["#075fc9"],
   "series": [{
     "type": "gauge",
     "progress": {"show": true, "width": 18, "roundCap": true},

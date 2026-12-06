@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4", "#d07a12", "#0f9a7c", "#7c62e6", "#d8467b"],
+  "color": ["#075fc9", "#cf7e05", "#189772", "#8865f3", "#e759a5"],
   "title": {"text": "Requests served from the cache, %", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
   "grid": {"left": 112, "right": 112, "top": 56, "bottom": 36},
   "xAxis": {"type": "category", "boundaryGap": false, "data": ["January", "December"],

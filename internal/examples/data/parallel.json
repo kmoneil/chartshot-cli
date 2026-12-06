@@ -1,5 +1,5 @@
 {
-  "color": ["#7c62e6"],
+  "color": ["#8865f3"],
   "parallel": {"left": 40, "right": 70, "top": 36, "bottom": 28},
   "parallelAxis": [{"dim": 0, "name": "Price"}, {"dim": 1, "name": "Weight"}, {"dim": 2, "name": "Stock"},
                    {"dim": 3, "name": "Score", "type": "category", "data": ["Great", "Good", "OK", "Poor"]}],

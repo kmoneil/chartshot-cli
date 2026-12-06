@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4", "#d07a12"],
+  "color": ["#075fc9", "#cf7e05"],
   "title": {"text": "Signups this week", "left": 16, "top": 14, "textStyle": {"fontSize": 16}},
   "legend": {"top": 16, "right": 16},
   "grid": {"left": 48, "right": 24, "top": 64, "bottom": 44},

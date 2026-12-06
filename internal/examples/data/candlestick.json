@@ -4,7 +4,7 @@
   "yAxis": {"type": "value", "scale": true},
   "series": [{
     "type": "candlestick", "barMaxWidth": 18,
-    "itemStyle": {"color": "#0f9a7c", "color0": "#d8433a", "borderColor": "#0f9a7c", "borderColor0": "#d8433a"},
+    "itemStyle": {"color": "#189772", "color0": "#d8312e", "borderColor": "#189772", "borderColor0": "#d8312e"},
     "data": [[20, 34, 10, 38], [40, 35, 30, 50], [31, 38, 33, 44], [38, 15, 5, 42],
              [16, 28, 12, 30], [28, 36, 25, 40], [36, 30, 27, 39], [30, 42, 29, 45],
              [42, 47, 40, 52], [47, 39, 36, 49], [39, 44, 35, 46], [44, 52, 42, 55],

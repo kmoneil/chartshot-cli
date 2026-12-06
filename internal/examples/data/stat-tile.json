@@ -2,14 +2,14 @@
   "title": [
     {"text": "Weekly active users", "left": 14, "top": 12, "textStyle": {"fontSize": 13, "fontWeight": "normal", "color": "#8a93a3"}},
     {"text": "12,480", "left": 14, "top": 34, "textStyle": {"fontSize": 34}},
-    {"text": "+8.2% on last week", "left": 14, "top": 80, "textStyle": {"fontSize": 13, "fontWeight": "normal", "color": "#0f9a7c"}}
+    {"text": "+8.2% on last week", "left": 14, "top": 80, "textStyle": {"fontSize": 13, "fontWeight": "normal", "color": "#189772"}}
   ],
   "grid": {"left": 0, "right": 0, "top": 110, "bottom": 0},
   "xAxis": {"type": "category", "show": false, "boundaryGap": false},
   "yAxis": {"type": "value", "show": false, "scale": true},
   "series": [{
-    "type": "line", "symbol": "none", "lineStyle": {"width": 2, "color": "#2f6fe4"},
-    "areaStyle": {"color": "rgba(47, 111, 228, 0.14)"},
+    "type": "line", "symbol": "none", "lineStyle": {"width": 2, "color": "#075fc9"},
+    "areaStyle": {"color": "rgba(7, 95, 201, 0.14)"},
     "data": [9800, 10100, 9900, 10600, 11000, 10900, 11500, 12480]
   }]
 }

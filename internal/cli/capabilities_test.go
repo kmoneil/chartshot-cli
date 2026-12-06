@@ -40,8 +40,8 @@ func TestCapabilitiesPrintsTheServersAnswer(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	for _, part := range []string{
-		"  themes      default, dark, vintage, macarons, walden, westeros, wonderland, roma, shine, infographic\n",
-		"  defaults    width 600, height 400, format png, pixelRatio 1, theme default, background auto\n",
+		"  themes      default, dark, paper, pastel, cool, soft, mint, crimson, vivid, bold\n",
+		"  defaults    width 600, height 400, format png, pixelRatio 1, theme default, background auto, checkColors false\n",
 		"  limits         anonymous  free       paid\n",
 		"  perMinute      30         60         300\n",
 		"  perDay         100        250        none\n",

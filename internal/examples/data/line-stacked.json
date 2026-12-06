@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4", "#0f9a7c", "#d07a12"],
+  "color": ["#075fc9", "#189772", "#cf7e05"],
   "legend": {"top": 12, "right": 16},
   "grid": {"left": 52, "right": 24, "top": 52, "bottom": 44},
   "xAxis": {"type": "category", "boundaryGap": false, "data": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]},

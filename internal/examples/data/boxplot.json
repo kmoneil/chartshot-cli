@@ -4,7 +4,7 @@
   "yAxis": {"type": "value", "scale": true},
   "series": [{
     "type": "boxplot", "boxWidth": [16, 44],
-    "itemStyle": {"color": "rgba(47, 111, 228, 0.16)", "borderColor": "#2f6fe4", "borderWidth": 2},
+    "itemStyle": {"color": "rgba(7, 95, 201, 0.16)", "borderColor": "#075fc9", "borderWidth": 2},
     "data": [[655, 850, 940, 980, 1070], [760, 800, 845, 885, 960], [780, 840, 855, 880, 940],
              [720, 767.5, 815, 865, 920], [740, 807.5, 810, 870, 950]]
   }]

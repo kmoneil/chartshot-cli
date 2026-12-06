@@ -1,5 +1,5 @@
 {
-  "color": ["#0f9a7c"],
+  "color": ["#189772"],
   "grid": {"left": 84, "right": 24, "top": 20, "bottom": 44},
   "xAxis": {"type": "value", "name": "ms", "scale": true},
   "yAxis": {"type": "category", "data": ["Virginia", "Oregon", "Frankfurt", "Tokyo", "Sydney"]},

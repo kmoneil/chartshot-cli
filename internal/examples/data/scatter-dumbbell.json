@@ -1,5 +1,5 @@
 {
-  "color": ["#aab6ca", "#2f6fe4"],
+  "color": ["#aab6ca", "#075fc9"],
   "legend": {"data": ["Before", "After"], "top": 12, "right": 16},
   "grid": {"left": 72, "right": 32, "top": 52, "bottom": 44},
   "xAxis": {"type": "value", "name": "ms"},

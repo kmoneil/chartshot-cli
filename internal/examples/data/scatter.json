@@ -1,5 +1,5 @@
 {
-  "color": ["#2f6fe4"],
+  "color": ["#075fc9"],
   "grid": {"left": 44, "right": 20, "top": 24, "bottom": 44},
   "xAxis": {"type": "value", "scale": true},
   "yAxis": {"type": "value", "scale": true},
