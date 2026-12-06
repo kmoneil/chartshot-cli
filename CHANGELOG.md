@@ -56,6 +56,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --json` dropped every note stderr has without
+  `--json`: what was read as what, a currency taken off, the decimal
+  mark, a series that reads flat. The object has them now, as `notes`,
+  each line as stderr says it.
+
 - On macOS, in a sandbox that shuts off the system's certificate service
   (Claude Code's, unless `sandbox.enableWeakerNetworkIsolation` is set),
   every call failed `tls: failed to verify certificate: x509: OSStatus

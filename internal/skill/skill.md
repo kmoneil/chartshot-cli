@@ -562,7 +562,9 @@ Some commands add their own: `url` adds `url`, and `markdown` or `html`;
 `examples` adds `examples`, and with a name `option`; `capabilities`
 adds `capabilities`, the server's answer as it came; `skill` adds
 `guide`, the text printed, or with `--install` `installed`, the path;
-`version` adds `build`; `help` adds `commands` and `exits`.
+`version` adds `build`; `help` adds `commands` and `exits`; `csv`
+adds `notes`, what its stderr says, and its warnings' `path` is a
+column it left out.
 
 A `render` of several adds `inputs`, a row for each in the order given:
 `input`, `result` (`drawn`, `unchanged`, `failed` or `not_asked`),

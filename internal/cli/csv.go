@@ -531,16 +531,18 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	text := format(option)
-	notes = slices.Concat(readNotes, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
-	aside := fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %s\n",
+	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], axis, ask.counted(len(t.rows), rows))
+	notes = slices.Concat([]string{summary}, readNotes, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
+	var aside strings.Builder
 	for _, n := range notes {
-		aside += "chartshot csv: " + n + "\n"
+		aside.WriteString("chartshot csv: " + n + "\n")
 	}
 	// A column of the file left out is a warning, as render's are, and
 	// exits 4: a chart short of a series, said only in a note, was taken
-	// for the whole file by a reader of the exit alone (t69).
-	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside, Warnings: leftOut}
+	// for the whole file by a reader of the exit alone (t69). The notes
+	// go in --json's object too, where stderr has nothing (t78).
+	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside.String(), Warnings: leftOut, Notes: notes}
 	if len(leftOut) > 0 {
 		rep.Exit = exitcode.Warnings
 	}

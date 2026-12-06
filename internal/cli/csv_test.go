@@ -480,6 +480,30 @@ func TestCSVLeavingAColumnOutIsAWarning(t *testing.T) {
 	}
 }
 
+// --json carries what stderr says without it: the notes, each line as
+// stderr has it without the prefix, and a left-out column as a warning
+// (t78).
+func TestCSVJSONHasTheNotesStderrHas(t *testing.T) {
+	const file = "date,revenue,margin,typo\n2026-01-05,$1234,45%,1\n2026-01-12,$1410,47%,2\n2026-01-19,$1388,44%,x3\n"
+	text, asJSON := csvIn(file), csvIn(file, "--json")
+	var got report.Report
+	if err := json.Unmarshal([]byte(asJSON.stdout), &got); err != nil {
+		t.Fatalf("%v: %q", err, asJSON.stdout)
+	}
+	var want []string
+	for _, line := range strings.Split(strings.TrimSuffix(text.stderr, "\n"), "\n") {
+		if note, ok := strings.CutPrefix(line, "chartshot csv: "); ok {
+			want = append(want, note)
+		}
+	}
+	if len(want) < 3 || !slices.Equal(got.Notes, want) || asJSON.stderr != "" {
+		t.Errorf("notes:\n got %q\nwant %q\nstderr %q", got.Notes, want, asJSON.stderr)
+	}
+	if len(got.Warnings) != 1 || got.Warnings[0].Path != "typo" || slices.ContainsFunc(got.Notes, func(n string) bool { return strings.Contains(n, "left out") }) {
+		t.Errorf("warnings %+v, notes %q", got.Warnings, got.Notes)
+	}
+}
+
 // --gaps keeps a column of numbers with cells that are not, each a gap
 // and each named; a column mostly of something else stays out (t69).
 func TestCSVGapsKeepsAColumnWithATypo(t *testing.T) {
