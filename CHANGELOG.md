@@ -17,6 +17,14 @@ notes, and will not publish a version without one (RELEASING.md).
   chartshot. Each fact was checked on the server and its hosts, and the
   site's llms.txt says the same.
 
+### Fixed
+
+- `chartshot thin` with no `-n` left 256 bytes of the 16 KB for the
+  request's other fields, which the server does not count: it measures
+  the option alone, as sent, and gives the request room of its own. thin
+  now fills the 16 KB, and it and `csv` measure the option as `render`
+  sends it, so the newline at its end no longer counts.
+
 ## [0.2.7] - 2026-12-06
 
 New: `chartshot thin` cuts an option's long lines to fit the 16 KB

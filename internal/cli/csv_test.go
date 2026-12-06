@@ -862,8 +862,20 @@ func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
 	}
 	r := csvIn(three.String())
 	if !strings.Contains(r.stderr, fmt.Sprintf("chartshot csv: the option is %d bytes, past the 16 KB the server takes without an account, "+
-		"and would be refused: draw fewer columns with -y, or sum the rows with --every week or month\n", len(r.stdout))) {
+		"and would be refused: draw fewer columns with -y, or sum the rows with --every week or month\n", sentSize(r.stdout))) {
 		t.Errorf("three series: %d bytes, stderr %q", len(r.stdout), r.stderr)
+	}
+}
+
+// The size notes stop where the server does: at the option's own 16,384
+// bytes as render sends them, the newline after it not counted (t80).
+func TestTheSizeNotesStopAtTheServersLimit(t *testing.T) {
+	at, past := strings.Repeat("x", freeOption)+"\n", strings.Repeat("x", freeOption+1)
+	if sizeNote(at, "", "") != nil || sizeNote(past, "", "") == nil {
+		t.Errorf("csv: %q at, %q past", sizeNote(at, "", ""), sizeNote(past, "", ""))
+	}
+	if !strings.Contains(sizeOf(sentSize(at)), "within") || !strings.Contains(sizeOf(sentSize(past)), "past") {
+		t.Errorf("thin: %q at, %q past", sizeOf(sentSize(at)), sizeOf(sentSize(past)))
 	}
 }
 

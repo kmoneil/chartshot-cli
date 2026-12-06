@@ -108,13 +108,13 @@ func TestThinCutsLongLinesAndKeepsWhatTheyShow(t *testing.T) {
 	}
 }
 
-// With no -n, thin keeps about the most points that fit 16 KB, with
-// room for the request's other fields, and says how many that is, so it
-// can be asked for again.
+// With no -n, thin keeps about the most points that fit 16 KB, as the
+// server measures it, and says how many that is, so it can be asked for
+// again.
 func TestThinWithNoNFitsSixteenKB(t *testing.T) {
 	inTempDir(t, map[string]string{"long.json": longLines(3000, 1)})
 	r := chartshot("thin", "long.json")
-	if r.code != 0 || len(r.stdout) > thinFits || len(r.stdout) < thinFits*9/10 {
+	if r.code != 0 || sentSize(r.stdout) > freeOption || sentSize(r.stdout) < freeOption*9/10 {
 		t.Fatalf("exit %d, %d bytes\n%s", r.code, len(r.stdout), r.stderr)
 	}
 	m := regexp.MustCompile(`chartshot thin: -n (\d+), about the most that fit 16 KB\n`).FindStringSubmatch(r.stderr)

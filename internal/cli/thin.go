@@ -21,11 +21,6 @@ import (
 // run's highest and lowest between them.
 const minThin = 4
 
-// thinFits is the most bytes thin makes an option with no -n: the server
-// counts the request's whole body against the 16 KB, so room is left for
-// its other fields (the size, format, theme and background).
-const thinFits = freeOption - 256
-
 var thinCommand = Command{
 	Name:    "thin",
 	Summary: "an option with its long lines cut to fewer points, to fit the size limit",
@@ -301,11 +296,11 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 	}
 	asked := n != 0
 	if !asked {
-		if len(option) <= thinFits {
-			return string(option), append(left, fmt.Sprintf("the option is %d bytes, within the 16 KB the server takes without an account: nothing cut", len(option)))
+		if size := sentSize(string(option)); size <= freeOption {
+			return string(option), append(left, fmt.Sprintf("the option is %d bytes, within the 16 KB the server takes without an account: nothing cut", size))
 		}
-		if text, _ := o.write(groups, most); len(text) <= thinFits {
-			return text, append(left, fmt.Sprintf("nothing cut: written compact, the option is %d bytes, within the 16 KB the server takes without an account", len(text)))
+		if text, _ := o.write(groups, most); sentSize(text) <= freeOption {
+			return text, append(left, fmt.Sprintf("nothing cut: written compact, the option is %d bytes, within the 16 KB the server takes without an account", sentSize(text)))
 		}
 		var fits bool
 		if n, fits = o.fit(groups, most); !fits {
@@ -314,23 +309,23 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 				why = fmt.Sprintf("with each line at %d points it is still past it", minThin)
 			}
 			return string(option), append(left, fmt.Sprintf("nothing cut: the option is %d bytes, past the 16 KB the server takes without an account, and %s: "+
-				"draw fewer series, or sum their points into fewer", len(option), why))
+				"draw fewer series, or sum their points into fewer", sentSize(string(option)), why))
 		}
 	}
 	if !slices.ContainsFunc(groups, func(g *thinGroup) bool { return g.rows > n }) {
-		return string(option), append(left, fmt.Sprintf("no line has more than %d points: nothing cut", n), sizeOf(len(option)))
+		return string(option), append(left, fmt.Sprintf("no line has more than %d points: nothing cut", n), sizeOf(sentSize(string(option))))
 	}
 	text, notes := o.write(groups, n)
 	notes = append(notes, left...)
 	if !asked {
 		notes = append(notes, fmt.Sprintf("-n %d, about the most that fit 16 KB", n))
 	}
-	return text, append(notes, sizeOf(len(text)))
+	return text, append(notes, sizeOf(sentSize(text)))
 }
 
 // sizeOf is the note on the option's size after -n's thinning.
 func sizeOf(size int) string {
-	if size <= thinFits {
+	if size <= freeOption {
 		return fmt.Sprintf("the option is %d bytes, within the 16 KB the server takes without an account", size)
 	}
 	return fmt.Sprintf("the option is %d bytes, past the 16 KB the server takes without an account: -n fewer points, or leave -n out for the most that fit", size)
@@ -342,12 +337,12 @@ func sizeOf(size int) string {
 // search finds an n that fits near the edge, not always the last.
 func (o *thinOption) fit(groups []*thinGroup, most int) (int, bool) {
 	lo, hi := minThin, most
-	if text, _ := o.write(groups, lo); len(text) > thinFits {
+	if text, _ := o.write(groups, lo); sentSize(text) > freeOption {
 		return lo, false
 	}
 	for lo < hi {
 		mid := (lo + hi + 1) / 2
-		if text, _ := o.write(groups, mid); len(text) <= thinFits {
+		if text, _ := o.write(groups, mid); sentSize(text) <= freeOption {
 			lo = mid
 		} else {
 			hi = mid - 1

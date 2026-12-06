@@ -929,7 +929,8 @@ func listed(items []string) string {
 // sizeNote says when the option is past what the server takes without an
 // account, and what would make it smaller.
 func sizeNote(text, xKind, every string) []string {
-	if len(text) <= freeOption {
+	size := sentSize(text)
+	if size <= freeOption {
 		return nil
 	}
 	fewer := "or fewer rows"
@@ -937,7 +938,7 @@ func sizeNote(text, xKind, every string) []string {
 		fewer = "or sum the rows with --every week or month"
 	}
 	return []string{fmt.Sprintf("the option is %d bytes, past the 16 KB the server takes without an account, "+
-		"and would be refused: draw fewer columns with -y, %s", len(text), fewer)}
+		"and would be refused: draw fewer columns with -y, %s", size, fewer)}
 }
 
 // counted is how many rows were drawn, as the aside says it: "3 rows", or
@@ -1332,8 +1333,15 @@ func anys(ss []string) []any {
 type compact []any
 
 // freeOption is the largest option the server draws without an account,
-// as the guide's Limits say: 16 KB.
+// as the guide's Limits say: 16 KB. The server measures the option's own
+// bytes as they are sent, its spaces too; the request around it has 4 KB
+// of room of its own (checked live, 2026-12-06: 16,384 bytes drew with
+// every request field set, and 16,385 were refused).
 const freeOption = 16 << 10
+
+// sentSize is the size of an option as render sends it, without the space
+// at its ends: what the server holds to freeOption.
+func sentSize(text string) int { return len(strings.TrimSpace(text)) }
 
 // obj is a JSON object whose keys keep the order they were written in, so
 // an option reads as the examples do: colours, title, legend, grid, axes,
