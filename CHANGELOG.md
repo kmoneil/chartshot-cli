@@ -6,7 +6,17 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- `chartshot csv` labels a time axis so that no label is taken for a
+  mistake. A year of months reads Jan, Feb, ... where the server wrote
+  the year in place of January (2026, Feb, ...), and a week of hours
+  names each day with its month (30 Nov, 1 Dec, ...) where the first
+  read 30 alone. Dates that all fall on a month's first day
+  (2026-01-01) are months, as 2026-01 is. stderr names the labels
+  (`on a time axis labelled {MMM}`). Days, and longer spans, keep the
+  server's labels for now: a label with its month would overlap where
+  the server's ticks bunch after a 31-day month.
 
 ## [0.2.8] - 2026-12-06
 

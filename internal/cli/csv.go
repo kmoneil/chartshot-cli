@@ -398,13 +398,58 @@ func writtenAs(layout, s string) bool {
 }
 
 // timeAxis is an x axis of time along column xi, with keys after its
-// type, and its labels no closer than its dates are written.
+// type, its labels no closer than its dates fall, and written as ticks
+// says.
 func (t *csvTable) timeAxis(xi int, keys ...kv) obj {
 	x := append(obj{{"type", "time"}}, keys...)
-	if step := t.dateStep(xi); step > 0 {
+	step, labels := t.ticks(xi)
+	if step > 0 {
 		x = append(x, kv{"minInterval", step.Milliseconds()})
 	}
+	if labels != "" {
+		x = append(x, kv{"axisLabel", obj{{"formatter", labels}}})
+	}
 	return x
+}
+
+// ticks is the least step between the labels of a time axis along column
+// xi, and the template they are written in where the server's own were
+// taken for mistakes (t81, by three agents of six): a year of months
+// labelled its January 2026, and a week of hours its first day 30, with
+// no month. Dates all on a month's first day are months, 2026-01-01 as
+// 2026-01 is. Months in one year read {MMM}; times of day over three days
+// to a week, a label a day, {d} {MMM}. Days, and anything longer, keep the
+// server's labels: past a label a day its ticks fall unevenly where a
+// 31-day month ends (31, Apr, 2, 3), and a label with its month in it
+// would overlap the next there (chartshot t75).
+func (t *csvTable) ticks(xi int) (time.Duration, string) {
+	const day = 24 * time.Hour
+	step := t.dateStep(xi)
+	stamps := t.stamps(xi)
+	if len(stamps) == 0 {
+		return step, ""
+	}
+	first, last := slices.MinFunc(stamps, time.Time.Compare), slices.MaxFunc(stamps, time.Time.Compare)
+	switch {
+	case step == 28*day || step == day && monthStarts(stamps):
+		if first.Year() == last.Year() {
+			return 28 * day, "{MMM}"
+		}
+		return 28 * day, ""
+	case step == 0 && last.Sub(first) >= 3*day && last.Sub(first) <= 7*day:
+		return day, "{d} {MMM}"
+	}
+	return step, ""
+}
+
+// monthStarts is whether every date is the start of a month.
+func monthStarts(stamps []time.Time) bool {
+	for _, s := range stamps {
+		if s.Day() != 1 || !s.Equal(s.Truncate(24*time.Hour)) {
+			return false
+		}
+	}
+	return true
 }
 
 // timeish matches labels that are points in time without being dates:
@@ -822,6 +867,9 @@ func draw(t *csvTable, xi int, ys []int, kind, xKind, title string, split bool) 
 	axis = "labels"
 	if timeAxis {
 		axis = "dates, on a time axis"
+		if _, labels := t.ticks(xi); labels != "" {
+			axis += " labelled " + labels
+		}
 		notes = t.sameDates(xi)
 	}
 	if !split {
@@ -1216,7 +1264,8 @@ func splitOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis boo
 			x = append(x, kv{"boundaryGap", false})
 		}
 		if p < count-1 {
-			x = append(x, kv{"axisLabel", obj{{"show", false}}})
+			// In place of a time axis's template: a key once.
+			x = append(x.without("axisLabel"), kv{"axisLabel", obj{{"show", false}}})
 		}
 		if !timeAxis {
 			x = append(x, kv{"data", compact(labels)})
@@ -1351,6 +1400,11 @@ type obj []kv
 type kv struct {
 	k string
 	v any
+}
+
+// without is o less its key k.
+func (o obj) without(k string) obj {
+	return slices.DeleteFunc(slices.Clone(o), func(e kv) bool { return e.k == k })
 }
 
 // format writes an option as the examples are written: a key a line, each

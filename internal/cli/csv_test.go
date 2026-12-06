@@ -241,7 +241,6 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 	}
 
 	for _, c := range []struct{ csv, want string }{
-		{"m,n\n2026-01,1\n2026-02,2\n", `{"minInterval":2419200000,"type":"time"}`},
 		{"m,n\n2025,1\n2026-02,2\n", `{"minInterval":2419200000,"type":"time"}`},
 		{"d,n\n2026-01-05,1\n2026-01-06,2\n", `{"minInterval":86400000,"type":"time"}`},
 		{"d,n\n2026-01-05,1\n2026-01-05 08:30,2\n", `{"type":"time"}`},
@@ -249,6 +248,58 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 		if got := jsonOf(path(t, optionOf(t, csvIn(c.csv)), "xAxis")); got != c.want {
 			t.Errorf("%q: %s, want %s", c.csv, got, c.want)
 		}
+	}
+}
+
+// A time axis's labels are written so that none is taken for a mistake,
+// as the server's were by three agents of six (t81): a year of months
+// labels January Jan, not 2026, and a week of hours names each day's
+// month, not 30 then Dec. Where a template could overlap, or a year must
+// show, the server's own labels are kept.
+func TestCSVLabelsTimeAsItReads(t *testing.T) {
+	const months, day = `{"axisLabel":{"formatter":"{MMM}"},"minInterval":2419200000,"type":"time"}`, `{"axisLabel":{"formatter":"{d} {MMM}"},"minInterval":86400000,"type":"time"}`
+	hours := func(from string, n int) string {
+		start, _ := time.Parse("2006-01-02 15:04", from)
+		var b strings.Builder
+		b.WriteString("t,n\n")
+		for h := range n {
+			fmt.Fprintf(&b, "%s,%d\n", start.Add(time.Duration(h)*time.Hour).Format("2006-01-02 15:04"), h%9)
+		}
+		return b.String()
+	}
+	for _, c := range []struct{ name, csv, want string }{
+		{"months", "m,n\n2026-01,1\n2026-02,2\n2026-11,3\n", months},
+		{"months as first days", "d,n\n2026-01-01,1\n2026-02-01,2\n2026-03-01,3\n", months},
+		{"months over two years", "m,n\n2025-11,1\n2026-02,2\n", `{"minInterval":2419200000,"type":"time"}`},
+		{"first days over two years", "d,n\n2025-12-01,1\n2026-01-01,2\n", `{"minInterval":2419200000,"type":"time"}`},
+		{"a first day and a fifth", "d,n\n2026-01-01,1\n2026-01-05,2\n", `{"minInterval":86400000,"type":"time"}`},
+		{"a week of hours", hours("2026-11-30 00:00", 168), day},
+		{"three days of hours", hours("2026-11-30 00:00", 73), day},
+		{"two days of hours", hours("2026-11-30 00:00", 48), `{"type":"time"}`},
+		{"eight days of hours", hours("2026-11-30 00:00", 8*24+1), `{"type":"time"}`},
+		{"a week of hours at midnight", "t,n\n2026-03-28 00:00,1\n2026-04-04 00:00,2\n", day},
+	} {
+		r := csvIn(c.csv)
+		if got := jsonOf(path(t, optionOf(t, r), "xAxis")); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+		if labelled := strings.Contains(c.want, "formatter"); labelled != strings.Contains(r.stderr, "(dates, on a time axis labelled {") {
+			t.Errorf("%s: stderr %q", c.name, r.stderr)
+		}
+	}
+
+	// A panel's time axis keeps its labels hidden, the template's key
+	// replaced, not written twice: JSON with a key twice is read one way
+	// here and another there.
+	r := csvIn("m,a,b\n2026-01,1,10\n2026-02,2,20\n", "--split")
+	if got := strings.Count(r.stdout, `"axisLabel"`); got != 2 {
+		t.Errorf("axisLabel %d times:\n%s", got, r.stdout)
+	}
+	if got := jsonOf(path(t, optionOf(t, r), "xAxis", 0, "axisLabel")); got != `{"show":false}` {
+		t.Errorf("upper panel: %s", got)
+	}
+	if got := jsonOf(path(t, optionOf(t, r), "xAxis", 1, "axisLabel")); got != `{"formatter":"{MMM}"}` {
+		t.Errorf("lower panel: %s", got)
 	}
 }
 
