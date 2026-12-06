@@ -76,12 +76,14 @@ func TestCapabilitiesPrintsTheServersAnswer(t *testing.T) {
 // A field the server adds in a shape of nested objects prints as a section
 // of its own, its lists of objects and objects of objects as tables, and
 // not as one run-on line. The recorded answer's diagrams is such a field,
-// and is left out of the text while no command here draws one.
+// and is left out of the text while no command here draws one. The layout
+// is checked on diagrams as the server sent them on 2026-12-04, not on the
+// recording, whose list of types grows as the server draws more.
 func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 	recorded := apitest.Load(t, "capabilities").Body
 	var all map[string]json.RawMessage
 	if err := json.Unmarshal(recorded, &all); err != nil || all["diagrams"] == nil {
-		t.Fatalf("the recording has no diagrams to lay out (%v)", err)
+		t.Fatalf("the recording has no diagrams to leave out (%v)", err)
 	}
 	text, err := capabilitiesText(recorded)
 	if err != nil {
@@ -91,7 +93,16 @@ func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 		t.Errorf("diagrams printed:\n%s", text)
 	}
 
-	answer := `{"renderer":"abc","drawings":` + string(all["diagrams"]) + `,"empty":[],"none":{}}`
+	diagrams := `{"renderer":"ceab14f",` +
+		`"types":[{"name":"pie","keyword":"pie","formats":["svg"]},` +
+		`{"name":"sequence","keyword":"sequenceDiagram","formats":["svg"]},` +
+		`{"name":"flowchart","keyword":"flowchart","formats":["svg"]}],` +
+		`"themes":["default","neutral","dark","forest","base"],` +
+		`"defaults":{"width":null,"format":"svg","pixelRatio":1,"theme":"default","background":"auto"},` +
+		`"plans":{"anonymous":{"sourceBytes":50000,"nodes":2000,"edges":500},` +
+		`"free":{"sourceBytes":50000,"nodes":2000,"edges":500},` +
+		`"paid":{"sourceBytes":50000,"nodes":2000,"edges":500}}}`
+	answer := `{"renderer":"abc","drawings":` + diagrams + `,"empty":[],"none":{}}`
 	text, err = capabilitiesText(json.RawMessage(answer))
 	if err != nil {
 		t.Fatal(err)
