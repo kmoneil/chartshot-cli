@@ -214,8 +214,14 @@ $ chartshot render option.json -o - > copy.png
   `chartshot url --html` writes one.
 - `--theme NAME` picks one of the server's themes (`chartshot
   capabilities` lists them); `--bg` is the background, a CSS colour or
-  `transparent`. When neither the option nor the theme sets one, a
-  PNG has a white background and an SVG none.
+  `transparent`, where neither the option (`backgroundColor`) nor the
+  theme sets one; `dark` does. With none, a PNG is on white and an SVG
+  on nothing.
+- A README in light and dark: draw it again `--theme dark` with
+  `--check-colors`, and let the page pick: `<picture><source
+  media="(prefers-color-scheme: dark)" srcset="dark.png"><img
+  src="light.png" alt="..."></picture>`. Dark's ground, #100c2a, is a
+  box on GitHub's #0d1117: set `"backgroundColor": "#0d1117"`.
 - Warnings are on stderr and the image is still written: exit 4.
   `--strict` writes nothing when there is one: exit 5.
 
@@ -327,7 +333,9 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
 For a README, a file or a link? A file (`chartshot render`, committed
 beside it) shows whether or not charts.littleguy.dev is up, and can be
 looked at first; a link puts no image in the repository. With no reason
-to prefer one, commit the file.
+to prefer one, commit the file. An email that shows the chart without
+loading it carries the PNG, attached or inline (`cid:`); many mail
+readers, Gmail's among them, show no `data:` image.
 
 ## Start from an example: chartshot examples
 
@@ -478,10 +486,16 @@ An option is a JSON object. Most charts need only these keys:
 - `legend`: `{}` to show one, with `top`, `right` or `left` to place it.
 - `grid`: the space around the plot, `{"left": 48, "right": 20, "top":
   52, "bottom": 44}`, when labels are cut off.
-- `color`: the series colours, in order.
+- `color`: the series colours, in order; one series' own is its
+  `itemStyle.color`.
 - `visualMap`: the colour scale of a heatmap or a calendar.
 - A label on one point: write that point's value as an object,
   `{"value": 872, "label": {"show": true}}`, among the plain numbers.
+- A release or an outage, on the series: `"markLine": {"data":
+  [{"name": "v1.0", "xAxis": X}]}` a line, `"markArea": {"data":
+  [[{"name": "outage", "xAxis": X1}, {"xAxis": X2}]]}` a band. X is a
+  label on a category axis; on a time axis milliseconds since 1970 (a
+  date as text draws no mark yet).
 
 A theme is not a key of the option: it is `--theme NAME` on render,
 validate and url (`dark` among ten; `chartshot capabilities` lists

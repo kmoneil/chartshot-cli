@@ -30,6 +30,13 @@ notes, and will not publish a version without one (RELEASING.md).
   others. Before, each row stood along x on its own, under one label
   repeated.
 - `n.v.`, `k.A.` and `n.d.` are gaps, as `n.a.` and `#N/A` are.
+- The guide says how to mark a release or an outage (`markLine`,
+  `markArea`; on a time axis in milliseconds, since a date written as
+  text draws no mark yet), how to draw a README's light and dark pair
+  with its `<picture>`, setting dark's ground to GitHub's, and how an
+  email carries the image. `--bg`'s help says what the server does: it
+  is the background only where neither the option nor the theme sets
+  one, so `--theme dark --bg '#0d1117'` draws on dark's own.
 
 ## [0.2.8] - 2026-12-06
 
