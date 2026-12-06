@@ -6,6 +6,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.8] - 2026-12-06
+
+The guide and the README say what leaves the machine when a chart is
+drawn, and `chartshot thin` fills the whole 16 KB.
+
 ### Changed
 
 - The guide and the README say what leaves the machine: `render`,
