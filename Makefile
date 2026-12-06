@@ -43,7 +43,7 @@ TOOLS := \
 	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) \
 	github.com/uudashr/gocognit/cmd/gocognit@$(GOCOGNIT_VERSION)
 
-.PHONY: build test test-next ci fmt fmt-check vet lint complexity vuln tools clean examples live record dist fuzz
+.PHONY: build test test-next ci fmt fmt-check vet lint complexity vuln unnamed tools clean examples live record dist fuzz
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
@@ -62,7 +62,7 @@ GO_NEXT := go1.27.4
 test-next:
 	GOTOOLCHAIN=$(GO_NEXT) go test -race ./...
 
-ci: fmt-check vet lint complexity vuln test build
+ci: fmt-check vet lint complexity vuln unnamed test build
 
 # go test -fuzz takes one target at a time, so each package's FuzzX are
 # found and run in turn. A failing input lands in the package's
@@ -85,6 +85,11 @@ fmt:
 fmt-check:
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then \
 		echo "not gofmt'd (run make fmt):"; echo "$$out"; exit 1; fi
+
+# The name of the library whose options the server reads is in no file,
+# file name or commit message: chartshot calls it the reference.
+unnamed:
+	sh scripts/unnamed.sh
 
 # Windows too: its code (the credentials file's ACL) and its tests are
 # compiled and checked here, though they run only on Windows.
