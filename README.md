@@ -81,7 +81,7 @@ server cannot draw part of an option as it asks, it says so, a line
 each, with the path in the JSON to fix (`warning
 series[0].itemStyle.color: '#zz' is not a recognised colour`, or text
 drawn over other text: `warning yAxis[0].name: 'days' overlaps
-title.subtext ...; increase grid[0].top`), and the chart still draws.
+title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 
 | Command | What it does |
 |---|---|
