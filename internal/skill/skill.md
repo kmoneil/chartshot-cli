@@ -337,19 +337,19 @@ it at. `--json` lists them with their family, variants and sizes.
 
 ```
 chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [--split]
-              [--every PERIOD [--mean]] [--decimal MARK] [-o FILE]
+              [--every PERIOD [--mean]] [--decimal MARK] [--gaps] [-o FILE]
 ```
 
 `chartshot csv data.csv -o data.json` writes an option with the
 CSV's columns as its series, styled as the example of its type, with
 no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
-`-o` needs no shell redirect, which command checks often stop.
+`-o` needs no shell redirect, which command checks may stop.
 
 - The first row names the columns. `-x` is the column along the x
   axis, the first when not given. `-y` is the columns drawn,
   comma-separated: when not given, every one but x that holds numbers.
-  A column left out for holding something else is named on stderr,
-  with its first such cell, so a typo cannot drop a series unsaid.
+  A column of numbers left out for a cell that is not one (`1O`) is a
+  warning, and exit 4; `--gaps` draws such cells as gaps.
 - `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
   `bar-horizontal`, `scatter` or `pie`: `line` when x holds dates,
   months, years or quarters, and `bar` otherwise. A scatter needs

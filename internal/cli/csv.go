@@ -54,7 +54,9 @@ var csvCommand = Command{
 		"semicolons and a point otherwise; --decimal comma or point names it.\n" +
 		"stderr says which, and names a currency taken off. An empty cell, NA,\n" +
 		"null, - or #N/A is a gap, and so is a formula that failed (#DIV/0!),\n" +
-		"which stderr counts.\n" +
+		"which stderr counts. A column of numbers with a cell that is not one\n" +
+		"(1O for 10) is left out with a warning, and the exit is 4; --gaps keeps\n" +
+		"it, reading each such cell as a gap, and stderr names them.\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
 		"would read flat beside another. --every week (or day, month, quarter,\n" +
@@ -73,6 +75,7 @@ var csvCommand = Command{
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "with --every, average each period's cells in place of summing them")
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
+		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
 		return func(_ context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
 			case 1:
@@ -105,7 +108,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			rep := fromCSV(table, csvAsk{x: *x, y: *y, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, decimal: mark})
+			rep := fromCSV(table, csvAsk{x: *x, y: *y, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, decimal: mark, gaps: *gaps})
 			if rep.Error != nil || *out == "" || *out == "-" {
 				return rep
 			}
@@ -197,6 +200,9 @@ type csvTable struct {
 	// numbers is what each column's cells show of how its numbers are
 	// written, and the decimal mark they are read with (readNumbers).
 	numbers []columnNumbers
+	// gapped is the columns --gaps keeps, whose cells that are not
+	// numbers are read as gaps (gapBadCells).
+	gapped map[int]bool
 }
 
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
@@ -458,6 +464,9 @@ type csvAsk struct {
 	// decimal is the decimal mark --decimal names, or 0 for the file to
 	// decide.
 	decimal rune
+	// gaps reads a cell that is not a number as a gap, in a column most
+	// of whose cells are numbers.
+	gaps bool
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -477,6 +486,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	readNotes := t.readNumbers(ask.decimal, xi)
+	if ask.gaps {
+		t.gapBadCells(xi)
+	}
 	ys, leftOut, bad := t.columns(xi, ask.y)
 	if bad != nil {
 		return *bad
@@ -513,13 +525,20 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	text := format(option)
-	notes = slices.Concat(readNotes, leftOut, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
+	notes = slices.Concat(readNotes, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
 	aside := fmt.Sprintf("chartshot csv: %s of %s by %s (%s), %s\n",
 		kind, strings.Join(names, ", "), t.header[xi], axis, ask.counted(len(t.rows), rows))
 	for _, n := range notes {
 		aside += "chartshot csv: " + n + "\n"
 	}
-	return report.Report{Option: json.RawMessage(text), Text: text, Aside: aside}
+	// A column of the file left out is a warning, as render's are, and
+	// exits 4: a chart short of a series, said only in a note, was taken
+	// for the whole file by a reader of the exit alone (t69).
+	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside, Warnings: leftOut}
+	if len(leftOut) > 0 {
+		rep.Exit = exitcode.Warnings
+	}
+	return rep
 }
 
 // xColumn is the x column: -x's, or the first.
@@ -533,7 +552,7 @@ func (t *csvTable) xColumn(x string) (int, *report.Report) {
 // columns are the columns drawn, beside x: those -y names, or else every
 // column of numbers but x, with a note for each left out for a cell that
 // is not a number.
-func (t *csvTable) columns(xi int, y string) (ys []int, leftOut []string, bad *report.Report) {
+func (t *csvTable) columns(xi int, y string) (ys []int, leftOut []report.Warning, bad *report.Report) {
 	if y != "" {
 		ys, bad = t.named(y, xi)
 		return ys, nil, bad
@@ -568,7 +587,7 @@ func (t *csvTable) named(y string, xi int) ([]int, *report.Report) {
 // A column of numbers with one typo in it is left out, and leftOut says
 // so: a chart quietly short of a series is worse than one that would not
 // draw.
-func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []string, bad *report.Report) {
+func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []report.Warning, bad *report.Report) {
 	for i := range t.header {
 		switch {
 		case i == xi:
@@ -576,7 +595,7 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []string, bad *repor
 			ys = append(ys, i)
 		default:
 			if note := t.leftOutNote(i); note != "" {
-				leftOut = append(leftOut, note)
+				leftOut = append(leftOut, report.Warning{Severity: "warning", Path: t.header[i], Message: note})
 			}
 		}
 	}
@@ -585,32 +604,77 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []string, bad *repor
 	}
 	detail := fmt.Sprintf("%s has no column of numbers besides %s, so there is nothing to draw", t.shown, t.header[xi])
 	if len(leftOut) > 0 {
-		detail += " (" + strings.Join(leftOut, "; ") + ")"
+		said := make([]string, len(leftOut))
+		for n, w := range leftOut {
+			said[n] = w.Path + " " + w.Message
+		}
+		detail += " (" + strings.Join(said, "; ") + ")"
 	}
 	return nil, nil, invalidCSV(detail, "-y names the columns to draw, and -x the one along the x axis")
 }
 
-// leftOutNote is what stderr says of column i, left out of a call with
-// no -y for holding something other than numbers: its first cell that is
-// not a number, or that it holds only gaps. Only a column of labels is
-// left out unsaid: one with no number in it and no cell written as one.
-// A column of numbers written with a decimal comma (1,5), or of nothing
-// but gaps, was left out unsaid too (t50).
+// leftOutNote is the warning's message for column i, left out of a call
+// with no -y for holding something other than numbers: its first cell
+// that is not a number, or that it holds only gaps. Only a column of
+// labels is left out unsaid: one with no number in it and no cell written
+// as one. A column of numbers written with a decimal comma (1,5), or of
+// nothing but gaps, was left out unsaid too (t50).
 func (t *csvTable) leftOutNote(i int) string {
 	line, text, someNumber := t.firstNonNumber(i)
 	switch {
 	case text == "":
-		return fmt.Sprintf("%s left out: it holds no numbers, only gaps", t.header[i])
+		return "left out: it holds no numbers, only gaps"
 	case !someNumber:
 		if line, text = t.firstNumberLike(i); text == "" {
 			return ""
 		}
 	}
-	note := fmt.Sprintf("%s left out: line %d is %q, not a number", t.header[i], line, text)
+	note := fmt.Sprintf("left out: line %d is %q, not a number", line, text)
 	if hint := t.markHint(i, text); hint != "" {
 		note += " (" + hint + ")"
+	} else if t.gappable(i) {
+		note += " (--gaps draws it, with a gap there)"
 	}
 	return note
+}
+
+// gapBadCells is --gaps: each column but x that gappable passes keeps its
+// cells that are not numbers as gaps from here on, and its numbers record
+// them for numberNotes to name.
+func (t *csvTable) gapBadCells(xi int) {
+	t.gapped = map[int]bool{}
+	for i := range t.header {
+		if i == xi || !t.gappable(i) {
+			continue
+		}
+		c := &t.numbers[i]
+		for r, row := range t.rows {
+			if _, _, ok := t.cell(i, row[i]); !ok {
+				if c.gapped == 0 {
+					c.firstGapped = evidence{line: t.lines[r], text: strings.TrimSpace(row[i])}
+				}
+				c.gapped++
+			}
+		}
+		t.gapped[i] = true
+	}
+}
+
+// gappable is whether column i has cells that are not numbers, and more
+// that are: a typo in a column of numbers, and not a column of notes
+// with a number in one.
+func (t *csvTable) gappable(i int) bool {
+	numbers, others := 0, 0
+	for _, row := range t.rows {
+		_, gap, ok := t.cell(i, row[i])
+		switch {
+		case !ok:
+			others++
+		case !gap:
+			numbers++
+		}
+	}
+	return others > 0 && numbers > others
 }
 
 // firstNumberLike is the line and text of column i's first cell that is
@@ -664,7 +728,7 @@ func (t *csvTable) inDateOrder(xi int) (*csvTable, []string) {
 		order[r] = r
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(stamps[a], stamps[b]) })
-	out := &csvTable{shown: t.shown, comma: t.comma, header: t.header, numbers: t.numbers}
+	out := &csvTable{shown: t.shown, comma: t.comma, header: t.header, numbers: t.numbers, gapped: t.gapped}
 	for _, r := range order {
 		out.rows = append(out.rows, t.rows[r])
 		out.lines = append(out.lines, t.lines[r])
@@ -916,6 +980,8 @@ func notNumbers(t *csvTable, i int) *report.Report {
 		hint := "a column drawn holds numbers; an empty cell, NA, - or #N/A is a gap"
 		if markHint := t.markHint(i, bad); markHint != "" {
 			hint = markHint
+		} else if t.gappable(i) {
+			hint = "--gaps draws it, with a gap there"
 		}
 		return invalidCSV(fmt.Sprintf("%s, line %d: %s is %q, which is not a number", t.shown, line, t.header[i], bad), hint)
 	}

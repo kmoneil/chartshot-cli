@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
 	"github.com/kmoneil/chartshot-cli/internal/skill"
 )
 
@@ -432,24 +435,74 @@ func TestCSVPicksColumnsByName(t *testing.T) {
 	}
 }
 
-// A column of numbers with a typo in it is left out of the default and
-// said on stderr; named with -y, it is an error at its line.
+// A column of numbers with a typo in it is left out of the default with a
+// warning, and exits 4 (t69); named with -y, it is an error at its line.
 func TestCSVNamesWhatItLeftOut(t *testing.T) {
 	typo := strings.Replace(signupsCSV, "Feb,1342,201", "Feb,1342,2O1", 1)
 	r := csvIn(typo)
-	o := optionOf(t, r)
-	if len(o["series"].([]any)) != 2 || !strings.Contains(r.stderr, "chartshot csv: pro left out: line 3 is \"2O1\", not a number\n") {
-		t.Errorf("series %v, stderr %q", o["series"], r.stderr)
+	var o map[string]any
+	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, r.stdout)
+	}
+	if len(o["series"].([]any)) != 2 || r.code != exitcode.Warnings.Int() ||
+		!strings.Contains(r.stderr, "warning pro: left out: line 3 is \"2O1\", not a number (--gaps draws it, with a gap there)\n") {
+		t.Errorf("series %v, exit %d, stderr %q", o["series"], r.code, r.stderr)
 	}
 	r = csvIn(typo, "-y", "pro")
 	if r.code != exitcode.MalformedInput.Int() || r.stdout != "" ||
-		!strings.Contains(r.stderr, `stdin, line 3: pro is "2O1", which is not a number (invalid_csv)`) {
+		!strings.Contains(r.stderr, `stdin, line 3: pro is "2O1", which is not a number (invalid_csv)`+"\n--gaps draws it, with a gap there") {
 		t.Errorf("-y pro: %+v", r)
 	}
-	// A label column is no typo: it is not mentioned.
+	// A label column is no typo: it is not mentioned, and the exit is 0.
 	r = csvIn("x,label,code,n\nP,first,Q1,1\nQ,second,A7,2\n")
-	if strings.Contains(r.stderr, "left out") {
-		t.Errorf("stderr: %q", r.stderr)
+	if strings.Contains(r.stderr, "left out") || r.code != 0 {
+		t.Errorf("exit %d, stderr: %q", r.code, r.stderr)
+	}
+}
+
+// What leaves a column out says so wherever the answer goes: in --json's
+// warnings, and with -o, as the file is still written (t69).
+func TestCSVLeavingAColumnOutIsAWarning(t *testing.T) {
+	typo := "month,a,b\nJan,10,5\nFeb,12,6\nMar,1O,7\nApr,14,8\n"
+	r := csvIn(typo, "--json")
+	var got report.Report
+	if err := json.Unmarshal([]byte(r.stdout), &got); err != nil {
+		t.Fatalf("%v: %q", err, r.stdout)
+	}
+	want := []report.Warning{{Severity: "warning", Path: "a", Message: `left out: line 4 is "1O", not a number (--gaps draws it, with a gap there)`}}
+	if r.code != exitcode.Warnings.Int() || got.Exit != exitcode.Warnings || !slices.Equal(got.Warnings, want) || r.stderr != "" {
+		t.Errorf("--json: exit %d, %+v, stderr %q", r.code, got, r.stderr)
+	}
+	out := filepath.Join(t.TempDir(), "typo.json")
+	r = csvIn(typo, "-o", out)
+	if _, err := os.Stat(out); err != nil || r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, "warning a: left out") {
+		t.Errorf("-o: %v, %+v", err, r)
+	}
+}
+
+// --gaps keeps a column of numbers with cells that are not, each a gap
+// and each named; a column mostly of something else stays out (t69).
+func TestCSVGapsKeepsAColumnWithATypo(t *testing.T) {
+	r := csvIn("month,a,b\nJan,10,5\nFeb,12,6\nMar,1O,7\nApr,14,8\n", "--gaps")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[10,12,null,14]` || r.code != 0 ||
+		!strings.Contains(r.stderr, "chartshot csv: a: line 4's \"1O\" is not a number, drawn as a gap (--gaps)\n") {
+		t.Errorf("data %s, exit %d, stderr %q", got, r.code, r.stderr)
+	}
+	r = csvIn("month,a\nJan,10\nFeb,x\nMar,1O\nApr,14\nMay,15\nJun,16\n", "--gaps", "-y", "a")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[10,null,null,14,15,16]` ||
+		!strings.Contains(r.stderr, `a: 2 cells are not numbers (the first on line 3, "x"), drawn as gaps (--gaps)`) {
+		t.Errorf("-y a: data %s, stderr %q", got, r.stderr)
+	}
+	// Notes with a number in one are not a column of numbers.
+	r = csvIn("month,a,b\nJan,10,5\nFeb,x,6\nMar,1O,7\nApr,14,8\nMay,y,9\n", "--gaps")
+	if r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, "warning a: left out: line 3 is \"x\", not a number\n") {
+		t.Errorf("mostly not numbers: %+v", r)
+	}
+	// The gaps stay with their rows when the rows are put in date order.
+	r = csvIn("day,n\n2026-01-03,3\n2026-01-01,1\n2026-01-02,oops\n2026-01-04,4\n", "--gaps")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[[1767225600000,1],[1767312000000,null],[1767398400000,3],[1767484800000,4]]` {
+		t.Errorf("in date order: %s", got)
 	}
 }
 
@@ -459,21 +512,21 @@ func TestCSVNamesWhatItLeftOut(t *testing.T) {
 // why, and one --decimal reads none of (t55).
 func TestCSVNamesAColumnWithNoNumbersLeftOut(t *testing.T) {
 	r := csvIn("a,b,c\nx,,2\ny,NA,3\n")
-	if !strings.Contains(r.stderr, "chartshot csv: b left out: it holds no numbers, only gaps\n") {
+	if !strings.Contains(r.stderr, "warning b: left out: it holds no numbers, only gaps\n") {
 		t.Errorf("gaps: %q", r.stderr)
 	}
 	// The first cell written as a number is named, not a word before it.
 	r = csvIn("a,b,c\nx,none,2\ny,1:30,3\n")
-	if !strings.Contains(r.stderr, "b left out: line 3 is \"1:30\", not a number\n") {
+	if !strings.Contains(r.stderr, "warning b: left out: line 3 is \"1:30\", not a number\n") {
 		t.Errorf("after a word: %q", r.stderr)
 	}
 	r = csvIn("a,b,c\nx,10:30,2\n")
-	if !strings.Contains(r.stderr, "b left out: line 2 is \"10:30\", not a number\n") {
+	if !strings.Contains(r.stderr, "warning b: left out: line 2 is \"10:30\", not a number\n") {
 		t.Errorf("a time: %q", r.stderr)
 	}
 	const both = "a;b;c\nx;1,5;7\ny;3.25;8\n"
 	r = csvIn(both)
-	if !strings.Contains(r.stderr, "b left out: line 3 is \"3.25\", not a number (with a decimal point it is 3.25, but line 2's \"1,5\" has a decimal comma)\n") {
+	if !strings.Contains(r.stderr, "warning b: left out: line 3 is \"3.25\", not a number (with a decimal point it is 3.25, but line 2's \"1,5\" has a decimal comma)\n") {
 		t.Errorf("both marks: %q", r.stderr)
 	}
 	r = csvIn(both, "-y", "b")
@@ -482,7 +535,7 @@ func TestCSVNamesAColumnWithNoNumbersLeftOut(t *testing.T) {
 		t.Errorf("-y b: %+v", r)
 	}
 	r = csvIn("a,b,c\nx,\"1,5\",7\n", "--decimal", "point")
-	if !strings.Contains(r.stderr, "b left out: line 2 is \"1,5\", not a number (with a decimal comma it is 1.5: --decimal comma reads the file so)\n") {
+	if !strings.Contains(r.stderr, "warning b: left out: line 2 is \"1,5\", not a number (with a decimal comma it is 1.5: --decimal comma reads the file so)\n") {
 		t.Errorf("--decimal point: %q", r.stderr)
 	}
 }
@@ -622,7 +675,7 @@ func TestCSVSaysWhenASeriesWouldReadFlat(t *testing.T) {
 
 func TestCSVKeepsItsNotesWhateverTheType(t *testing.T) {
 	r := csvIn("height,weight,note\n161,51,x\n170,63,1\n", "--type", "scatter")
-	if !strings.Contains(r.stderr, `note left out: line 2 is "x", not a number`) {
+	if !strings.Contains(r.stderr, `warning note: left out: line 2 is "x", not a number`) {
 		t.Errorf("stderr: %q", r.stderr)
 	}
 }

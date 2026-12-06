@@ -334,6 +334,10 @@ type columnNumbers struct {
 	// errors counts its formulas that failed, from the first.
 	errors     int
 	firstError evidence
+	// gapped counts the cells --gaps read as gaps for not being numbers,
+	// from the first.
+	gapped      int
+	firstGapped evidence
 }
 
 // see counts the cell s, on line, into what its column's cells show.
@@ -371,9 +375,14 @@ func (t *csvTable) mark(i int) rune {
 	return '.'
 }
 
-// cell is s, a cell of column i, read as a number with its decimal mark.
+// cell is s, a cell of column i, read as a number with its decimal mark:
+// in a column --gaps keeps, one that is not a number is a gap.
 func (t *csvTable) cell(i int, s string) (v float64, gap, ok bool) {
-	return cell(s, t.mark(i))
+	v, gap, ok = cell(s, t.mark(i))
+	if !ok && t.gapped[i] {
+		return 0, true, true
+	}
+	return v, gap, ok
 }
 
 // value is a cell of column i that numeric has passed: its number, or nil
@@ -523,6 +532,13 @@ func (t *csvTable) numberNotes(ys []int) []string {
 		case c.errors > 1:
 			notes = append(notes, fmt.Sprintf("%s: %d cells are formulas that failed (the first on line %d, %s), drawn as gaps",
 				t.header[i], c.errors, c.firstError.line, c.firstError.text))
+		}
+		switch {
+		case c.gapped == 1:
+			notes = append(notes, fmt.Sprintf("%s: line %d's %q is not a number, drawn as a gap (--gaps)", t.header[i], c.firstGapped.line, c.firstGapped.text))
+		case c.gapped > 1:
+			notes = append(notes, fmt.Sprintf("%s: %d cells are not numbers (the first on line %d, %q), drawn as gaps (--gaps)",
+				t.header[i], c.gapped, c.firstGapped.line, c.firstGapped.text))
 		}
 	}
 	return notes

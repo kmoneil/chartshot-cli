@@ -34,7 +34,8 @@ type Report struct {
 	// Outputs is each file written: empty when none was, never null.
 	Outputs []Output `json:"outputs"`
 	// Warnings is what the renderer found in the option, or in each of a
-	// render's several, where each names its input. Never null.
+	// render's several, where each names its input; csv's are the columns
+	// it left out, each Path a column's name. Never null.
 	Warnings []Warning `json:"warnings"`
 	// RenderMs is how long the server took to draw, the sum of each draw
 	// for several, null when nothing was drawn.

@@ -6,6 +6,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot csv --gaps` keeps a column of numbers that has a cell that
+  is not one (`1O` for 10), drawing each such cell as a gap, as `NA` is
+  drawn, and naming each on stderr. A column mostly of something else is
+  still left out.
+
 ### Changed
 
 - The guide, its description an agent sees first, the README, `chartshot
@@ -24,6 +31,15 @@ notes, and will not publish a version without one (RELEASING.md).
   the code, `chartshot skill errors` lists it, and the hint says which
   key to fix: `the key from CHARTSHOT_KEY was refused: correct it, or
   unset it`, or for the file's, take it out of that file.
+
+- `chartshot csv` exits 4 when it leaves out a column of the file for a
+  cell that is not a number, or for holding nothing but gaps, and says
+  so as a warning: `warning a: left out: line 4 is "1O", not a number
+  (--gaps draws it, with a gap there)` on stderr, and in `--json`'s
+  `warnings`, with the column's name as its `path`. It exited 0 with a
+  note, so a reader of the exit alone took a chart short of a series for
+  the whole file. The option is written as before; a column of labels
+  left out is still unsaid, and exits 0.
 
 ### Fixed
 
