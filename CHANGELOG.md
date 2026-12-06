@@ -25,6 +25,16 @@ notes, and will not publish a version without one (RELEASING.md).
   key to fix: `the key from CHARTSHOT_KEY was refused: correct it, or
   unset it`, or for the file's, take it out of that file.
 
+### Fixed
+
+- On macOS, in a sandbox that shuts off the system's certificate service
+  (Claude Code's, unless `sandbox.enableWeakerNetworkIsolation` is set),
+  every call failed `tls: failed to verify certificate: x509: OSStatus
+  -26276` and exited 9, as if the server were down. The service is asked
+  first, as before; when it cannot answer, chartshot checks the
+  certificate itself against the roots macOS ships in `/etc/ssl/cert.pem`,
+  the file curl reads, with the same name and dates.
+
 ## [0.2.6] - 2026-12-06
 
 ### Added
