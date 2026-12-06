@@ -6,6 +6,17 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.7] - 2026-12-06
+
+New: `chartshot thin` cuts an option's long lines to fit the 16 KB
+limit, `render -d DIR --sheet` puts every image of a run on one page,
+and `--check-colors` asks the server about faint text and look-alike
+colours. One exit status changes: `chartshot csv` exits 4, not 0, when
+it leaves a column of the file out. On macOS, chartshot now works in a
+sandbox that shuts off the system's certificate service.
+
 ### Added
 
 - `chartshot csv --gaps` keeps a column of numbers that has a cell that
