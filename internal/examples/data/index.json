@@ -83,7 +83,7 @@
     "family": "axes",
     "about": "Each day's open, close, low and high: how a price moved.",
     "of": "",
-    "variant": "",
+    "variant": "Candles",
     "width": 600,
     "height": 400
   },
@@ -106,6 +106,17 @@
     "about": "How values spread, as the shape of their density, with a box inside.",
     "of": "",
     "variant": "Upright",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "ridgeline",
+    "name": "Ridgeline",
+    "type": "ridgeline",
+    "family": "axes",
+    "about": "Each group's spread as a ridge, stacked so the shapes compare: a year's temperatures, by month.",
+    "of": "",
+    "variant": "",
     "width": 600,
     "height": 400
   },
@@ -181,6 +192,17 @@
     "type": "sunburst",
     "family": "hierarchy",
     "about": "A tree as rings: each ring a level, each arc its share.",
+    "of": "",
+    "variant": "",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "circle-packing",
+    "name": "Circle packing",
+    "type": "circlePacking",
+    "family": "hierarchy",
+    "about": "A tree as circles inside circles, each leaf as big as its value: a codebase, by folder.",
     "of": "",
     "variant": "",
     "width": 600,
@@ -269,6 +291,17 @@
     "type": "heatmap",
     "family": "other",
     "about": "A value for each day, laid out as the weeks of a calendar.",
+    "of": "",
+    "variant": "",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "word-cloud",
+    "name": "Word cloud",
+    "type": "wordCloud",
+    "family": "other",
+    "about": "Words as big as how often they come up, packed together.",
     "of": "",
     "variant": "",
     "width": 600,
@@ -506,6 +539,72 @@
     "height": 400
   },
   {
+    "slug": "line-annotated",
+    "name": "Annotated lines",
+    "type": "line",
+    "family": "",
+    "about": "",
+    "of": "line",
+    "variant": "Annotated",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "line-slope",
+    "name": "Slope",
+    "type": "line",
+    "family": "",
+    "about": "",
+    "of": "line",
+    "variant": "Slope",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "line-bump",
+    "name": "Bump",
+    "type": "line",
+    "family": "",
+    "about": "",
+    "of": "line",
+    "variant": "Bump",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "line-multiples",
+    "name": "Small multiples",
+    "type": "line",
+    "family": "",
+    "about": "",
+    "of": "line",
+    "variant": "Small multiples",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "candlestick-volume",
+    "name": "Candles and volume",
+    "type": "candlestick",
+    "family": "",
+    "about": "",
+    "of": "candlestick",
+    "variant": "With volume",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "scatter-dumbbell",
+    "name": "Dumbbell",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "scatter",
+    "variant": "Dumbbell",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "bar-patterns",
     "name": "Patterned bars",
     "type": "bar",
@@ -517,6 +616,50 @@
     "height": 400
   },
   {
+    "slug": "bar-lollipop",
+    "name": "Lollipop",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Lollipop",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "bar-waterfall",
+    "name": "Waterfall",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Waterfall",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "bar-bullet",
+    "name": "Bullet",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Bullet",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "bar-pyramid",
+    "name": "Population pyramid",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Pyramid",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "heatmap-scale",
     "name": "Heatmap with its scale",
     "type": "heatmap",
@@ -524,6 +667,39 @@
     "about": "",
     "of": "heatmap",
     "variant": "With a scale",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "heatmap-waffle",
+    "name": "Waffle",
+    "type": "heatmap",
+    "family": "",
+    "about": "",
+    "of": "heatmap",
+    "variant": "Waffle",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "heatmap-uptime",
+    "name": "Uptime",
+    "type": "heatmap",
+    "family": "",
+    "about": "",
+    "of": "heatmap",
+    "variant": "Uptime",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "scatter-punch-card",
+    "name": "Punch card",
+    "type": "scatter",
+    "family": "",
+    "about": "",
+    "of": "scatter",
+    "variant": "Punch card",
     "width": 600,
     "height": 400
   },
@@ -548,5 +724,38 @@
     "variant": "",
     "width": 320,
     "height": 200
+  },
+  {
+    "slug": "sparkline",
+    "name": "Sparkline",
+    "type": "line",
+    "family": "",
+    "about": "A line with no axes and a dot on its last point, small enough for a table cell or a line of text.",
+    "of": "",
+    "variant": "",
+    "width": 240,
+    "height": 60
+  },
+  {
+    "slug": "stat-tile",
+    "name": "Stat tile",
+    "type": "line",
+    "family": "",
+    "about": "One number with its caption and its change, over the line that led to it: a status email's headline figure.",
+    "of": "",
+    "variant": "",
+    "width": 320,
+    "height": 160
+  },
+  {
+    "slug": "benchmark",
+    "name": "Benchmark bars",
+    "type": "bar",
+    "family": "",
+    "about": "Sideways bars with no value axis, each labelled with its value and unit, yours in colour and the rest grey.",
+    "of": "",
+    "variant": "",
+    "width": 520,
+    "height": 220
   }
 ]

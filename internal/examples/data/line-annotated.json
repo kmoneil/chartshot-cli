@@ -1,0 +1,33 @@
+{
+  "title": {"text": "READMEs now bring the most signups", "subtext": "Signups a month, by where they came from",
+            "left": 16, "top": 12, "textStyle": {"fontSize": 16}},
+  "grid": {"left": 48, "right": 84, "top": 72, "bottom": 44},
+  "xAxis": {"type": "category", "boundaryGap": false,
+            "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]},
+  "yAxis": {"type": "value"},
+  "series": [
+    {"name": "Search", "type": "line", "symbol": "none", "data": [310, 320, 305, 330, 318, 325, 310, 322, 315, 330, 320, 328],
+     "lineStyle": {"color": "rgba(138, 147, 163, 0.75)", "width": 1.5}, "itemStyle": {"color": "rgba(138, 147, 163, 0.75)"},
+     "endLabel": {"show": true, "formatter": "{a}", "color": "#8a93a3"}},
+    {"name": "Social", "type": "line", "symbol": "none", "data": [180, 210, 190, 230, 205, 220, 240, 215, 230, 210, 225, 240],
+     "lineStyle": {"color": "rgba(138, 147, 163, 0.75)", "width": 1.5}, "itemStyle": {"color": "rgba(138, 147, 163, 0.75)"},
+     "endLabel": {"show": true, "formatter": "{a}", "color": "#8a93a3"}},
+    {"name": "Email", "type": "line", "symbol": "none", "data": [140, 135, 150, 145, 160, 150, 155, 165, 158, 170, 162, 175],
+     "lineStyle": {"color": "rgba(138, 147, 163, 0.75)", "width": 1.5}, "itemStyle": {"color": "rgba(138, 147, 163, 0.75)"},
+     "endLabel": {"show": true, "formatter": "{a}", "color": "#8a93a3"}},
+    {"name": "Ads", "type": "line", "symbol": "none", "data": [260, 250, 240, 235, 220, 210, 190, 175, 160, 140, 125, 110],
+     "lineStyle": {"color": "rgba(138, 147, 163, 0.75)", "width": 1.5}, "itemStyle": {"color": "rgba(138, 147, 163, 0.75)"},
+     "endLabel": {"show": true, "formatter": "{a}", "color": "#8a93a3"}},
+    {"name": "READMEs", "type": "line", "symbol": "none", "data": [40, 55, 70, 95, 140, 190, 240, 290, 345, 400, 460, 520],
+     "lineStyle": {"color": "#2f6fe4", "width": 3}, "itemStyle": {"color": "#2f6fe4"},
+     "endLabel": {"show": true, "formatter": "{a}", "color": "#2f6fe4", "fontWeight": "bold"},
+     "markArea": {"itemStyle": {"color": "rgba(138, 147, 163, 0.14)"}, "label": {"color": "#8a93a3", "position": "insideBottom"},
+                  "data": [[{"name": "Launch", "xAxis": "Apr"}, {"xAxis": "Jun"}]]},
+     "markLine": {"symbol": "none", "lineStyle": {"color": "#8a93a3", "type": "dashed"},
+                  "label": {"formatter": "Goal: 500 a month", "position": "insideStartTop", "color": "#8a93a3"},
+                  "data": [{"yAxis": 500}]},
+     "markPoint": {"symbol": "circle", "symbolSize": 9, "itemStyle": {"color": "#2f6fe4"},
+                   "label": {"show": true, "position": "left", "formatter": "Passes search", "color": "#2f6fe4"},
+                   "data": [{"coord": ["Sep", 345]}]}}
+  ]
+}

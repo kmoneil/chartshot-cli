@@ -189,9 +189,8 @@ $ chartshot render option.json -o - > copy.png
   times height times the ratio squared: 2000 by 2000, or 1000 by 1000
   at `--dpr 2`. `chartshot capabilities` has each plan's limit.
 - For print or a poster, lay it out at about a screen's size and raise
-  `--dpr`: `-w 768 -h 576 --dpr 3` is a 2304 by 1728 PNG, the largest
-  4:3 without an account. Or draw an SVG, which scales to any size and
-  stays sharp: `-w 800 -h 600 --svg`. Either carries the mark.
+  `--dpr` (`-w 768 -h 576 --dpr 3`, the largest 4:3 without an
+  account), or draw an SVG, sharp at any size. Either carries the mark.
 - In Markdown an image is shown at its width in pixels (or the page's,
   if that is less), so a PNG drawn at `--dpr 2` shows twice as large.
   An HTML `<img>` with a width and height shows it at its size:
@@ -308,17 +307,14 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
   option is then sent as base64url, which is shorter; past that too it
   is refused (exit 6, `link_too_long`), and `chartshot render` draws it
   instead.
-- A link is drawn by the server the first time it is opened, which
-  counts as a chart against the limits of the address that opened it.
-  After that it comes from a cache and counts against nothing, so a
-  chart in a busy README costs one.
+- A link is drawn the first time it is opened, a chart against the
+  limits of the address that opened it; after that it comes from a
+  cache and counts nothing, so a chart in a busy README costs one.
 
-For a README, a file or a link? Both hold the data as it was when they
-were made. A file (`chartshot render`, committed beside the README)
-shows whether or not charts.littleguy.dev is up, and can be looked at
-before it is committed. A link puts no image in the repository: the
-server draws it when the README is first opened. With no reason to
-prefer one, commit the file.
+For a README, a file or a link? A file (`chartshot render`, committed
+beside it) shows whether or not charts.littleguy.dev is up, and can be
+looked at first; a link puts no image in the repository. With no reason
+to prefer one, commit the file.
 
 ## Start from an example: chartshot examples
 
@@ -334,12 +330,12 @@ chartshot examples: no example or chart type is called `bars`; did you mean `bar
 run `chartshot examples` for the list
 ```
 
-NAME is an example's (`line-steps`) or a chart type's, which gives that
-type's own example (`effectScatter`, `themeRiver`). Every example draws
-with nothing to warn about. They are built into chartshot and need no
-network. An example drawn at another size than 600 by 400 says so on
-stderr, with the `-w` and `-h` to draw it at. `--json` lists them with
-their family, variants and sizes.
+NAME is an example's (`line-steps`); a chart type's, for that type's
+own example (`effectScatter`); or a form's (`waterfall`, `slope`). Every
+example draws with nothing to warn about. They are the server's, and
+copies built in stand in when it cannot be reached. One drawn at another
+size than 600 by 400 says so on stderr, with the `-w` and `-h` to draw
+it at. `--json` lists them with their family, variants and sizes.
 
 ## A CSV's columns as an option: chartshot csv
 
@@ -405,9 +401,12 @@ chart. Then name the example to start from.
 
 | The reader must see | Draw | Start from |
 |---|---|---|
-| how something changed over time | a line; steps for a value that jumps | `line`, `line-steps` |
+| how something changed over time | a line; steps for a value that jumps; a bump chart for ranks | `line`, `line-steps`, `line-bump` |
+| two times compared, item by item | a slope, or dumbbells | `line-slope`, `scatter-dumbbell` |
+| a trend in a table cell or a line of text | a sparkline | `sparkline` |
 | amounts compared | bars, sorted largest first unless the order means something | `bar`, `bar-horizontal` for long names |
-| above or below zero, or a target | bars that go both ways from the line | `bar-diverging` |
+| above or below zero, or a target | bars both ways from the line; a bullet for one value | `bar-diverging`, `bar-bullet` |
+| how a total is reached | a waterfall | `bar-waterfall` |
 | parts of one whole | a pie or donut for up to five parts read at a glance; bars to compare the parts | `pie` (a donut), `pie-whole`, `bar` |
 | parts of several wholes, or of a whole over time | stacked bars, or stacked areas | `stacked-bars`, `line-stacked` |
 | how two measures go together | a scatter; bubbles for a third | `scatter`, `scatter-groups`, `scatter-bubbles` |
@@ -435,9 +434,8 @@ Make it read well:
   the `bar` example draws last year in grey and this year in blue.
 - Up to about seven series. Past that, fold the smallest into "Other",
   or draw several small charts.
-- For series colours, the site's own palette, checked to stay apart
-  for colour-blind readers and on white and dark grounds alike, in this
-  order: `#2f6fe4`, `#d07a12`, `#0f9a7c`, `#7c62e6`, `#d8467b`,
+- For series colours, the site's palette, checked to stay apart for
+  colour-blind readers and on light and dark grounds, in order: `#2f6fe4`, `#d07a12`, `#0f9a7c`, `#7c62e6`, `#d8467b`,
   `#1a8fc0`, `#d8433a`. Set it as the option's `color`.
 - A scale of values (a heatmap, a calendar) is one colour from light to
   dark. Above and below a middle is two colours with a grey middle.
@@ -484,9 +482,8 @@ PNG, characters the font lacks, CJK and emoji among them: boxes, and a
 warning (an SVG draws them in its viewer's fonts; `validate --svg` checks
 as for one).
 
-An option over 16 KB, or with more than 10,000 values, is refused
-without an account. Ten thousand points are more than 600 pixels can
-show: sum or sample them first.
+Without an account an option holds up to 10,000 values, more than 600
+pixels can show: sum or sample them first.
 
 ## When it fails: chartshot errors
 
@@ -586,10 +583,9 @@ Built into chartshot, it is always the guide to the one installed.
 `chartshot skill --install DIR` writes `DIR/chartshot/SKILL.md` for an
 agent's skills directory (`~/.claude/skills`, `~/.agents/skills`): a
 stub that has the agent run `chartshot skill`, never a copy, so an
-upgrade leaves no old guide behind. When `DIR/chartshot` is a link, as
-Homebrew's caveats make one, it writes nothing and exits 2
-(`unwritable_output`), naming where the link points: that already
-reaches the install's own copy.
+upgrade leaves no old guide behind. When `DIR/chartshot` is a link
+(Homebrew's caveats make one), it writes nothing and exits 2, naming
+where it points, which already reaches the install's own copy.
 
 ```console
 $ chartshot skill --install skills

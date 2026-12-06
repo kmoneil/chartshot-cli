@@ -1,0 +1,20 @@
+{
+  "color": ["#2f6fe4", "#d07a12", "#0f9a7c", "#7c62e6", "#d8467b"],
+  "title": {"text": "Requests served from the cache, %", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "grid": {"left": 112, "right": 112, "top": 56, "bottom": 36},
+  "xAxis": {"type": "category", "boundaryGap": false, "data": ["January", "December"],
+            "axisLine": {"show": false}, "axisTick": {"show": false}},
+  "yAxis": {"type": "value", "show": false, "min": 25, "max": 95},
+  "series": [
+    {"name": "Virginia", "type": "line", "symbolSize": 8, "lineStyle": {"width": 2.5}, "endLabel": {"show": true, "formatter": "{c}  {a}"},
+     "data": [{"value": 62, "label": {"show": true, "position": "left", "formatter": "Virginia  {c}"}}, 90]},
+    {"name": "Frankfurt", "type": "line", "symbolSize": 8, "lineStyle": {"width": 2.5}, "endLabel": {"show": true, "formatter": "{c}  {a}"},
+     "data": [{"value": 54, "label": {"show": true, "position": "left", "formatter": "Frankfurt  {c}"}}, 70]},
+    {"name": "Oregon", "type": "line", "symbolSize": 8, "lineStyle": {"width": 2.5}, "endLabel": {"show": true, "formatter": "{c}  {a}"},
+     "data": [{"value": 47, "label": {"show": true, "position": "left", "formatter": "Oregon  {c}"}}, 50]},
+    {"name": "Tokyo", "type": "line", "symbolSize": 8, "lineStyle": {"width": 2.5}, "endLabel": {"show": true, "formatter": "{c}  {a}"},
+     "data": [{"value": 40, "label": {"show": true, "position": "left", "formatter": "Tokyo  {c}"}}, 80]},
+    {"name": "Sydney", "type": "line", "symbolSize": 8, "lineStyle": {"width": 2.5}, "endLabel": {"show": true, "formatter": "{c}  {a}"},
+     "data": [{"value": 32, "label": {"show": true, "position": "left", "formatter": "Sydney  {c}"}}, 59]}
+  ]
+}

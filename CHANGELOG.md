@@ -6,7 +6,34 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Nineteen examples, the server's: forms built on a chart type (on bar,
+  a waterfall, a bullet, a lollipop and a population pyramid; on line, a
+  slope, a bump chart, small multiples and annotated lines; dumbbells
+  and a punch card; a waffle and an uptime strip; candles with volume),
+  a ridgeline, circle packing and a word cloud, and three small images
+  drawn at a size of their own: a sparkline at 240 by 60, a stat tile at
+  320 by 160 and benchmark bars at 520 by 220. `chartshot examples`
+  lists them, and built in they stand in when the server cannot be
+  asked.
+- `chartshot examples NAME`, and the MCP tool `chart_reference`, find a
+  form by its example's name (`waterfall` is `bar-waterfall`, `punch
+  card` is `scatter-punch-card`), or by a variant only one example has
+  (`pyramid`). A variant several have (`sideways`) names none of them.
+
+### Changed
+
+- The guide's table of which chart suits the data (`chartshot skill
+  choose`) names the forms: a slope or dumbbells for two times
+  compared, a bump chart for ranks, a sparkline for a trend in a line of
+  text, a bullet for a value against its target, and a waterfall for
+  how a total is reached. Its part on examples said they are built in
+  and need no network; they are the server's, and the built-in ones
+  stand in when it cannot be reached.
+- The server's warnings name a title and a legend by their place,
+  `title[0].subtext` where they said `title.subtext`, whichever version
+  of chartshot asks; the README's example of a warning says so.
 
 ## [0.2.5] - 2026-12-04
 

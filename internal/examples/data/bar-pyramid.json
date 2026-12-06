@@ -1,0 +1,19 @@
+{
+  "color": ["#2f6fe4", "#d07a12"],
+  "title": {"text": "A town by age", "subtext": "% of its people", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "legend": {"top": 16, "right": 16},
+  "grid": [{"left": 24, "right": 324, "top": 72, "bottom": 40}, {"left": 324, "right": 24, "top": 72, "bottom": 40}],
+  "xAxis": [{"type": "value", "gridIndex": 0, "inverse": true, "max": 8}, {"type": "value", "gridIndex": 1, "max": 8}],
+  "yAxis": [
+    {"type": "category", "gridIndex": 0, "data": ["0-9", "10-19", "20-29", "30-39", "40-49", "50-59", "60-69", "70-79", "80+"],
+     "axisLabel": {"show": false}, "axisTick": {"show": false}},
+    {"type": "category", "gridIndex": 1, "data": ["0-9", "10-19", "20-29", "30-39", "40-49", "50-59", "60-69", "70-79", "80+"],
+     "axisTick": {"show": false}}
+  ],
+  "series": [
+    {"name": "Men", "type": "bar", "xAxisIndex": 0, "yAxisIndex": 0, "barCategoryGap": "12%",
+     "data": [6.1, 6.4, 6.9, 7.2, 6.8, 6.3, 5.1, 3.2, 1.4]},
+    {"name": "Women", "type": "bar", "xAxisIndex": 1, "yAxisIndex": 1, "barCategoryGap": "12%",
+     "data": [5.8, 6.1, 6.7, 7.1, 6.9, 6.5, 5.5, 3.9, 2.3]}
+  ]
+}

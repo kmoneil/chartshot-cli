@@ -1,0 +1,16 @@
+{
+  "color": ["#2f6fe4", "#0f9a7c", "#d07a12"],
+  "series": [{
+    "type": "circlePacking", "radius": "96%", "padding": 4,
+    "label": {"fontSize": 11},
+    "data": [
+      {"name": "src", "children": [
+        {"name": "api", "children": [{"name": "http", "value": 42}, {"name": "auth", "value": 26}]},
+        {"name": "ui", "children": [{"name": "web", "value": 34}, {"name": "ios", "value": 24}]}]},
+      {"name": "lib", "children": [
+        {"name": "core", "children": [{"name": "parse", "value": 32}, {"name": "draw", "value": 28}]},
+        {"name": "io", "children": [{"name": "png", "value": 20}, {"name": "svg", "value": 16}]}]},
+      {"name": "docs", "children": [{"name": "guide", "value": 22}, {"name": "ref", "value": 14}]}
+    ]
+  }]
+}

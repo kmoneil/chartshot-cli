@@ -1,0 +1,19 @@
+{
+  "color": ["#2f6fe4", "#d07a12", "#0f9a7c", "#7c62e6", "#d8467b"],
+  "grid": {"left": 40, "right": 84, "top": 16, "bottom": 36},
+  "xAxis": {"type": "category", "data": ["Wk 1", "Wk 2", "Wk 3", "Wk 4", "Wk 5", "Wk 6"], "axisTick": {"show": false}},
+  "yAxis": {"type": "category", "inverse": true, "data": ["#1", "#2", "#3", "#4", "#5"],
+            "axisLine": {"show": false}, "axisTick": {"show": false}},
+  "series": [
+    {"name": "Line", "type": "line", "smooth": true, "symbolSize": 14, "lineStyle": {"width": 4}, "itemStyle": {"borderWidth": 3},
+     "endLabel": {"show": true, "formatter": "{a}", "distance": 12}, "data": [0, 0, 1, 1, 0, 0]},
+    {"name": "Bar", "type": "line", "smooth": true, "symbolSize": 14, "lineStyle": {"width": 4}, "itemStyle": {"borderWidth": 3},
+     "endLabel": {"show": true, "formatter": "{a}", "distance": 12}, "data": [1, 1, 0, 0, 1, 1]},
+    {"name": "Sankey", "type": "line", "smooth": true, "symbolSize": 14, "lineStyle": {"width": 4}, "itemStyle": {"borderWidth": 3},
+     "endLabel": {"show": true, "formatter": "{a}", "distance": 12}, "data": [4, 3, 3, 2, 2, 2]},
+    {"name": "Pie", "type": "line", "smooth": true, "symbolSize": 14, "lineStyle": {"width": 4}, "itemStyle": {"borderWidth": 3},
+     "endLabel": {"show": true, "formatter": "{a}", "distance": 12}, "data": [2, 2, 2, 3, 4, 4]},
+    {"name": "Heatmap", "type": "line", "smooth": true, "symbolSize": 14, "lineStyle": {"width": 4}, "itemStyle": {"borderWidth": 3},
+     "endLabel": {"show": true, "formatter": "{a}", "distance": 12}, "data": [3, 4, 4, 4, 3, 3]}
+  ]
+}

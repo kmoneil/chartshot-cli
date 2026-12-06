@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -168,38 +169,38 @@ func TestExamplesNearMiss(t *testing.T) {
 // asking again asks it nothing (t25).
 func TestExamplesAreTheServersAndKept(t *testing.T) {
 	aCacheOfItsOwn(t)
-	ridgeline := examples.Example{Slug: "ridgeline", Name: "Ridgeline", Type: "ridgeline", Family: "spread",
-		About: "Several distributions, one above the next.", Width: 600, Height: 400}
+	later := examples.Example{Slug: "not-built-in", Name: "Not built in", Type: "scatter",
+		About: "An example the server has and this chartshot does not.", Width: 600, Height: 400}
 	laidOut := "{\n  \"xAxis\": {}, \"yAxis\": {},\n  \"series\": [{\"type\": \"bar\", \"data\": [1, 2]}]\n}"
 	srv := serveExamples(t, func(w http.ResponseWriter, r *http.Request) bool {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		switch r.URL.Path {
 		case "/v1/examples":
-			_, _ = w.Write(must(json.Marshal(append(examples.Builtin(), ridgeline))))
+			_, _ = w.Write(must(json.Marshal(append(examples.Builtin(), later))))
 		case "/v1/examples/bar":
 			_, _ = w.Write([]byte(laidOut))
-		case "/v1/examples/ridgeline":
-			_, _ = w.Write([]byte(`{"series":[{"type":"ridgeline"}]}`))
+		case "/v1/examples/not-built-in":
+			_, _ = w.Write([]byte(`{"series":[{"type":"scatter"}]}`))
 		default:
 			return false
 		}
 		return true
 	})
-	first := []result{srv.chartshot("examples"), srv.chartshot("examples", "bar"), srv.chartshot("examples", "ridgeline")}
-	if r := first[0]; r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "\n  ridgeline         ridgeline      Several distributions, one above the next.\n") {
+	first := []result{srv.chartshot("examples"), srv.chartshot("examples", "bar"), srv.chartshot("examples", "not-built-in")}
+	if r := first[0]; r.code != 0 || r.stderr != "" || !regexp.MustCompile(`\n  not-built-in +scatter +An example the server has and this chartshot does not\.\n`).MatchString(r.stdout) {
 		t.Errorf("the list: %+v", r)
 	}
 	if r := first[1]; r != (result{0, laidOut + "\n", ""}) {
 		t.Errorf("bar: %+v", r)
 	}
-	if r := first[2]; r != (result{0, `{"series":[{"type":"ridgeline"}]}` + "\n", ""}) {
-		t.Errorf("ridgeline: %+v", r)
+	if r := first[2]; r != (result{0, `{"series":[{"type":"scatter"}]}` + "\n", ""}) {
+		t.Errorf("not-built-in: %+v", r)
 	}
 	asked := len(srv.requests())
 	if asked != 3 {
 		t.Errorf("asked %d times, want 3: the list, then each option", asked)
 	}
-	again := []result{srv.chartshot("examples"), srv.chartshot("examples", "bar"), srv.chartshot("examples", "ridgeline")}
+	again := []result{srv.chartshot("examples"), srv.chartshot("examples", "bar"), srv.chartshot("examples", "not-built-in")}
 	if !slices.Equal(again, first) || len(srv.requests()) != asked {
 		t.Errorf("again, as kept: asked %d more; the same: %v", len(srv.requests())-asked, slices.Equal(again, first))
 	}
@@ -245,10 +246,10 @@ func TestExamplesTheServerCannotGive(t *testing.T) {
 		t.Errorf("an empty list: %+v", r)
 	}
 
-	ridgeline := examples.Example{Slug: "ridgeline", Name: "Ridgeline", Type: "ridgeline", Family: "spread", Width: 600, Height: 400}
+	later := examples.Example{Slug: "not-built-in", Name: "Not built in", Type: "scatter", Width: 600, Height: 400}
 	listsOnly := serveExamples(t, func(w http.ResponseWriter, r *http.Request) bool {
 		if r.URL.Path == "/v1/examples" {
-			_, _ = w.Write(must(json.Marshal(append(examples.Builtin(), ridgeline))))
+			_, _ = w.Write(must(json.Marshal(append(examples.Builtin(), later))))
 		} else {
 			apitest.Load(t, "not_found").Write(w)
 		}
@@ -259,8 +260,8 @@ func TestExamplesTheServerCannotGive(t *testing.T) {
 		!strings.HasPrefix(r.stderr, "chartshot examples: the server's examples could not be had (") {
 		t.Errorf("bar: %+v", r)
 	}
-	if r := listsOnly.chartshot("examples", "ridgeline"); r.code == 0 || r.stdout != "" || !strings.Contains(r.stderr, "http_404") {
-		t.Errorf("ridgeline: %+v", r)
+	if r := listsOnly.chartshot("examples", "not-built-in"); r.code == 0 || r.stdout != "" || !strings.Contains(r.stderr, "http_404") {
+		t.Errorf("not-built-in: %+v", r)
 	}
 }
 

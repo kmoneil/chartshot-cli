@@ -1,0 +1,15 @@
+{
+  "color": ["#2f6fe4", "#0f9a7c", "#d07a12", "#7c62e6"],
+  "series": [{
+    "type": "wordCloud", "colorBy": "data", "rotationRange": [-90, 0], "rotationStep": 90, "sizeRange": [13, 64],
+    "data": [{"name": "chart", "value": 100}, {"name": "render", "value": 65}, {"name": "image", "value": 51},
+             {"name": "link", "value": 43}, {"name": "json", "value": 38}, {"name": "svg", "value": 34},
+             {"name": "png", "value": 31}, {"name": "theme", "value": 28}, {"name": "axis", "value": 26},
+             {"name": "legend", "value": 25}, {"name": "series", "value": 23}, {"name": "label", "value": 22},
+             {"name": "grid", "value": 21}, {"name": "tooltip", "value": 20}, {"name": "palette", "value": 19},
+             {"name": "font", "value": 18}, {"name": "pixel", "value": 18}, {"name": "export", "value": 17},
+             {"name": "share", "value": 17}, {"name": "embed", "value": 16}, {"name": "readme", "value": 16},
+             {"name": "email", "value": 15}, {"name": "slide", "value": 15}, {"name": "report", "value": 14},
+             {"name": "agent", "value": 14}, {"name": "api", "value": 14}, {"name": "fast", "value": 13}]
+  }]
+}

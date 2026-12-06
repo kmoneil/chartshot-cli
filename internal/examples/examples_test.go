@@ -63,13 +63,22 @@ func TestFind(t *testing.T) {
 		"PICTORIALBAR":   "pictorial-bar",
 		// The calendar draws a heatmap; heatmap is a slug of its own.
 		"heatmap": "heatmap",
+		// A form built on a type, by its example's name or by a variant
+		// only one example has.
+		"waterfall":          "bar-waterfall",
+		"Slope":              "line-slope",
+		"punch card":         "scatter-punch-card",
+		"Population pyramid": "bar-pyramid",
+		"pyramid":            "bar-pyramid",
+		"stat tile":          "stat-tile",
 	} {
 		e, ok := Find(name)
 		if !ok || e.Slug != want {
 			t.Errorf("Find(%q) = %q, %t; want %q", name, e.Slug, ok, want)
 		}
 	}
-	for _, name := range []string{"", "bars", "chart", "index"} {
+	// A variant several examples have names none of them.
+	for _, name := range []string{"", "bars", "chart", "index", "sideways", "Stacked"} {
 		if e, ok := Find(name); ok {
 			t.Errorf("Find(%q) found %s", name, e.Slug)
 		}

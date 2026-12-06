@@ -1,0 +1,44 @@
+{
+  "color": ["#2f6fe4"],
+  "title": {"text": "Signups a month, by region", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "graphic": [
+    {"type": "text", "left": 40, "top": 48, "style": {"text": "Virginia", "fontSize": 12, "fontWeight": "bold", "fill": "#464a53"}},
+    {"type": "text", "left": 232, "top": 48, "style": {"text": "Oregon", "fontSize": 12, "fontWeight": "bold", "fill": "#464a53"}},
+    {"type": "text", "left": 424, "top": 48, "style": {"text": "Frankfurt", "fontSize": 12, "fontWeight": "bold", "fill": "#464a53"}},
+    {"type": "text", "left": 40, "top": 212, "style": {"text": "Tokyo", "fontSize": 12, "fontWeight": "bold", "fill": "#464a53"}},
+    {"type": "text", "left": 232, "top": 212, "style": {"text": "Sydney", "fontSize": 12, "fontWeight": "bold", "fill": "#464a53"}},
+    {"type": "text", "left": 424, "top": 212, "style": {"text": "Mumbai", "fontSize": 12, "fontWeight": "bold", "fill": "#464a53"}}
+  ],
+  "grid": [
+    {"left": 40, "top": 72, "width": 152, "height": 96},
+    {"left": 232, "top": 72, "width": 152, "height": 96},
+    {"left": 424, "top": 72, "width": 152, "height": 96},
+    {"left": 40, "top": 236, "width": 152, "height": 96},
+    {"left": 232, "top": 236, "width": 152, "height": 96},
+    {"left": 424, "top": 236, "width": 152, "height": 96}
+  ],
+  "xAxis": [
+    {"gridIndex": 0, "type": "category", "boundaryGap": false, "data": ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], "axisTick": {"show": false}, "axisLabel": {"fontSize": 9}},
+    {"gridIndex": 1, "type": "category", "boundaryGap": false, "data": ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], "axisTick": {"show": false}, "axisLabel": {"fontSize": 9}},
+    {"gridIndex": 2, "type": "category", "boundaryGap": false, "data": ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], "axisTick": {"show": false}, "axisLabel": {"fontSize": 9}},
+    {"gridIndex": 3, "type": "category", "boundaryGap": false, "data": ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], "axisTick": {"show": false}, "axisLabel": {"fontSize": 9}},
+    {"gridIndex": 4, "type": "category", "boundaryGap": false, "data": ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], "axisTick": {"show": false}, "axisLabel": {"fontSize": 9}},
+    {"gridIndex": 5, "type": "category", "boundaryGap": false, "data": ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], "axisTick": {"show": false}, "axisLabel": {"fontSize": 9}}
+  ],
+  "yAxis": [
+    {"gridIndex": 0, "type": "value", "min": 0, "max": 600, "interval": 200, "axisLabel": {"fontSize": 9}},
+    {"gridIndex": 1, "type": "value", "min": 0, "max": 600, "interval": 200, "axisLabel": {"show": false}},
+    {"gridIndex": 2, "type": "value", "min": 0, "max": 600, "interval": 200, "axisLabel": {"show": false}},
+    {"gridIndex": 3, "type": "value", "min": 0, "max": 600, "interval": 200, "axisLabel": {"fontSize": 9}},
+    {"gridIndex": 4, "type": "value", "min": 0, "max": 600, "interval": 200, "axisLabel": {"show": false}},
+    {"gridIndex": 5, "type": "value", "min": 0, "max": 600, "interval": 200, "axisLabel": {"show": false}}
+  ],
+  "series": [
+    {"name": "Virginia", "type": "line", "xAxisIndex": 0, "yAxisIndex": 0, "symbol": "none", "lineStyle": {"width": 2}, "areaStyle": {"opacity": 0.12}, "data": [210, 230, 260, 280, 300, 330, 350, 380, 400, 430, 460, 500]},
+    {"name": "Oregon", "type": "line", "xAxisIndex": 1, "yAxisIndex": 1, "symbol": "none", "lineStyle": {"width": 2}, "areaStyle": {"opacity": 0.12}, "data": [180, 190, 185, 200, 210, 205, 220, 215, 230, 225, 240, 250]},
+    {"name": "Frankfurt", "type": "line", "xAxisIndex": 2, "yAxisIndex": 2, "symbol": "none", "lineStyle": {"width": 2}, "areaStyle": {"opacity": 0.12}, "data": [120, 140, 170, 210, 240, 280, 300, 320, 360, 390, 410, 440]},
+    {"name": "Tokyo", "type": "line", "xAxisIndex": 3, "yAxisIndex": 3, "symbol": "none", "lineStyle": {"width": 2}, "areaStyle": {"opacity": 0.12}, "data": [90, 100, 95, 110, 130, 170, 220, 260, 290, 320, 360, 410]},
+    {"name": "Sydney", "type": "line", "xAxisIndex": 4, "yAxisIndex": 4, "symbol": "none", "lineStyle": {"width": 2}, "areaStyle": {"opacity": 0.12}, "data": [140, 150, 160, 150, 140, 135, 130, 140, 150, 160, 165, 170]},
+    {"name": "Mumbai", "type": "line", "xAxisIndex": 5, "yAxisIndex": 5, "symbol": "none", "lineStyle": {"width": 2}, "areaStyle": {"opacity": 0.12}, "data": [40, 50, 70, 90, 120, 150, 190, 230, 270, 300, 340, 380]}
+  ]
+}

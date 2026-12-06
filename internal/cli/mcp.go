@@ -115,7 +115,7 @@ var chartSchema = json.RawMessage(fmt.Sprintf(`{
 var referenceSchema = json.RawMessage(`{
 	"type": "object",
 	"properties": {
-		"type": {"type": "string", "description": "A type of chart, or an example's name, such as bar, line-stacked or pie. Leave it out for the list."}
+		"type": {"type": "string", "description": "A type of chart, an example's name or a form's, such as bar, line-stacked or waterfall. Leave it out for the list."}
 	},
 	"additionalProperties": false
 }`)

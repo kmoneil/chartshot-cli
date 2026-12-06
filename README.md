@@ -76,7 +76,8 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
 ![Sales by quarter](https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c=%7B...
 ```
 
-`chartshot examples` lists an example for each type of chart. When the
+`chartshot examples` lists an example for each type of chart, and for
+forms built on them (waterfall, slope, sparkline). When the
 server cannot draw part of an option as it asks, it says so, a line
 each, with the path in the JSON to fix (`warning
 series[0].itemStyle.color: '#zz' is not a recognised colour`, or text

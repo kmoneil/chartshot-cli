@@ -1,0 +1,17 @@
+{
+  "grid": {"left": 80, "right": 32, "top": 20, "bottom": 52},
+  "xAxis": {"type": "value", "max": 150, "interval": 25, "splitLine": {"show": false},
+            "name": "% of plan", "nameLocation": "middle", "nameGap": 28},
+  "yAxis": [
+    {"type": "category", "inverse": true, "data": ["Signups", "Revenue", "Renewals", "Referrals"], "axisTick": {"show": false}},
+    {"type": "category", "inverse": true, "data": ["Signups", "Revenue", "Renewals", "Referrals"], "show": false}
+  ],
+  "series": [
+    {"type": "bar", "stack": "band", "barWidth": 44, "itemStyle": {"color": "rgba(138, 147, 163, 0.5)"}, "data": [75, 75, 75, 75]},
+    {"type": "bar", "stack": "band", "barWidth": 44, "itemStyle": {"color": "rgba(138, 147, 163, 0.3)"}, "data": [35, 35, 35, 35]},
+    {"type": "bar", "stack": "band", "barWidth": 44, "itemStyle": {"color": "rgba(138, 147, 163, 0.14)"}, "data": [40, 40, 40, 40]},
+    {"type": "bar", "yAxisIndex": 1, "barWidth": 14, "itemStyle": {"color": "#2f6fe4"}, "data": [118, 82, 96, 61],
+     "markLine": {"symbol": "none", "label": {"show": false}, "lineStyle": {"color": "#d07a12", "width": 3, "type": "solid"},
+                  "data": [{"xAxis": 100}]}}
+  ]
+}

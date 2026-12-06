@@ -1,0 +1,12 @@
+{
+  "title": {"text": "Parsing 1 GB of JSON", "subtext": "Seconds, lower is better", "left": 16, "top": 12, "textStyle": {"fontSize": 16}},
+  "grid": {"left": 84, "right": 60, "top": 68, "bottom": 28},
+  "xAxis": {"type": "value", "show": false},
+  "yAxis": {"type": "category", "inverse": true, "data": ["ours", "library A", "library B", "library C"],
+            "axisLine": {"show": false}, "axisTick": {"show": false}},
+  "series": [{
+    "type": "bar", "barWidth": 18, "itemStyle": {"color": "rgba(138, 147, 163, 0.45)", "borderRadius": [0, 4, 4, 0]},
+    "label": {"show": true, "position": "right", "formatter": "{c} s"},
+    "data": [{"value": 1.2, "itemStyle": {"color": "#2f6fe4"}}, 2.4, 3.1, 7.8]
+  }]
+}

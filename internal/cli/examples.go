@@ -22,8 +22,9 @@ var examplesCommand = Command{
 		"    chartshot examples bar > option.json\n" +
 		"    chartshot examples bar | chartshot render - -o bar.png\n" +
 		"\n" +
-		"The name is an example's (line-steps) or a chart type's, which gives\n" +
-		"that type's own example (effectScatter). Each example draws with nothing\n" +
+		"The name is an example's (line-steps); a chart type's, which gives\n" +
+		"that type's own example (effectScatter); or a form's, such as\n" +
+		"waterfall or slope, built on a type. Each example draws with nothing\n" +
 		"to warn about. They are the server's, kept in the user's cache directory\n" +
 		"for as long as it says (an hour), so asking again costs nothing. When\n" +
 		"the server cannot be asked, the examples built into chartshot stand in,\n" +

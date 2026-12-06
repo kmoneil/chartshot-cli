@@ -97,9 +97,35 @@ func (x Index) All() []Example {
 
 // Find is the example a name means: a slug ("line-steps"); a chart type,
 // which gives that type's own example ("effectScatter" is the slug
-// "effect-scatter"); or either written with other case or separators
-// ("Effect_Scatter").
+// "effect-scatter"); either written with other case or separators
+// ("Effect_Scatter"); or a form built on a type, by the example's name
+// ("waterfall" is "bar-waterfall", whose name is Waterfall) or by a
+// variant only one example has ("pyramid"; not "sideways", which four
+// have).
 func (x Index) Find(name string) (Example, bool) {
+	if e, ok := x.find(name); ok {
+		return e, true
+	}
+	n := fold(name)
+	for _, e := range x {
+		if fold(e.Name) == n {
+			return e, true
+		}
+	}
+	var only []Example
+	for _, e := range x {
+		if e.Variant != "" && fold(e.Variant) == n {
+			only = append(only, e)
+		}
+	}
+	if len(only) == 1 {
+		return only[0], true
+	}
+	return Example{}, false
+}
+
+// find is the example a slug or a chart type means.
+func (x Index) find(name string) (Example, bool) {
 	for _, e := range x {
 		if e.Slug == name {
 			return e, true

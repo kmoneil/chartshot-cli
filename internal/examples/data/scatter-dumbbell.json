@@ -1,0 +1,16 @@
+{
+  "color": ["#aab6ca", "#2f6fe4"],
+  "legend": {"data": ["Before", "After"], "top": 12, "right": 16},
+  "grid": {"left": 72, "right": 32, "top": 52, "bottom": 44},
+  "xAxis": {"type": "value", "name": "ms"},
+  "yAxis": {"type": "category", "inverse": true, "data": ["/search", "/docs", "/home", "/pricing", "/api", "/login"],
+            "axisTick": {"show": false}},
+  "series": [
+    {"type": "bar", "stack": "gap", "barWidth": 4, "itemStyle": {"color": "transparent"}, "data": [350, 120, 180, 140, 210, 190]},
+    {"type": "bar", "stack": "gap", "barWidth": 4, "itemStyle": {"color": "#d5dbe5"},
+     "label": {"show": true, "position": "top", "formatter": "−{c}", "color": "#6b7480", "fontSize": 11},
+     "data": [260, 300, 200, 190, 80, 50]},
+    {"name": "Before", "type": "scatter", "symbolSize": 14, "itemStyle": {"opacity": 1}, "data": [610, 420, 380, 330, 290, 240]},
+    {"name": "After", "type": "scatter", "symbolSize": 14, "itemStyle": {"opacity": 1}, "data": [350, 120, 180, 140, 210, 190]}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "grid": {"left": 64, "right": 40, "top": 24, "bottom": 44},
+  "xAxis": {"type": "value", "max": 100, "name": "%"},
+  "yAxis": {"type": "category", "inverse": true, "data": ["parse", "render", "layout", "fonts", "svg", "png", "cli"],
+            "axisTick": {"show": false}},
+  "series": [
+    {"type": "bar", "barWidth": 2, "itemStyle": {"color": "#aab6ca"},
+     "label": {"show": true, "position": "right", "distance": 14, "formatter": "{c}%", "color": "#2f6fe4"},
+     "data": [94, 88, 81, 76, 69, 63, 48]},
+    {"type": "scatter", "symbolSize": 14, "itemStyle": {"color": "#2f6fe4", "opacity": 1}, "data": [94, 88, 81, 76, 69, 63, 48]}
+  ]
+}
