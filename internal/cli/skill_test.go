@@ -642,6 +642,32 @@ var unnamed = map[string]bool{
 	"d7e04cba6a8ba148c966860632ef3636c77935984791f36ce5457016d7c313da": true,
 }
 
+// Nothing names the library the options follow, so an agent that knows
+// the format guesses that library draws the chart. Where an agent or a
+// person first meets chartshot, each says what does, in the site's words,
+// before anything else (t65): a trim to fit the guide's size must not take
+// it out.
+func TestTheFirstTextsSayWhatDrawsTheChart(t *testing.T) {
+	const engine = "its own charting engine, written from scratch in Zig"
+	opening := func(text, end string) string {
+		if i := strings.Index(text, end); i > 0 {
+			text = text[:i]
+		}
+		return strings.Join(strings.Fields(text), " ")
+	}
+	for where, text := range map[string]string{
+		"the skill's description":   skill.Frontmatter,
+		"the short guide's opening": opening(skill.Short(), "\n## "),
+		"README's opening":          opening(theREADME(t), "<img"),
+		"chartshot help":            opening(helpText(table), "usage:"),
+		"the MCP instructions":      mcpInstructions,
+	} {
+		if !strings.Contains(strings.Join(strings.Fields(text), " "), engine) {
+			t.Errorf("%s does not say the chart is drawn by %q", where, engine)
+		}
+	}
+}
+
 func TestNothingShownNamesTheReference(t *testing.T) {
 	texts := map[string]string{"skill.md": skill.Text}
 	for _, c := range table {

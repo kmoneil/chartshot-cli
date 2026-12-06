@@ -1,14 +1,18 @@
 ---
 name: chartshot
-description: Draw a chart as a PNG or SVG file, or as a link that draws it wherever it is opened, from the chart described in JSON, with the chartshot command. Use it whenever a chart, graph or plot is wanted as an image or a link (in a README, a report, an email, a slide, a chat or a web page); to check a chart's JSON for mistakes before drawing it; to start from a working chart of a type (bar, line, pie, scatter, heatmap, sankey, treemap and more); or to choose which chart suits some data. No account is needed.
+description: Draw a chart as a PNG or SVG file, or as a link that draws it wherever it is opened, from the chart described in JSON, with the chartshot command. charts.littleguy.dev draws it with its own charting engine, written from scratch in Zig: no browser or JavaScript. Use it whenever a chart, graph or plot is wanted as an image or a link (in a README, a report, an email, a slide, a chat or a web page); to check a chart's JSON for mistakes before drawing it; to start from a working chart of a type (bar, line, pie, scatter, heatmap, sankey, treemap and more); or to choose which chart suits some data. No account is needed.
 ---
 
 # chartshot: a chart described in JSON in, a PNG, an SVG or a link out
 
 chartshot is the command line for charts.littleguy.dev. A chart is
 described by its option, JSON holding its series, axes, title, legend
-and colours; chartshot sends the option to the server, which draws it.
-It never draws offline, so it needs the network.
+and colours; chartshot sends the option to the server, which draws it
+with its own charting engine, written from scratch in Zig: no browser,
+no JavaScript. Keys that look familiar are read as this engine reads
+them: `validate` says what it did not read, and `chartshot
+capabilities` lists what it does not draw. It never draws offline, so
+it needs the network.
 
 ## The loop
 
@@ -34,8 +38,8 @@ chart.png
    when the data changes; and write the file with your file-writing
    tool, since a shell heredoc of JSON is what an agent's command
    checks often stop.
-3. `chartshot validate option.json` until it prints `ok`. A validate
-   draws nothing and counts toward the minute's limit only.
+3. `chartshot validate option.json` until it prints `ok`; it draws
+   nothing.
 4. `chartshot render option.json -o chart.png` (or `.svg`). It is laid
    out at 600 by 400 unless `-w` and `-h` say otherwise: give the size
    it will be shown at. `--dpr 2` draws twice the pixels each way, sharp
@@ -135,7 +139,7 @@ the file. `chartshot help COMMAND` lists a command's options.
 - `chartshot capabilities`: what the server draws and its limits.
 - `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
 - `chartshot mcp`: `render_chart`, `validate_chart` and `chart_reference`
-  over MCP on stdio, for an agent whose client starts it and gives no shell.
+  over MCP on stdio, for an agent with no shell.
   The same, with nothing installed: `https://charts.littleguy.dev/mcp`.
 - `chartshot version`, `chartshot help [COMMAND]`.
 
@@ -232,16 +236,8 @@ charts/visits.png
   and 4 still mean every image was written.
 - `--jobs 2` draws two at once, as many as the server does.
 
-The option is read and checked to be JSON first. One that is not is
-exit 3 with the place, and nothing is sent:
-
-```console
-$ chartshot render - -o chart.png <<'EOF'
-{"series": [{"type": "bar", "data": [1, 2,]}]}
-EOF
-chartshot render: The option is not JSON: stdin, line 1, column 43: invalid character ']' looking for beginning of value (invalid_json)
-nothing was sent to the server
-```
+The option is checked to be JSON first: one that is not is exit 3,
+with its line and column, and nothing is sent.
 
 ## Check an option: chartshot validate
 

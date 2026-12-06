@@ -8,6 +8,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- The guide, its description an agent sees first, the README, `chartshot
+  help` and the MCP instructions say what draws the chart:
+  charts.littleguy.dev's own charting engine, written from scratch in
+  Zig, with no browser or JavaScript. Keys that look familiar are read as
+  this engine reads them: `validate` says what it did not read, and
+  `chartshot capabilities` lists what it does not draw. Without it, an
+  agent that knew the option's keys took the server for another tool and
+  expected that tool's features.
+
 - The server refuses a key it does not hold, whichever version of
   chartshot sends it: a stale or mistyped `CHARTSHOT_KEY`, or a
   credentials file's, exits 8 (`unauthorized`) where the chart was

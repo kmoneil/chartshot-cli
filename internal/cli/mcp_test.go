@@ -128,7 +128,7 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 	c := startMCP(t, srv.url)
 
 	init := c.ask("initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}`)
-	if at(init, "result", "serverInfo", "name") != "chartshot" || !strings.HasPrefix(at(init, "result", "instructions").(string), "chartshot draws charts.") {
+	if at(init, "result", "serverInfo", "name") != "chartshot" || !strings.HasPrefix(at(init, "result", "instructions").(string), "chartshot draws charts with its own charting engine") {
 		t.Errorf("initialize: %v", init)
 	}
 	c.tell("notifications/initialized")
@@ -168,7 +168,7 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 	}
 }
 
-func TestValidateChartSaysOkOrNotAndWhere(t *testing.T) {
+func TestValidateChartAnswersOkOrNotAndWhere(t *testing.T) {
 	srv := serveRecorded(t, "validate_clean", "validate_warnings", "validate_error")
 	c := startMCP(t, srv.url)
 	for _, want := range []string{

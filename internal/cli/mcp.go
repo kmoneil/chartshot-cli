@@ -79,8 +79,10 @@ var mcpCommand = Command{
 
 // mcpInstructions is what the client is told chartshot is for, and how to
 // start.
-const mcpInstructions = "chartshot draws charts. A chart is described by its option: JSON with " +
-	"its series, axes and title. Start with chart_reference: with no type it lists the types " +
+const mcpInstructions = "chartshot draws charts with its own charting engine, written from scratch " +
+	"in Zig: no browser, no JavaScript. A chart is described by its option: JSON with " +
+	"its series, axes and title; keys that look familiar are read as this engine reads them, " +
+	"and validate_chart says what it did not read. Start with chart_reference: with no type it lists the types " +
 	"of chart; with one it gives a working option to change. validate_chart says what the " +
 	"server would not draw as asked (a key left out, text over text), and where, without " +
 	"drawing; render_chart returns the PNG and " +

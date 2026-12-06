@@ -47,7 +47,8 @@ func runHelp(_ context.Context, inv *Invocation) report.Report {
 // status.
 func helpText(table []Command) string {
 	var b strings.Builder
-	b.WriteString("chartshot: a chart described in JSON in, a PNG or SVG out, drawn by charts.littleguy.dev\n\n" +
+	b.WriteString("chartshot: a chart described in JSON in, a PNG or SVG out, drawn by\n" +
+		"charts.littleguy.dev with its own charting engine, written from scratch in Zig\n\n" +
 		"usage: chartshot <command> [options] [arguments]\n" +
 		"       chartshot help <command>\n\n")
 	rows := make([][]string, len(table))
