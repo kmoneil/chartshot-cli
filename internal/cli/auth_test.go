@@ -188,6 +188,7 @@ func TestNoCommandPrintsTheKey(t *testing.T) {
 		"url":          {"url", "option.json", "--markdown"},
 		"examples":     {"examples", "bar"},
 		"csv":          {"csv", "data.csv"},
+		"thin":         {"thin", "option.json", "-n", "4"},
 		"capabilities": {"capabilities", "--fresh"},
 		"skill":        {"skill", "--all"},
 		"mcp":          {"mcp"},

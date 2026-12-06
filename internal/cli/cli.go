@@ -107,6 +107,7 @@ var table = []Command{
 	urlCommand,
 	examplesCommand,
 	csvCommand,
+	thinCommand,
 	capabilitiesCommand,
 	skillCommand,
 	mcpCommand,

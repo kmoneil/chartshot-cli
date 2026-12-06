@@ -156,7 +156,7 @@ func failure(err error, base string) report.Report {
 // a hint is a line under them.
 var hints = map[string]string{
 	"canvas_too_large":   "draw it smaller (-w, -h) or at a lower --dpr; for print, an SVG drawn small scales to any size",
-	"option_too_large":   "send fewer points: sum or sample them",
+	"option_too_large":   "send fewer points: chartshot thin cuts an option's long lines to fit, its peaks kept; csv --every sums a CSV's rows",
 	"option_too_complex": "send fewer values, or nest them less deeply",
 	"render_too_large":   "draw fewer points",
 	"render_timeout":     "draw fewer points, or a simpler type of chart",

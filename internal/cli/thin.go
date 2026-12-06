@@ -1,0 +1,613 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// minThin is the fewest points -n takes: a line's first and last, and a
+// run's highest and lowest between them.
+const minThin = 4
+
+// thinFits is the most bytes thin makes an option with no -n: the server
+// counts the request's whole body against the 16 KB, so room is left for
+// its other fields (the size, format, theme and background).
+const thinFits = freeOption - 256
+
+var thinCommand = Command{
+	Name:    "thin",
+	Summary: "an option with its long lines cut to fewer points, to fit the size limit",
+	Args:    "FILE",
+	Help: "Prints the option in FILE with each line of more than -n points cut to\n" +
+		"about that many, so an option past the 16 KB the server takes without an\n" +
+		"account fits:\n" +
+		"\n" +
+		"    chartshot thin big.json -o small.json\n" +
+		"    chartshot thin big.json | chartshot render - -o big.png\n" +
+		"\n" +
+		"It changes the chart's numbers, and says so on stderr for each line it\n" +
+		"cut. A line keeps its first and last point, and in each run of points\n" +
+		"between, its highest and lowest, so every peak and dip is still drawn;\n" +
+		"where it breaks (a null), it still breaks. Lines on one category axis are\n" +
+		"cut to the same rows, the axis's labels with them, so stacked lines still\n" +
+		"add up. Bars, scatter and other series are left as they are: fewer bars\n" +
+		"would be other bars, so sum them into fewer (for a CSV, csv --every).\n" +
+		"\n" +
+		"With no -n, each line keeps the most points that fit 16 KB; an option\n" +
+		"that fits already is printed as it is. The output is the option with each\n" +
+		"top-level key on a line and its value written compact, as its size is the\n" +
+		"point. -o writes it to a file, whole or not at all.",
+	Bind: bindThin,
+}
+
+func bindThin(fs *flag.FlagSet) Run {
+	n := fs.Int("n", 0, "about how many `points` each long line keeps: the most that fit 16 KB when not given")
+	out := fs.String("o", "", "write the option to `file`, not stdout")
+	return func(_ context.Context, inv *Invocation) report.Report {
+		if len(inv.Args) != 1 {
+			return inv.usagef("needs one option to thin: a file, or - for stdin")
+		}
+		if *n != 0 && *n < minThin {
+			return inv.usagef("-n is %d or more, the points a line keeps, and was given %d", minThin, *n)
+		}
+		if bad := optionOutput(inv, inv.Args[0], *out); bad != nil {
+			return *bad
+		}
+		option, bad := readOption(inv, inv.Args[0])
+		if bad != nil {
+			return *bad
+		}
+		rep := thinReport(option, *n)
+		if rep.Error != nil || *out == "" || *out == "-" {
+			return rep
+		}
+		return writeOption(*out, rep)
+	}
+}
+
+// optionOutput refuses an -o that would overwrite the input, or that
+// names an image: what thin writes is an option.
+func optionOutput(inv *Invocation, in, out string) *report.Report {
+	if out == "" || out == "-" {
+		return nil
+	}
+	switch strings.ToLower(filepath.Ext(out)) {
+	case ".png", ".svg":
+		rep := inv.usagef("-o %s names an image, and thin writes the option, which is JSON: render draws it", out)
+		return &rep
+	}
+	if in != "-" && sameFile(in, out) {
+		rep := inv.usagef("-o %s is the option it reads, and would be overwritten: name another file", out)
+		return &rep
+	}
+	return nil
+}
+
+// thinReport is the report of thin: the option, cut, and what was done.
+func thinReport(option []byte, n int) report.Report {
+	o, err := parseThin(option)
+	if err != nil {
+		return report.Report{Exit: exitcode.MalformedInput, Error: &report.Error{
+			Code:   report.CodeInvalidOption,
+			Title:  "The option cannot be thinned",
+			Detail: err.Error(),
+			Hint:   "thin reads an option as render does: a JSON object whose series hold the data",
+		}}
+	}
+	text, notes := o.thin(option, n)
+	rep := report.Report{Option: json.RawMessage(text), Text: text, Notes: notes}
+	var aside strings.Builder
+	for _, note := range notes {
+		aside.WriteString("chartshot thin: " + note + "\n")
+	}
+	rep.Aside = aside.String()
+	return rep
+}
+
+// thinSeries is one series of the option, as thin reads it.
+type thinSeries struct {
+	fields []field
+	at     int // its index in the option's series
+	kind   string
+	name   string
+	data   []json.RawMessage
+	// ys is each point's value, and gap whether it has none.
+	ys  []float64
+	gap []bool
+	// paired is data as [x, y] points, each line its own rows.
+	paired bool
+	axis   int
+}
+
+func (s *thinSeries) label() string {
+	if s.name == "" {
+		return fmt.Sprintf("series[%d]", s.at)
+	}
+	return fmt.Sprintf("series[%d] (%s)", s.at, s.name)
+}
+
+// thinAxis is one x axis.
+type thinAxis struct {
+	fields   []field
+	category bool
+	data     []json.RawMessage
+}
+
+// thinOption is an option as thin reads it.
+type thinOption struct {
+	top       []field
+	series    []*thinSeries
+	seriesOne bool // series was one object, not a list
+	axes      []*thinAxis
+	axesOne   bool
+	dataset   bool
+}
+
+// thinGroup is lines cut to one set of rows: the lines on one category
+// axis, or one line of [x, y] points.
+type thinGroup struct {
+	lines []*thinSeries
+	axis  int // -1 for a line of points
+	rows  int
+}
+
+func parseThin(option []byte) (*thinOption, error) {
+	top, err := objectFields(option)
+	if err != nil {
+		return nil, errors.New("the option is not a JSON object")
+	}
+	o := &thinOption{top: top}
+	for _, f := range top {
+		switch f.name {
+		case "series":
+			list, one, err := objects(f.value, "series")
+			if err != nil {
+				return nil, err
+			}
+			o.seriesOne = one
+			for i, fields := range list {
+				o.series = append(o.series, readSeries(i, fields))
+			}
+		case "xAxis":
+			list, one, err := objects(f.value, "xAxis")
+			if err != nil {
+				return nil, err
+			}
+			o.axesOne = one
+			for _, fields := range list {
+				o.axes = append(o.axes, readAxis(fields))
+			}
+		case "dataset":
+			o.dataset = true
+		}
+	}
+	return o, nil
+}
+
+// objects is a key's value as a list of objects: a list, or one object
+// alone (one is true).
+func objects(raw json.RawMessage, key string) ([][]field, bool, error) {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) > 0 && raw[0] == '{' {
+		fields, err := objectFields(raw)
+		return [][]field{fields}, true, err
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, false, fmt.Errorf("%s is neither an object nor a list of them", key)
+	}
+	list := make([][]field, len(items))
+	for i, item := range items {
+		fields, err := objectFields(item)
+		if err != nil {
+			return nil, false, fmt.Errorf("%s[%d] is not an object", key, i)
+		}
+		list[i] = fields
+	}
+	return list, false, nil
+}
+
+func readSeries(at int, fields []field) *thinSeries {
+	s := &thinSeries{fields: fields, at: at}
+	for _, f := range fields {
+		switch f.name {
+		case "type":
+			_ = json.Unmarshal(f.value, &s.kind)
+		case "name":
+			_ = json.Unmarshal(f.value, &s.name)
+		case "xAxisIndex":
+			_ = json.Unmarshal(f.value, &s.axis)
+		case "data":
+			_ = json.Unmarshal(f.value, &s.data)
+		}
+	}
+	s.ys, s.gap = make([]float64, len(s.data)), make([]bool, len(s.data))
+	for i, d := range s.data {
+		v, paired, ok := pointValue(d)
+		s.ys[i], s.gap[i] = v, !ok
+		s.paired = s.paired || paired
+	}
+	return s
+}
+
+// pointValue is a data item's value: a number, a number in a string, an
+// [x, y] point's y (paired), or an object's value, as any of those. ok is
+// false for a gap: null, "-", or what is not a number.
+func pointValue(raw json.RawMessage) (v float64, paired, ok bool) {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 {
+		return 0, false, false
+	}
+	switch raw[0] {
+	case '[':
+		var point []json.RawMessage
+		if json.Unmarshal(raw, &point) != nil || len(point) < 2 {
+			return 0, true, false
+		}
+		v, _, ok := pointValue(point[1])
+		return v, true, ok
+	case '{':
+		var item struct {
+			Value json.RawMessage `json:"value"`
+		}
+		if json.Unmarshal(raw, &item) != nil || item.Value == nil {
+			return 0, false, false
+		}
+		return pointValue(item.Value)
+	case '"':
+		var s string
+		_ = json.Unmarshal(raw, &s)
+		f, err := strconv.ParseFloat(s, 64)
+		return f, false, err == nil
+	}
+	f, err := strconv.ParseFloat(string(raw), 64)
+	return f, false, err == nil
+}
+
+func readAxis(fields []field) *thinAxis {
+	a := &thinAxis{fields: fields, category: true}
+	for _, f := range fields {
+		switch f.name {
+		case "type":
+			var kind string
+			_ = json.Unmarshal(f.value, &kind)
+			a.category = kind == "category"
+		case "data":
+			_ = json.Unmarshal(f.value, &a.data)
+		}
+	}
+	return a
+}
+
+// thin is the option with each long line cut to about n points (the most
+// that fit 16 KB, for 0), and a note on each thing done or not done.
+func (o *thinOption) thin(option []byte, n int) (string, []string) {
+	groups, left := o.groups()
+	most := 0
+	for _, g := range groups {
+		most = max(most, g.rows)
+	}
+	asked := n != 0
+	if !asked {
+		if len(option) <= thinFits {
+			return string(option), append(left, fmt.Sprintf("the option is %d bytes, within the 16 KB the server takes without an account: nothing cut", len(option)))
+		}
+		if text, _ := o.write(groups, most); len(text) <= thinFits {
+			return text, append(left, fmt.Sprintf("nothing cut: written compact, the option is %d bytes, within the 16 KB the server takes without an account", len(text)))
+		}
+		var fits bool
+		if n, fits = o.fit(groups, most); !fits {
+			why := "no line here can be cut"
+			if slices.ContainsFunc(groups, func(g *thinGroup) bool { return g.rows > minThin }) {
+				why = fmt.Sprintf("with each line at %d points it is still past it", minThin)
+			}
+			return string(option), append(left, fmt.Sprintf("nothing cut: the option is %d bytes, past the 16 KB the server takes without an account, and %s: "+
+				"draw fewer series, or sum their points into fewer", len(option), why))
+		}
+	}
+	if !slices.ContainsFunc(groups, func(g *thinGroup) bool { return g.rows > n }) {
+		return string(option), append(left, fmt.Sprintf("no line has more than %d points: nothing cut", n), sizeOf(len(option)))
+	}
+	text, notes := o.write(groups, n)
+	notes = append(notes, left...)
+	if !asked {
+		notes = append(notes, fmt.Sprintf("-n %d, about the most that fit 16 KB", n))
+	}
+	return text, append(notes, sizeOf(len(text)))
+}
+
+// sizeOf is the note on the option's size after -n's thinning.
+func sizeOf(size int) string {
+	if size <= thinFits {
+		return fmt.Sprintf("the option is %d bytes, within the 16 KB the server takes without an account", size)
+	}
+	return fmt.Sprintf("the option is %d bytes, past the 16 KB the server takes without an account: -n fewer points, or leave -n out for the most that fit", size)
+}
+
+// fit is about the most points a line may keep for the option to fit
+// 16 KB, and whether any number does. About: the size does not grow
+// with n alone (a run whose highest is its lowest keeps one row), so the
+// search finds an n that fits near the edge, not always the last.
+func (o *thinOption) fit(groups []*thinGroup, most int) (int, bool) {
+	lo, hi := minThin, most
+	if text, _ := o.write(groups, lo); len(text) > thinFits {
+		return lo, false
+	}
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if text, _ := o.write(groups, mid); len(text) <= thinFits {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lo, true
+}
+
+// groups is the lines thin may cut, and a note on each long series it
+// may not.
+func (o *thinOption) groups() ([]*thinGroup, []string) {
+	var groups []*thinGroup
+	var left []string
+	onAxis := map[int][]*thinSeries{}
+	for _, s := range o.series {
+		switch {
+		case s.data == nil && o.dataset:
+			left = append(left, fmt.Sprintf("%s draws from dataset, which thin leaves as it is", s.label()))
+		case s.kind == "line" && s.paired:
+			groups = append(groups, &thinGroup{lines: []*thinSeries{s}, axis: -1, rows: len(s.data)})
+		case !s.paired && (s.kind == "line" || slices.Contains(alongX, s.kind)):
+			onAxis[s.axis] = append(onAxis[s.axis], s)
+		default:
+			left = append(left, o.leftNote(s))
+		}
+	}
+	axes := slices.Sorted(maps.Keys(onAxis))
+	for _, axis := range axes {
+		members := onAxis[axis]
+		g := &thinGroup{axis: axis}
+		if axis < len(o.axes) {
+			g.rows = len(o.axes[axis].data)
+		}
+		for _, s := range members {
+			g.rows = max(g.rows, len(s.data))
+		}
+		other := slices.IndexFunc(members, func(s *thinSeries) bool { return s.kind != "line" })
+		switch {
+		case axis < len(o.axes) && !o.axes[axis].category:
+			for _, s := range members {
+				left = append(left, o.leftNote(s))
+			}
+		case other >= 0 && slices.ContainsFunc(members, func(s *thinSeries) bool { return s.kind == "line" }) && g.rows > longSeries:
+			left = append(left, fmt.Sprintf("xAxis[%d]'s %d rows are left as they are: %s on it is a %s, and thin cuts only lines",
+				axis, g.rows, members[other].label(), kindName(members[other].kind)))
+		case other >= 0:
+			for _, s := range members {
+				left = append(left, o.leftNote(s))
+			}
+		default:
+			g.lines = members
+			groups = append(groups, g)
+		}
+	}
+	slices.SortStableFunc(left, strings.Compare)
+	return groups, nonEmpty(left)
+}
+
+// alongX is the series other than lines whose plain values stand one to
+// a category of the x axis, so lines on that axis cannot lose rows alone.
+var alongX = []string{"bar", "scatter", "effectScatter", "pictorialBar", "candlestick", "boxplot", "heatmap"}
+
+// longSeries is the most points of a series thin leaves without a word.
+const longSeries = 100
+
+// leftNote is the note on a long series thin does not cut, "" for one
+// that is short.
+func (o *thinOption) leftNote(s *thinSeries) string {
+	if len(s.data) <= longSeries {
+		return ""
+	}
+	return fmt.Sprintf("%s, a %s of %d points, is left as it is: thin cuts only lines", s.label(), kindName(s.kind), len(s.data))
+}
+
+func kindName(kind string) string {
+	if kind == "" {
+		return "series with no type"
+	}
+	return kind
+}
+
+// nonEmpty is list without its empty strings.
+func nonEmpty(list []string) []string {
+	return slices.DeleteFunc(list, func(s string) bool { return s == "" })
+}
+
+// write is the option with each group cut to about n points, and a note
+// on each.
+func (o *thinOption) write(groups []*thinGroup, n int) (string, []string) {
+	data := map[*thinSeries][]json.RawMessage{}
+	axisData := map[int][]json.RawMessage{}
+	var notes []string
+	for _, g := range groups {
+		if g.rows <= n {
+			continue
+		}
+		rows := keepRows(g.lines, g.rows, n)
+		for _, s := range g.lines {
+			data[s] = pick(s.data, rows)
+		}
+		names := make([]string, len(g.lines))
+		for i, s := range g.lines {
+			names[i] = s.label()
+		}
+		runs := max(1, (n-2)/(2*len(g.lines)))
+		if g.axis < 0 {
+			notes = append(notes, fmt.Sprintf("%s: %d points to %d, the first, the last, and each of %d runs' highest and lowest", names[0], g.rows, len(rows), runs))
+			continue
+		}
+		what := "its line's"
+		if len(g.lines) > 1 {
+			what = "each line's"
+		}
+		if g.axis < len(o.axes) && o.axes[g.axis].data != nil {
+			axisData[g.axis] = pick(o.axes[g.axis].data, rows)
+		}
+		notes = append(notes, fmt.Sprintf("%s, on xAxis[%d]: %d rows to %d, the first, the last, and in each of %d runs %s highest and lowest",
+			listed(names), g.axis, g.rows, len(rows), runs, what))
+	}
+	var b strings.Builder
+	b.WriteString("{\n")
+	for i, f := range o.top {
+		value := f.value
+		switch f.name {
+		case "series":
+			value = o.listOf(o.seriesOne, len(o.series), func(i int) []field { return replaced(o.series[i].fields, "data", data[o.series[i]]) })
+		case "xAxis":
+			value = o.listOf(o.axesOne, len(o.axes), func(i int) []field { return replaced(o.axes[i].fields, "data", axisData[i]) })
+		}
+		name, _ := json.Marshal(f.name)
+		var flat bytes.Buffer
+		if json.Compact(&flat, value) != nil {
+			flat.Write(value)
+		}
+		fmt.Fprintf(&b, "  %s: %s", name, flat.Bytes())
+		if i < len(o.top)-1 {
+			b.WriteString(",")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("}\n")
+	return b.String(), notes
+}
+
+// listOf writes n objects as a list, or one alone when the option had one.
+func (o *thinOption) listOf(one bool, n int, fieldsOf func(int) []field) json.RawMessage {
+	items := make([]json.RawMessage, n)
+	for i := range n {
+		items[i] = objectOf(fieldsOf(i))
+	}
+	if one && n == 1 {
+		return items[0]
+	}
+	return joined(items)
+}
+
+// replaced is fields with name's value made the list items, when there
+// are items; fields as they are otherwise.
+func replaced(fields []field, name string, items []json.RawMessage) []field {
+	if items == nil {
+		return fields
+	}
+	out := slices.Clone(fields)
+	for i, f := range out {
+		if f.name == name {
+			out[i].value = joined(items)
+		}
+	}
+	return out
+}
+
+func objectOf(fields []field) json.RawMessage {
+	var b bytes.Buffer
+	b.WriteByte('{')
+	for i, f := range fields {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		name, _ := json.Marshal(f.name)
+		b.Write(name)
+		b.WriteByte(':')
+		b.Write(f.value)
+	}
+	b.WriteByte('}')
+	return b.Bytes()
+}
+
+func joined(items []json.RawMessage) json.RawMessage {
+	var b bytes.Buffer
+	b.WriteByte('[')
+	for i, item := range items {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.Write(item)
+	}
+	b.WriteByte(']')
+	return b.Bytes()
+}
+
+// pick is the items at rows, each in range.
+func pick(items []json.RawMessage, rows []int) []json.RawMessage {
+	out := make([]json.RawMessage, 0, len(rows))
+	for _, r := range rows {
+		if r < len(items) {
+			out = append(out, items[r])
+		}
+	}
+	return out
+}
+
+// keepRows is the rows of lines to keep, about n of them: the first and
+// the last, and in each run of rows between, each line's highest and
+// lowest, and the first gap where a line breaks. Lines that share rows
+// keep the same ones.
+func keepRows(lines []*thinSeries, rows, n int) []int {
+	if rows <= n {
+		all := make([]int, rows)
+		for i := range all {
+			all[i] = i
+		}
+		return all
+	}
+	runs := max(1, (n-2)/(2*len(lines)))
+	kept := map[int]bool{0: true, rows - 1: true}
+	for r := range runs {
+		from, to := 1+r*(rows-2)/runs, 1+(r+1)*(rows-2)/runs
+		for _, l := range lines {
+			for _, i := range l.extremes(from, min(to, len(l.ys))) {
+				if i >= 0 {
+					kept[i] = true
+				}
+			}
+		}
+	}
+	out := make([]int, 0, len(kept))
+	for i := range kept {
+		out = append(out, i)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// extremes is the rows of the line's lowest and highest points from row
+// from up to to, and of its first gap there; -1 for each it has none of.
+func (s *thinSeries) extremes(from, to int) [3]int {
+	low, high, gap := -1, -1, -1
+	for i := from; i < to; i++ {
+		switch {
+		case s.gap[i]:
+			if gap < 0 {
+				gap = i
+			}
+		case low < 0:
+			low, high = i, i
+		case s.ys[i] < s.ys[low]:
+			low = i
+		case s.ys[i] > s.ys[high]:
+			high = i
+		}
+	}
+	return [3]int{low, high, gap}
+}

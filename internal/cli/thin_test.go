@@ -1,0 +1,210 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// longLines is an option of lines on one category axis, rows long, each
+// a wave with a spike up at row rows/3 and down at 2*rows/3, and the
+// last line broken (null) for ten rows from rows/2.
+func longLines(rows, lines int) string {
+	days := make([]string, rows)
+	for i := range days {
+		days[i] = fmt.Sprintf("d%d", i)
+	}
+	series := make([]map[string]any, lines)
+	for l := range series {
+		data := make([]any, rows)
+		for i := range data {
+			v := math.Round(100+20*math.Sin(float64(i)/40+float64(l))) + float64(l*50)
+			switch {
+			case i == rows/3:
+				v += 500
+			case i == 2*rows/3:
+				v -= 500
+			}
+			data[i] = v
+			if l == lines-1 && i >= rows/2 && i < rows/2+10 {
+				data[i] = nil
+			}
+		}
+		series[l] = map[string]any{"name": fmt.Sprintf("s%d", l), "type": "line", "stack": "all", "data": data}
+	}
+	b, _ := json.MarshalIndent(map[string]any{
+		"title": map[string]any{"text": "Long"}, "xAxis": map[string]any{"type": "category", "data": days},
+		"yAxis": map[string]any{}, "series": series,
+	}, "", "  ")
+	return string(b)
+}
+
+// thinned is the option thin printed: each series' data, and the x axis's.
+type thinned struct {
+	XAxis struct {
+		Data []string `json:"data"`
+	} `json:"xAxis"`
+	Series []struct {
+		Data []*float64 `json:"data"`
+	} `json:"series"`
+}
+
+func parseThinned(t *testing.T, text string) thinned {
+	t.Helper()
+	var o thinned
+	if err := json.Unmarshal([]byte(text), &o); err != nil {
+		t.Fatalf("%v:\n%s", err, text)
+	}
+	return o
+}
+
+// A long line keeps its first and last points, every peak and dip, and
+// where it breaks; lines on one axis keep the same rows, each point
+// beside its own label (t70).
+func TestThinCutsLongLinesAndKeepsWhatTheyShow(t *testing.T) {
+	const rows = 2000
+	inTempDir(t, map[string]string{"long.json": longLines(rows, 2)})
+	r := chartshot("thin", "long.json", "-n", "100")
+	if r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	o := parseThinned(t, r.stdout)
+	kept := o.XAxis.Data
+	if len(kept) < 60 || len(kept) > 110 || kept[0] != "d0" || kept[len(kept)-1] != fmt.Sprintf("d%d", rows-1) {
+		t.Errorf("%d rows kept, %v ... %v", len(kept), kept[:min(3, len(kept))], kept[max(0, len(kept)-3):])
+	}
+	for _, at := range []int{rows / 3, 2 * rows / 3, rows / 2} {
+		if !slices.Contains(kept, fmt.Sprintf("d%d", at)) {
+			t.Errorf("row %d (a spike, a dip or a break) was cut", at)
+		}
+	}
+	for l, s := range o.Series {
+		if len(s.Data) != len(kept) {
+			t.Fatalf("series[%d] has %d points, its axis %d", l, len(s.Data), len(kept))
+		}
+		for k, v := range s.Data {
+			row, _ := strconv.Atoi(strings.TrimPrefix(kept[k], "d"))
+			broken := l == 1 && row >= rows/2 && row < rows/2+10
+			if broken != (v == nil) {
+				t.Errorf("series[%d] at %s: %v", l, kept[k], v)
+			}
+		}
+	}
+	if !slices.Contains(o.Series[1].Data, nil) {
+		t.Error("series[1]'s break was cut, so its line would be drawn across it")
+	}
+	if !strings.Contains(r.stderr, "chartshot thin: series[0] (s0) and series[1] (s1), on xAxis[0]: 2000 rows to ") ||
+		!strings.Contains(r.stderr, "chartshot thin: the option is ") {
+		t.Errorf("stderr:\n%s", r.stderr)
+	}
+}
+
+// With no -n, thin keeps about the most points that fit 16 KB, with
+// room for the request's other fields, and says how many that is, so it
+// can be asked for again.
+func TestThinWithNoNFitsSixteenKB(t *testing.T) {
+	inTempDir(t, map[string]string{"long.json": longLines(3000, 1)})
+	r := chartshot("thin", "long.json")
+	if r.code != 0 || len(r.stdout) > thinFits || len(r.stdout) < thinFits*9/10 {
+		t.Fatalf("exit %d, %d bytes\n%s", r.code, len(r.stdout), r.stderr)
+	}
+	m := regexp.MustCompile(`chartshot thin: -n (\d+), about the most that fit 16 KB\n`).FindStringSubmatch(r.stderr)
+	if m == nil {
+		t.Fatalf("stderr:\n%s", r.stderr)
+	}
+	if again := chartshot("thin", "long.json", "-n", m[1]); again.stdout != r.stdout {
+		t.Errorf("-n %s is not what thin chose", m[1])
+	}
+}
+
+// What thin does not cut it leaves as it is, and says so: bars, and the
+// lines on an axis with bars on it.
+func TestThinLeavesBarsAndSaysSo(t *testing.T) {
+	var data []string
+	for i := range 3000 {
+		data = append(data, strconv.Itoa(i%97))
+	}
+	mixed := `{"xAxis": {"type": "category"}, "yAxis": {}, "series": [{"type": "bar", "data": [` + strings.Join(data, ",") +
+		`]}, {"type": "line", "data": [` + strings.Join(data, ",") + `]}]}`
+	inTempDir(t, map[string]string{"mixed.json": mixed})
+	r := chartshot("thin", "mixed.json")
+	if r.code != 0 || r.stdout != mixed ||
+		!strings.Contains(r.stderr, "chartshot thin: xAxis[0]'s 3000 rows are left as they are: series[0] on it is a bar, and thin cuts only lines\n") ||
+		!strings.Contains(r.stderr, "no line here can be cut") {
+		t.Errorf("%+v", r)
+	}
+}
+
+// An option that fits is printed as it is, byte for byte.
+func TestThinOfAnOptionThatFitsIsTheOption(t *testing.T) {
+	inTempDir(t, map[string]string{"bars.json": bars})
+	r := chartshot("thin", "bars.json")
+	if r != (result{0, bars, "chartshot thin: the option is 102 bytes, within the 16 KB the server takes without an account: nothing cut\n"}) {
+		t.Errorf("%+v", r)
+	}
+}
+
+// --json carries the option thinned and the notes; -o writes the option
+// to a file and prints its path.
+func TestThinWritesJSONAndFiles(t *testing.T) {
+	inTempDir(t, map[string]string{"long.json": longLines(500, 1)})
+	o := parseObject(t, "--json", chartshot("thin", "long.json", "-n", "50", "--json"))
+	var got struct {
+		Option thinned  `json:"option"`
+		Notes  []string `json:"notes"`
+	}
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(got.Option.Series[0].Data); n < 20 || n > 60 || len(got.Notes) != 2 || !strings.HasPrefix(got.Notes[0], "series[0] (s0), on xAxis[0]: 500 rows to ") {
+		t.Errorf("%d points; notes %q", n, got.Notes)
+	}
+	if r := chartshot("thin", "long.json", "-n", "50", "-o", "short.json"); r.code != 0 || r.stdout != "short.json\n" {
+		t.Errorf("%+v", r)
+	}
+	if text, err := os.ReadFile("short.json"); err != nil || len(parseThinned(t, string(text)).Series[0].Data) > 60 {
+		t.Errorf("%v: %s", err, text)
+	}
+}
+
+func TestThinCalledWronglyWritesNothing(t *testing.T) {
+	inTempDir(t, map[string]string{"long.json": longLines(500, 1), "list.json": "[1, 2]"})
+	for _, c := range []struct {
+		argv []string
+		code exitcode.Code
+		says string
+	}{
+		{[]string{"thin"}, exitcode.Usage, "needs one option to thin"},
+		{[]string{"thin", "long.json", "-n", "3"}, exitcode.Usage, "-n is 4 or more"},
+		{[]string{"thin", "long.json", "-o", "long.png"}, exitcode.Usage, "names an image"},
+		{[]string{"thin", "long.json", "-o", "long.json"}, exitcode.Usage, "would be overwritten"},
+		{[]string{"thin", "list.json"}, exitcode.MalformedInput, "The option cannot be thinned: the option is not a JSON object (" + report.CodeInvalidOption + ")"},
+	} {
+		r := chartshot(c.argv...)
+		if r.code != c.code.Int() || r.stdout != "" || !strings.Contains(r.stderr, c.says) {
+			t.Errorf("%q: %+v", c.argv, r)
+		}
+	}
+	if text, _ := os.ReadFile("long.json"); string(text) != longLines(500, 1) {
+		t.Error("long.json was written over")
+	}
+}
+
+// A line that breaks still breaks: where it has no value, a gap is kept,
+// or the line would be drawn across it.
+func TestThinKeepsWhereALineBreaks(t *testing.T) {
+	inTempDir(t, map[string]string{"long.json": longLines(2000, 1)})
+	r := chartshot("thin", "long.json", "-n", "100")
+	if o := parseThinned(t, r.stdout); r.code != 0 || !slices.Contains(o.Series[0].Data, nil) {
+		t.Errorf("no gap kept: %+v", r)
+	}
+}

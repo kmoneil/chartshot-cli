@@ -117,8 +117,10 @@ code means and what to change.
 Without an account, each address may draw 30 charts a minute (10 of
 them in a burst) and 100 a day, from an option of up to 16 KB, at up to
 4 million pixels, with `charts.littleguy.dev` in small grey letters in
-a corner clear of its text. A chart refused or failed counts nothing; a
-validate counts toward the minute only. When a limit is reached the
+a corner clear of its text. An option past 16 KB:
+`chartshot thin FILE -o small.json` cuts its lines to fit, and says
+what it cut. A chart refused or failed counts nothing; a validate
+counts toward the minute only. When a limit is reached the
 error says how long to wait (exit 7); a wait of up to 10 seconds
 chartshot sits through itself, twice at most. `chartshot capabilities`
 gives every plan's limits as the server has them now, and what does
@@ -138,6 +140,7 @@ the file. `chartshot help COMMAND` lists a command's options.
 - `chartshot url FILE`: the link that draws it, `--markdown`, `--html`.
 - `chartshot examples [NAME]`: the examples, or one's option.
 - `chartshot csv FILE`: an option with a CSV's columns as its series.
+- `chartshot thin FILE`: its long lines cut to fit 16 KB, peaks kept.
 - `chartshot capabilities`: what the server draws and its limits.
 - `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
 - `chartshot mcp`: `render_chart`, `validate_chart` and `chart_reference`
@@ -499,7 +502,7 @@ read the `detail`, which says what was wrong in the server's words.
 | `invalid_csv` | 3 | the CSV is not a table, or a column drawn holds a cell that is not a number; the CLI gives the line |
 | `invalid_option` | 3 | a warning of severity `error`: fix the option where it points |
 | `bad_parameter` | 6 | a size, ratio, theme, format or background is wrong; the detail names it and what it may be |
-| `option_too_large` | 6 | the option is larger than the plan takes: fewer points, or sum them |
+| `option_too_large` | 6 | the option is larger than the plan takes: `chartshot thin` cuts its lines; sum bars into fewer |
 | `option_too_complex` | 6 | more values, or deeper nesting, than the plan takes |
 | `canvas_too_large` | 6 | width times height times the ratio squared is past the plan's pixels: draw smaller, or as an SVG for print |
 | `too_many_nodes` | 6 | a force graph with more nodes than the plan draws |

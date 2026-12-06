@@ -36,6 +36,18 @@ notes, and will not publish a version without one (RELEASING.md).
   that chartshot did not write is never written over: the run stops
   before anything is sent.
 
+- `chartshot thin FILE [-n POINTS] [-o OUT]`: the option with each long
+  line cut to about N points, so one past the 16 KB the server takes
+  without an account fits. A line keeps its first and last point, and
+  in each run between, its highest and lowest, so every peak and dip
+  is still drawn, and a break (a null) still breaks. Lines on one
+  category axis are cut to the same rows, the axis's labels with them.
+  Bars, scatter and the rest are left as they are, and stderr says so.
+  With no `-n`, about the most points that fit, with room for the
+  request's other fields. It changes the chart's numbers, and stderr
+  says what it cut from each line, every time; `--json` has the notes.
+  The `option_too_large` hint names it.
+
 ### Changed
 
 - The built-in examples, the fallback when the server cannot be asked,
