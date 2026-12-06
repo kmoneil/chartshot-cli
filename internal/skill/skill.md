@@ -353,7 +353,7 @@ it at. `--json` lists them with their family, variants and sizes.
 ## A CSV's columns as an option: chartshot csv
 
 ```
-chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--type TYPE] [--title TEXT] [--split]
+chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--by COLUMN] [--type TYPE] [--title TEXT] [--split]
               [--every PERIOD [--mean]] [--decimal MARK] [--gaps] [-o FILE]
 ```
 
@@ -375,6 +375,10 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   unless they give a zone) are drawn in date order, and put a line on a
   time axis, spaced by time. Anything else along x is a label, in the
   file's order.
+- A long table, a row for each x and name, draws a series for each
+  name: `--by` names that column (found by itself when one fits), `-y`
+  the one column drawn. Rows above the header, and a total or source
+  under the data, are left out and named on stderr.
 - Cells are divided by commas, semicolons or tabs; a number may be
   written `1.234,5`, `$1,234.50`, `(12)` or `45%`. Its decimal mark is
   the one the file shows, else a comma between semicolons and a point

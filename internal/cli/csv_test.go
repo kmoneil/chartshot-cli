@@ -615,6 +615,133 @@ func TestCSVNamesAColumnWithNoNumbersLeftOut(t *testing.T) {
 	}
 }
 
+// An export from a spreadsheet has rows around its table: a title and the
+// day it was written above the header, blank rows, and under the data a
+// total and the source. csv leaves them out, and says which by line, so
+// that a row taken for one can be found (t82). A row of one cell under
+// the data stays when it is a date among dates, a month with nothing yet.
+func TestCSVLeavesOutRowsAroundTheTable(t *testing.T) {
+	const export = "Umsatz nach Region\n" +
+		"Stand: 01.12.2026;;\n" +
+		";;\n" +
+		"Monat;Nord;Süd\n" +
+		"2026-01;1,5;2\n" +
+		";;\n" +
+		"2026-02;n.v.;3\n" +
+		"2026-03;;\n" +
+		";;\n" +
+		"Summe;1,5;5\n" +
+		"Quelle: ERP-Export, vorläufige Zahlen, nicht geprüft\n"
+	r := csvIn(export)
+	if r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[[1767225600000,1.5],[1769904000000,null],[1772323200000,null]]` {
+		t.Errorf("Nord: %s", got)
+	}
+	for _, want := range []string{
+		"chartshot csv: line of Nord, Süd by Monat (dates, on a time axis labelled {MMM}), 3 rows\n",
+		"chartshot csv: left out above the header, lines 1 (Umsatz nach Region) and 2 (Stand: 01.12.2026); " +
+			"and below the data, lines 10 (Summe, a total) and 11 (Quelle: ERP-Export, vorläufige Zahlen,…)\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr %q, want %q", r.stderr, want)
+		}
+	}
+
+	for _, c := range []struct{ name, csv, rows, note string }{
+		{"a delimiter under a title", "Sales report\nmonth;n\nJan;1,5\nFeb;2\n", `["Jan","Feb"]`, "above the header, line 1 (Sales report)"},
+		{"a note under labels", "city,n\nRoma,1\nMilano,2\nSource: ISTAT\n", `["Roma","Milano"]`, "below the data, line 4 (Source: ISTAT)"},
+		{"a total under labels", "region,n\nNord,1\nSüd,2\nGrand total,3\n", `["Nord","Süd"]`, "line 4 (Grand total, a total)"},
+		{"a word that starts as one", "region,n\nNord,1\nTotally,2\n", `["Nord","Totally"]`, ""},
+		{"a month to come", "month,n\nJan,1\nFeb,\n", `["Jan","Feb"]`, ""},
+	} {
+		r := csvIn(c.csv, "--type", "bar")
+		if got := jsonOf(path(t, optionOf(t, r), "xAxis", "data")); got != c.rows {
+			t.Errorf("%s: rows %s, want %s", c.name, got, c.rows)
+		}
+		if c.note == "" && strings.Contains(r.stderr, "left out") || !strings.Contains(r.stderr, c.note) {
+			t.Errorf("%s: stderr %q", c.name, r.stderr)
+		}
+	}
+	// A date with nothing yet stays on a time axis.
+	if got := jsonOf(path(t, optionOf(t, csvIn("d,n\n2026-01,1\n2026-02,\nSource: x\n")), "series", 0, "data")); got != `[[1767225600000,1],[1769904000000,null]]` {
+		t.Errorf("a date to come: %s", got)
+	}
+}
+
+// A long table, a row for each x and name, draws a series for each name,
+// as a wide one draws one for each column: drawn as it is, every name's
+// row stood along x under one label repeated (t82). csv finds the column
+// of names when only one fits, and --by names it when more do.
+func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
+	// Kommentar is a note at most once beside each Monat: a column of
+	// names has no empty cell.
+	const long = "Monat;Region;Umsatz;Kosten;Kommentar\n" +
+		"2026-01;Nord;1,5 €;1;\n2026-01;Süd;2 €;1;Messe\n" +
+		"2026-02;Nord;3;2;Nachbuchung\n2026-02;Süd;n.v.;2;\n2026-03;Nord;4;3;\n"
+	r := csvIn(long)
+	o := optionOf(t, r)
+	if r.code != 0 || jsonOf(path(t, o, "title", "text")) != `"Umsatz"` {
+		t.Fatalf("%+v", r)
+	}
+	for s, want := range [][2]string{
+		{`"Nord"`, `[[1767225600000,1.5],[1769904000000,3],[1772323200000,4]]`},
+		{`"Süd"`, `[[1767225600000,2],[1769904000000,null],[1772323200000,null]]`},
+	} {
+		if name, data := jsonOf(path(t, o, "series", s, "name")), jsonOf(path(t, o, "series", s, "data")); name != want[0] || data != want[1] {
+			t.Errorf("series %d: %s %s", s, name, data)
+		}
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: a row for each Monat and Region, so a series for each Region (Nord, Süd), of Umsatz (-y Kosten draws another)\n") ||
+		strings.Count(r.stderr, "decimal comma") != 1 || strings.Count(r.stderr, "in €") != 1 {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	r = csvIn(long, "-y", "Kosten", "--split")
+	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); r.code != 0 || got != `[{"gridIndex":0,"name":"Nord","type":"value"},{"gridIndex":1,"name":"Süd","type":"value"}]` {
+		t.Errorf("--split: %s\n%s", got, r.stderr)
+	}
+
+	// A wide table with a column of labels beside x is not long: x does
+	// not repeat.
+	if o := optionOf(t, csvIn("city,country,n\nRoma,IT,1\nParis,FR,2\nMilano,IT,3\n")); jsonOf(path(t, o, "series", 0, "name")) != `"n"` {
+		t.Errorf("a wide table: %v", o["series"])
+	}
+
+	// Two columns of names fit: csv draws the table as it is, and says
+	// which --by would split it.
+	const two = "day,region,channel,n\n2026-01-01,Nord,web,1\n2026-01-01,Süd,shop,2\n2026-01-02,Nord,shop,3\n2026-01-02,Süd,web,4\n"
+	r = csvIn(two)
+	if len(path(t, optionOf(t, r), "series").([]any)) != 1 ||
+		!strings.Contains(r.stderr, "day repeats, as in a long table, a row for each day and name: --by region or --by channel draws a series for each name in it") {
+		t.Errorf("two columns of names: %q", r.stderr)
+	}
+	if o := optionOf(t, csvIn(two, "--by", "channel")); jsonOf(path(t, o, "series", 0, "name")) != `"web"` {
+		t.Errorf("--by channel: %v", o["series"])
+	}
+
+	exitMalformed := exitcode.MalformedInput.Int()
+	for _, c := range []struct {
+		csv  string
+		args []string
+		code int
+		want string
+	}{
+		{two, []string{"--by", "day"}, exitUsage, "--by names day, which is the x column"},
+		{two, []string{"--by", "region", "--type", "pie"}, exitUsage, "a pie draws one column, and --by makes one for each name in region"},
+		{long, []string{"-y", "Umsatz,Kosten"}, exitUsage, "a long table draws one column for each name in Region, and -y names 2: give -y one of them"},
+		{long, []string{"--by", "Regio"}, exitUsage, "did you mean `Region`?"},
+		{"d,who,n\n2026-01-01,A,1\n2026-01-01,A,2\n", []string{"--by", "who"}, exitMalformed,
+			"stdin, line 3: A is beside 2026-01-01 on line 2 too, and --by draws one value for each d and name"},
+	} {
+		r := csvIn(c.csv, c.args...)
+		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%q: exit %d, stderr %q; want %d and %q", c.args, r.code, r.stderr, c.code, c.want)
+		}
+	}
+}
+
 func TestCSVMistakes(t *testing.T) {
 	malformed := exitcode.MalformedInput.Int()
 	for _, c := range []struct {
@@ -627,6 +754,8 @@ func TestCSVMistakes(t *testing.T) {
 		{"month,free\n", nil, malformed, "stdin has no rows under its header"},
 		{"month\nJan\n", nil, malformed, "stdin has one column, month"},
 		{"month,free\nJan,1\nFeb,2,3\n", nil, malformed, "stdin, line 3: 3 fields, and the header has 2"},
+		// A short row in the data, not under it, is not a note to leave out.
+		{"month,free\nJan,1\nNote\nFeb,2\n", nil, malformed, "stdin, line 3: 1 fields, and the header has 2"},
 		{"month,free\nJan,1\nFeb,oops\n", nil, malformed, `stdin has no column of numbers besides month, so there is nothing to draw (free left out: line 3 is "oops", not a number)`},
 		{"month,free\nJan,x\n", nil, malformed, "stdin has no column of numbers besides month"},
 		{signupsCSV, []string{"-y", "pr"}, exitUsage, "-y names `pr`, and stdin has no column called that; did you mean `pro`?"},

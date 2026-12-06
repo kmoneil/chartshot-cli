@@ -19,9 +19,11 @@ import (
 // refused, and two read a thousand times off with nothing said (t55).
 
 // noValues are the cells that hold no value, each a gap: empty, NA, a
-// dash, Eurostat's colon, a spreadsheet's #N/A. Lower case.
+// dash, Eurostat's colon, a spreadsheet's #N/A, German's n.v. and k.A.
+// Lower case.
 var noValues = map[string]bool{
 	"": true, "na": true, "n/a": true, "n.a.": true, "null": true, "nan": true,
+	"n.v.": true, "k.a.": true, "k. a.": true, "n.d.": true,
 	"-": true, "\u2013": true, "\u2014": true, "\u2212": true, ":": true, "..": true, "#n/a": true,
 }
 

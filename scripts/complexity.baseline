@@ -11,7 +11,3 @@ internal/cli/batch.go renderAll
 # Layout arithmetic for --split: each panel's grid, and the bounds of the
 # dates. Either one extracted brings it under.
 internal/cli/csv.go splitOption
-
-# Reading the CSV: the encoding checks, then the header loop, in the order
-# a file fails them. The header loop extracted brings it under.
-internal/cli/csv.go readCSV

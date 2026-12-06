@@ -30,7 +30,7 @@ func TestCellReadsNumbersAsSpreadsheetsWriteThem(t *testing.T) {
 		{"(1,234.50)", '.', "-1234.5"}, {"1234-", '.', "-1234"}, {"−3.5", '.', "-3.5"}, {"–3.5", '.', "-3.5"},
 		// No value: each a gap.
 		{"", '.', gap}, {"NA", '.', gap}, {"n.a.", '.', gap}, {"-", '.', gap}, {"\u2014", '.', gap}, {":", '.', gap},
-		{"#N/A", '.', gap}, {"#DIV/0!", '.', gap}, {"#value!", '.', gap}, {"Err:502", '.', gap},
+		{"#N/A", '.', gap}, {"n.v.", ',', gap}, {"k.A.", ',', gap}, {"#DIV/0!", '.', gap}, {"#value!", '.', gap}, {"Err:502", '.', gap},
 		// Not numbers, or not with this mark.
 		{"1,5", '.', no}, {"3.14", ',', no}, {"1,2,3", '.', no}, {"0,500", '.', no}, {"1 23", '.', no},
 		{"1'234,5.6", '.', no}, {"--5", '.', no}, {"(5", '.', no}, {"12 kg", '.', no}, {"Q1", '.', no},

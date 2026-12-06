@@ -46,7 +46,11 @@ var csvCommand = Command{
 		"2026) are drawn in date order, and a line puts them on a time axis,\n" +
 		"spaced by time; anything else is a label, in the file's order. The\n" +
 		"delimiter is a comma, a semicolon or a tab, whichever the first line\n" +
-		"has most of.\n" +
+		"with any has most of. Rows above the header (a title, a date) and\n" +
+		"under the data (a total, a source) are left out, and stderr names them.\n" +
+		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
+		"series for each name: --by names the column of names, found by itself\n" +
+		"when one column fits, and -y the one column of numbers drawn.\n" +
 		"Numbers are read as a spreadsheet in any country writes them: 1,234.5\n" +
 		"or 1.234,5, 1 234,5 or 1'234.5, $1,234.50 or 1.234,50 €, (12) or 12-\n" +
 		"for a negative, 45%. The decimal mark is the one the file's numbers\n" +
@@ -76,6 +80,7 @@ var csvCommand = Command{
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "with --every, average each period's cells in place of summing them")
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
+		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits)")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
 		return func(_ context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
@@ -109,7 +114,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			rep := fromCSV(table, csvAsk{x: *x, y: *y, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, decimal: mark, gaps: *gaps})
+			rep := fromCSV(table, csvAsk{x: *x, y: *y, by: *by, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, decimal: mark, gaps: *gaps})
 			if rep.Error != nil || *out == "" || *out == "-" {
 				return rep
 			}
@@ -204,6 +209,12 @@ type csvTable struct {
 	// gapped is the columns --gaps keeps, whose cells that are not
 	// numbers are read as gaps (gapBadCells).
 	gapped map[int]bool
+	// above and below are the rows left out around the table: above its
+	// header, and under its data (footer).
+	above, below []leftRow
+	// short is the rows of another length than the header's, by index,
+	// and their length, for footer to leave out or refuse.
+	short map[int]int
 }
 
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
@@ -243,16 +254,18 @@ func readCSV(inv *Invocation, name string) (*csvTable, *report.Report) {
 	r := csv.NewReader(bytes.NewReader(data))
 	r.Comma = delimiter(data)
 	r.TrimLeadingSpace = true
-	t := &csvTable{shown: shown, comma: r.Comma}
+	// Rows may be of any length until the header is found: a title above
+	// it is often one cell. Under it, footer judges a row of another
+	// length.
+	r.FieldsPerRecord = -1
+	var records [][]string
+	var lines []int
 	for {
 		record, err := r.Read()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		var pe *csv.ParseError
-		if errors.As(err, &pe) && errors.Is(pe.Err, csv.ErrFieldCount) {
-			return nil, invalidCSV(fmt.Sprintf("%s, line %d: %d fields, and the header has %d", shown, pe.StartLine, len(record), len(t.header)), "")
-		}
 		if errors.As(err, &pe) {
 			return nil, invalidCSV(fmt.Sprintf("%s, line %d, column %d: %s", shown, pe.Line, pe.Column, pe.Err), "")
 		}
@@ -260,18 +273,11 @@ func readCSV(inv *Invocation, name string) (*csvTable, *report.Report) {
 			return nil, invalidCSV(shown+": "+err.Error(), "")
 		}
 		line, _ := r.FieldPos(0)
-		if t.header == nil {
-			for i, h := range record {
-				h = strings.TrimSpace(h)
-				if h == "" {
-					h = fmt.Sprintf("column %d", i+1)
-				}
-				t.header = append(t.header, h)
-			}
-			continue
-		}
-		t.rows = append(t.rows, record)
-		t.lines = append(t.lines, line)
+		records, lines = append(records, record), append(lines, line)
+	}
+	t, bad := csvRecords(shown, r.Comma, records, lines)
+	if bad != nil {
+		return nil, bad
 	}
 	switch {
 	case t.header == nil:
@@ -282,6 +288,164 @@ func readCSV(inv *Invocation, name string) (*csvTable, *report.Report) {
 		return nil, invalidCSV(shown+" has no rows under its header", "")
 	}
 	return t, nil
+}
+
+// csvRecords is the CSV's records as a table: its header the first record of
+// two cells or more, any above it left out (a title, the day it was
+// written: a spreadsheet's export has them, t82), and every record with
+// no cell filled left out. A record of another length than the header's
+// is an error, but for one of a cell at most, which footer judges once x
+// is known.
+func csvRecords(shown string, comma rune, records [][]string, lines []int) (*csvTable, *report.Report) {
+	t := &csvTable{shown: shown, comma: comma, short: map[int]int{}}
+	start := slices.IndexFunc(records, func(r []string) bool { return filled(r) >= 2 })
+	if start < 0 {
+		// No header of two names: the first record is the header, and the
+		// errors below say what is wrong with it.
+		start = slices.IndexFunc(records, func(r []string) bool { return filled(r) > 0 })
+		if start < 0 {
+			return t, nil
+		}
+	}
+	for k, record := range records[:start] {
+		if filled(record) > 0 {
+			t.above = append(t.above, leftRow{line: lines[k], text: firstFilled(record)})
+		}
+	}
+	for i, h := range records[start] {
+		h = strings.TrimSpace(h)
+		if h == "" {
+			h = fmt.Sprintf("column %d", i+1)
+		}
+		t.header = append(t.header, h)
+	}
+	for k := start + 1; k < len(records); k++ {
+		record := records[k]
+		switch n := filled(record); {
+		case n == 0:
+			continue
+		case len(record) != len(t.header) && n > 1:
+			return nil, invalidCSV(fmt.Sprintf("%s, line %d: %d fields, and the header has %d", shown, lines[k], len(record), len(t.header)), "")
+		case len(record) != len(t.header):
+			t.short[len(t.rows)] = len(record)
+			record = fitted(record, len(t.header))
+		}
+		t.rows = append(t.rows, record)
+		t.lines = append(t.lines, lines[k])
+	}
+	return t, nil
+}
+
+// leftRow is a row csv left out around the table: its line, its first
+// cell filled, and whether it is a total.
+type leftRow struct {
+	line  int
+	text  string
+	total bool
+}
+
+// filled is how many of a record's cells hold more than spaces.
+func filled(record []string) int {
+	n := 0
+	for _, c := range record {
+		if strings.TrimSpace(c) != "" {
+			n++
+		}
+	}
+	return n
+}
+
+func firstFilled(record []string) string {
+	for _, c := range record {
+		if c = strings.TrimSpace(c); c != "" {
+			return c
+		}
+	}
+	return ""
+}
+
+// fitted is a record of one cell filled at most, as long as the header:
+// cut where it is longer, the cell kept, and filled out with empty cells.
+func fitted(record []string, n int) []string {
+	out := make([]string, n)
+	for i, c := range record {
+		if strings.TrimSpace(c) == "" {
+			continue
+		}
+		out[min(i, n-1)] = c
+	}
+	return out
+}
+
+// totalWord is a total's label, as a spreadsheet's export writes one
+// under its rows: Total, Grand total, Summe, Gesamt, Somme, Suma, Totaal.
+var totalWord = regexp.MustCompile(`(?i)^(grand\s+)?(totals?|totaal|totale|totalt|sum|summe|summa|somme|suma|gesamt|gesamtsumme|insgesamt|i alt)\b`)
+
+// footer leaves out the rows at the end that are not data, as an export
+// has them under its table: a total (its first cell Summe, Total) and
+// notes of one cell (Quelle: ..., Source: ...), with blank rows between.
+// A row of one cell stays when the cell is in x and of x's kind, a date
+// among dates, a month to come with nothing yet. A row of another length
+// than the header's that stays is an error, as every one was.
+func (t *csvTable) footer(xi int) *report.Report {
+	end := len(t.rows)
+	for end > 1 && (totalWord.MatchString(firstFilled(t.rows[end-1])) || filled(t.rows[end-1]) <= 1) {
+		end--
+	}
+	kind := (&csvTable{rows: t.rows[:end]}).xKind(xi)
+	cut := len(t.rows)
+	for ; cut > end; cut-- {
+		row := t.rows[cut-1]
+		total := totalWord.MatchString(firstFilled(row))
+		if !total && kind != "labels" && strings.TrimSpace(row[xi]) != "" &&
+			(&csvTable{rows: [][]string{row}}).xKind(xi) == kind {
+			break
+		}
+		t.below = append([]leftRow{{line: t.lines[cut-1], text: firstFilled(row), total: total}}, t.below...)
+	}
+	t.rows, t.lines = t.rows[:cut], t.lines[:cut]
+	for r := range t.rows {
+		if n, ok := t.short[r]; ok {
+			return invalidCSV(fmt.Sprintf("%s, line %d: %d fields, and the header has %d", t.shown, t.lines[r], n, len(t.header)), "")
+		}
+	}
+	return nil
+}
+
+// aroundNote says which rows csv left out around the table, by line and
+// first cell, so that a row taken for a title can be found.
+func (t *csvTable) aroundNote() string {
+	var parts []string
+	if len(t.above) > 0 {
+		parts = append(parts, "above the header, "+rowList(t.above))
+	}
+	if len(t.below) > 0 {
+		parts = append(parts, "below the data, "+rowList(t.below))
+	}
+	if parts == nil {
+		return ""
+	}
+	return "left out " + strings.Join(parts, "; and ")
+}
+
+// rowList is rows by line: line 1 (Title), or lines 1 (Title) and 2
+// (Stand: 01.12.2026).
+func rowList(rows []leftRow) string {
+	each := make([]string, len(rows))
+	for i, r := range rows {
+		text := r.text
+		if len([]rune(text)) > 40 {
+			text = strings.TrimSpace(string([]rune(text)[:39])) + "…"
+		}
+		if r.total {
+			text += ", a total"
+		}
+		each[i] = fmt.Sprintf("%d (%s)", r.line, text)
+	}
+	if len(each) == 1 {
+		return "line " + each[0]
+	}
+	return "lines " + strings.Join(each[:len(each)-1], ", ") + " and " + each[len(each)-1]
 }
 
 // invalidUTF8 is where the first byte that is not UTF-8 is, or -1.
@@ -296,17 +460,23 @@ func invalidUTF8(data []byte) int {
 	return -1
 }
 
-// delimiter is the comma, semicolon or tab the first line has most of,
-// a comma when it has none.
+// delimiter is the comma, semicolon or tab the first line with any of
+// them has most of, a comma when none has: a title above the header may
+// have none (t82). Not the file's most, since a row of decimal commas
+// (1,5;2,5;3,5) has more commas than semicolons.
 func delimiter(data []byte) rune {
-	first, _, _ := bytes.Cut(data, []byte("\n"))
-	best, most := ',', 0
-	for _, d := range []rune{',', ';', '\t'} {
-		if n := bytes.Count(first, []byte(string(d))); n > most {
-			best, most = d, n
+	for line := range bytes.Lines(data) {
+		best, most := ',', 0
+		for _, d := range []rune{',', ';', '\t'} {
+			if n := bytes.Count(line, []byte(string(d))); n > most {
+				best, most = d, n
+			}
+		}
+		if most > 0 {
+			return best
 		}
 	}
-	return best
+	return ','
 }
 
 func csvUnreadable(detail string) *report.Report {
@@ -504,9 +674,11 @@ func (t *csvTable) column(flagName, name string) (int, *report.Report) {
 // form and title, the panels, and the periods.
 type csvAsk struct {
 	x, y, kind, title string
-	split             bool
-	every             string
-	mean              bool
+	// by is --by, the column of a long table's names.
+	by    string
+	split bool
+	every string
+	mean  bool
 	// decimal is the decimal mark --decimal names, or 0 for the file to
 	// decide.
 	decimal rune
@@ -531,15 +703,33 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if bad != nil {
 		return *bad
 	}
+	if bad := t.footer(xi); bad != nil {
+		return *bad
+	}
 	readNotes := t.readNumbers(ask.decimal, xi)
 	if ask.gaps {
 		t.gapBadCells(xi)
+	}
+	wide, mi, longNote, bad := t.longTable(xi, ask, ask.kind)
+	if bad != nil {
+		return *bad
+	}
+	readNotes = append(readNotes, nonEmpty([]string{longNote})...)
+	var of string
+	if wide != nil {
+		// How its numbers were read is said of the column drawn, once,
+		// not once for each name.
+		readNotes = append(readNotes, t.numberNotes([]int{mi})...)
+		of = t.header[mi]
+		t, xi, ask.y = wide, 0, ""
 	}
 	ys, leftOut, bad := t.columns(xi, ask.y)
 	if bad != nil {
 		return *bad
 	}
-	readNotes = append(readNotes, t.numberNotes(ys)...)
+	if wide == nil {
+		readNotes = append(readNotes, t.numberNotes(ys)...)
+	}
 	xKind := t.xKind(xi)
 	kind := ask.kindFor(xKind)
 	// Said here, of the file's own cells: --every's table of periods keeps
@@ -571,14 +761,19 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if bad := shapeProblem(t, xi, xKind, kind, ask.split, names); bad != nil {
 		return *bad
 	}
-	option, axis, notes, bad := draw(t, xi, ys, kind, xKind, chartTitle(ask.title, kind, names, t.header[xi]), ask.split)
+	titled := names
+	if of != "" {
+		// A long table's series are its names, and what they hold is of.
+		titled = []string{of}
+	}
+	option, axis, notes, bad := draw(t, xi, ys, kind, xKind, chartTitle(ask.title, kind, titled, t.header[xi]), ask.split)
 	if bad != nil {
 		return *bad
 	}
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], axis, ask.counted(len(t.rows), rows))
-	notes = slices.Concat([]string{summary}, readNotes, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{t.aroundNote()}), readNotes, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")

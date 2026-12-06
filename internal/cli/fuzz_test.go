@@ -25,10 +25,16 @@ func FuzzCSV(f *testing.F) {
 		"\xef\xbb\xbfsource,share\nSearch,48\nDirect,22\n",
 		"a,b\n\"x\"y,1\n", "", "a\n", "month,free\nJan,1\nFeb,2,3\n",
 		"Monat;Umsatz;Kosten\n03.2026;1.234,50 €;(12)\n04.2026;12.500;#DIV/0!\n05.2026;-;1,5\n",
+		// Found by FuzzCSV: a column left out exits 4, done with warnings,
+		// since t69; the target allowed only 0, 1 and 3.
+		",,0\n,0,",
+		"Title\nStand: 1.12.;;\nMonat;Nord;Süd\n2026-01;1;2\n;;\nSumme;1;2\nQuelle: x\n",
+		"Monat;Region;Umsatz\n2026-01;Nord;1,5\n2026-01;Süd;2\n2026-02;Nord;n.v.\n",
 	} {
 		f.Add([]byte(s), uint16(0), "", "", "")
 		f.Add([]byte(s), uint16(0b1_0001_1001), "", "", "A title")
 		f.Add([]byte(s), uint16(0b10_0000_0000_0000), "", "", "")
+		f.Add([]byte(s), uint16(1<<14), "", "", "Region")
 	}
 	f.Fuzz(func(t *testing.T, data []byte, opts uint16, x, y, title string) {
 		var args []string
@@ -57,6 +63,10 @@ func FuzzCSV(f *testing.F) {
 		if opts&(1<<11) != 0 {
 			args = append(args, "--title", title)
 		}
+		if opts&(1<<14) != 0 {
+			// The title's string, so -x and --by may name two columns.
+			args = append(args, "--by", title)
+		}
 		if mark := int(opts>>12) & 3; mark > 0 {
 			args = append(args, "--decimal", []string{"comma", "point", "dot"}[mark-1])
 		}
@@ -66,7 +76,9 @@ func FuzzCSV(f *testing.F) {
 			Getenv: func(string) string { return "" },
 		}, table)
 		stdout, stderr := out.String(), errb.String()
-		if code != exitOK && code != exitUsage && code != 3 {
+		// 4 is done, with warnings: the option on stdout, as for 0.
+		done := code == exitOK || code == 4
+		if !done && code != exitUsage && code != 3 {
 			t.Fatalf("csv %q: exit %d\n%s", args, code, stderr)
 		}
 		if asJSON {
@@ -77,12 +89,12 @@ func FuzzCSV(f *testing.F) {
 			if err := json.Unmarshal([]byte(stdout), &o); err != nil || strings.Count(stdout, "\n") != 1 || stderr != "" {
 				t.Fatalf("csv %q --json: %v\nstdout %q\nstderr %q", args, err, stdout, stderr)
 			}
-			if o.Exit != code || (code == exitOK) != (len(o.Option) > 0) {
+			if o.Exit != code || done != (len(o.Option) > 0) {
 				t.Errorf("csv %q --json: exit %d in the object, %d out, option %d bytes", args, o.Exit, code, len(o.Option))
 			}
 			return
 		}
-		if code != exitOK {
+		if !done {
 			if stdout != "" || stderr == "" {
 				t.Errorf("csv %q refused (exit %d), and stdout %q, stderr %q", args, code, stdout, stderr)
 			}
@@ -94,7 +106,7 @@ func FuzzCSV(f *testing.F) {
 		if err := json.Unmarshal([]byte(stdout), &option); err != nil || len(option.Series) == 0 {
 			t.Fatalf("csv %q printed no option with series: %v\n%s", args, err, stdout)
 		}
-		if !utf8.ValidString(stderr) || !strings.HasPrefix(stderr, "chartshot csv: ") {
+		if !utf8.ValidString(stderr) || !strings.HasPrefix(stderr, map[bool]string{false: "chartshot csv: ", true: "warning "}[code == 4]) {
 			t.Errorf("csv %q: stderr %q", args, stderr)
 		}
 	})
