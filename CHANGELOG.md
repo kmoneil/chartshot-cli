@@ -43,6 +43,10 @@ notes, and will not publish a version without one (RELEASING.md).
   email carries the image. `--bg`'s help says what the server does: it
   is the background only where neither the option nor the theme sets
   one, so `--theme dark --bg '#0d1117'` draws on dark's own.
+- The README's loop names `chartshot csv`, for data that is a CSV. `help
+  url` and the README say what a link costs: it counts once, against the
+  address that first opens it, and is served from Cloudflare's cache
+  after that; opened past a limit, its image says so.
 
 ## [0.2.8] - 2026-12-06
 

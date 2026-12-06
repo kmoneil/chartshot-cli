@@ -77,6 +77,11 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
 ![Sales by quarter](https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c=%7B...
 ```
 
+Data in a CSV, a spreadsheet's or a database's export, needs no JSON
+typed out: `chartshot csv sales.csv -o option.json` writes the option,
+a series for each column of numbers, and the loop goes on from
+`validate`.
+
 `chartshot examples` lists an example for each type of chart, and for
 forms built on them (waterfall, slope, sparkline). When the
 server cannot draw part of an option as it asks, it says so, a line
@@ -177,7 +182,9 @@ Without an account, charts carry a small mark and have limits a minute
 and a day. The plans and their numbers are on the
 [pricing page](https://charts.littleguy.dev/pricing);
 `chartshot capabilities` prints them as the server has them now. When
-a limit is reached, the error says how long to wait.
+a limit is reached, the error says how long to wait. A link counts
+once, against the address that first opens it; Cloudflare's cache
+serves it after that. Opened past a limit, its image says so.
 
 chartshot never draws a chart itself, and never draws offline. Every
 chart is drawn by the server, so the limits, the plans and the mark live

@@ -30,6 +30,11 @@ var urlCommand = Command{
 		"past 8000 characters would not reach the server whole: that exits 6, and\n" +
 		"`chartshot render` draws it instead.\n" +
 		"\n" +
+		"A link is drawn the first time it is opened, a chart against the limits\n" +
+		"of the address that opened it; then Cloudflare's cache serves it, for up\n" +
+		"to 30 days, and it counts nothing. Opened past a limit, its image says\n" +
+		"so, and no cache keeps that: it draws once the limit allows.\n" +
+		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help url`.",
 	Bind: bindURL,
 }

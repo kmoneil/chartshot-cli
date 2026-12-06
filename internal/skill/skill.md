@@ -326,9 +326,9 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
   option is then sent as base64url, which is shorter; past that too it
   is refused (exit 6, `link_too_long`), and `chartshot render` draws it
   instead.
-- A link is drawn the first time it is opened, a chart against the
-  limits of the address that opened it; after that it comes from a
-  cache and counts nothing, so a chart in a busy README costs one.
+- A link is drawn when first opened, counted against the opener's
+  address; then a cache serves it, counting nothing, so a chart in a
+  busy README costs one. Past a limit, its image says so.
 
 For a README, a file or a link? A file (`chartshot render`, committed
 beside it) shows whether or not charts.littleguy.dev is up, and can be
