@@ -276,6 +276,35 @@ func TestHelpOfACommandListsItsOptions(t *testing.T) {
 	}
 }
 
+// The size has its long names too, as the API and the MCP tools name it:
+// each sets what its short one does, is listed beside it, and is near
+// to a slip of the long one (t71).
+func TestTheSizeHasLongNames(t *testing.T) {
+	fs := flag.NewFlagSet("t", flag.ContinueOnError)
+	o := bindChart(fs)
+	if _, _, err := parse(fs, []string{"--width", "300", "--height=200", "--pixel-ratio", "2"}); err != nil {
+		t.Fatal(err)
+	}
+	if req := o.request(nil, "png"); req.Width == nil || *req.Width != 300 || req.Height == nil || *req.Height != 200 ||
+		req.PixelRatio == nil || *req.PixelRatio != 2 {
+		t.Errorf("request: %+v", req)
+	}
+	for _, name := range []string{"render", "validate", "url"} {
+		help := chartshot("help", name).stdout
+		for _, row := range []string{"  -w, --width PIXELS ", "  -h, --height PIXELS ", "  --dpr, --pixel-ratio RATIO "} {
+			if strings.Count(help, row) != 1 {
+				t.Errorf("help %s lacks %q once:\n%s", name, row, help)
+			}
+		}
+		if strings.Contains(help, "\n  --width") || strings.Contains(help, "\n  --height") {
+			t.Errorf("help %s lists a long name on its own:\n%s", name, help)
+		}
+	}
+	if r := chartshot("render", "a.json", "--widht", "300"); !strings.Contains(r.stderr, "unknown option `--widht`; did you mean `--width`?") {
+		t.Errorf("--widht: %q", r.stderr)
+	}
+}
+
 func TestNearest(t *testing.T) {
 	names := []string{"render", "validate", "url", "examples", "skill", "version", "help"}
 	cases := []struct {

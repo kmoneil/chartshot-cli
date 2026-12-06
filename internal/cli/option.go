@@ -43,7 +43,23 @@ func bindChart(fs *flag.FlagSet) *chartOptions {
 	fs.Var(&o.dpr, "dpr", "the pixel `ratio`: 2 for a PNG that is sharp on a high-density screen")
 	fs.StringVar(&o.theme, "theme", "", "the `name` of a theme, such as dark; the server's default when not given")
 	fs.StringVar(&o.bg, "bg", "", "the background `colour`: a CSS colour, or transparent")
+	bindSecondNames(fs)
 	return o
+}
+
+// secondNames are options' long names beside their short ones: --width
+// is -w, as the API and the MCP tools name it, and an agent's first guess
+// (t71). Each is the same option, listed once in the help.
+var secondNames = map[string]string{"width": "w", "height": "h", "pixel-ratio": "dpr"}
+
+// bindSecondNames declares, for each option of fs that has a second
+// name, that name too, setting the same value.
+func bindSecondNames(fs *flag.FlagSet) {
+	for long, short := range secondNames {
+		if f := fs.Lookup(short); f != nil {
+			fs.Var(f.Value, long, f.Usage)
+		}
+	}
 }
 
 // request is the chart to send: option, the JSON as read, and format,

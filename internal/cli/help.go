@@ -74,7 +74,7 @@ func commandHelp(cmd *Command) report.Report {
 	fmt.Fprintf(&b, "usage: %s\n\n%s\n\noptions:\n", d.Usage, d.Help)
 	rows := make([][]string, len(d.Options))
 	for i, o := range d.Options {
-		name := o.Name
+		name := strings.Join(append([]string{o.Name}, o.Aliases...), ", ")
 		if o.Value != "" {
 			name += " " + o.Value
 		}
@@ -98,9 +98,18 @@ func describe(cmd *Command) report.Command {
 		d.Usage += " " + cmd.Args
 	}
 	var common []report.Option
-	bind(cmd).fs.VisitAll(func(f *flag.Flag) {
+	fs := bind(cmd).fs
+	fs.VisitAll(func(f *flag.Flag) {
+		if short, ok := secondNames[f.Name]; ok && fs.Lookup(short) != nil {
+			return // listed with its short name
+		}
 		value, text := flag.UnquoteUsage(f)
 		o := report.Option{Name: dashed(f.Name), Help: text}
+		for long, short := range secondNames {
+			if short == f.Name && fs.Lookup(long) != nil {
+				o.Aliases = append(o.Aliases, dashed(long))
+			}
+		}
 		if !isBool(f) {
 			o.Value = strings.ToUpper(value)
 		}

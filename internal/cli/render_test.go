@@ -548,7 +548,7 @@ func TestRenderHelpSaysHowToAskForIt(t *testing.T) {
 		"usage: chartshot render FILE...\n",
 		"-d DIR", "--jobs N", "--fail-fast", "--changed",
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
-		"-h PIXELS", "-o FILE", "--svg", "--strict", "--dpr RATIO", "--theme NAME", "--bg COLOUR", "--timeout TIME", "--no-retry",
+		"-h, --height PIXELS", "-o FILE", "--svg", "--strict", "--dpr, --pixel-ratio RATIO", "--theme NAME", "--bg COLOUR", "--timeout TIME", "--no-retry",
 	} {
 		if !strings.Contains(r.stdout, part) {
 			t.Errorf("help render lacks %q:\n%s", part, r.stdout)

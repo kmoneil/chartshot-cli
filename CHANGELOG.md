@@ -13,6 +13,13 @@ notes, and will not publish a version without one (RELEASING.md).
   drawn, and naming each on stderr. A column mostly of something else is
   still left out.
 
+- `--width`, `--height` and `--pixel-ratio`, the long names of `-w`,
+  `-h` and `--dpr`, on every command that takes a size, as the API and
+  the MCP tools name them. Help lists each beside its short name
+  (`-w, --width PIXELS`), `help --json` gives them as an option's
+  `aliases`, and a slip such as `--widht` gets `did you mean --width?`,
+  where it got `unknown option` alone.
+
 ### Changed
 
 - The guide, its description an agent sees first, the README, `chartshot

@@ -287,6 +287,9 @@ func TestTheToolsArgumentsAreRendersChartOptions(t *testing.T) {
 	}
 	args := map[string]bool{"option": true}
 	fs.VisitAll(func(f *flag.Flag) {
+		if _, second := secondNames[f.Name]; second {
+			return // the same option as its short name
+		}
 		arg, ok := chartArgFlags[f.Name]
 		if !ok {
 			t.Errorf("-%s is no tool argument", f.Name)

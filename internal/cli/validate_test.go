@@ -167,7 +167,7 @@ func TestValidateHelpSaysHowToAskForIt(t *testing.T) {
 	for _, part := range []string{
 		"usage: chartshot validate FILE\n",
 		"-h is the height here, so this help is --help, or `chartshot help validate`.",
-		"-h PIXELS", "-w PIXELS", "--strict", "--dpr RATIO", "--theme NAME", "--bg COLOUR", "--timeout TIME", "--no-retry",
+		"-h, --height PIXELS", "-w, --width PIXELS", "--strict", "--dpr, --pixel-ratio RATIO", "--theme NAME", "--bg COLOUR", "--timeout TIME", "--no-retry",
 	} {
 		if !strings.Contains(r.stdout, part) {
 			t.Errorf("help validate lacks %q:\n%s", part, r.stdout)

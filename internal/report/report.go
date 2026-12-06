@@ -204,6 +204,9 @@ type Option struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 	Help  string `json:"help"`
+	// Aliases are the option's other names, each the same option:
+	// --width for -w.
+	Aliases []string `json:"aliases,omitempty"`
 }
 
 // Example is one example chart as `examples --json` gives it.
