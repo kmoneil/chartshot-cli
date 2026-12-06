@@ -6,7 +6,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- The guide and the README say what leaves the machine: `render`,
+  `validate`, `url` and `mcp` send the option, numbers and all, and
+  `csv` and `thin` nothing; a link carries it for anyone with the link
+  to read, and Cloudflare keeps its image up to 30 days; the server
+  logs a request's path, time, size and address, never the option, and
+  stores no chart. Numbers that must not leave the machine are not for
+  chartshot. Each fact was checked on the server and its hosts, and the
+  site's llms.txt says the same.
 
 ## [0.2.7] - 2026-12-06
 

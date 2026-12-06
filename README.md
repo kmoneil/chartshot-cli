@@ -184,6 +184,25 @@ chart is drawn by the server, so the limits, the plans and the mark live
 in one place, and a chart is the same from the command line, a link or
 the site's playground.
 
+## What leaves the machine
+
+`chartshot render`, `validate`, `url` and `mcp` send the chart's
+option, numbers and all, to charts.littleguy.dev; `url --no-check`
+sends nothing, and `csv` and `thin` work on the machine alone.
+
+- A link carries the whole option in its URL: anyone with the link can
+  read the numbers, and the link rests in every history, log and inbox
+  it passes through. Cloudflare keeps a link's image for up to 30 days,
+  keyed by the whole URL.
+- The server's log keeps each request's path, time, size and address,
+  for 7 days (30 in its host's archive), never the option or a link's
+  query. An option sent to draw or check is drawn and dropped: nothing
+  stores a chart.
+
+Numbers that must not leave the machine are not for chartshot. Round,
+rename or scale them first, or draw them with a tool that runs where
+they are.
+
 ## Accounts and keys
 
 Coming, as the site says. A key will be given in `CHARTSHOT_KEY`.

@@ -14,6 +14,14 @@ them: `validate` says what it did not read, and `chartshot
 capabilities` lists what it does not draw. It never draws offline, so
 it needs the network.
 
+What leaves the machine: `render`, `validate`, `url` and `mcp` send
+the option, numbers and all (`csv` and `thin` send nothing). A link
+carries it in its URL, for anyone with the link to read, and Cloudflare
+keeps its image up to 30 days. The server logs a request's path, time,
+size and address, never the option, and stores no chart. Numbers that
+must not leave the machine are not for chartshot: round, rename or
+scale them first.
+
 ## The loop
 
 Start from an example that draws, change it, check it, then draw it:
