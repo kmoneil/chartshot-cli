@@ -35,6 +35,12 @@ notes, and will not publish a version without one (RELEASING.md).
   pastel, cool, soft, mint, crimson, vivid, bold, beside default and
   dark); the old names still draw.
 
+- `chartshot csv` writes that palette, and the guide gives it: blue
+  `#075fc9`, amber `#cf7e05`, teal `#189772`, violet `#8865f3`, rose
+  `#e759a5`, sky `#3496d4`, red `#d8312e`. The old set had colours that
+  look alike to a colour-blind reader from four series on; seven series
+  now pass `validate --check-colors`, on light and dark.
+
 - The guide, its description an agent sees first, the README, `chartshot
   help` and the MCP instructions say what draws the chart:
   charts.littleguy.dev's own charting engine, written from scratch in

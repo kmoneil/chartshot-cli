@@ -184,7 +184,7 @@ var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-hori
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers.
-var palette = []string{"#2f6fe4", "#d07a12", "#0f9a7c", "#7c62e6", "#d8467b", "#1a8fc0", "#d8433a"}
+var palette = []string{"#075fc9", "#cf7e05", "#189772", "#8865f3", "#e759a5", "#3496d4", "#d8312e"}
 
 // csvTable is a CSV file read whole: its header and its rows, each as
 // long as the header.

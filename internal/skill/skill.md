@@ -434,8 +434,9 @@ Make it read well:
 - Up to about seven series. Past that, fold the smallest into "Other",
   or draw several small charts.
 - For series colours, the site's palette, checked to stay apart for
-  colour-blind readers and on light and dark grounds, in order: `#2f6fe4`, `#d07a12`, `#0f9a7c`, `#7c62e6`, `#d8467b`,
-  `#1a8fc0`, `#d8433a`. Set it as the option's `color`.
+  colour-blind readers and on light and dark grounds, in order:
+  `#075fc9`, `#cf7e05`, `#189772`, `#8865f3`, `#e759a5`, `#3496d4`,
+  `#d8312e`. Set it as the option's `color`.
 - A scale of values (a heatmap, a calendar) is one colour from light to
   dark. Above and below a middle is two colours with a grey middle.
 - A legend when there are two series or more; none for one, where the

@@ -93,7 +93,7 @@ func TestCSVDrawsEveryColumnOfNumbersAlongTheFirst(t *testing.T) {
 	}
 	// Months are points in time: a line. Three series: a legend, the
 	// palette's first three, and no title made up for them.
-	if got := jsonOf(path(t, o, "color")); got != `["#2f6fe4","#d07a12","#0f9a7c"]` {
+	if got := jsonOf(path(t, o, "color")); got != `["#075fc9","#cf7e05","#189772"]` {
 		t.Errorf("color: %s", got)
 	}
 	if o["legend"] == nil || o["title"] != nil {
@@ -109,7 +109,7 @@ func TestCSVDrawsEveryColumnOfNumbersAlongTheFirst(t *testing.T) {
 func TestCSVWritesTheOptionAsTheExamplesAre(t *testing.T) {
 	r := csvIn("team,closed\nPayments,42\nSearch,35\n", "--type", "bar")
 	want := `{
-  "color": ["#2f6fe4"],
+  "color": ["#075fc9"],
   "title": {"text": "closed", "left": 16, "top": 12},
   "grid": {"left": 16, "right": 24, "top": 52, "bottom": 44, "containLabel": true},
   "xAxis": {"type": "category", "data": ["Payments","Search"]},
