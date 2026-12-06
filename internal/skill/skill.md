@@ -365,10 +365,10 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   `-` or `#N/A` is a gap.
 - One series is titled with its column's name. Give `--title` one that
   says what to see.
-- stderr says what was read and drawn as what, and when a series is
-  under a tenth of another, so reads flat on their one axis. `--split`
-  then puts each in its own panel, with its own axis (line or bar, 2
-  to 4 series), and stderr gives the `-h` to render it at.
+- stderr says what was read and drawn as what, and when series on one
+  axis differ in unit (%, $), or one under a tenth of another reads
+  flat. `--split` then puts each in its own panel, with its own axis
+  (line or bar, 2 to 4 series), and stderr gives its `-h`.
 - `--every week` (`day`, `month`, `quarter`, `year`) sums each column
   over each period of the dates, leaving out a part one at either end;
   `--mean` averages. An option past 16 KB is refused without an

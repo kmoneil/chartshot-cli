@@ -88,6 +88,8 @@ type numberText struct {
 	signed   bool
 	// currency is the symbol or code written beside the number.
 	currency string
+	// percent is whether it was written with a percent sign.
+	percent bool
 }
 
 // exponentPart is a power of ten at a number's end: e3, E+03, e-5.
@@ -109,7 +111,9 @@ func splitNumber(s string) (numberText, bool) {
 	s = n.cutSign(s)
 	s = n.cutCurrency(s)
 	s = n.cutSign(s)
-	s = strings.TrimSpace(strings.TrimSuffix(s, "%"))
+	if rest, ok := strings.CutSuffix(s, "%"); ok {
+		s, n.percent = strings.TrimSpace(rest), true
+	}
 	if rest, ok := strings.CutSuffix(s, "-"); ok && !n.signed {
 		// SAP writes a negative with its sign after it: 1234-.
 		s, n.negative, n.signed = strings.TrimSpace(rest), true, true
@@ -329,8 +333,10 @@ type columnNumbers struct {
 	// point and comma are the first cell only that mark reads, ambiguous
 	// the first either reads as a different number.
 	point, comma, ambiguous evidence
-	// currencies are those its numbers are written with, as first seen.
+	// currencies are those its numbers are written with, as first seen,
+	// and percent whether any is written as a percent.
 	currencies []string
+	percent    bool
 	// errors counts its formulas that failed, from the first.
 	errors     int
 	firstError evidence
@@ -361,8 +367,11 @@ func (c *columnNumbers) see(line int, s string) {
 	case ambiguous:
 		first(&c.ambiguous)
 	}
-	if n, ok := splitNumber(s); ok && n.currency != "" && !slices.Contains(c.currencies, n.currency) {
-		c.currencies = append(c.currencies, n.currency)
+	if n, ok := splitNumber(s); ok {
+		if n.currency != "" && !slices.Contains(c.currencies, n.currency) {
+			c.currencies = append(c.currencies, n.currency)
+		}
+		c.percent = c.percent || n.percent
 	}
 }
 
@@ -542,6 +551,55 @@ func (t *csvTable) numberNotes(ys []int) []string {
 		}
 	}
 	return notes
+}
+
+// unit is what column i's numbers are written in: a currency, %, both
+// (each said), or "" for plain numbers.
+func (t *csvTable) unit(i int) string {
+	if i >= len(t.numbers) {
+		return ""
+	}
+	units := slices.Clone(t.numbers[i].currencies)
+	if t.numbers[i].percent {
+		units = append(units, "%")
+	}
+	return strings.Join(units, " and ")
+}
+
+// unitNote says when the columns ys, drawn on one axis, are written in
+// different units: margin in % beside revenue in $ reads as a sliver at
+// the bottom, and the axis's numbers are neither. "" when they share one,
+// or have their own axes (--split), or are a pie's one column.
+func (t *csvTable) unitNote(ys []int, kind string, split bool) string {
+	if split || kind == "pie" {
+		return ""
+	}
+	var units []string
+	columns := map[string][]string{}
+	for _, i := range ys {
+		u := t.unit(i)
+		if _, seen := columns[u]; !seen {
+			units = append(units, u)
+		}
+		columns[u] = append(columns[u], t.header[i])
+	}
+	if len(units) < 2 {
+		return ""
+	}
+	parts := make([]string, len(units))
+	for n, u := range units {
+		in := u
+		if u == "" {
+			in = "plain numbers"
+		}
+		parts[n] = listed(columns[u]) + " in " + in
+	}
+	parts[0] = strings.Replace(parts[0], " in ", " "+plural(len(columns[units[0]]), "is", "are")+" in ", 1)
+	note := listed(parts) + ", on one axis: "
+	if splits(kind, len(ys)) {
+		return note + "--split draws each with its own"
+	}
+	return note + "draw each on its own chart, with " + dashY(ys, t.header)
 }
 
 // markHint says, of s, a cell of column i not read as a number, that the

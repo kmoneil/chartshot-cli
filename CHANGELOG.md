@@ -41,6 +41,12 @@ notes, and will not publish a version without one (RELEASING.md).
   the whole file. The option is written as before; a column of labels
   left out is still unsaid, and exits 0.
 
+- `chartshot csv` names every series under a tenth of the largest, in
+  one note (`refunds and margin are under a tenth of revenue`), where it
+  named only the smallest. And when the series on one axis are written
+  in different units, it says so: `revenue is in $ and margin in %, on
+  one axis: --split draws each with its own`.
+
 ### Fixed
 
 - On macOS, in a sandbox that shuts off the system's certificate service

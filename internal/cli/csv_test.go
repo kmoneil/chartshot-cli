@@ -673,6 +673,44 @@ func TestCSVSaysWhenASeriesWouldReadFlat(t *testing.T) {
 	}
 }
 
+// Every series under a tenth of the largest is named, not only the
+// smallest (t68).
+func TestCSVNamesEverySeriesThatWouldReadFlat(t *testing.T) {
+	const three = "date,revenue,refunds,margin\n2026-01-05,1234,12,45\n2026-01-12,1410,30,47\n"
+	if r := csvIn(three); !strings.Contains(r.stderr, "chartshot csv: refunds and margin are under a tenth of revenue, and on one axis read as flat: run this again with --split") {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	if r := csvIn("x,a,b,c\n1,100,2,3\n2,200,3,4\n", "--type", "scatter"); !strings.Contains(r.stderr, "b and c are under a tenth of a, and on one axis read as flat: draw each on its own chart, with -y a, -y b and -y c\n") {
+		t.Errorf("scatter: %q", r.stderr)
+	}
+}
+
+// Columns written in different units on one axis are said, with what
+// gives each its own (t68).
+func TestCSVSaysWhenUnitsShareAnAxis(t *testing.T) {
+	const mixed = "date,revenue,cost,margin\n2026-01-05,$1234,$700,45%\n2026-01-12,$1410,$800,47 %\n"
+	want := "chartshot csv: revenue and cost are in $ and margin in %, on one axis: --split draws each with its own\n"
+	if r := csvIn(mixed); !strings.Contains(r.stderr, want) {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	// --every's periods are summed from the same cells: still said.
+	daily := "date,revenue,margin\n"
+	for d := 5; d <= 18; d++ { // two weeks, Monday to Sunday
+		daily += fmt.Sprintf("2026-01-%02d,$%d,4%d%%\n", d, 1000+d, d%10)
+	}
+	if r := csvIn(daily, "--every", "week", "--mean"); !strings.Contains(r.stderr, "revenue is in $ and margin in %, on one axis") || r.code != 0 {
+		t.Errorf("--every: %+v", r)
+	}
+	if r := csvIn("x,a,b\n1,5%,100\n2,6%,200\n", "--type", "scatter"); !strings.Contains(r.stderr, "a is in % and b in plain numbers, on one axis: draw each on its own chart, with -y a and -y b\n") {
+		t.Errorf("scatter: %q", r.stderr)
+	}
+	for _, args := range [][]string{{"--split"}, {"-y", "revenue,cost"}, {"-y", "margin"}} {
+		if r := csvIn(mixed, args...); strings.Contains(r.stderr, "on one axis:") {
+			t.Errorf("%q: %q", args, r.stderr)
+		}
+	}
+}
+
 func TestCSVKeepsItsNotesWhateverTheType(t *testing.T) {
 	r := csvIn("height,weight,note\n161,51,x\n170,63,1\n", "--type", "scatter")
 	if !strings.Contains(r.stderr, `warning note: left out: line 2 is "x", not a number`) {

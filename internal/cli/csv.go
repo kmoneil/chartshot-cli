@@ -62,8 +62,9 @@ var csvCommand = Command{
 		"would read flat beside another. --every week (or day, month, quarter,\n" +
 		"year) sums each column over each period of the dates along x, leaving\n" +
 		"out a part period at either end; --mean averages instead.\n" +
-		"stderr says what was read and drawn as what, and when one series is so\n" +
-		"much smaller than another that it would read flat beside it. Nothing\n" +
+		"stderr says what was read and drawn as what, when one series is so\n" +
+		"much smaller than another that it would read flat beside it, and when\n" +
+		"series on one axis are written in different units (%, $, none). Nothing\n" +
 		"is sent: it needs no network.",
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
@@ -496,6 +497,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	readNotes = append(readNotes, t.numberNotes(ys)...)
 	xKind := t.xKind(xi)
 	kind := ask.kindFor(xKind)
+	// Said here, of the file's own cells: --every's table of periods keeps
+	// their numbers and not how they were written.
+	if note := t.unitNote(ys, kind, ask.split); note != "" {
+		readNotes = append(readNotes, note)
+	}
 	rows := len(t.rows)
 	// rowNotes say what was done to the rows: put in date order, or into
 	// --every's periods, which come out in order.
@@ -875,18 +881,47 @@ func (t *csvTable) advice(ys []int, kind string, split bool) []string {
 	if split || (kind != "line" && kind != "bar" && kind != "bar-horizontal" && kind != "scatter") {
 		return notes
 	}
-	small, big, ok := t.flat(ys)
-	if !ok {
+	big, small := t.flat(ys)
+	if len(small) == 0 {
 		return notes
 	}
-	note := fmt.Sprintf("%s is under a tenth of %s, and on one axis reads as flat: ", t.header[small], t.header[big])
-	if (kind == "line" || kind == "bar") && len(ys) <= maxPanels {
+	names := make([]string, len(small))
+	for n, i := range small {
+		names[n] = t.header[i]
+	}
+	note := fmt.Sprintf("%s is under a tenth of %s, and on one axis reads as flat: ", listed(names), t.header[big])
+	if len(small) > 1 {
+		note = fmt.Sprintf("%s are under a tenth of %s, and on one axis read as flat: ", listed(names), t.header[big])
+	}
+	if splits(kind, len(ys)) {
 		note += "run this again with --split, for each in its own panel with its own axis; " +
 			"or with --type stacked-bars, when the columns are parts of one total"
 	} else {
-		note += fmt.Sprintf("draw each on its own chart, with -y %s and -y %s", t.header[big], t.header[small])
+		note += "draw each on its own chart, with " + dashY(append([]int{big}, small...), t.header)
 	}
 	return append(notes, note)
+}
+
+// splits is whether --split can draw a chart of this kind with n series.
+func splits(kind string, n int) bool {
+	return (kind == "line" || kind == "bar") && n <= maxPanels
+}
+
+// dashY is the -y of each column ys, as a note offers them: "-y a and -y b".
+func dashY(ys []int, header []string) string {
+	each := make([]string, len(ys))
+	for n, i := range ys {
+		each[n] = "-y " + header[i]
+	}
+	return listed(each)
+}
+
+// listed is items as a sentence lists them: "a", "a and b", "a, b and c".
+func listed(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
 // sizeNote says when the option is past what the server takes without an
@@ -916,20 +951,23 @@ func (a csvAsk) counted(n, rows int) string {
 	return fmt.Sprintf("%d %s %s from %d rows", n, plural(n, a.every, a.every+"s"), verb, rows)
 }
 
-// flat says when one series drawn is so much smaller than another that,
-// on the one axis they share, it reads as a flat line along the bottom.
-// Stacked forms are left alone: there the parts make one whole.
-func (t *csvTable) flat(ys []int) (small, big int, ok bool) {
-	big, small = ys[0], ys[0]
+// flat is the largest series drawn, and each so much smaller than it
+// that, on the one axis they share, it reads as a flat line along the
+// bottom: every one, not only the smallest (t68). Stacked forms are left
+// alone: there the parts make one whole.
+func (t *csvTable) flat(ys []int) (big int, small []int) {
+	big = ys[0]
 	for _, i := range ys {
 		if t.peak(i) > t.peak(big) {
 			big = i
 		}
-		if t.peak(i) < t.peak(small) {
-			small = i
+	}
+	for _, i := range ys {
+		if t.peak(i)*10 < t.peak(big) {
+			small = append(small, i)
 		}
 	}
-	return small, big, t.peak(small)*10 < t.peak(big)
+	return big, small
 }
 
 // peak is the largest of column i's numbers, by size: how far its axis
