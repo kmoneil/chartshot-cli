@@ -144,7 +144,7 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 		t.Errorf("tools %q", names)
 	}
 
-	content, isError := c.call("render_chart", `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2}`)
+	content, isError := c.call("render_chart", `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2,"checkColors":true}`)
 	if isError || len(content) != 2 || content[0]["type"] != "image" || content[0]["mimeType"] != "image/png" {
 		t.Fatalf("%v", content)
 	}
@@ -160,7 +160,7 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 	}
 	sent := srv.requests()
 	if len(sent) != 1 || sent[0].path != "/v1/chart" ||
-		sent[0].body != `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2,"format":"png"}` {
+		sent[0].body != `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2,"format":"png","checkColors":true}` {
 		t.Errorf("sent %+v", sent)
 	}
 	if code, rest, stderr := c.end(); code != 0 || rest != "" || stderr != "" {
@@ -277,7 +277,7 @@ func TestA2026ClientCallsWithNoHandshake(t *testing.T) {
 // options, one for one, and the schema has each.
 func TestTheToolsArgumentsAreRendersChartOptions(t *testing.T) {
 	fs := flag.NewFlagSet("render", flag.ContinueOnError)
-	bindChart(fs)
+	bindChart(fs).bindCheckColors(fs)
 	var schema struct {
 		Properties map[string]any `json:"properties"`
 		Required   []string       `json:"required"`

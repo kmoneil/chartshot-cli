@@ -92,11 +92,12 @@ const mcpInstructions = "chartshot draws charts with its own charting engine, wr
 // one of render's chart options, by the option's flag: the two are one
 // list, and a test holds them to it.
 var chartArgFlags = map[string]string{
-	"w":     "width",
-	"h":     "height",
-	"dpr":   "pixelRatio",
-	"theme": "theme",
-	"bg":    "background",
+	"w":            "width",
+	"h":            "height",
+	"dpr":          "pixelRatio",
+	"theme":        "theme",
+	"bg":           "background",
+	"check-colors": "checkColors",
 }
 
 // chartSchema is render_chart's and validate_chart's arguments.
@@ -108,7 +109,8 @@ var chartSchema = json.RawMessage(fmt.Sprintf(`{
 		"height": {"type": "integer", "description": "The height it is laid out at, in pixels: %d when not given."},
 		"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 		"theme": {"type": "string", "description": "The name of one of the server's themes, such as dark; its default when not given."},
-		"background": {"type": "string", "description": "The background: a CSS colour, or transparent."}
+		"background": {"type": "string", "description": "The background: a CSS colour, or transparent."},
+		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given."}
 	},
 	"required": ["option"],
 	"additionalProperties": false
@@ -201,12 +203,13 @@ func chartTools(c *api.Client) []mcp.Tool {
 // validate_chart ask for, or what is wrong with them.
 func chartRequest(args json.RawMessage) (api.Request, string) {
 	var a struct {
-		Option     json.RawMessage `json:"option"`
-		Width      *int            `json:"width"`
-		Height     *int            `json:"height"`
-		PixelRatio *float64        `json:"pixelRatio"`
-		Theme      string          `json:"theme"`
-		Background string          `json:"background"`
+		Option      json.RawMessage `json:"option"`
+		Width       *int            `json:"width"`
+		Height      *int            `json:"height"`
+		PixelRatio  *float64        `json:"pixelRatio"`
+		Theme       string          `json:"theme"`
+		Background  string          `json:"background"`
+		CheckColors bool            `json:"checkColors"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()
@@ -228,12 +231,13 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 		return api.Request{}, "option is the chart as a JSON object; chart_reference gives a working one to start from"
 	}
 	return api.Request{
-		Option:     option,
-		Width:      a.Width,
-		Height:     a.Height,
-		PixelRatio: a.PixelRatio,
-		Theme:      a.Theme,
-		Background: a.Background,
+		Option:      option,
+		Width:       a.Width,
+		Height:      a.Height,
+		PixelRatio:  a.PixelRatio,
+		Theme:       a.Theme,
+		Background:  a.Background,
+		CheckColors: a.CheckColors,
 	}, ""
 }
 

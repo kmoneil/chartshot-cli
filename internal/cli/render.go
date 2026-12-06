@@ -59,6 +59,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	failFast := fs.Bool("fail-fast", false, "of several FILEs, stop at the first that is not drawn")
 	changed := fs.Bool("changed", false, "skip a FILE whose image is newer than it")
 	chart := bindChart(fs)
+	chart.bindCheckColors(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		if len(inv.Args) == 0 {

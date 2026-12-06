@@ -159,6 +159,9 @@ type Request struct {
 	Format     string // "png" or "svg"
 	Theme      string
 	Background string
+	// CheckColors asks for warnings of text under WCAG AA contrast and of
+	// series colours that look alike, plainly or to a colour-blind reader.
+	CheckColors bool
 }
 
 // body is the request as the server reads it:
@@ -188,6 +191,9 @@ func (r Request) body() []byte {
 			b.WriteString(`,"` + f.name + `":`)
 			b.Write(quoted)
 		}
+	}
+	if r.CheckColors {
+		b.WriteString(`,"checkColors":true`)
 	}
 	b.WriteString("}")
 	return b.Bytes()

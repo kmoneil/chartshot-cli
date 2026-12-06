@@ -81,13 +81,23 @@ func TestValidateStrictMakesAWarningExit5(t *testing.T) {
 func TestValidateSendsTheChartOptionsAndReadsStdin(t *testing.T) {
 	inTempDir(t, nil)
 	srv := serveRecorded(t, "validate_clean")
-	r := srv.chartshotAt(context.Background(), bars, "validate", "-", "-w", "160", "-h", "100", "--dpr", "2", "--theme", "dark", "--bg", "transparent", "--svg")
+	r := srv.chartshotAt(context.Background(), bars, "validate", "-", "-w", "160", "-h", "100", "--dpr", "2", "--theme", "dark", "--bg", "transparent", "--svg", "--check-colors")
 	if r != (result{0, "ok\n", ""}) {
 		t.Fatalf("%+v", r)
 	}
-	want := `{"option":` + bars + `,"width":160,"height":100,"pixelRatio":2,"format":"svg","theme":"dark","background":"transparent"}`
+	want := `{"option":` + bars + `,"width":160,"height":100,"pixelRatio":2,"format":"svg","theme":"dark","background":"transparent","checkColors":true}`
 	if got := srv.requests(); len(got) != 1 || got[0].body != want {
 		t.Errorf("sent %+v\nwant %s", got, want)
+	}
+}
+
+// --check-colors is render's and validate's: a link has no reader of
+// its warnings.
+func TestCheckColorsIsForTheCommandsWhoseWarningsAreRead(t *testing.T) {
+	for name, has := range map[string]bool{"render": true, "validate": true, "url": false} {
+		if got := strings.Contains(chartshot("help", name).stdout, "--check-colors "); got != has {
+			t.Errorf("help %s lists --check-colors: %t", name, got)
+		}
 	}
 }
 

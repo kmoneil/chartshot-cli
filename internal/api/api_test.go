@@ -128,7 +128,7 @@ func TestRenderSVG(t *testing.T) {
 	f := serve(t, "render_svg")
 	a, err := f.client.Render(ctx, Request{
 		Option: []byte(bars), Width: intp(160), Height: intp(100),
-		PixelRatio: floatp(2), Format: "svg", Theme: "dark", Background: "transparent",
+		PixelRatio: floatp(2), Format: "svg", Theme: "dark", Background: "transparent", CheckColors: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +136,7 @@ func TestRenderSVG(t *testing.T) {
 	if !bytes.HasPrefix(a.Image, []byte("<svg")) || a.Format() != "svg" || a.PixelRatio != 2 {
 		t.Errorf("answer: format %q, ratio %g, opens %q", a.Format(), a.PixelRatio, a.Image[:min(20, len(a.Image))])
 	}
-	want := `{"option":` + bars + `,"width":160,"height":100,"pixelRatio":2,"format":"svg","theme":"dark","background":"transparent"}`
+	want := `{"option":` + bars + `,"width":160,"height":100,"pixelRatio":2,"format":"svg","theme":"dark","background":"transparent","checkColors":true}`
 	if f.seen[0].body != want {
 		t.Errorf("body:\n%s\nwant:\n%s", f.seen[0].body, want)
 	}

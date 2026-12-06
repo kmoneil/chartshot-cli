@@ -33,6 +33,9 @@ type chartOptions struct {
 	width, height optInt
 	dpr           optFloat
 	theme, bg     string
+	// checkColors is render's and validate's alone (bindCheckColors): a
+	// link has no reader of its warnings.
+	checkColors bool
 }
 
 // bindChart declares them on a command's options.
@@ -45,6 +48,16 @@ func bindChart(fs *flag.FlagSet) *chartOptions {
 	fs.StringVar(&o.bg, "bg", "", "the background `colour`: a CSS colour, or transparent")
 	bindSecondNames(fs)
 	return o
+}
+
+// checkColorsHelp is --check-colors' line in the help, and the MCP tools'
+// checkColors says the same.
+const checkColorsHelp = "warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader"
+
+// bindCheckColors declares --check-colors, for the commands whose
+// warnings someone reads: render and validate.
+func (o *chartOptions) bindCheckColors(fs *flag.FlagSet) {
+	fs.BoolVar(&o.checkColors, "check-colors", false, checkColorsHelp)
 }
 
 // secondNames are options' long names beside their short ones: --width
@@ -66,13 +79,14 @@ func bindSecondNames(fs *flag.FlagSet) {
 // "png", "svg" or "" for none.
 func (o *chartOptions) request(option []byte, format string) api.Request {
 	return api.Request{
-		Option:     option,
-		Width:      o.width.v,
-		Height:     o.height.v,
-		PixelRatio: o.dpr.v,
-		Format:     format,
-		Theme:      o.theme,
-		Background: o.bg,
+		Option:      option,
+		Width:       o.width.v,
+		Height:      o.height.v,
+		PixelRatio:  o.dpr.v,
+		Format:      format,
+		Theme:       o.theme,
+		Background:  o.bg,
+		CheckColors: o.checkColors,
 	}
 }
 

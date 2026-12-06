@@ -20,6 +20,12 @@ notes, and will not publish a version without one (RELEASING.md).
   `aliases`, and a slip such as `--widht` gets `did you mean --width?`,
   where it got `unknown option` alone.
 
+- `--check-colors` on `render` and `validate`, and `checkColors` in the
+  MCP tools' arguments: the server warns also of text under WCAG AA
+  contrast (4.5:1) and of series colours that look alike, plainly or to
+  a colour-blind reader. Worth asking before a chart is shipped; not
+  asked, nothing changes.
+
 ### Changed
 
 - The guide, its description an agent sees first, the README, `chartshot

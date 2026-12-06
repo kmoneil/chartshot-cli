@@ -85,7 +85,9 @@ severity `error` means the chart cannot draw as meant (a bar series
 with no axes to stand on): `validate` says `not ok` and exits 3, and
 `render` writes what could be drawn and exits 4.
 `--strict`, on render, validate and url, makes any warning a failure
-(exit 5) and writes nothing.
+(exit 5) and writes nothing. `--check-colors`, on render and validate,
+also warns of faint text and of series colours that look alike: ask
+it before a chart is shipped.
 
 ## Exit status
 
@@ -166,7 +168,7 @@ calls above:
 
 ```
 chartshot render FILE [-o OUT] [--svg] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
-                      [--theme NAME] [--bg COLOUR] [--strict]
+                      [--theme NAME] [--bg COLOUR] [--strict] [--check-colors]
 chartshot render FILE... [-d DIR] [--changed] [--fail-fast] [--jobs 2] [...]
 ```
 
@@ -242,7 +244,8 @@ with its line and column, and nothing is sent.
 ## Check an option: chartshot validate
 
 ```
-chartshot validate FILE [--svg] [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR] [--strict]
+chartshot validate FILE [--svg] [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
+                        [--strict] [--check-colors]
 ```
 
 The server reads the option as it would to draw it, and draws nothing.
