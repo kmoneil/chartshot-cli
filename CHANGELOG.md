@@ -6,6 +6,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.6] - 2026-12-06
+
 ### Added
 
 - Nineteen examples, the server's: forms built on a chart type (on bar,
