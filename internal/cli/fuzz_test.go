@@ -3,9 +3,14 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
+	"reflect"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +20,8 @@ import (
 // csv on any bytes, with any of its options: an option or an error, never
 // a panic. Done, stdout is one JSON object with series in it; refused, it
 // is empty and stderr says why; with --json, one line that says the exit.
+// And what it draws is the file's: each x one column's, and the rows left
+// out around the table said to be, whatever the flags.
 func FuzzCSV(f *testing.F) {
 	for _, s := range []string{
 		signupsCSV,
@@ -36,80 +43,374 @@ func FuzzCSV(f *testing.F) {
 		f.Add([]byte(s), uint16(0b10_0000_0000_0000), "", "", "")
 		f.Add([]byte(s), uint16(1<<14), "", "", "Region")
 	}
+	// --by over a name left empty, as bars of labels and as a line of
+	// dates: a later name's value went in among the x labels (t90).
+	f.Add([]byte("quarter,region,sales\nQ1,Nord,1\nQ1,Sud,2\nQ2,,3\nQ2,Ost,4\nQ3,Nord,5\nQ3,Sud,6\n"), uint16(1<<14|2), "", "", "region")
+	f.Add([]byte("month,region,sales\n2026-01,Nord,1\n2026-01,Sud,2\n2026-02,,3\n2026-02,Ost,4\n2026-03,Nord,5\n2026-03,Sud,6\n"), uint16(1<<14), "", "", "region")
+	// A title of a control character: text quotes it, --json keeps it, so
+	// the note is compared asked the same way (found by FuzzCSV, t101).
+	f.Add([]byte("\x1c\n0,,0\n,0,"), uint16(99), "0", "0", "0")
+	// The quarter of a date in the year 0000 is Q1 0, and its week starts
+	// on -0001-12-27 (found by FuzzCSV, t101).
+	f.Add([]byte("0,,0\n0000-01,0,"), uint16(65), "0", "0", "0")
+	f.Add([]byte("0,0,\n0000-01,0,"), uint16(34), "0", "0", "0")
 	f.Fuzz(func(t *testing.T, data []byte, opts uint16, x, y, title string) {
-		var args []string
-		if kind := int(opts & 7); kind > 0 {
-			args = append(args, "--type", csvTypes[kind-1])
-		}
-		if opts&8 != 0 {
-			args = append(args, "--split")
-		}
-		if every := int(opts>>4) & 7; every > 0 && every <= len(periods) {
-			args = append(args, "--every", periods[every-1])
-		}
-		if opts&(1<<7) != 0 {
-			args = append(args, "--mean")
-		}
+		args := fuzzCSVArgs(opts, map[string]string{"x": x, "y": y, "title": title})
 		asJSON := opts&(1<<8) != 0
-		if asJSON {
-			args = append(args, "--json")
-		}
-		if opts&(1<<9) != 0 {
-			args = append(args, "-x", x)
-		}
-		if opts&(1<<10) != 0 {
-			args = append(args, "-y", y)
-		}
-		if opts&(1<<11) != 0 {
-			args = append(args, "--title", title)
-		}
-		if opts&(1<<14) != 0 {
-			// The title's string, so -x and --by may name two columns.
-			args = append(args, "--by", title)
-		}
-		if mark := int(opts>>12) & 3; mark > 0 {
-			args = append(args, "--decimal", []string{"comma", "point", "dot"}[mark-1])
-		}
-		var out, errb bytes.Buffer
-		code := run(context.Background(), append([]string{"csv", "-"}, args...), Env{
-			Stdin: bytes.NewReader(data), Stdout: &out, Stderr: &errb,
-			Getenv: func(string) string { return "" },
-		}, table)
-		stdout, stderr := out.String(), errb.String()
-		// 4 is done, with warnings: the option on stdout, as for 0.
-		done := code == exitOK || code == 4
-		if !done && code != exitUsage && code != 3 {
-			t.Fatalf("csv %q: exit %d\n%s", args, code, stderr)
-		}
-		if asJSON {
-			var o struct {
-				Exit   int             `json:"exit"`
-				Option json.RawMessage `json:"option"`
-			}
-			if err := json.Unmarshal([]byte(stdout), &o); err != nil || strings.Count(stdout, "\n") != 1 || stderr != "" {
-				t.Fatalf("csv %q --json: %v\nstdout %q\nstderr %q", args, err, stdout, stderr)
-			}
-			if o.Exit != code || done != (len(o.Option) > 0) {
-				t.Errorf("csv %q --json: exit %d in the object, %d out, option %d bytes", args, o.Exit, code, len(o.Option))
-			}
+		code, option, notes := fuzzCSVRun(t, data, args, asJSON)
+		if code != exitOK && code != 4 {
 			return
 		}
+		cols, dates, records := csvCells(data)
+		if cols == nil {
+			t.Fatalf("csv %q drew a file encoding/csv does not read", args)
+		}
+		// Every x label is one column's cell, as the file has it trimmed,
+		// and every x on a time axis one column's date; under --every, a
+		// label may be a period's, and a time a period's start. --by
+		// once wrote a value in among them (t90).
+		labels, times := xValues(t, option)
+		if n := int(opts>>4) & 7; n > 0 && n <= len(periods) {
+			labels = slices.DeleteFunc(labels, periodLabel.MatchString)
+			times = nil
+		}
+		if !oneColumnHolds(cols, labels) {
+			t.Errorf("csv %q: x labels %q are not one column's cells", args, labels)
+		}
+		if !oneColumnHolds(dates, times) {
+			t.Errorf("csv %q: the times on x %v are not one column's dates", args, times)
+		}
+		// A row filled before the first of two cells is above the header,
+		// and said to be, whatever the flags (t92).
+		around := aroundOf(notes)
+		if aboveHeader(records) && !strings.HasPrefix(around, "left out above the header, ") {
+			t.Errorf("csv %q: a row above the header, and the note %q", args, around)
+		}
+		// Asked as the run was, in text or --json: text quotes a control
+		// character, which --json keeps.
+		var plain []string
+		if opts&(1<<9) != 0 {
+			plain = []string{"-x", x}
+		}
+		if asJSON {
+			plain = append(plain, "--json")
+		}
+		if c, _, n := fuzzCSVRun(t, data, plain, asJSON); (c == exitOK || c == 4) && aroundOf(n) != around {
+			t.Errorf("csv %q says %q of the rows around the table, and csv %q says %q", args, around, plain, aroundOf(n))
+		}
+	})
+}
+
+// fuzzCSVFlags is how FuzzCSV's opts picks csv's options, in the order
+// they are written: each a field of width bits at shift. A field of
+// choices gives its nth for n; one of one bit, its flag, with the fuzzed
+// string it takes after it when it takes one. 0 asks for none.
+var fuzzCSVFlags = []struct {
+	flag         string
+	shift, width uint
+	choices      []string
+	takes        string
+}{
+	{"--type", 0, 3, csvTypes, ""},
+	{"--split", 3, 1, nil, ""},
+	{"--every", 4, 3, periods, ""},
+	{"--mean", 7, 1, nil, ""},
+	{"--json", 8, 1, nil, ""},
+	{"-x", 9, 1, nil, "x"},
+	{"-y", 10, 1, nil, "y"},
+	{"--title", 11, 1, nil, "title"},
+	// The title's string, so -x and --by may name two columns.
+	{"--by", 14, 1, nil, "title"},
+	{"--decimal", 12, 2, []string{"comma", "point", "dot"}, ""},
+}
+
+// fuzzCSVArgs is csv's options as opts picks them, named the fuzzed
+// strings by name.
+func fuzzCSVArgs(opts uint16, named map[string]string) []string {
+	var args []string
+	for _, f := range fuzzCSVFlags {
+		n := int(opts>>f.shift) & (1<<f.width - 1)
+		switch {
+		case n == 0:
+		case f.choices != nil:
+			if n <= len(f.choices) {
+				args = append(args, f.flag, f.choices[n-1])
+			}
+		case f.takes != "":
+			args = append(args, f.flag, named[f.takes])
+		default:
+			args = append(args, f.flag)
+		}
+	}
+	return args
+}
+
+// fuzzCSVRun runs `csv -` on data with args, and checks what any run
+// says: exit 0, 1, 3 or 4; done (0, or 4 with warnings), one JSON object
+// with series on stdout, and its notes on stderr or in --json's object;
+// refused, nothing on stdout and why on stderr; with --json, one line
+// that says the exit. It returns the exit, and when done the option and
+// its notes.
+func fuzzCSVRun(t *testing.T, data []byte, args []string, asJSON bool) (code int, option []byte, notes []string) {
+	t.Helper()
+	var out, errb bytes.Buffer
+	code = run(context.Background(), append([]string{"csv", "-"}, args...), Env{
+		Stdin: bytes.NewReader(data), Stdout: &out, Stderr: &errb,
+		Getenv: func(string) string { return "" },
+	}, table)
+	stdout, stderr := out.String(), errb.String()
+	done := code == exitOK || code == 4
+	if !done && code != exitUsage && code != 3 {
+		t.Fatalf("csv %q: exit %d\n%s", args, code, stderr)
+	}
+	if asJSON {
+		var o struct {
+			Exit   int             `json:"exit"`
+			Option json.RawMessage `json:"option"`
+			Notes  []string        `json:"notes"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &o); err != nil || strings.Count(stdout, "\n") != 1 || stderr != "" {
+			t.Fatalf("csv %q --json: %v\nstdout %q\nstderr %q", args, err, stdout, stderr)
+		}
+		if o.Exit != code || done != (len(o.Option) > 0) {
+			t.Errorf("csv %q --json: exit %d in the object, %d out, option %d bytes", args, o.Exit, code, len(o.Option))
+		}
+		option, notes = o.Option, o.Notes
+	} else {
 		if !done {
 			if stdout != "" || stderr == "" {
 				t.Errorf("csv %q refused (exit %d), and stdout %q, stderr %q", args, code, stdout, stderr)
 			}
-			return
-		}
-		var option struct {
-			Series []json.RawMessage `json:"series"`
-		}
-		if err := json.Unmarshal([]byte(stdout), &option); err != nil || len(option.Series) == 0 {
-			t.Fatalf("csv %q printed no option with series: %v\n%s", args, err, stdout)
+			return code, nil, nil
 		}
 		if !utf8.ValidString(stderr) || !strings.HasPrefix(stderr, map[bool]string{false: "chartshot csv: ", true: "warning "}[code == 4]) {
 			t.Errorf("csv %q: stderr %q", args, stderr)
 		}
+		for line := range strings.Lines(stderr) {
+			if note, ok := strings.CutPrefix(line, "chartshot csv: "); ok {
+				notes = append(notes, strings.TrimSuffix(note, "\n"))
+			}
+		}
+		option = []byte(stdout)
+	}
+	if !done {
+		return code, nil, nil
+	}
+	var o struct {
+		Series []json.RawMessage `json:"series"`
+	}
+	if err := json.Unmarshal(option, &o); err != nil || len(o.Series) == 0 {
+		t.Fatalf("csv %q printed no option with series: %v\n%s", args, err, option)
+	}
+	return code, option, notes
+}
+
+// csvCells is data read as csv reads it, with encoding/csv: each record,
+// and each column's cells, trimmed, as a set, and the dates among them
+// in milliseconds. nil when it does not read.
+func csvCells(data []byte) (cols []map[string]bool, dates []map[float64]bool, records [][]string) {
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	r := csv.NewReader(bytes.NewReader(data))
+	r.Comma, _ = delimiter(data)
+	r.TrimLeadingSpace = true
+	r.FieldsPerRecord = -1
+	records, err := r.ReadAll()
+	if err != nil {
+		return nil, nil, nil
+	}
+	for _, record := range records {
+		for c, cell := range record {
+			if c == len(cols) {
+				cols, dates = append(cols, map[string]bool{}), append(dates, map[float64]bool{})
+			}
+			cols[c][strings.TrimSpace(cell)] = true
+			if ms, ok := when(cell); ok {
+				dates[c][float64(ms)] = true
+			}
+		}
+	}
+	return cols, dates, records
+}
+
+// periodLabel is an x label --every writes (periodX): a month, with its
+// year when the periods span two; a quarter, its year as %d writes it
+// (Q1 0 for the year 0000 a date can be); a year; a first day. A week of
+// the year 0000 can start in the year before it, -0001.
+var periodLabel = regexp.MustCompile(`^(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: -?\d{4})?|Q[1-4] -?\d+|-?\d{4}(?:-\d{2}-\d{2})?)$`)
+
+// oneColumnHolds is whether one column holds every x.
+func oneColumnHolds[X comparable](cols []map[X]bool, xs []X) bool {
+	return len(xs) == 0 || slices.ContainsFunc(cols, func(col map[X]bool) bool {
+		return !slices.ContainsFunc(xs, func(x X) bool { return !col[x] })
 	})
+}
+
+// xValues is every x in an option csv wrote: as labels, the data of each
+// category axis, x or y, one or a list (--split), and a pie's names; as
+// times, the first of each [x, y] point when x is a time axis.
+func xValues(t *testing.T, option []byte) (labels []string, times []float64) {
+	t.Helper()
+	var o struct {
+		XAxis, YAxis json.RawMessage
+		Series       []struct {
+			Type string            `json:"type"`
+			Data []json.RawMessage `json:"data"`
+		} `json:"series"`
+	}
+	if err := json.Unmarshal(option, &o); err != nil {
+		t.Fatalf("%v\n%s", err, option)
+	}
+	timeAxis := false
+	for _, a := range slices.Concat(axesOf(t, o.XAxis), axesOf(t, o.YAxis)) {
+		switch a.Type {
+		case "category":
+			labels = append(labels, a.Data...)
+		case "time":
+			timeAxis = true
+		}
+	}
+	for _, s := range o.Series {
+		for _, item := range s.Data {
+			var x struct{ Name string }
+			var point []any
+			switch {
+			case s.Type == "pie" && json.Unmarshal(item, &x) == nil:
+				labels = append(labels, x.Name)
+			case s.Type == "pie":
+				t.Fatalf("a pie's slice: %s", item)
+			case timeAxis && json.Unmarshal(item, &point) == nil && len(point) == 2:
+				ms, ok := point[0].(float64)
+				if !ok {
+					t.Fatalf("a point on a time axis: %s", item)
+				}
+				times = append(times, ms)
+			}
+		}
+	}
+	return labels, times
+}
+
+// axis is an axis of an option csv wrote.
+type axis struct {
+	Type string   `json:"type"`
+	Data []string `json:"data"`
+}
+
+// axesOf is an option's xAxis or yAxis: none, one, or a list of them.
+func axesOf(t *testing.T, raw json.RawMessage) []axis {
+	t.Helper()
+	if len(raw) == 0 {
+		return nil
+	}
+	if !bytes.HasPrefix(raw, []byte("[")) {
+		raw = slices.Concat([]byte("["), raw, []byte("]"))
+	}
+	var axes []axis
+	if err := json.Unmarshal(raw, &axes); err != nil {
+		t.Fatalf("axes: %v\n%s", err, raw)
+	}
+	return axes
+}
+
+// aboveHeader is whether a record with a cell filled comes before the
+// first of two: the header is that one or one after it, so csv left the
+// earlier one out.
+func aboveHeader(records [][]string) bool {
+	h := slices.IndexFunc(records, func(r []string) bool { return filled(r) >= 2 })
+	return h > 0 && slices.ContainsFunc(records[:h], func(r []string) bool { return filled(r) > 0 })
+}
+
+// aroundOf is the note on the rows csv left out around the table, or "".
+func aroundOf(notes []string) string {
+	for _, n := range notes {
+		if strings.HasPrefix(n, "left out above the header, ") || strings.HasPrefix(n, "left out below the data, ") {
+			return n
+		}
+	}
+	return ""
+}
+
+// thin on any bytes, with any -n: the option or an error, never a panic
+// (a series whose xAxisIndex is below 0 was one, t88). Exit 0, 1 for an
+// -n under 4, or 3; done, stdout is one JSON object with the keys and the
+// number of series the option has, each note on stderr is thin's, and
+// with no note the option is the same JSON; refused, stdout is empty and
+// stderr says why.
+func FuzzThin(f *testing.F) {
+	for _, s := range []string{
+		`{"series":[{"type":"line","xAxisIndex":-1,"data":[1,2]}]}`,
+		`{"xAxis":{"type":"category"},"yAxis":{},"series":[{"type":"line","xAxisIndex":-2,"data":[` + strings.Repeat("3,1,4,1,5,9,2,6,", 40) + `7]}]}`,
+		longLines(300, 2), `{"series":{"type":"line","data":[[1,2],[2,null],[3,4],[4,1],[5,5],[6,0]]}}`,
+		`{"dataset":{"source":[["a",1],["b",2]]},"series":[{"type":"line"}]}`,
+		`{"xAxis":[{"data":["a","b","c","d","e","f"]}],"series":[{"type":"bar","data":[1,2,3,4,5,6]},{"type":"line","data":[6,5,4,3,2,1]}]}`,
+		"[1, 2]", "{}", "", "\xef\xbb\xbf{\"series\":[]}", `{"a":1,"a":2}`,
+	} {
+		for _, n := range []uint8{0, 3, 4, 50} {
+			f.Add([]byte(s), n)
+		}
+	}
+	f.Fuzz(func(t *testing.T, option []byte, n uint8) {
+		args := []string{"thin", "-"}
+		if n > 0 {
+			args = append(args, "-n", strconv.Itoa(int(n)))
+		}
+		var out, errb bytes.Buffer
+		code := run(context.Background(), args, Env{
+			Stdin: bytes.NewReader(option), Stdout: &out, Stderr: &errb,
+			Getenv: func(string) string { return "" },
+		}, table)
+		stdout, stderr := out.String(), errb.String()
+		switch {
+		case n > 0 && n < minThin && code != exitUsage:
+			t.Fatalf("thin -n %d: exit %d, not a usage error\n%s", n, code, stderr)
+		case code != exitOK:
+			if (code != exitUsage && code != 3) || stdout != "" || stderr == "" {
+				t.Fatalf("thin %q: exit %d, stdout %q, stderr %q", args, code, stdout, stderr)
+			}
+			return
+		}
+		option = bytes.TrimPrefix(option, []byte("\xef\xbb\xbf"))
+		var in, got map[string]json.RawMessage
+		if err := json.Unmarshal(option, &in); err != nil {
+			t.Fatalf("thin took %q, which is no JSON object: %v", option, err)
+		}
+		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			t.Fatalf("thin %q printed no JSON object: %v\n%s", args, err, stdout)
+		}
+		if k, l := slices.Sorted(maps.Keys(in)), slices.Sorted(maps.Keys(got)); !slices.Equal(k, l) {
+			t.Errorf("thin %q: the option's keys %q, and %q out", args, k, l)
+		}
+		if a, b := seriesCount(in["series"]), seriesCount(got["series"]); a != b {
+			t.Errorf("thin %q: %d series in, %d out", args, a, b)
+		}
+		for line := range strings.Lines(stderr) {
+			if !strings.HasPrefix(line, "chartshot thin: ") {
+				t.Errorf("thin %q: stderr %q", args, stderr)
+			}
+		}
+		if stderr == "" && !sameJSON(option, []byte(stdout)) {
+			t.Errorf("thin %q said nothing, and changed the option:\n%s\n%s", args, option, stdout)
+		}
+	})
+}
+
+// seriesCount is how many series an option's series holds: a list's
+// length, or one for an object.
+func seriesCount(raw json.RawMessage) int {
+	var list []json.RawMessage
+	switch {
+	case json.Unmarshal(raw, &list) == nil:
+		return len(list)
+	case bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")):
+		return 1
+	}
+	return 0
+}
+
+// sameJSON is whether a and b are the same JSON value.
+func sameJSON(a, b []byte) bool {
+	var x, y any
+	return json.Unmarshal(a, &x) == nil && json.Unmarshal(b, &y) == nil && reflect.DeepEqual(x, y)
 }
 
 // A cell is a number, a gap, or neither, with either decimal mark; never
