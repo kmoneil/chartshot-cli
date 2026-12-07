@@ -78,6 +78,10 @@ type Report struct {
 	// Aside is written to stderr without --json, as it stands, in place of
 	// the error's own lines.
 	Aside string `json:"-"`
+	// Stack is where chartshot failed of itself (CodeInternal), for a bug
+	// report: written to stderr without --json, last, and never in the
+	// object.
+	Stack string `json:"-"`
 }
 
 // Output is one file a command wrote.
@@ -182,6 +186,9 @@ const (
 	// failure every input after it would have met too (the day's charts
 	// spent, a key refused, the server out of reach) or at --fail-fast.
 	CodeNotAsked = "not_asked"
+	// CodeInternal: chartshot failed of itself, a bug, and not because of
+	// what it was given or what the server said. Its exit is 9, never 2.
+	CodeInternal = "internal"
 )
 
 // Build is which chartshot ran.
@@ -249,16 +256,18 @@ func Usage(detail, hint string) Report {
 }
 
 // Write puts a report out: as one JSON object on stdout when asJSON, and
-// otherwise as text, the result on stdout and the rest on stderr.
-func Write(stdout, stderr io.Writer, asJSON bool, r Report) {
+// otherwise as text, the result on stdout and the rest on stderr. It
+// returns the exit it reported, which is the report's unless the object
+// could not be written.
+func Write(stdout, stderr io.Writer, asJSON bool, r Report) exitcode.Code {
 	if asJSON {
-		writeJSON(stdout, r)
-		return
+		return writeJSON(stdout, r)
 	}
 	writeText(stdout, stderr, r)
+	return r.Exit
 }
 
-func writeJSON(w io.Writer, r Report) {
+func writeJSON(w io.Writer, r Report) exitcode.Code {
 	r.Schema = Schema
 	if r.Outputs == nil {
 		r.Outputs = []Output{}
@@ -272,13 +281,20 @@ func writeJSON(w io.Writer, r Report) {
 	// they are instead of as <, since nothing here is HTML.
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(r); err != nil {
-		// Every field is a string, a number, a bool or a slice of them, so
-		// this cannot happen; if it ever does, say so in the same shape.
-		fmt.Fprintf(w, `{"chartshot":%d,"command":%q,"exit":%d,"outputs":[],"warnings":[],"renderMs":null,"error":{"code":"internal","title":"The report could not be written","detail":%q,"hint":"","status":0,"retryAfter":0,"docs":"","requestId":""}}`+"\n",
-			Schema, r.Command, r.Exit.Int(), err.Error())
-		return
+		// Encode checks a json.RawMessage (Option, Capabilities) again and
+		// refuses a float that is NaN or infinite. Each is checked before
+		// it is put here, so this should not happen; if it does, say so in
+		// the same shape, and with an error, never the exit of work done.
+		exit := r.Exit
+		if exit == exitcode.OK || exit == exitcode.Warnings {
+			exit = exitcode.Unavailable
+		}
+		fmt.Fprintf(w, `{"chartshot":%d,"command":%q,"exit":%d,"outputs":[],"warnings":[],"renderMs":null,"error":{"code":%q,"title":"The report could not be written","detail":%q,"hint":"","status":0,"retryAfter":0,"docs":"","requestId":""}}`+"\n",
+			Schema, r.Command, exit.Int(), CodeInternal, err.Error())
+		return exit
 	}
 	_, _ = w.Write(buf.Bytes())
+	return r.Exit
 }
 
 func writeText(stdout, stderr io.Writer, r Report) {
@@ -288,7 +304,8 @@ func writeText(stdout, stderr io.Writer, r Report) {
 	for _, w := range r.Warnings {
 		fmt.Fprintln(stderr, WarningLine(w))
 	}
-	if len(r.Inputs) > 0 {
+	switch {
+	case len(r.Inputs) > 0:
 		// Several: each input's error under its name, then one line
 		// that counts them. The top error is the first of these, and is
 		// not said twice.
@@ -299,14 +316,12 @@ func writeText(stdout, stderr io.Writer, r Report) {
 		}
 		_, _ = io.WriteString(stderr, Tally(r.Command, r.Inputs))
 		_, _ = io.WriteString(stderr, eachLine(r.Aside))
-		return
-	}
-	switch {
 	case r.Aside != "":
 		_, _ = io.WriteString(stderr, eachLine(r.Aside))
 	case r.Error != nil:
 		_, _ = io.WriteString(stderr, errorLines(r.Command, r.Error))
 	}
+	_, _ = io.WriteString(stderr, r.Stack)
 }
 
 // WarningLine is a warning as stderr carries it, in the shape the server's

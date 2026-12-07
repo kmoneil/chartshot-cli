@@ -187,14 +187,7 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 
 // drawOne reads one input and draws it, as render does one alone.
 func drawOne(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, strict bool, pace func() *pacer) (report.Input, report.Report) {
-	var rep report.Report
-	if option, bad := readOption(inv, j.input); bad != nil {
-		rep = *bad
-	} else if err := pace().wait(ctx); err != nil {
-		rep = failure(err, c.BaseURL)
-	} else {
-		rep = render(ctx, inv, c, chart.request(option, j.dest.format), j.dest, strict)
-	}
+	rep := drawReport(ctx, inv, c, chart, j, strict, pace)
 	row := report.Input{Input: j.input, Exit: rep.Exit, Warnings: []report.Warning{}}
 	for _, w := range rep.Warnings {
 		w.Input = j.input
@@ -206,6 +199,25 @@ func drawOne(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOp
 		row.Result, row.Error = report.ResultFailed, rep.Error
 	}
 	return row, rep
+}
+
+// drawReport is drawOne's report. It runs on a worker's goroutine, where
+// dispatch's recover cannot reach, so a panic here is the report of one,
+// and the input's row says so.
+func drawReport(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, strict bool, pace func() *pacer) (rep report.Report) {
+	defer func() {
+		if v := recover(); v != nil {
+			rep = crashed(v)
+		}
+	}()
+	option, bad := readOption(inv, j.input)
+	if bad != nil {
+		return *bad
+	}
+	if err := pace().wait(ctx); err != nil {
+		return failure(err, c.BaseURL)
+	}
+	return render(ctx, inv, c, chart.request(option, j.dest.format), j.dest, strict)
 }
 
 // stopsTheRun is whether a failure is one every input after it would
@@ -256,6 +268,7 @@ func batchReport(rows []report.Input, drawn []report.Report) report.Report {
 	for i, row := range rows {
 		codes[i] = row.Exit
 		rep.Warnings = append(rep.Warnings, row.Warnings...)
+		rep.Stack += drawn[i].Stack
 		if row.Result == report.ResultDrawn {
 			for _, o := range drawn[i].Outputs {
 				o.Input = row.Input

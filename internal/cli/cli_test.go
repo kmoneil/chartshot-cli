@@ -514,6 +514,60 @@ func TestJSONIsDecidedByTheOptionsOnceTheyAreRead(t *testing.T) {
 	}
 }
 
+// A command that panics exits 9 with the internal error, never Go's 2
+// (a file); --json is still one object, and the stack goes to stderr
+// only without it (t89).
+func TestAPanicIsTheInternalError(t *testing.T) {
+	tbl := []Command{{
+		Name:    "crash",
+		Summary: "a command for the tests",
+		Help:    "Panics.",
+		Bind: func(*flag.FlagSet) Run {
+			return func(context.Context, *Invocation) report.Report {
+				var list []int
+				_ = list[len(list)-1]
+				return report.Report{}
+			}
+		},
+	}}
+	r := runWith(tbl, "crash")
+	if r.code != exitcode.Unavailable.Int() || r.stdout != "" ||
+		!strings.HasPrefix(r.stderr, "chartshot crash: chartshot itself failed: runtime error: index out of range [-1] (internal)\n"+
+			"a bug in chartshot, not in what it was given: please report it, with the command, at https://github.com/kmoneil/chartshot-cli/issues\n"+
+			"goroutine ") ||
+		!strings.Contains(r.stderr, "TestAPanicIsTheInternalError") {
+		t.Errorf("%+v", r)
+	}
+	o := parseObject(t, "crash --json", runWith(tbl, "crash", "--json"))
+	if o.Command != "crash" || o.Exit != exitcode.Unavailable.Int() || o.Error == nil ||
+		o.Error.Code != report.CodeInternal || o.Error.Detail != "runtime error: index out of range [-1]" {
+		t.Errorf("%+v", o)
+	}
+}
+
+// A render worker's panic, on a goroutine of its own, is that input's
+// row: failed, exit 9, the internal error, and the stack kept (t89).
+func TestAPanicInARenderWorkerIsItsRow(t *testing.T) {
+	inTempDir(t, map[string]string{"a.json": bars})
+	j := job{input: "a.json", dest: destination{path: "a.png", format: "png"}}
+	pace := func() *pacer { panic("no pace") }
+	var row report.Input
+	var rep report.Report
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		row, rep = drawOne(context.Background(), &Invocation{}, nil, &chartOptions{}, j, false, pace)
+	}()
+	<-done
+	if row.Result != report.ResultFailed || row.Exit != exitcode.Unavailable || row.Error == nil ||
+		row.Error.Code != report.CodeInternal || row.Error.Detail != "no pace" || !strings.Contains(rep.Stack, "drawReport") {
+		t.Errorf("row %+v, stack %q", row, rep.Stack)
+	}
+	if got := batchReport([]report.Input{row}, []report.Report{rep}); got.Stack != rep.Stack || got.Exit != exitcode.Unavailable {
+		t.Errorf("the run's report lost the stack or the exit: %+v", got)
+	}
+}
+
 // TestMain gives the tests a home of their own: the user's config and
 // cache directories are under it, so no test reads the credentials or
 // the kept answers of whoever runs them, or leaves its own behind.

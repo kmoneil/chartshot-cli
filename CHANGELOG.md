@@ -53,6 +53,11 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot thin` crashed, exit 2, on a series whose `xAxisIndex` is
   below 0. It leaves such a series as it is, since it names no axis to
   cut beside, and says so when the series is long.
+- A crash inside chartshot exited 2, which means a file could not be read
+  or written, and `--json` printed no object. It exits 9 now, with an
+  error whose code is `internal` and whose hint says where to report it;
+  without `--json`, the stack follows on stderr. In a render of several,
+  it is the row of the input that met it.
 
 ## [0.2.8] - 2026-12-06
 

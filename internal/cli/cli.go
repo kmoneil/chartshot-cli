@@ -14,11 +14,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
@@ -86,6 +88,24 @@ type Invocation struct {
 	Table []Command
 }
 
+// crashed is the report of a panic: chartshot failed of itself. Its exit
+// is 9, unavailable, since the table has none for a bug and the same call
+// may work once it is fixed; the stack goes to stderr without --json.
+// Called from the deferred function that recovered v, so the stack is
+// the panic's.
+func crashed(v any) report.Report {
+	return report.Report{
+		Exit: exitcode.Unavailable,
+		Error: &report.Error{
+			Code:   report.CodeInternal,
+			Title:  "chartshot itself failed",
+			Detail: fmt.Sprint(v),
+			Hint:   "a bug in chartshot, not in what it was given: please report it, with the command, at https://github.com/kmoneil/chartshot-cli/issues",
+		},
+		Stack: string(debug.Stack()),
+	}
+}
+
 // usagef is the report of a mistake in how the command was called.
 func (inv *Invocation) usagef(format string, a ...any) report.Report {
 	return usage(inv.Command.Name, fmt.Sprintf(format, a...))
@@ -123,13 +143,23 @@ func Main(ctx context.Context, argv []string, env Env) int {
 
 func run(ctx context.Context, argv []string, env Env, table []Command) int {
 	rep, asJSON := dispatch(ctx, argv, env, table)
-	report.Write(env.Stdout, env.Stderr, asJSON, rep)
-	return rep.Exit.Int()
+	return report.Write(env.Stdout, env.Stderr, asJSON, rep).Int()
 }
 
 // dispatch finds the command, reads its options, runs it, and returns its
-// report and whether the report is wanted as JSON.
+// report and whether the report is wanted as JSON. A panic is the report
+// of one, in the form asked for, so it never exits 2 (a file) as Go
+// would, and --json still prints one object.
 func dispatch(ctx context.Context, argv []string, env Env, table []Command) (rep report.Report, asJSON bool) {
+	var cmd *Command
+	defer func() {
+		if v := recover(); v != nil {
+			rep = crashed(v)
+			if cmd != nil {
+				rep.Command = cmd.Name
+			}
+		}
+	}()
 	// Until the options are read, --json anywhere among the arguments is
 	// taken at its word, so a mistake made before then is still reported
 	// in the form that was asked for.
@@ -161,7 +191,7 @@ func dispatch(ctx context.Context, argv []string, env Env, table []Command) (rep
 		near := nearest(name, []string{"--help", "--version", "--json"})
 		return usage("", fmt.Sprintf("unknown option `%s`%s", name, didYouMean(near))), asJSON
 	}
-	cmd := find(table, name)
+	cmd = find(table, name)
 	if cmd == nil {
 		return unknownCommand(name, table), asJSON
 	}

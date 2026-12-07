@@ -125,6 +125,33 @@ func TestJSONIsOneLineAndLeavesAnglesAlone(t *testing.T) {
 	}
 }
 
+// A report that cannot be encoded is still one object, with an error and
+// an exit that is not one of work done, and Write returns that exit (t89).
+func TestJSONThatCannotBeWrittenIsAnErrorNotDone(t *testing.T) {
+	var out bytes.Buffer
+	exit := Write(&out, nil, true, Report{Command: "examples", Exit: exitcode.OK, Option: json.RawMessage(`{"broken"`)})
+	var back Report
+	if err := json.Unmarshal(out.Bytes(), &back); err != nil {
+		t.Fatalf("%v: %s", err, out.String())
+	}
+	if exit != exitcode.Unavailable || back.Exit != exitcode.Unavailable || back.Error == nil || back.Error.Code != CodeInternal {
+		t.Errorf("returned %d: %s", exit, out.String())
+	}
+}
+
+// The stack of a panic is stderr's, after the error, and never the
+// object's.
+func TestAStackIsTextOnly(t *testing.T) {
+	r := Report{Command: "thin", Exit: exitcode.Unavailable, Stack: "goroutine 1 [running]:\n",
+		Error: &Error{Code: CodeInternal, Title: "chartshot itself failed", Detail: "boom"}}
+	if out, errb := write(false, r); out != "" || errb != "chartshot thin: chartshot itself failed: boom (internal)\ngoroutine 1 [running]:\n" {
+		t.Errorf("stdout %q, stderr %q", out, errb)
+	}
+	if out, _ := write(true, r); strings.Contains(out, "goroutine") {
+		t.Errorf("the stack is in the object: %s", out)
+	}
+}
+
 func TestTextOfACleanResult(t *testing.T) {
 	out, errb := write(false, Report{Command: "render", Text: "chart.png\n", RenderMs: ms(5)})
 	if out != "chart.png\n" || errb != "" {
