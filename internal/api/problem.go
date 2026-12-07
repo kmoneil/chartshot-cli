@@ -107,9 +107,9 @@ func refusal(res *http.Response) error {
 
 // retryAfter reads a Retry-After header, which is a number of seconds or
 // a date, as seconds from now. It is 0 for none, for one that cannot be
-// read and for a date already past. A wait past 2^31 seconds is read as
-// 2^31, as maxAge reads a max-age: as a Duration it would overflow, and a
-// date centuries out came back a wait of minus 292 years.
+// read and for a date already past. A wait past maxDeltaSeconds is read
+// as that, as maxAge reads a max-age: as a Duration it would overflow,
+// and a date centuries out came back a wait of minus 292 years.
 func retryAfter(header string, now time.Time) int {
 	header = strings.TrimSpace(header)
 	if header == "" {

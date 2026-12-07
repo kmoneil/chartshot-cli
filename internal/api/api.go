@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -313,8 +314,8 @@ func (c *Client) Example(ctx context.Context, slug string) ([]byte, time.Duratio
 
 // maxAge is how long a Cache-Control header lets an answer be kept: its
 // max-age, or 0 when it has none or says no-store or no-cache. A max-age
-// past 2^31 seconds is taken as 2^31, as RFC 9111 has a cache do, rather
-// than overflow a Duration into nonsense.
+// past maxDeltaSeconds is taken as that, as RFC 9111 has a cache do,
+// rather than overflow a Duration into nonsense.
 func maxAge(header string) time.Duration {
 	age := time.Duration(0)
 	for _, part := range strings.Split(header, ",") {
@@ -333,8 +334,12 @@ func maxAge(header string) time.Duration {
 	return age
 }
 
-// maxDeltaSeconds is the largest max-age read: 2^31, about 68 years.
-const maxDeltaSeconds = 1 << 31
+// maxDeltaSeconds is the largest max-age, Retry-After or RateLimit
+// window read: 2^31 - 1 seconds, about 68 years. RFC 9111 (5.2.1) has a
+// cache take 2^31 "or the greatest positive integer it can conveniently
+// represent"; 2^31 itself is past an int on 32-bit systems (386, arm),
+// where chartshot did not build (t93).
+const maxDeltaSeconds = math.MaxInt32
 
 // call sends a request, again when the server asks for a short wait, and
 // decodes its answer into out. body is nil for a GET.

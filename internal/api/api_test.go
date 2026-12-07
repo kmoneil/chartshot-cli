@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -470,10 +471,12 @@ func TestRetryAfter(t *testing.T) {
 		"soon":                          0,
 		"Wed, 02 Dec 2026 12:00:20 GMT": 20,
 		"Wed, 02 Dec 2026 11:59:00 GMT": 0,
-		// Past 2^31 s, a wait is 2^31 s: a date in 2700 came back as
-		// minus 292 years (t35), and 9223372037 s overflows as a Duration.
+		// Past 2^31 - 1 s, a wait is 2^31 - 1 s: a date in 2700 came back
+		// as minus 292 years (t35), and 9223372037 s overflows as a
+		// Duration.
 		"Wed, 01 Oct 2700 00:00:00 GMT": maxDeltaSeconds,
-		"2147483647":                    maxDeltaSeconds - 1,
+		"2147483646":                    maxDeltaSeconds - 1,
+		"2147483647":                    maxDeltaSeconds,
 		"2147483648":                    maxDeltaSeconds,
 		"9223372037":                    maxDeltaSeconds,
 		"18446744074":                   maxDeltaSeconds,
@@ -554,8 +557,10 @@ func TestShortWait(t *testing.T) {
 		{429, 0, false},
 		{400, 5, false},
 		{429, maxDeltaSeconds, false},
-		{429, 9223372037, false},
-		{503, 18446744074, false},
+		// Past an int on 32-bit systems, where the largest int stands
+		// in: min of constants is a constant, so this builds on both.
+		{429, min(9223372037, math.MaxInt), false},
+		{503, min(18446744074, math.MaxInt), false},
 	} {
 		p := &Problem{Status: c.status, RetryAfter: c.after}
 		if got := p.shortWait(); got != c.want {

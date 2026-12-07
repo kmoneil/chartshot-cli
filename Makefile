@@ -92,10 +92,14 @@ unnamed:
 	sh scripts/unnamed.sh
 
 # Windows too: its code (the credentials file's ACL) and its tests are
-# compiled and checked here, though they run only on Windows.
+# compiled and checked here, though they run only on Windows. And 32-bit
+# Linux (386, arm), which `go install` builds for and no release does:
+# an int there is 32 bits, and a constant past it stopped the build (t93).
 vet:
 	go vet ./...
 	GOOS=windows go vet ./...
+	GOOS=linux GOARCH=386 go vet ./...
+	GOOS=linux GOARCH=arm go vet ./...
 	go vet -tags live ./internal/live
 
 lint:

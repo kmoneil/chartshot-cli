@@ -92,10 +92,11 @@ func TestMaxAgeIsHowLongCacheControlLetsAnAnswerBeKept(t *testing.T) {
 		"no-store, max-age=3600":     0,
 		"max-age=3600, no-cache":     0,
 		"max-age=-1":                 0,
-		// Past 2^31 seconds is 2^31 (RFC 9111), not an overflow.
-		"max-age=99999999999":          (1 << 31) * time.Second,
-		"max-age=99999999999999999999": (1 << 31) * time.Second,
+		// Past 2^31 - 1 seconds is 2^31 - 1 (RFC 9111), not an overflow.
+		"max-age=99999999999":          maxDeltaSeconds * time.Second,
+		"max-age=99999999999999999999": maxDeltaSeconds * time.Second,
 		"max-age=2147483647":           2147483647 * time.Second,
+		"max-age=2147483646":           2147483646 * time.Second,
 		"public":                       0,
 		"":                             0,
 	} {

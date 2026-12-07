@@ -65,6 +65,10 @@ notes, and will not publish a version without one (RELEASING.md).
   x label, and with the first name empty it said there were no names.
   Every name is a series now, and a row with no name is left out, with
   a note that names its line.
+- `go install` failed on 32-bit systems (32-bit Raspberry Pi OS,
+  linux/386, windows/386): a constant did not fit a 32-bit int. A wait
+  or a max-age past 2^31 - 1 seconds, about 68 years, is read as that,
+  where it was 2^31.
 
 ## [0.2.8] - 2026-12-06
 
