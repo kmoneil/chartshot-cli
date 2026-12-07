@@ -48,6 +48,12 @@ notes, and will not publish a version without one (RELEASING.md).
   address that first opens it, and is served from Cloudflare's cache
   after that; opened past a limit, its image says so.
 
+### Fixed
+
+- `chartshot thin` crashed, exit 2, on a series whose `xAxisIndex` is
+  below 0. It leaves such a series as it is, since it names no axis to
+  cut beside, and says so when the series is long.
+
 ## [0.2.8] - 2026-12-06
 
 The guide and the README say what leaves the machine when a chart is

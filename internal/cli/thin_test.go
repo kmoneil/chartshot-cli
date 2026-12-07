@@ -199,6 +199,26 @@ func TestThinCalledWronglyWritesNothing(t *testing.T) {
 	}
 }
 
+// A series whose xAxisIndex is below 0 names no axis: thin leaves it as
+// it is, saying so when it is long, and does not fall over (t88).
+func TestThinLeavesASeriesWithANegativeAxis(t *testing.T) {
+	short := `{"series":[{"type":"line","xAxisIndex":-1,"data":[1,2]}]}`
+	var points []string
+	for i := range 300 {
+		points = append(points, strconv.Itoa(i%13))
+	}
+	long := `{"xAxis":{"type":"category"},"yAxis":{},"series":[{"type":"line","xAxisIndex":-2,"data":[` + strings.Join(points, ",") + `]}]}`
+	inTempDir(t, map[string]string{"short.json": short, "long.json": long})
+	if r := chartshot("thin", "short.json"); r.code != 0 || r.stdout != short {
+		t.Errorf("%+v", r)
+	}
+	r := chartshot("thin", "long.json", "-n", "50")
+	if r.code != 0 || r.stdout != long ||
+		!strings.Contains(r.stderr, "chartshot thin: series[0], a line of 300 points, is left as it is: its xAxisIndex -2 names no axis\n") {
+		t.Errorf("%+v", r)
+	}
+}
+
 // A line that breaks still breaks: where it has no value, a gap is kept,
 // or the line would be drawn across it.
 func TestThinKeepsWhereALineBreaks(t *testing.T) {

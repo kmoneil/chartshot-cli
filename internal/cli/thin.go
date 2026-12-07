@@ -153,9 +153,10 @@ type thinOption struct {
 // thinGroup is lines cut to one set of rows: the lines on one category
 // axis, or one line of [x, y] points.
 type thinGroup struct {
-	lines []*thinSeries
-	axis  int // -1 for a line of points
-	rows  int
+	lines  []*thinSeries
+	axis   int  // the x axis the lines are on, unless points
+	points bool // one line of [x, y] points, each its own row
+	rows   int
 }
 
 func parseThin(option []byte) (*thinOption, error) {
@@ -362,7 +363,9 @@ func (o *thinOption) groups() ([]*thinGroup, []string) {
 		case s.data == nil && o.dataset:
 			left = append(left, fmt.Sprintf("%s draws from dataset, which thin leaves as it is", s.label()))
 		case s.kind == "line" && s.paired:
-			groups = append(groups, &thinGroup{lines: []*thinSeries{s}, axis: -1, rows: len(s.data)})
+			groups = append(groups, &thinGroup{lines: []*thinSeries{s}, points: true, rows: len(s.data)})
+		case s.axis < 0:
+			left = append(left, o.noAxisNote(s))
 		case !s.paired && (s.kind == "line" || slices.Contains(alongX, s.kind)):
 			onAxis[s.axis] = append(onAxis[s.axis], s)
 		default:
@@ -417,6 +420,15 @@ func (o *thinOption) leftNote(s *thinSeries) string {
 	return fmt.Sprintf("%s, a %s of %d points, is left as it is: thin cuts only lines", s.label(), kindName(s.kind), len(s.data))
 }
 
+// noAxisNote is the note on a long series whose xAxisIndex is below 0,
+// so names no axis to cut it beside: "" for one that is short.
+func (o *thinOption) noAxisNote(s *thinSeries) string {
+	if len(s.data) <= longSeries {
+		return ""
+	}
+	return fmt.Sprintf("%s, a %s of %d points, is left as it is: its xAxisIndex %d names no axis", s.label(), kindName(s.kind), len(s.data), s.axis)
+}
+
 func kindName(kind string) string {
 	if kind == "" {
 		return "series with no type"
@@ -448,7 +460,7 @@ func (o *thinOption) write(groups []*thinGroup, n int) (string, []string) {
 			names[i] = s.label()
 		}
 		runs := max(1, (n-2)/(2*len(g.lines)))
-		if g.axis < 0 {
+		if g.points {
 			notes = append(notes, fmt.Sprintf("%s: %d points to %d, the first, the last, and each of %d runs' highest and lowest", names[0], g.rows, len(rows), runs))
 			continue
 		}
