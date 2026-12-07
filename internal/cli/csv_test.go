@@ -781,6 +781,45 @@ func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
 	}
 }
 
+// --by over a column with an empty cell: each name is a series, wherever
+// it first comes, and the rows with none are left out and named. Before,
+// the names stopped at the first empty cell, and a later name's value was
+// written into x (t90).
+func TestCSVByLeavesOutRowsWithNoName(t *testing.T) {
+	const by = "month,region,sales\n2026-01,Nord,1\n2026-01,Sud,2\n2026-02,,3\n2026-02,Ost,4\n2026-03,Nord,5\n2026-03,Sud,6\n"
+	r := csvIn(by, "--by", "region")
+	o := optionOf(t, r)
+	if r.code != 0 || jsonOf(path(t, o, "xAxis", "type")) != `"time"` {
+		t.Fatalf("%+v", r)
+	}
+	for s, want := range [][2]string{
+		{`"Nord"`, `[[1767225600000,1],[1769904000000,null],[1772323200000,5]]`},
+		{`"Sud"`, `[[1767225600000,2],[1769904000000,null],[1772323200000,6]]`},
+		{`"Ost"`, `[[1767225600000,null],[1769904000000,4],[1772323200000,null]]`},
+	} {
+		if name, data := jsonOf(path(t, o, "series", s, "name")), jsonOf(path(t, o, "series", s, "data")); name != want[0] || data != want[1] {
+			t.Errorf("series %d: %s %s", s, name, data)
+		}
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: a row for each month and region, so a series for each region (Nord, Sud, Ost), of sales\n") ||
+		!strings.Contains(r.stderr, "chartshot csv: line 4 has no region, so it is left out\n") {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	// The first name empty, and two rows with none.
+	r = csvIn("month,region,sales\n2026-01,,1\n2026-01,Sud,2\n2026-02,Nord,3\n2026-02,,4\n", "--by", "region")
+	if r.code != 0 || len(path(t, optionOf(t, r), "series").([]any)) != 2 ||
+		!strings.Contains(r.stderr, "chartshot csv: lines 2 and 5 have no region, so they are left out\n") {
+		t.Errorf("%+v", r)
+	}
+	if r := csvIn("month,region,sales\n2026-01,,1\n2026-02,,2\n", "--by", "region"); r.code != exitcode.MalformedInput.Int() ||
+		!strings.Contains(r.stderr, "stdin's region has no names to draw a series for") {
+		t.Errorf("no names at all: %+v", r)
+	}
+	if got := lineList([]int{2, 3, 5, 8, 13, 21, 34, 55}); got != "2, 3, 5, 8, 13, 21 and 2 more" {
+		t.Errorf("lineList: %q", got)
+	}
+}
+
 func TestCSVMistakes(t *testing.T) {
 	malformed := exitcode.MalformedInput.Int()
 	for _, c := range []struct {

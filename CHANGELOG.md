@@ -58,6 +58,11 @@ notes, and will not publish a version without one (RELEASING.md).
   error whose code is `internal` and whose hint says where to report it;
   without `--json`, the stack follows on stderr. In a render of several,
   it is the row of the input that met it.
+- `chartshot csv --by` stopped reading names at the first row whose name
+  was empty: a name after it was dropped and its value written in as an
+  x label, and with the first name empty it said there were no names.
+  Every name is a series now, and a row with no name is left out, with
+  a note that names its line.
 
 ## [0.2.8] - 2026-12-06
 

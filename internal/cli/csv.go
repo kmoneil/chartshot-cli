@@ -716,11 +716,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if ask.gaps {
 		t.gapBadCells(xi)
 	}
-	wide, mi, longNote, bad := t.longTable(xi, ask, ask.kind)
+	wide, mi, longNotes, bad := t.longTable(xi, ask, ask.kind)
 	if bad != nil {
 		return *bad
 	}
-	readNotes = append(readNotes, nonEmpty([]string{longNote})...)
+	readNotes = append(readNotes, longNotes...)
 	var of string
 	if wide != nil {
 		// How its numbers were read is said of the column drawn, once,

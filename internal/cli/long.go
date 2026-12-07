@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -24,23 +25,23 @@ const maxLongNames = 12
 // the first). It returns nil when t is not long, with a note when it may
 // be and csv could not tell by which column; mi is the column of
 // numbers drawn.
-func (t *csvTable) longTable(xi int, ask csvAsk, kind string) (wide *csvTable, mi int, note string, bad *report.Report) {
+func (t *csvTable) longTable(xi int, ask csvAsk, kind string) (wide *csvTable, mi int, notes []string, bad *report.Report) {
 	bi := -1
 	switch {
 	case ask.by != "":
 		if bi, bad = t.column("--by", ask.by); bad != nil {
-			return nil, -1, "", bad
+			return nil, -1, nil, bad
 		}
 		if bad = byUsage(t, xi, bi, kind); bad != nil {
-			return nil, -1, "", bad
+			return nil, -1, nil, bad
 		}
 	case kind == "pie" || kind == "scatter" || !t.xRepeats(xi):
-		return nil, -1, "", nil
+		return nil, -1, nil, nil
 	default:
 		fits := t.nameColumns(xi)
 		switch len(fits) {
 		case 0:
-			return nil, -1, "", nil
+			return nil, -1, nil, nil
 		case 1:
 			bi = fits[0]
 		default:
@@ -48,24 +49,30 @@ func (t *csvTable) longTable(xi int, ask csvAsk, kind string) (wide *csvTable, m
 			for n, c := range fits {
 				names[n] = "--by " + t.header[c]
 			}
-			return nil, -1, fmt.Sprintf("%s repeats, as in a long table, a row for each %s and name: %s draws a series for each name in it",
-				t.header[xi], t.header[xi], listedOr(names)), nil
+			return nil, -1, []string{fmt.Sprintf("%s repeats, as in a long table, a row for each %s and name: %s draws a series for each name in it",
+				t.header[xi], t.header[xi], listedOr(names))}, nil
 		}
 	}
 	mi, others, bad := t.measure(xi, bi, ask.y)
 	if bad != nil || mi < 0 {
-		return nil, -1, "", bad
+		return nil, -1, nil, bad
 	}
-	wide, names, bad := t.widen(xi, bi, mi)
+	wide, names, nameless, bad := t.widen(xi, bi, mi)
 	if bad != nil {
-		return nil, -1, "", bad
+		return nil, -1, nil, bad
 	}
-	note = fmt.Sprintf("a row for each %s and %s, so a series for each %s (%s), of %s",
+	note := fmt.Sprintf("a row for each %s and %s, so a series for each %s (%s), of %s",
 		t.header[xi], t.header[bi], t.header[bi], shortList(names), t.header[mi])
 	if len(others) > 0 {
 		note += fmt.Sprintf(" (-y %s draws another)", listedOr(others))
 	}
-	return wide, mi, note, nil
+	notes = []string{note}
+	if len(nameless) > 0 {
+		notes = append(notes, fmt.Sprintf("%s no %s, so %s left out",
+			plural(len(nameless), "line "+lineList(nameless)+" has", "lines "+lineList(nameless)+" have"),
+			t.header[bi], plural(len(nameless), "it is", "they are")))
+	}
+	return wide, mi, notes, nil
 }
 
 // byUsage refuses a --by that cannot be: x itself, or a pie's or a
@@ -165,20 +172,32 @@ func (t *csvTable) measure(xi, bi int, y string) (mi int, others []string, bad *
 }
 
 // widen is t with a row for each x, in the order they first come, and a
-// column for each name in column bi, holding column mi's cells: empty
-// where a name has no row for an x, a gap. Each new column reads its
-// numbers as mi's do. A name twice beside one x is an error: --by draws
-// one value for each.
-func (t *csvTable) widen(xi, bi, mi int) (*csvTable, []string, *report.Report) {
-	names, _ := t.namesIn(xi, bi)
+// column for each name in column bi, in the order they first come,
+// holding column mi's cells: empty where a name has no row for an x, a
+// gap. Each new column reads its numbers as mi's do. A row with no name
+// is left out, and its line is in nameless; a name twice beside one x
+// is an error: --by draws one value for each.
+func (t *csvTable) widen(xi, bi, mi int) (wide *csvTable, names []string, nameless []int, bad *report.Report) {
+	// column is each row's column in wide, found over every row before
+	// any is written, so each name has one; 0 for a row with no name.
+	column := make([]int, len(t.rows))
+	known := map[string]int{}
+	for r, row := range t.rows {
+		name := strings.TrimSpace(row[bi])
+		if name == "" {
+			nameless = append(nameless, t.lines[r])
+			continue
+		}
+		if known[name] == 0 {
+			names = append(names, name)
+			known[name] = len(names)
+		}
+		column[r] = known[name]
+	}
 	if len(names) == 0 {
-		return nil, nil, invalidCSV(fmt.Sprintf("%s's %s has no names to draw a series for", t.shown, t.header[bi]), "")
+		return nil, nil, nil, invalidCSV(fmt.Sprintf("%s's %s has no names to draw a series for", t.shown, t.header[bi]), "")
 	}
-	column := map[string]int{}
-	for n, name := range names {
-		column[name] = n + 1
-	}
-	wide := &csvTable{
+	wide = &csvTable{
 		shown: t.shown, comma: t.comma, above: t.above, below: t.below,
 		header:  append([]string{t.header[xi]}, names...),
 		numbers: []columnNumbers{t.numbers[xi]},
@@ -195,12 +214,12 @@ func (t *csvTable) widen(xi, bi, mi int) (*csvTable, []string, *report.Report) {
 	at := map[string]int{}
 	from := map[[2]string]int{}
 	for r, row := range t.rows {
-		x, name := strings.TrimSpace(row[xi]), strings.TrimSpace(row[bi])
-		if name == "" {
+		if column[r] == 0 {
 			continue
 		}
+		x, name := strings.TrimSpace(row[xi]), strings.TrimSpace(row[bi])
 		if first, twice := from[[2]string{x, name}]; twice {
-			return nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: %s is beside %s on line %d too, and --by draws one value for each %s and name",
+			return nil, nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: %s is beside %s on line %d too, and --by draws one value for each %s and name",
 				t.shown, t.lines[r], name, x, first, t.header[xi]), "one row for each: sum or pick them first")
 		}
 		from[[2]string{x, name}] = t.lines[r]
@@ -211,9 +230,25 @@ func (t *csvTable) widen(xi, bi, mi int) (*csvTable, []string, *report.Report) {
 			wide.rows = append(wide.rows, append([]string{row[xi]}, make([]string, len(names))...))
 			wide.lines = append(wide.lines, t.lines[r])
 		}
-		wide.rows[w][column[name]] = row[mi]
+		wide.rows[w][column[r]] = row[mi]
 	}
-	return wide, names, nil
+	return wide, names, nameless, nil
+}
+
+// lineList is line numbers as a note gives them: 4; 4 and 9; or the
+// first six and how many more.
+func lineList(lines []int) string {
+	each := make([]string, min(len(lines), 6))
+	for i := range each {
+		each[i] = strconv.Itoa(lines[i])
+	}
+	switch {
+	case len(lines) > 6:
+		return strings.Join(each, ", ") + fmt.Sprintf(" and %d more", len(lines)-6)
+	case len(lines) > 1:
+		return strings.Join(each[:len(each)-1], ", ") + " and " + each[len(each)-1]
+	}
+	return strings.Join(each, "")
 }
 
 // shortList is names, the first six and how many more.
