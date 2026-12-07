@@ -720,6 +720,64 @@ func TestCSVLeavesOutRowsAroundTheTable(t *testing.T) {
 	}
 }
 
+// The note on the rows left out is kept however the rows are then put:
+// in date order, into --every's periods, a series for each name, and in
+// --json's notes. It was read off the last table made of the file's, and
+// those lost it (t92).
+func TestCSVNamesRowsAroundTheTableHoweverItIsDrawn(t *testing.T) {
+	const report = "Sales report\ndate,sales\n2026-01-02,1\n2026-01-01,2\n2026-01-03,3\nTotal,6\n"
+	const note = "left out above the header, line 1 (Sales report); and below the data, line 6 (Total, a total)"
+	for _, args := range [][]string{nil, {"--every", "week"}} {
+		if r := csvIn(report, args...); r.code != 0 || !strings.Contains(r.stderr, "chartshot csv: "+note+"\n") {
+			t.Errorf("%q: %+v", args, r)
+		}
+	}
+	o := parseObject(t, "--json", csvIn(report, "--json"))
+	var got struct {
+		Notes []string `json:"notes"`
+	}
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || !slices.Contains(got.Notes, note) {
+		t.Errorf("--json notes %q", got.Notes)
+	}
+	const long = "Sales report\nmonth,region,sales\n2026-02,Nord,1\n2026-01,Nord,2\n2026-01,Sud,3\n2026-02,Sud,4\n"
+	if r := csvIn(long, "--by", "region"); r.code != 0 || !strings.Contains(r.stderr, "chartshot csv: left out above the header, line 1 (Sales report)\n") {
+		t.Errorf("--by: %+v", r)
+	}
+}
+
+// Rows left out by the thousand are named by the first six and a count,
+// not each on one line of stderr (t92).
+func TestCSVNamesManyRowsLeftOutInShort(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("month,n\n2026-01,1\n2026-02,2\n")
+	for i := range 40000 {
+		fmt.Fprintf(&b, "Note %d\n", i)
+	}
+	r := csvIn(b.String())
+	if r.code != 0 || !strings.Contains(r.stderr, "chartshot csv: left out below the data, lines 4 (Note 0), 5 (Note 1), 6 (Note 2), 7 (Note 3), 8 (Note 4), 9 (Note 5) and 39994 more\n") ||
+		len(r.stderr) > 2000 {
+		t.Errorf("exit %d, %d bytes of stderr: %.300q", r.code, len(r.stderr), r.stderr)
+	}
+}
+
+// A title with a comma in it above a table of semicolons, or a title of
+// two cells, does not decide the delimiter or stand for the header: most
+// of the first lines agree on the table's (t92).
+func TestCSVReadsTheDelimiterOfTheTableUnderATitle(t *testing.T) {
+	for _, c := range []struct{ name, csv string }{
+		{"a comma in a title", "Umsatz nach Region, vorläufig\nMonat;Nord;Süd\n2026-01;1,5;2\n2026-02;3;4,25\n"},
+		{"a semicolon in a title", "Umsatz; vorläufig\nMonat;Nord;Süd\n2026-01;1,5;2\n2026-02;3;4,25\n"},
+		{"a semicolon above commas", "Sales; Q1\nmonth,Nord,Süd\n2026-01,1.5,2\n2026-02,3,4.25\n"},
+	} {
+		r := csvIn(c.csv)
+		o := optionOf(t, r)
+		if got := jsonOf(path(t, o, "series", 1, "data")); r.code != 0 || got != `[[1767225600000,2],[1769904000000,4.25]]` ||
+			!strings.Contains(r.stderr, "left out above the header, line 1 (") {
+			t.Errorf("%s: %s\n%s", c.name, got, r.stderr)
+		}
+	}
+}
+
 // A long table, a row for each x and name, draws a series for each name,
 // as a wide one draws one for each column: drawn as it is, every name's
 // row stood along x under one label repeated (t82). csv finds the column

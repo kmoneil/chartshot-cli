@@ -46,9 +46,10 @@ var csvCommand = Command{
 		"2026, and with dots, day first: 05.01.2026, 01.2026) are drawn in date\n" +
 		"order, and a line puts them on a time axis,\n" +
 		"spaced by time; anything else is a label, in the file's order. The\n" +
-		"delimiter is a comma, a semicolon or a tab, whichever the first line\n" +
-		"with any has most of. Rows above the header (a title, a date) and\n" +
-		"under the data (a total, a source) are left out, and stderr names them.\n" +
+		"delimiter is a comma, a semicolon or a tab: whichever most of the first\n" +
+		"ten lines hold the same number of. Rows above the header (a title, a\n" +
+		"date) and under the data (a total, a source) are left out, and stderr\n" +
+		"names them.\n" +
 		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
 		"series for each name: --by names the column of names, found by itself\n" +
 		"when one column fits, and -y the one column of numbers drawn.\n" +
@@ -256,7 +257,8 @@ func readCSV(ctx context.Context, inv *Invocation, name string) (*csvTable, *rep
 	}
 
 	r := csv.NewReader(bytes.NewReader(data))
-	r.Comma = delimiter(data)
+	comma, width := delimiter(data)
+	r.Comma = comma
 	r.TrimLeadingSpace = true
 	// Rows may be of any length until the header is found: a title above
 	// it is often one cell. Under it, footer judges a row of another
@@ -279,7 +281,7 @@ func readCSV(ctx context.Context, inv *Invocation, name string) (*csvTable, *rep
 		line, _ := r.FieldPos(0)
 		records, lines = append(records, record), append(lines, line)
 	}
-	t, bad := csvRecords(shown, r.Comma, records, lines)
+	t, bad := csvRecords(shown, r.Comma, width, records, lines)
 	if bad != nil {
 		return nil, bad
 	}
@@ -295,14 +297,18 @@ func readCSV(ctx context.Context, inv *Invocation, name string) (*csvTable, *rep
 }
 
 // csvRecords is the CSV's records as a table: its header the first record of
-// two cells or more, any above it left out (a title, the day it was
-// written: a spreadsheet's export has them, t82), and every record with
-// no cell filled left out. A record of another length than the header's
-// is an error, but for one of a cell at most, which footer judges once x
-// is known.
-func csvRecords(shown string, comma rune, records [][]string, lines []int) (*csvTable, *report.Report) {
+// two cells or more, and of the table's width when one is (a title with
+// the delimiter in it is shorter), any above it left out (a title, the
+// day it was written: a spreadsheet's export has them, t82), and every
+// record with no cell filled left out. A record of another length than
+// the header's is an error, but for one of a cell at most, which footer
+// judges once x is known.
+func csvRecords(shown string, comma rune, width int, records [][]string, lines []int) (*csvTable, *report.Report) {
 	t := &csvTable{shown: shown, comma: comma, short: map[int]int{}}
-	start := slices.IndexFunc(records, func(r []string) bool { return filled(r) >= 2 })
+	start := slices.IndexFunc(records, func(r []string) bool { return filled(r) >= 2 && len(r) == width })
+	if start < 0 {
+		start = slices.IndexFunc(records, func(r []string) bool { return filled(r) >= 2 })
+	}
 	if start < 0 {
 		// No header of two names: the first record is the header, and the
 		// errors below say what is wrong with it.
@@ -405,8 +411,11 @@ func (t *csvTable) footer(xi int) *report.Report {
 			(&csvTable{rows: [][]string{row}}).xKind(xi) == kind {
 			break
 		}
-		t.below = append([]leftRow{{line: t.lines[cut-1], text: firstFilled(row), total: total}}, t.below...)
+		t.below = append(t.below, leftRow{line: t.lines[cut-1], text: firstFilled(row), total: total})
 	}
+	// Found from the end, so in the file's order backwards: each put
+	// first as it came took a copy of all found before it (t92).
+	slices.Reverse(t.below)
 	t.rows, t.lines = t.rows[:cut], t.lines[:cut]
 	for r := range t.rows {
 		if n, ok := t.short[r]; ok {
@@ -433,10 +442,12 @@ func (t *csvTable) aroundNote() string {
 }
 
 // rowList is rows by line: line 1 (Title), or lines 1 (Title) and 2
-// (Stand: 01.12.2026).
+// (Stand: 01.12.2026); the first six and how many more, so that 40,000
+// rows under a table are not a line of half a megabyte (t92).
 func rowList(rows []leftRow) string {
-	each := make([]string, len(rows))
-	for i, r := range rows {
+	const shown = 6
+	each := make([]string, min(len(rows), shown))
+	for i, r := range rows[:len(each)] {
 		text := r.text
 		if len([]rune(text)) > 40 {
 			text = strings.TrimSpace(string([]rune(text)[:39])) + "…"
@@ -446,7 +457,10 @@ func rowList(rows []leftRow) string {
 		}
 		each[i] = fmt.Sprintf("%d (%s)", r.line, text)
 	}
-	if len(each) == 1 {
+	switch {
+	case len(rows) > shown:
+		return "lines " + strings.Join(each, ", ") + fmt.Sprintf(" and %d more", len(rows)-shown)
+	case len(each) == 1:
 		return "line " + each[0]
 	}
 	return "lines " + strings.Join(each[:len(each)-1], ", ") + " and " + each[len(each)-1]
@@ -464,23 +478,40 @@ func invalidUTF8(data []byte) int {
 	return -1
 }
 
-// delimiter is the comma, semicolon or tab the first line with any of
-// them has most of, a comma when none has: a title above the header may
-// have none (t82). Not the file's most, since a row of decimal commas
-// (1,5;2,5;3,5) has more commas than semicolons.
-func delimiter(data []byte) rune {
+// delimiter is the comma, semicolon or tab that most of the first ten
+// lines not blank hold the same number of, and the width of a record
+// that holds that many, 0 when none does: a comma then. A table's rows
+// agree on their delimiter. A title above them may have none (t82), or
+// one of another (Umsatz nach Region, vorläufig, above a table of
+// semicolons, t92), and a row of decimal commas (1,5;2,5;3,5) has
+// commas as many as its numbers' digits allow, which vary.
+func delimiter(data []byte) (rune, int) {
+	var lines [][]byte
 	for line := range bytes.Lines(data) {
-		best, most := ',', 0
-		for _, d := range []rune{',', ';', '\t'} {
-			if n := bytes.Count(line, []byte(string(d))); n > most {
-				best, most = d, n
-			}
+		if len(bytes.TrimSpace(line)) > 0 {
+			lines = append(lines, line)
 		}
-		if most > 0 {
-			return best
+		if len(lines) == 10 {
+			break
 		}
 	}
-	return ','
+	best, width, agree := ',', 0, 0
+	for _, d := range []rune{',', ';', '\t'} {
+		times := map[int]int{}
+		for _, line := range lines {
+			if n := bytes.Count(line, []byte(string(d))); n > 0 {
+				times[n]++
+			}
+		}
+		for n, lines := range times {
+			// Ties go to the wider record, then to the delimiter first
+			// in the list, so the choice does not hang on a map's order.
+			if lines > agree || lines == agree && n+1 > width {
+				best, width, agree = d, n+1, lines
+			}
+		}
+	}
+	return best, width
 }
 
 func csvUnreadable(detail string) *report.Report {
@@ -724,6 +755,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if bad := t.footer(xi); bad != nil {
 		return *bad
 	}
+	// Said of the file's own table, before it is put wide, in date order
+	// or into periods, each a table of its own (t92).
+	around := t.aroundNote()
 	readNotes := t.readNumbers(ask.decimal, xi)
 	if ask.gaps {
 		t.gapBadCells(xi)
@@ -791,7 +825,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], axis, ask.counted(len(t.rows), rows))
-	notes = slices.Concat([]string{summary}, nonEmpty([]string{t.aroundNote()}), readNotes, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")

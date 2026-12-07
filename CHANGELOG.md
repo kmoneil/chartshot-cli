@@ -20,9 +20,10 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv` reads a spreadsheet's export as it comes. Rows above
   the header (a title, the day it was written), blank rows, and under
   the data a total (Summe, Total) and a source line are left out, and
-  stderr names each by line; the delimiter is read from the first line
-  that has one. Before, any of them stopped csv with an error that
-  named none.
+  stderr names each by line (the first six, and how many more); the
+  delimiter is the one most of the first ten lines hold the same
+  number of, so a title with a comma in it does not decide it. Before,
+  any of them stopped csv with an error that named none.
 - `chartshot csv` draws a long table, a row for each date and name
   (`2026-01;Nord;156.733,16 €`), as a series for each name. It finds the
   column of names when one fits, and `--by COLUMN` names it when more
