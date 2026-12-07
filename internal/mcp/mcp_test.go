@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -213,6 +214,55 @@ func TestAMessageTooLargeIsRefusedAndTheNextIsRead(t *testing.T) {
 	if len(r) != 2 || r[0]["id"] != nil || at(r[0], "error", "code") != float64(codeInvalidRequest) ||
 		!strings.Contains(at(r[0], "error", "message").(string), "8388608 bytes") || r[1]["id"] != 2.0 {
 		t.Errorf("%v", r)
+	}
+}
+
+// The limit is the message's, without its line end: exactly MaxFrameBytes
+// is read whether a \n, a \r\n or the end of the stream follows it, and
+// one byte more is refused, the last message too, which drained into the
+// end of the stream and went unanswered (t97).
+func TestTheLimitIsTheMessagesWhereverItEnds(t *testing.T) {
+	sized := func(id, n int) string {
+		head := fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"ping","x":"`, id)
+		return head + strings.Repeat("a", n-len(head)-len(`"}`)) + `"}`
+	}
+	r := session(t, echo(nil), sized(1, MaxFrameBytes)+"\n"+sized(2, MaxFrameBytes)+"\r\n"+sized(3, MaxFrameBytes+1)+"\n"+sized(4, MaxFrameBytes))
+	if len(r) != 4 || r[0]["id"] != 1.0 || r[1]["id"] != 2.0 || r[2]["id"] != nil || at(r[2], "error", "code") != float64(codeInvalidRequest) || r[3]["id"] != 4.0 {
+		t.Errorf("%d replies: %v", len(r), r)
+	}
+	for _, end := range []string{"", "\n"} {
+		r = session(t, echo(nil), `{"jsonrpc":"2.0","id":1,"method":"ping"}`+"\n"+sized(2, MaxFrameBytes+1)+end)
+		if len(r) != 2 || r[0]["id"] != 1.0 || at(r[1], "error", "code") != float64(codeInvalidRequest) {
+			t.Errorf("the last too large, then %q: %v", end, r)
+		}
+	}
+}
+
+// JSON that is not a request is -32600, with its id where one can be
+// read, so the client waiting on it is answered; -32700 is for what is
+// not JSON (t97). A batch is refused, saying so.
+func TestJSONThatIsNotARequestIsAnsweredWithItsID(t *testing.T) {
+	r := session(t, echo(nil), strings.Join([]string{
+		`{"jsonrpc":"2.0","id":7,"method":5}`,
+		`{"jsonrpc":2,"id":"eight","method":"ping"}`,
+		`[{"jsonrpc":"2.0","id":9,"method":"ping"}]`,
+		`42`,
+		`{"jsonrpc":"2.0","id":10,"method":"ping"`,
+	}, "\n"))
+	want := []struct {
+		id   any
+		code float64
+	}{{7.0, codeInvalidRequest}, {"eight", codeInvalidRequest}, {nil, codeInvalidRequest}, {nil, codeInvalidRequest}, {nil, codeParse}}
+	if len(r) != len(want) {
+		t.Fatalf("%d replies: %v", len(r), r)
+	}
+	for i, w := range want {
+		if r[i]["id"] != w.id || at(r[i], "error", "code") != w.code {
+			t.Errorf("reply %d: %v, want id %v code %v", i, r[i], w.id, w.code)
+		}
+	}
+	if !strings.Contains(at(r[2], "error", "message").(string), "batch") {
+		t.Errorf("a batch: %v", r[2])
 	}
 }
 

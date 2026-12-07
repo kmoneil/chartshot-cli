@@ -87,6 +87,13 @@ notes, and will not publish a version without one (RELEASING.md).
   before its wait for the pace, not after it. It checks both times
   now, so that input reads "not asked". And an input before the one
   that stopped the run is drawn, as it would be with one job.
+- `chartshot mcp`: a message past the 8 MB limit as the last of the
+  stream, with no newline after it, went unanswered; it is refused, as
+  one before it is. The limit no longer counts the line end, so a
+  message of exactly 8 MB is read whether `\n` or `\r\n` follows it.
+  JSON that is not a request (`"method": 5`) is answered -32600 with
+  its id, where it was -32700 "not JSON" with none, and the client
+  waiting on that id heard nothing; a batch is refused, saying so.
 
 ## [0.2.8] - 2026-12-06
 

@@ -31,7 +31,6 @@ import (
 	"fmt"
 	"io"
 	"runtime/debug"
-	"sync"
 )
 
 // Modern is the revision with no handshake. Legacy is what initialize may
@@ -53,9 +52,10 @@ const (
 // tools are this build's, and change only with it.
 const ttlMs = 3_600_000
 
-// MaxFrameBytes is the largest message read. A tool call carries a
-// chart's option, which no plan takes past 1 MB; past this the message is
-// refused, with this number, and the session goes on.
+// MaxFrameBytes is the largest message read, not counting the line end
+// after it (\n, or \r\n). A tool call carries a chart's option, which no
+// plan takes past 1 MB; past this the message is refused, with this
+// number, and the session goes on.
 const MaxFrameBytes = 8 << 20
 
 // JSON-RPC and MCP error codes.
@@ -119,7 +119,8 @@ type Server struct {
 	// stream's output: a stray byte there is a broken message.
 	Log io.Writer
 
-	mu  sync.Mutex
+	// enc writes every reply, each on Serve's goroutine: a tool call is
+	// answered before the next message is read.
 	enc *json.Encoder
 }
 
@@ -221,23 +222,21 @@ func readFrames(r *bufio.Reader, frames chan<- frame, stop <-chan struct{}) {
 	}
 }
 
-// readFrame reads one line, at most MaxFrameBytes of it held at once:
-// ReadSlice returns a buffer's worth at a time, so a line past the limit
-// is refused before it is held, and drained to its end so the next line
-// is read whole.
+// readFrame reads one line, at most MaxFrameBytes and its line end held
+// at once: ReadSlice returns a buffer's worth at a time, so a line past
+// the limit is refused before it is held, and drained to its end so the
+// next line is read whole. One past it at the end of the stream, with no
+// newline, is refused as well: drained into io.EOF, it was taken for a
+// clean end, and the client waiting on it heard nothing (t97).
 func readFrame(r *bufio.Reader) ([]byte, error) {
 	var b []byte
 	for {
 		chunk, err := r.ReadSlice('\n')
-		if len(b)+len(chunk) > MaxFrameBytes {
-			if errors.Is(err, bufio.ErrBufferFull) {
-				for errors.Is(err, bufio.ErrBufferFull) {
-					_, err = r.ReadSlice('\n')
-				}
-				if err != nil {
-					return nil, err
-				}
-			} else if err != nil {
+		if len(b)+len(chunk) > MaxFrameBytes+len("\r\n") {
+			for errors.Is(err, bufio.ErrBufferFull) {
+				_, err = r.ReadSlice('\n')
+			}
+			if err != nil && !errors.Is(err, io.EOF) {
 				return nil, err
 			}
 			return nil, errFrameTooLong
@@ -246,18 +245,29 @@ func readFrame(r *bufio.Reader) ([]byte, error) {
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
 		}
+		if len(withoutLineEnd(b)) > MaxFrameBytes {
+			return nil, errFrameTooLong
+		}
 		return b, err
 	}
+}
+
+// withoutLineEnd is a line without the \n, or \r\n, that ends it: the
+// limit is the message's, as at the end of the stream, where it has none.
+func withoutLineEnd(line []byte) []byte {
+	line, _ = bytes.CutSuffix(line, []byte("\n"))
+	line, _ = bytes.CutSuffix(line, []byte("\r"))
+	return line
 }
 
 func (s *Server) handle(ctx context.Context, line []byte) {
 	var req request
 	if err := json.Unmarshal(line, &req); err != nil {
-		s.fail(nil, codeParse, "the message is not JSON", nil)
+		s.notARequest(line)
 		return
 	}
 	if req.JSONRPC != "2.0" || req.Method == "" {
-		s.fail(req.ID, codeInvalidRequest, `a request has "jsonrpc": "2.0" and a method`, nil)
+		s.fail(req.ID, codeInvalidRequest, notRequest, nil)
 		return
 	}
 	if len(req.ID) == 0 {
@@ -416,9 +426,33 @@ func (s *Server) call(ctx context.Context, params json.RawMessage, modern bool) 
 	return nil, &rpcError{Code: codeInvalidParams, Message: fmt.Sprintf("no tool %q: tools/list has them", p.Name)}
 }
 
+// notRequest is what a message that is not a request is told.
+const notRequest = `a request has "jsonrpc": "2.0" and a method`
+
+// notARequest answers a message that is not a request's shape. JSON-RPC
+// keeps -32700 for one that is not JSON; one that is JSON and not a
+// request ("method": 5) is -32600, with its id where one can be read, so
+// that the client waiting on it is answered: with id null, it was not
+// (t97). A batch, a list of requests, is not taken: 2025-03-26, the
+// oldest revision Legacy lists, allowed them, and the revisions after it
+// took them out.
+func (s *Server) notARequest(line []byte) {
+	if !json.Valid(line) {
+		s.fail(nil, codeParse, "the message is not JSON", nil)
+		return
+	}
+	if bytes.HasPrefix(line, []byte("[")) {
+		s.fail(nil, codeInvalidRequest, "a batch (a list of requests) is not taken: send each on a line of its own", nil)
+		return
+	}
+	var withID struct {
+		ID json.RawMessage `json:"id"`
+	}
+	_ = json.Unmarshal(line, &withID)
+	s.fail(withID.ID, codeInvalidRequest, notRequest, nil)
+}
+
 func (s *Server) send(r response) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if err := s.enc.Encode(r); err != nil && s.Log != nil {
 		fmt.Fprintf(s.Log, "chartshot mcp: a reply could not be written: %v\n", err)
 	}
