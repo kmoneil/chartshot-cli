@@ -3,11 +3,6 @@
 # one is split, not added here. Each is a few points over, and each says
 # what would bring it under.
 
-# The worker pool, correct under -race: its points are the worker closure
-# reading the stop state, drawing and deciding to stop, four deep. The
-# loop's body as a named function brings it under.
-internal/cli/batch.go renderAll
-
 # Layout arithmetic for --split: each panel's grid, and the bounds of the
 # dates. Either one extracted brings it under.
 internal/cli/csv.go splitOption

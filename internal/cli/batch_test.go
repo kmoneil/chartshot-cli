@@ -501,3 +501,53 @@ func TestPlanJobsRefusesStdoutOnlyUnderChanged(t *testing.T) {
 		t.Errorf("--changed -o -: %q", bad)
 	}
 }
+
+// A worker that waited its turn sends nothing when, in the wait, another
+// stopped the run at an input before its own: checked only before the
+// wait, it sent after the day's charts were known to be spent (t96). One
+// that stopped at an input after it stops nothing before it, so the run
+// reads as it would with one job.
+func TestAStopInThePacesWaitIsHeeded(t *testing.T) {
+	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars})
+	aCacheOfItsOwn(t)
+	spent := report.Input{Input: "a.json", Result: report.ResultFailed, Exit: exitcode.Limit,
+		Error: &report.Error{Code: "quota_exhausted", Title: "Out of charts for today"}}
+	for _, c := range []struct {
+		name          string
+		draw, stopper int
+		sent          int
+		result, why   string
+	}{
+		{"after the stop", 1, 0, 0, report.ResultNotAsked, "the run stopped at a.json: Out of charts for today"},
+		{"before the stop", 0, 1, 1, report.ResultFailed, ""},
+	} {
+		srv := serveRecorded(t, "quota_exhausted.byhand")
+		inv := &Invocation{Command: &renderCommand, Env: Env{Getenv: func(k string) string {
+			if k == api.EnvBaseURL {
+				return srv.url
+			}
+			return ""
+		}}}
+		client, bad := (&netOptions{timeout: seconds(30 * time.Second), noRetry: true}).client(inv)
+		if bad != nil {
+			t.Fatal(bad.Error)
+		}
+		jobs := []job{{"a.json", destination{"a.png", "png"}}, {"b.json", destination{"b.png", "png"}}}
+		run := &batchRun{ctx: context.Background(), inv: inv, c: client, chart: &chartOptions{}, b: batch{jobs: 2}, jobs: jobs,
+			rows: make([]report.Input, 2), drawn: make([]report.Report, 2)}
+		run.rows[c.stopper] = spent
+		// A pace of one at once, spent: the next waits, and in the wait
+		// the other worker stops the run.
+		p := newPacer(Env{Sleep: func(context.Context, time.Duration) error {
+			run.stop.set(c.stopper, &run.rows[c.stopper], jobs[c.stopper].input)
+			return nil
+		}}, 6, 1)
+		_ = p.wait(context.Background())
+		run.pace = func() *pacer { return p }
+		run.draw(c.draw)
+		row := run.rows[c.draw]
+		if sent := len(srv.requests()); sent != c.sent || row.Result != c.result || c.why != "" && (row.Error == nil || row.Error.Detail != c.why) {
+			t.Errorf("%s: %d sent, row %+v %+v", c.name, sent, row, row.Error)
+		}
+	}
+}

@@ -82,6 +82,11 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot render --sheet` whose `index.html` could not be written
   said only "drew 0 of 2" without `--json`, and nothing at all of it
   when an input had failed too. stderr says it in both cases now.
+- `chartshot render --jobs 2` could send a request after the run had
+  stopped (the day's charts spent, a key refused): a worker checked
+  before its wait for the pace, not after it. It checks both times
+  now, so that input reads "not asked". And an input before the one
+  that stopped the run is drawn, as it would be with one job.
 
 ## [0.2.8] - 2026-12-06
 

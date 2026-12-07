@@ -132,31 +132,13 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	})
 	heedTheServer(c, &paced)
 
-	var (
-		mu      sync.Mutex
-		stopped *report.Input
-		stopper string
-	)
+	run := &batchRun{ctx: ctx, inv: inv, c: c, chart: chart, b: b, jobs: jobs, pace: pace, rows: rows, drawn: drawn}
 	work := make(chan int)
 	var wg sync.WaitGroup
 	for range min(b.jobs, len(todo)) {
 		wg.Go(func() {
 			for i := range work {
-				mu.Lock()
-				stop, at := stopped, stopper
-				mu.Unlock()
-				if stop != nil {
-					rows[i] = notAsked(jobs[i].input, stop, at, b.failFast)
-					continue
-				}
-				rows[i], drawn[i] = drawOne(ctx, inv, c, chart, jobs[i], b.strict, pace)
-				if rows[i].Result == report.ResultFailed && (b.failFast || stopsTheRun(rows[i])) {
-					mu.Lock()
-					if stopped == nil {
-						stopped, stopper = &rows[i], jobs[i].input
-					}
-					mu.Unlock()
-				}
+				run.draw(i)
 			}
 		})
 	}
@@ -191,9 +173,93 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	return rep
 }
 
-// drawOne reads one input and draws it, as render does one alone.
-func drawOne(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, strict bool, pace func() *pacer) (report.Input, report.Report) {
-	rep := drawReport(ctx, inv, c, chart, j, strict, pace)
+// batchRun is a render of several as its workers share it: what each
+// draws with, the rows they fill, and where the run stopped.
+type batchRun struct {
+	ctx   context.Context
+	inv   *Invocation
+	c     *api.Client
+	chart *chartOptions
+	b     batch
+	jobs  []job
+	pace  func() *pacer
+	// rows and drawn are each input's, each written by the one worker
+	// that holds that input.
+	rows  []report.Input
+	drawn []report.Report
+	stop  runStop
+}
+
+// draw is one worker's turn at input i: drawn, or not asked when the run
+// has stopped at an input before it. That is checked before the input is
+// read, and again after the pace's wait, an interval or more in which
+// another worker may have stopped the run: checked once, a request went
+// out after the day's charts were known to be spent (t96).
+func (r *batchRun) draw(i int) {
+	if r.skipped(i) {
+		return
+	}
+	row, rep, asked := drawOne(r.ctx, r.inv, r.c, r.chart, r.jobs[i], r.b.strict, r.pace, func() bool { return !r.skipped(i) })
+	if !asked {
+		return
+	}
+	r.rows[i], r.drawn[i] = row, rep
+	if row.Result == report.ResultFailed && (r.b.failFast || stopsTheRun(row)) {
+		r.stop.set(i, &r.rows[i], r.jobs[i].input)
+	}
+}
+
+// skipped writes input i's row as not asked, and says so, when the run
+// has stopped at an input before it.
+func (r *batchRun) skipped(i int) bool {
+	stop, at := r.stop.after(i)
+	if stop == nil {
+		return false
+	}
+	r.rows[i] = notAsked(r.jobs[i].input, stop, at, r.b.failFast)
+	return true
+}
+
+// runStop is where a run of several stopped: at the input whose failure
+// every one after it would meet too, or at --fail-fast's first. Only the
+// inputs after it in the order given are not asked, so that an input
+// before it reads as it would with one job, whichever worker came to
+// its own first.
+type runStop struct {
+	mu    sync.Mutex
+	row   *report.Input
+	at    int
+	input string
+}
+
+// after is the stopping input's row and name when input i comes after
+// it, and nil when i may be drawn.
+func (s *runStop) after(i int) (*report.Input, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.row == nil || i <= s.at {
+		return nil, ""
+	}
+	return s.row, s.input
+}
+
+// set stops the run at input i, whose row is row, unless it stopped at
+// an input before i already.
+func (s *runStop) set(i int, row *report.Input, input string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.row == nil || i < s.at {
+		s.row, s.at, s.input = row, i, input
+	}
+}
+
+// drawOne reads one input and draws it, as render does one alone; false
+// when send said no once its turn came, and nothing was sent.
+func drawOne(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, strict bool, pace func() *pacer, send func() bool) (report.Input, report.Report, bool) {
+	rep, asked := drawReport(ctx, inv, c, chart, j, strict, pace, send)
+	if !asked {
+		return report.Input{}, report.Report{}, false
+	}
 	row := report.Input{Input: j.input, Exit: rep.Exit, Warnings: []report.Warning{}}
 	for _, w := range rep.Warnings {
 		w.Input = j.input
@@ -204,26 +270,30 @@ func drawOne(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOp
 	} else {
 		row.Result, row.Error = report.ResultFailed, rep.Error
 	}
-	return row, rep
+	return row, rep, true
 }
 
-// drawReport is drawOne's report. It runs on a worker's goroutine, where
-// dispatch's recover cannot reach, so a panic here is the report of one,
-// and the input's row says so.
-func drawReport(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, strict bool, pace func() *pacer) (rep report.Report) {
+// drawReport is drawOne's report, and false when send said no after the
+// pace's wait. It runs on a worker's goroutine, where dispatch's recover
+// cannot reach, so a panic here is the report of one, and the input's
+// row says so.
+func drawReport(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, strict bool, pace func() *pacer, send func() bool) (rep report.Report, asked bool) {
 	defer func() {
 		if v := recover(); v != nil {
-			rep = crashed(v)
+			rep, asked = crashed(v), true
 		}
 	}()
 	option, bad := readOption(ctx, inv, j.input)
 	if bad != nil {
-		return *bad
+		return *bad, true
 	}
 	if err := pace().wait(ctx); err != nil {
-		return failure(err, c.BaseURL)
+		return failure(err, c.BaseURL), true
 	}
-	return render(ctx, inv, c, chart.request(option, j.dest.format), j.dest, strict)
+	if !send() {
+		return report.Report{}, false
+	}
+	return render(ctx, inv, c, chart.request(option, j.dest.format), j.dest, strict), true
 }
 
 // stopsTheRun is whether a failure is one every input after it would

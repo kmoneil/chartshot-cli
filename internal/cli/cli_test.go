@@ -556,7 +556,7 @@ func TestAPanicInARenderWorkerIsItsRow(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		row, rep = drawOne(context.Background(), &Invocation{}, nil, &chartOptions{}, j, false, pace)
+		row, rep, _ = drawOne(context.Background(), &Invocation{}, nil, &chartOptions{}, j, false, pace, func() bool { return true })
 	}()
 	<-done
 	if row.Result != report.ResultFailed || row.Exit != exitcode.Unavailable || row.Error == nil ||
