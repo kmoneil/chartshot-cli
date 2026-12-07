@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -134,7 +135,7 @@ func (o *optFloat) Set(s string) error {
 // here: the rest is the server's to find. A report is returned in place of
 // the option when it cannot be read (exit 2) or is not JSON (exit 3), and
 // then nothing has been sent.
-func readOption(inv *Invocation, name string) ([]byte, *report.Report) {
+func readOption(ctx context.Context, inv *Invocation, name string) ([]byte, *report.Report) {
 	var (
 		data []byte
 		err  error
@@ -142,11 +143,14 @@ func readOption(inv *Invocation, name string) ([]byte, *report.Report) {
 	shown := name
 	if name == "-" {
 		shown = "stdin"
-		data, err = io.ReadAll(io.LimitReader(inv.Stdin, maxOption+1))
+		data, err = readStdin(ctx, inv.Stdin)
 	} else {
 		data, err = readFile(name)
 	}
 	switch {
+	case errors.Is(err, context.Canceled):
+		rep := interrupted("stopped while " + shown + " was read")
+		return nil, &rep
 	case err != nil:
 		return nil, unreadable(fmt.Sprintf("%s could not be read: %s", shown, pathReason(err)))
 	case len(data) > maxOption:
@@ -187,6 +191,28 @@ func readOption(inv *Invocation, name string) ([]byte, *report.Report) {
 var errIsDirectory = errors.New("is a directory")
 
 // readFile reads a file whole, or as much as is past maxOption.
+// readStdin reads stdin to its end, or to a byte past maxOption, or until
+// ctx ends, with ctx's error: a pipe that is never closed held chartshot
+// through every interrupt (t94). The read left waiting ends with the
+// process.
+func readStdin(ctx context.Context, r io.Reader) ([]byte, error) {
+	type read struct {
+		data []byte
+		err  error
+	}
+	done := make(chan read, 1)
+	go func() {
+		data, err := io.ReadAll(io.LimitReader(r, maxOption+1))
+		done <- read{data, err}
+	}()
+	select {
+	case got := <-done:
+		return got.data, got.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 func readFile(name string) ([]byte, error) {
 	f, err := os.Open(name)
 	if err != nil {

@@ -83,7 +83,7 @@ var csvCommand = Command{
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits)")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
-		return func(_ context.Context, inv *Invocation) report.Report {
+		return func(ctx context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
 			case 1:
 			case 0:
@@ -111,7 +111,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			table, bad := readCSV(inv, inv.Args[0])
+			table, bad := readCSV(ctx, inv, inv.Args[0])
 			if bad != nil {
 				return *bad
 			}
@@ -221,7 +221,7 @@ type csvTable struct {
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
 // is returned in its place when it cannot be read (exit 2) or is not a
 // table (exit 3).
-func readCSV(inv *Invocation, name string) (*csvTable, *report.Report) {
+func readCSV(ctx context.Context, inv *Invocation, name string) (*csvTable, *report.Report) {
 	var (
 		data []byte
 		err  error
@@ -229,11 +229,14 @@ func readCSV(inv *Invocation, name string) (*csvTable, *report.Report) {
 	shown := name
 	if name == "-" {
 		shown = "stdin"
-		data, err = io.ReadAll(io.LimitReader(inv.Stdin, maxOption+1))
+		data, err = readStdin(ctx, inv.Stdin)
 	} else {
 		data, err = readFile(name)
 	}
 	switch {
+	case errors.Is(err, context.Canceled):
+		rep := interrupted("stopped while " + shown + " was read")
+		return nil, &rep
 	case err != nil:
 		return nil, csvUnreadable(fmt.Sprintf("%s could not be read: %s", shown, pathReason(err)))
 	case len(data) > maxOption:

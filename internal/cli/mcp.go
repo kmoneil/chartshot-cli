@@ -284,7 +284,10 @@ func chartReference(ctx context.Context, src *exampleSource, args json.RawMessag
 	if err := dec.Decode(&a); err != nil {
 		return mcp.Failed("the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: "))
 	}
-	x := src.index(ctx)
+	x, err := src.index(ctx)
+	if err != nil {
+		return toolFailure("chart_reference", failure(err, src.c.BaseURL))
+	}
 	var text string
 	if a.Type == "" {
 		var rows [][]string

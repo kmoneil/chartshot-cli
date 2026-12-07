@@ -69,6 +69,15 @@ notes, and will not publish a version without one (RELEASING.md).
   linux/386, windows/386): a constant did not fit a 32-bit int. A wait
   or a max-age past 2^31 - 1 seconds, about 68 years, is read as that,
   where it was 2^31.
+- Ctrl-C did not stop a command reading stdin (`chartshot validate -`
+  and the rest): it waited for stdin to end, through every interrupt.
+  It stops at once now, and a second interrupt stops chartshot
+  wherever it is.
+- An interrupt was reported as "The server could not be reached"
+  (`network`), with a word on `CHARTSHOT_URL`. It is `Interrupted`
+  now, code `interrupted`, exit 9 as before. And `chartshot examples`
+  interrupted printed the built-in list or option and exited 0, as if
+  the server were away; it prints nothing now.
 
 ## [0.2.8] - 2026-12-06
 

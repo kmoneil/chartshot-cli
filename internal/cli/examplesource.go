@@ -27,24 +27,28 @@ type exampleSource struct {
 var answerExamples = answer{dir: "examples"}
 
 // index is the server's list of examples, or the built-in one when it
-// cannot be had.
-func (s *exampleSource) index(ctx context.Context) examples.Index {
+// cannot be had. An interrupt is not the server's being away: it is
+// the error, and nothing stands in (t94).
+func (s *exampleSource) index(ctx context.Context) (examples.Index, error) {
 	if x, ok := readIndex(kept(s.c.BaseURL, answerExamples, s.now())); ok {
-		return x
+		return x, nil
 	}
 	raw, age, err := s.c.Examples(ctx)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, err
+		}
 		s.builtIn = err
-		return examples.Builtin()
+		return examples.Builtin(), nil
 	}
 	x, ok := readIndex(raw)
 	if !ok {
 		s.builtIn = errors.New("its list is not one of examples")
-		return examples.Builtin()
+		return examples.Builtin(), nil
 	}
 	at := s.now()
 	keep(s.c.BaseURL, answerExamples, raw, at.Add(age), at)
-	return x
+	return x, nil
 }
 
 // readIndex is a list of examples as the server writes it, and false for
@@ -77,7 +81,7 @@ func (s *exampleSource) option(ctx context.Context, e examples.Example) ([]byte,
 	}
 	raw, age, err := s.c.Example(ctx, e.Slug)
 	if err != nil {
-		if builtIn, ok := examples.OptionOf(e.Slug); ok {
+		if builtIn, ok := examples.OptionOf(e.Slug); ok && ctx.Err() == nil {
 			s.builtIn = err
 			return builtIn, nil
 		}

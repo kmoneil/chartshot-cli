@@ -50,7 +50,7 @@ var thinCommand = Command{
 func bindThin(fs *flag.FlagSet) Run {
 	n := fs.Int("n", 0, "about how many `points` each long line keeps: the most that fit 16 KB when not given")
 	out := fs.String("o", "", "write the option to `file`, not stdout")
-	return func(_ context.Context, inv *Invocation) report.Report {
+	return func(ctx context.Context, inv *Invocation) report.Report {
 		if len(inv.Args) != 1 {
 			return inv.usagef("needs one option to thin: a file, or - for stdin")
 		}
@@ -60,7 +60,7 @@ func bindThin(fs *flag.FlagSet) Run {
 		if bad := optionOutput(inv, inv.Args[0], *out); bad != nil {
 			return *bad
 		}
-		option, bad := readOption(inv, inv.Args[0])
+		option, bad := readOption(ctx, inv, inv.Args[0])
 		if bad != nil {
 			return *bad
 		}

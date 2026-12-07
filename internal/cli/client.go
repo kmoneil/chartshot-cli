@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -139,9 +140,18 @@ func failure(err error, base string) report.Report {
 		}
 		return report.Report{Exit: exitcode.ForProblem(p.Code, p.Status), Error: e}
 	}
+	var te *api.TransportError
+	if errors.Is(err, context.Canceled) {
+		// The request's own words when it was sent ("interrupted before
+		// ... answered"); a wait's bare error when it was not.
+		detail := "stopped before it was sent"
+		if errors.As(err, &te) {
+			detail = te.Detail
+		}
+		return interrupted(detail)
+	}
 
 	e := &report.Error{Code: report.CodeNetwork, Title: "The server could not be reached", Detail: err.Error()}
-	var te *api.TransportError
 	if errors.As(err, &te) && te.Status != 0 {
 		e.Code, e.Title, e.Status = report.CodeBadAnswer, "The answer was not the server's", te.Status
 	}
@@ -149,6 +159,15 @@ func failure(err error, base string) report.Report {
 		e.Hint = api.EnvBaseURL + " is set, and points chartshot at " + base
 	}
 	return report.Report{Exit: exitcode.Unavailable, Error: e}
+}
+
+// interrupted is the report of a run an interrupt (Ctrl-C) or SIGTERM
+// stopped: neither the network's fault nor the server's, so with no hint
+// about either. Its exit is 9, a call that may work when made again.
+func interrupted(detail string) report.Report {
+	return report.Report{Exit: exitcode.Unavailable, Error: &report.Error{
+		Code: report.CodeInterrupted, Title: "Interrupted", Detail: detail,
+	}}
 }
 
 // hints is what to do next for the refusals whose detail says what was

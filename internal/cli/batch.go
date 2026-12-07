@@ -210,7 +210,7 @@ func drawReport(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 			rep = crashed(v)
 		}
 	}()
-	option, bad := readOption(inv, j.input)
+	option, bad := readOption(ctx, inv, j.input)
 	if bad != nil {
 		return *bad
 	}

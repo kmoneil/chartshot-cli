@@ -186,6 +186,9 @@ const (
 	// failure every input after it would have met too (the day's charts
 	// spent, a key refused, the server out of reach) or at --fail-fast.
 	CodeNotAsked = "not_asked"
+	// CodeInterrupted: an interrupt (Ctrl-C) or SIGTERM stopped the run
+	// before it was done. Its exit is 9: the same call may work again.
+	CodeInterrupted = "interrupted"
 	// CodeInternal: chartshot failed of itself, a bug, and not because of
 	// what it was given or what the server said. Its exit is 9, never 2.
 	CodeInternal = "internal"

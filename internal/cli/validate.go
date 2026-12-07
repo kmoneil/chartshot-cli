@@ -53,7 +53,7 @@ func bindValidate(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		option, rep := readOption(inv, inv.Args[0])
+		option, rep := readOption(ctx, inv, inv.Args[0])
 		if rep != nil {
 			return *rep
 		}

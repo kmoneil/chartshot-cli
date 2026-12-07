@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
-	"github.com/kmoneil/chartshot-cli/internal/examples"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
@@ -41,7 +40,7 @@ var examplesCommand = Command{
 			}
 			src := &exampleSource{c: c, now: inv.now}
 			if len(inv.Args) == 0 {
-				rep = listExamples(src.index(ctx))
+				rep = listExamples(ctx, src)
 			} else {
 				rep = oneExample(ctx, inv, src, inv.Args[0])
 			}
@@ -54,7 +53,12 @@ var examplesCommand = Command{
 }
 
 // listExamples is the list: a line each, and a row each under --json.
-func listExamples(x examples.Index) *report.Report {
+func listExamples(ctx context.Context, src *exampleSource) *report.Report {
+	x, err := src.index(ctx)
+	if err != nil {
+		rep := failure(err, src.c.BaseURL)
+		return &rep
+	}
 	rep := &report.Report{}
 	var rows [][]string
 	for _, e := range x.All() {
@@ -73,7 +77,11 @@ func listExamples(x examples.Index) *report.Report {
 
 // oneExample is the option of the example a name means, on stdout.
 func oneExample(ctx context.Context, inv *Invocation, src *exampleSource, name string) *report.Report {
-	x := src.index(ctx)
+	x, err := src.index(ctx)
+	if err != nil {
+		rep := failure(err, src.c.BaseURL)
+		return &rep
+	}
 	e, ok := x.Find(name)
 	if !ok {
 		rep := usage(inv.Command.Name, fmt.Sprintf("no example or chart type is called `%s`%s",

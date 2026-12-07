@@ -86,7 +86,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		option, rep := readOption(inv, input)
+		option, rep := readOption(ctx, inv, input)
 		if rep != nil {
 			return *rep
 		}

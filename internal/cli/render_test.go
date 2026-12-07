@@ -531,6 +531,66 @@ func TestAnInterruptLeavesTheFileAlone(t *testing.T) {
 	}
 }
 
+// An interrupt is said as one: not "The server could not be reached",
+// and with no word of CHARTSHOT_URL, whether it came while a request was
+// out or before one was sent (t94).
+func TestAnInterruptIsNotTheNetwork(t *testing.T) {
+	for _, err := range []error{
+		context.Canceled,
+		&api.TransportError{Detail: "interrupted before example.com answered", Err: context.Canceled},
+	} {
+		rep := failure(err, "http://example.com")
+		if rep.Exit != exitcode.Unavailable || rep.Error.Code != report.CodeInterrupted || rep.Error.Title != "Interrupted" || rep.Error.Hint != "" {
+			t.Errorf("%v: %+v", err, *rep.Error)
+		}
+	}
+}
+
+// A render of several interrupted says so of each input, where each read
+// "the run stopped at a.json: The server could not be reached" (t94).
+func TestAnInterruptedRunOfSeveralSaysSo(t *testing.T) {
+	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars, "c.json": bars})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r := serveRecorded(t, "render_clean").chartshotAt(ctx, "", "render", "a.json", "b.json", "c.json", "-d", "out")
+	if r.code != exitcode.Unavailable.Int() || !strings.Contains(r.stderr, ": Interrupted: ") || strings.Contains(r.stderr, "could not be reached") {
+		t.Errorf("%+v", r)
+	}
+}
+
+// Stdin that never ends is no reason to sit through an interrupt: the
+// read stops, and the command says why (t94).
+func TestAnInterruptStopsAReadOfStdin(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, command := range []string{"validate", "thin", "csv"} {
+		stdin, open := io.Pipe()
+		var out, errb bytes.Buffer
+		code := Main(ctx, []string{command, "-"}, Env{Stdin: stdin, Stdout: &out, Stderr: &errb, Getenv: func(string) string { return "" }})
+		_ = open.Close()
+		if code != exitcode.Unavailable.Int() || out.Len() != 0 ||
+			errb.String() != "chartshot "+command+": Interrupted: stopped while stdin was read (interrupted)\n" {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", command, code, out.String(), errb.String())
+		}
+	}
+}
+
+// Interrupted, examples writes nothing: the built-in list or option
+// stood in for the server's, and Ctrl-C during `examples bar >
+// option.json` wrote the built-in option and exited 0 (t94).
+func TestAnInterruptedExamplesWritesNothing(t *testing.T) {
+	aCacheOfItsOwn(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	srv := serveExamples(t, nil)
+	for _, argv := range [][]string{{"examples"}, {"examples", "bar"}} {
+		r := srv.chartshotAt(ctx, "", argv...)
+		if r.code != exitcode.Unavailable.Int() || r.stdout != "" || !strings.Contains(r.stderr, "Interrupted") || strings.Contains(r.stderr, "built into") {
+			t.Errorf("%q: %+v", argv, r)
+		}
+	}
+}
+
 func TestAnAnswerInAnotherFormatIsNotWritten(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
 	r := serveRecorded(t, "render_svg").chartshot("render", "option.json", "-o", "chart.png")

@@ -90,7 +90,7 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	if rep != nil {
 		return *rep
 	}
-	option, rep := readOption(inv, inv.Args[0])
+	option, rep := readOption(ctx, inv, inv.Args[0])
 	if rep != nil {
 		return *rep
 	}
