@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -74,6 +75,36 @@ func TestSheetWritesOverOnlyItsOwnPage(t *testing.T) {
 		if r := srv.chartshot("render", "a.json", "-d", "out", "--sheet"); r.code != 0 {
 			t.Errorf("its own: %+v", r)
 		}
+	}
+}
+
+// A sheet that cannot be written is said in text as in --json, and when
+// an input failed too, both are said (t95).
+func TestAnUnwritableSheetIsSaid(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("a directory of mode 555 is written to here")
+	}
+	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars, "bad.json": "{", "out/a.png": "a", "out/b.png": "b"})
+	old := time.Now().Add(-time.Hour)
+	for _, in := range []string{"a.json", "b.json", "bad.json"} {
+		if err := os.Chtimes(in, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod("out", 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod("out", 0o755) })
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	sheetFailed := "chartshot render: The sheet could not be written: " + filepath.Join("out", "index.html") + " could not be written: "
+	r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed", "--sheet")
+	if r.code != exitcode.File.Int() || !strings.HasPrefix(r.stderr, sheetFailed) || !strings.HasSuffix(r.stderr, "chartshot render: drew 0 of 2; 2 unchanged\n") {
+		t.Errorf("%+v", r)
+	}
+	r = srv.chartshot("render", "a.json", "bad.json", "-d", "out", "--changed", "--sheet")
+	if r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, "chartshot render bad.json: ") || !strings.Contains(r.stderr, "\n"+sheetFailed) {
+		t.Errorf("%+v", r)
 	}
 }
 

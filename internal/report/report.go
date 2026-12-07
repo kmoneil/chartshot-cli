@@ -311,11 +311,17 @@ func writeText(stdout, stderr io.Writer, r Report) {
 	case len(r.Inputs) > 0:
 		// Several: each input's error under its name, then one line
 		// that counts them. The top error is the first of these, and is
-		// not said twice.
+		// not said twice; when none failed, it is the run's own (the
+		// sheet not written, t95), and said here.
+		said := false
 		for _, in := range r.Inputs {
 			if in.Error != nil {
 				_, _ = io.WriteString(stderr, errorLines(r.Command+" "+in.Input, in.Error))
+				said = true
 			}
+		}
+		if !said && r.Error != nil {
+			_, _ = io.WriteString(stderr, errorLines(r.Command, r.Error))
 		}
 		_, _ = io.WriteString(stderr, Tally(r.Command, r.Inputs))
 		_, _ = io.WriteString(stderr, eachLine(r.Aside))

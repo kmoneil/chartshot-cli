@@ -79,6 +79,9 @@ notes, and will not publish a version without one (RELEASING.md).
   now, code `interrupted`, exit 9 as before. And `chartshot examples`
   interrupted printed the built-in list or option and exited 0, as if
   the server were away; it prints nothing now.
+- `chartshot render --sheet` whose `index.html` could not be written
+  said only "drew 0 of 2" without `--json`, and nothing at all of it
+  when an input had failed too. stderr says it in both cases now.
 
 ## [0.2.8] - 2026-12-06
 

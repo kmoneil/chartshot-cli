@@ -170,12 +170,18 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 		sheet, err := writeSheet(b.dir, rows, drawn, b.changed)
 		if err != nil {
 			rep.Exit = exitcode.Worst(rep.Exit, exitcode.File)
+			e := &report.Error{
+				Code:   report.CodeUnwritableOutput,
+				Title:  "The sheet could not be written",
+				Detail: fmt.Sprintf("%s could not be written: %s", sheet, pathReason(err)),
+			}
 			if rep.Error == nil {
-				rep.Error = &report.Error{
-					Code:   report.CodeUnwritableOutput,
-					Title:  "The sheet could not be written",
-					Detail: fmt.Sprintf("%s could not be written: %s", sheet, pathReason(err)),
-				}
+				rep.Error = e
+			} else {
+				// The top error is an input's, so without --json this
+				// line is the one place the sheet's failure is said;
+				// with it, the object has no "sheet" (t95).
+				rep.Aside += fmt.Sprintf("chartshot %s: %s: %s (%s)\n", inv.Command.Name, e.Title, e.Detail, e.Code)
 			}
 		} else {
 			rep.Sheet = sheet

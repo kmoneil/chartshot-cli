@@ -152,6 +152,27 @@ func TestAStackIsTextOnly(t *testing.T) {
 	}
 }
 
+// A run of several whose inputs did not fail, and which failed of its
+// own (its sheet not written), says its error: before, text said only
+// the tally, and --json the error (t95).
+func TestTextOfSeveralSaysTheRunsOwnError(t *testing.T) {
+	inputs := []Input{{Input: "a.json", Result: ResultUnchanged}, {Input: "b.json", Result: ResultUnchanged}}
+	r := Report{Command: "render", Exit: exitcode.File, Inputs: inputs,
+		Error: &Error{Code: CodeUnwritableOutput, Title: "The sheet could not be written", Detail: "out/index.html could not be written: permission denied"}}
+	out, errb := write(false, r)
+	if want := "chartshot render: The sheet could not be written: out/index.html could not be written: permission denied (unwritable_output)\n" +
+		"chartshot render: drew 0 of 2; 2 unchanged\n"; out != "" || errb != want {
+		t.Errorf("stdout %q, stderr %q; want %q", out, errb, want)
+	}
+	// Where an input failed, the top error is that one's, and is not
+	// said twice.
+	inputs[1] = Input{Input: "b.json", Result: ResultFailed, Exit: exitcode.MalformedInput, Error: &Error{Code: CodeInvalidJSON, Title: "Not JSON", Detail: "line 1"}}
+	r.Error = &Error{Code: CodeInvalidJSON, Title: "Not JSON", Detail: "b.json: line 1"}
+	if _, errb := write(false, r); strings.Count(errb, "Not JSON") != 1 {
+		t.Errorf("stderr %q", errb)
+	}
+}
+
 func TestTextOfACleanResult(t *testing.T) {
 	out, errb := write(false, Report{Command: "render", Text: "chart.png\n", RenderMs: ms(5)})
 	if out != "chart.png\n" || errb != "" {
