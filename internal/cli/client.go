@@ -27,7 +27,7 @@ type netOptions struct {
 // bindNet declares them on a command's options.
 func bindNet(fs *flag.FlagSet) *netOptions {
 	o := &netOptions{timeout: seconds(api.DefaultTimeout)}
-	fs.Var(&o.timeout, "timeout", "give up on a request after this `time`: seconds, or 30s, 2m")
+	fs.Var(&o.timeout, "timeout", "give up on a try at a request after this `time`, a retry getting its own: seconds, or 30s, 2m")
 	fs.BoolVar(&o.noRetry, "no-retry", false, "do not wait and ask again when the server says to wait a few seconds")
 	return o
 }

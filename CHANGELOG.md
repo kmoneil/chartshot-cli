@@ -50,6 +50,9 @@ notes, and will not publish a version without one (RELEASING.md).
   url` and the README say what a link costs: it counts once, against the
   address that first opens it, and is served from Cloudflare's cache
   after that; opened past a limit, its image says so.
+- `--timeout`'s help says it is the time for each try at a request: a
+  retry after a wait the server asked for gets its own, so with the
+  defaults one request can take up to 110 s.
 
 ### Fixed
 
@@ -94,6 +97,19 @@ notes, and will not publish a version without one (RELEASING.md).
   JSON that is not a request (`"method": 5`) is answered -32600 with
   its id, where it was -32700 "not JSON" with none, and the client
   waiting on that id heard nothing; a batch is refused, saying so.
+- A FIFO at the credentials file's path held every request up, waiting
+  for something to write to it. It is refused at once, as a directory
+  there is: the file must be a regular file.
+- `--help=true` said "unknown option `--help`; did you mean `--help`?".
+  `--help` reads a value as `--svg` does: `--help=false` asks for no
+  help, and one it cannot read is named.
+- `chartshot csv --every` wrote a sum past the largest number (about
+  1.8e308) as `+Inf` and drew it as 0. It is a gap now.
+- "Did you mean" missed a slip in a header with letters past ASCII (ü,
+  é, 売): it counted each byte as a slip. It counts characters now.
+- `chartshot thin` given two files said it "needs one option", and not
+  which it was given; it says what `validate` does: "thins one option a
+  call, and was given 2: a.json b.json".
 
 ## [0.2.8] - 2026-12-06
 

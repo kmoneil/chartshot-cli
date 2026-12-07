@@ -397,10 +397,11 @@ func (t *csvTable) cell(i int, s string) (v float64, gap, ok bool) {
 }
 
 // value is a cell of column i that numeric has passed: its number, or nil
-// for a gap.
+// for a gap. A cell no number is read from is a gap too, and not 0: an
+// --every sum past the largest number is written +Inf (t98).
 func (t *csvTable) value(i int, s string) any {
-	v, gap, _ := t.cell(i, s)
-	if gap {
+	v, gap, ok := t.cell(i, s)
+	if gap || !ok {
 		return nil
 	}
 	return v

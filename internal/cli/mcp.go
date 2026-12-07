@@ -61,7 +61,7 @@ var mcpCommand = Command{
 				Name:         "chartshot",
 				Version:      buildinfo.Version(),
 				Instructions: mcpInstructions,
-				Tools:        chartTools(c),
+				Tools:        chartTools(c, inv.now),
 				Log:          inv.Stderr,
 			}
 			if err := srv.Serve(ctx, inv.Stdin, inv.Stdout); err != nil {
@@ -124,10 +124,11 @@ var referenceSchema = json.RawMessage(`{
 	"additionalProperties": false
 }`)
 
-// chartTools is the three tools, asking the server through c. The
-// server's own MCP endpoint copies them, their names, schemas and words:
-// a change here is one to make there too.
-func chartTools(c *api.Client) []mcp.Tool {
+// chartTools is the three tools, asking the server through c, with now
+// the run's clock for the answers kept. The server's own MCP endpoint
+// copies them, their names, schemas and words: a change here is one to
+// make there too.
+func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 	return []mcp.Tool{
 		{
 			Name:  "render_chart",
@@ -193,7 +194,7 @@ func chartTools(c *api.Client) []mcp.Tool {
 			InputSchema: referenceSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
-				return chartReference(ctx, &exampleSource{c: c, now: time.Now}, args)
+				return chartReference(ctx, &exampleSource{c: c, now: now}, args)
 			},
 		},
 	}

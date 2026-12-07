@@ -34,9 +34,12 @@ const DefaultBaseURL = "https://charts.littleguy.dev"
 const EnvBaseURL = "CHARTSHOT_URL"
 
 const (
-	// DefaultTimeout is how long one request may take, start to finish. The
+	// DefaultTimeout is how long one try at a request may take, start to
+	// finish; a retry after a wait the server asked for gets its own. The
 	// server gives a chart 5 s at most to draw and a request 3 s to wait for
-	// a renderer, so an answer that has not come in 30 s is not coming.
+	// a renderer, so an answer that has not come in 30 s is not coming. With
+	// the default retries and the longest wait, one request can take
+	// 30+10+30+10+30 s.
 	DefaultTimeout = 30 * time.Second
 	// DefaultRetries is how many times a request the server asked to wait
 	// on is sent again.

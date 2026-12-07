@@ -183,7 +183,9 @@ func TestThinCalledWronglyWritesNothing(t *testing.T) {
 		code exitcode.Code
 		says string
 	}{
-		{[]string{"thin"}, exitcode.Usage, "needs one option to thin"},
+		{[]string{"thin"}, exitcode.Usage, "needs the option to thin: a file, or - for stdin"},
+		// As validate, url and csv say it, the extra ones echoed (t98).
+		{[]string{"thin", "long.json", "list.json"}, exitcode.Usage, "thins one option a call, and was given 2: long.json list.json"},
 		{[]string{"thin", "long.json", "-n", "3"}, exitcode.Usage, "-n is 4 or more"},
 		{[]string{"thin", "long.json", "-o", "long.png"}, exitcode.Usage, "names an image"},
 		{[]string{"thin", "long.json", "-o", "long.json"}, exitcode.Usage, "would be overwritten"},

@@ -13,9 +13,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/examples"
+	"github.com/kmoneil/chartshot-cli/internal/mcp"
 )
 
 // mcpClient drives `chartshot mcp` over a pipe, as a client does: a
@@ -260,6 +262,36 @@ func TestChartReferenceListsAndGivesAWorkingOption(t *testing.T) {
 		if code, _, stderr := c.end(); code != 0 || stderr != "" {
 			t.Errorf("%s: exit %d, stderr %q", base, code, stderr)
 		}
+	}
+}
+
+// chart_reference reads what it kept by the run's clock, as examples
+// does, and not the machine's: two hours on by it, past the hour the
+// server said, it asks the server again (t98).
+func TestChartReferenceKeepsByTheRunsClock(t *testing.T) {
+	aCacheOfItsOwn(t)
+	srv := serveExamples(t, nil)
+	at := time.Now()
+	var ref mcp.Tool
+	for _, tool := range chartTools(api.New(srv.url, "test"), func() time.Time { return at }) {
+		if tool.Name == "chart_reference" {
+			ref = tool
+		}
+	}
+	asked := func() int {
+		t.Helper()
+		if r := ref.Call(context.Background(), json.RawMessage(`{"type":"bar"}`)); r.IsError {
+			t.Fatalf("chart_reference: %+v", r.Content)
+		}
+		return len(srv.requests())
+	}
+	first := asked()
+	if again := asked(); first == 0 || again != first {
+		t.Errorf("within the hour: %d requests, then %d; want some, then none more", first, again)
+	}
+	at = at.Add(2 * time.Hour)
+	if later := asked(); later == first {
+		t.Errorf("two hours on by the run's clock: no request; it read the machine's")
 	}
 }
 

@@ -51,8 +51,12 @@ func bindThin(fs *flag.FlagSet) Run {
 	n := fs.Int("n", 0, "about how many `points` each long line keeps: the most that fit 16 KB when not given")
 	out := fs.String("o", "", "write the option to `file`, not stdout")
 	return func(ctx context.Context, inv *Invocation) report.Report {
-		if len(inv.Args) != 1 {
-			return inv.usagef("needs one option to thin: a file, or - for stdin")
+		switch len(inv.Args) {
+		case 0:
+			return inv.usagef("needs the option to thin: a file, or - for stdin")
+		case 1:
+		default:
+			return inv.usagef("thins one option a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
 		}
 		if *n != 0 && *n < minThin {
 			return inv.usagef("-n is %d or more, the points a line keeps, and was given %d", minThin, *n)

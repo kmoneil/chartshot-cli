@@ -240,6 +240,14 @@ func TestCSVEveryKeepsTheFiguresOfSmallValues(t *testing.T) {
 	}
 }
 
+// A sum past the largest number is a gap, and not drawn as 0 (t98).
+func TestCSVEveryLeavesASumTooLargeAGap(t *testing.T) {
+	o := optionOf(t, csvIn("date,v\n2026-01-01,1e308\n2026-01-02,1e308\n2026-02-01,5\n2026-02-02,6\n", "--every", "month"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != "[null,11]" {
+		t.Errorf("data: %s, want [null,11]", got)
+	}
+}
+
 func TestRoundTo(t *testing.T) {
 	for _, c := range []struct {
 		v      float64

@@ -55,8 +55,9 @@ var shortest = map[string]time.Duration{
 }
 
 // periodX is the x cell a period is written as in the table every makes.
-// A day or a week is its first date, which a line puts on a time axis; a
-// month, a quarter or a year is a label, as people write them.
+// A day or a week is its first date and a year its number (2026), each
+// read as a date, which a line puts on a time axis; a month or a quarter
+// is a label, as people write them.
 func periodX(period string, start time.Time, years bool) string {
 	switch period {
 	case "month":

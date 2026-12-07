@@ -3,6 +3,7 @@ package cli
 import (
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // nearest returns the candidates a mistyped word was most likely meant to
@@ -16,6 +17,7 @@ func nearest(given string, candidates []string) []string {
 	if g == "" {
 		return nil
 	}
+	runes := utf8.RuneCountInString(g)
 	type scored struct {
 		name string
 		d    int
@@ -24,12 +26,12 @@ func nearest(given string, candidates []string) []string {
 	for _, c := range candidates {
 		name := strings.TrimLeft(c, "-")
 		d := distance(g, name)
-		if len(g) >= 2 && strings.HasPrefix(name, g) {
+		if runes >= 2 && strings.HasPrefix(name, g) {
 			d = min(d, 1)
 		}
 		// A word within two edits of a word no longer than two edits is
 		// near everything.
-		if d <= 2 && d < len(g) {
+		if d <= 2 && d < runes {
 			near = append(near, scored{c, d})
 		}
 	}
@@ -62,8 +64,10 @@ func didYouMean(names []string) string {
 }
 
 // distance is the number of single-character insertions, deletions and
-// substitutions between two words (Levenshtein's). Names here are ASCII.
-func distance(a, b string) int {
+// substitutions between two words (Levenshtein's), in characters and not
+// bytes: a CSV's header can be any text, and ü is one slip, not two.
+func distance(as, bs string) int {
+	a, b := []rune(as), []rune(bs)
 	prev := make([]int, len(b)+1)
 	cur := make([]int, len(b)+1)
 	for j := range prev {

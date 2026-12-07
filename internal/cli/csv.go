@@ -762,7 +762,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if ask.gaps {
 		t.gapBadCells(xi)
 	}
-	wide, mi, longNotes, bad := t.longTable(xi, ask, ask.kind)
+	wide, mi, longNotes, bad := t.longTable(xi, ask)
 	if bad != nil {
 		return *bad
 	}

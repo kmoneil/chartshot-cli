@@ -25,17 +25,17 @@ const maxLongNames = 12
 // the first). It returns nil when t is not long, with a note when it may
 // be and csv could not tell by which column; mi is the column of
 // numbers drawn.
-func (t *csvTable) longTable(xi int, ask csvAsk, kind string) (wide *csvTable, mi int, notes []string, bad *report.Report) {
-	bi := -1
+func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, mi int, notes []string, bad *report.Report) {
+	var bi int
 	switch {
 	case ask.by != "":
 		if bi, bad = t.column("--by", ask.by); bad != nil {
 			return nil, -1, nil, bad
 		}
-		if bad = byUsage(t, xi, bi, kind); bad != nil {
+		if bad = byUsage(t, xi, bi, ask.kind); bad != nil {
 			return nil, -1, nil, bad
 		}
-	case kind == "pie" || kind == "scatter" || !t.xRepeats(xi):
+	case ask.kind == "pie" || ask.kind == "scatter" || !t.xRepeats(xi):
 		return nil, -1, nil, nil
 	default:
 		fits := t.nameColumns(xi)

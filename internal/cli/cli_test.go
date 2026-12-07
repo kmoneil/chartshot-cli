@@ -210,6 +210,9 @@ func TestOptionsAreReadWhereverTheyStand(t *testing.T) {
 		{[]string{"--svg", "a.json", "b.json"}, `o= w=600 h=400 svg=true theme=default args=["a.json" "b.json"]`},
 		{[]string{"-o", "a.png", "--", "-odd-name.json", "--svg"}, `o=a.png w=600 h=400 svg=false theme=default args=["-odd-name.json" "--svg"]`},
 		{[]string{"-o", "--svg", "a.json"}, `o=--svg w=600 h=400 svg=false theme=default args=["a.json"]`},
+		// --help with a value is read as a bool option's is (t98).
+		{[]string{"a.json", "--help=false"}, `o= w=600 h=400 svg=false theme=default args=["a.json"]`},
+		{[]string{"--help", "a.json", "--help=0"}, `o= w=600 h=400 svg=false theme=default args=["a.json"]`},
 	}
 	for _, c := range cases {
 		var got string
@@ -238,6 +241,8 @@ func TestOptionMistakesSayWhatIsWrong(t *testing.T) {
 		// -h is the height here, so with no number after it this is a
 		// missing value and not a request for help.
 		{[]string{"a.json", "-h"}, "option `-h` needs a value"},
+		// Not "unknown option `--help`; did you mean `--help`?" (t98).
+		{[]string{"a.json", "--help=maybe"}, "option `--help` does not take \"maybe\": not a value it reads"},
 	}
 	for _, c := range cases {
 		var got string
@@ -273,6 +278,12 @@ func TestHelpOfACommandListsItsOptions(t *testing.T) {
 	// A command with no -h of its own reads -h as help.
 	if h := runWith(tbl, "help", "-h"); h.code != exitOK || !strings.HasPrefix(h.stdout, "usage: chartshot help") {
 		t.Errorf("help -h: %+v", h)
+	}
+	// With a value that says yes, as a bool option reads one (t98).
+	for _, argv := range [][]string{{"draw", "a.json", "--help=true"}, {"draw", "-help=1", "a.json"}, {"help", "-h=true"}} {
+		if h := runWith(tbl, argv...); h.code != exitOK || !strings.HasPrefix(h.stdout, "usage: chartshot "+argv[0]) || got != "" {
+			t.Errorf("%q: exit %d, stdout %q, ran %q", argv, h.code, h.stdout, got)
+		}
 	}
 }
 
@@ -327,6 +338,12 @@ func TestNearest(t *testing.T) {
 		got := strings.Join(nearest(c.given, names), ",")
 		if got != c.want {
 			t.Errorf("nearest(%q) = %q, want %q", c.given, got, c.want)
+		}
+	}
+	// A CSV's headers are any text: a slip is a character, not a byte (t98).
+	for given, want := range map[string]string{"Kuche": "Küché", "売高": "売上高", "Datum": ""} {
+		if got := strings.Join(nearest(given, []string{"Küché", "売上高", "日付"}), ","); got != want {
+			t.Errorf("nearest(%q) = %q, want %q", given, got, want)
 		}
 	}
 	if got := didYouMean([]string{"a", "b", "c"}); got != "; did you mean `a`, `b` or `c`?" {

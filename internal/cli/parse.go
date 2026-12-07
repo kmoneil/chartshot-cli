@@ -3,6 +3,7 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -20,7 +21,8 @@ import (
 // commands that take it), and everything after -- is an argument.
 //
 // help is true when --help was among them, or -h for a command with no
-// option of that name (-h is the height where a chart is drawn).
+// option of that name (-h is the height where a chart is drawn). Given a
+// value, as --help=false, it reads it as any option that stands alone does.
 func parse(fs *flag.FlagSet, args []string) (rest []string, help bool, err error) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -33,29 +35,52 @@ func parse(fs *flag.FlagSet, args []string) (rest []string, help bool, err error
 		}
 		name, value, hasValue := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
 		f := fs.Lookup(name)
-		if f == nil {
-			if !hasValue && (name == "help" || name == "h") {
-				help = true
-				continue
+		if f == nil && (name == "help" || name == "h") {
+			if help, err = helpAsked(name, value, hasValue); err != nil {
+				return nil, false, err
 			}
+			continue
+		}
+		if f == nil {
 			return nil, false, fmt.Errorf("unknown option `%s`%s", dashed(name), didYouMean(nearest(name, optionNames(fs))))
 		}
-		if isBool(f) {
-			if !hasValue {
-				value = "true"
+		if !hasValue {
+			if value, i, err = valueAfter(f, name, args, i); err != nil {
+				return nil, false, err
 			}
-		} else if !hasValue {
-			if i+1 >= len(args) {
-				return nil, false, fmt.Errorf("option `%s` needs a value", dashed(name))
-			}
-			i++
-			value = args[i]
 		}
 		if err := fs.Set(name, value); err != nil {
 			return nil, false, fmt.Errorf("option `%s` does not take %q: %s", dashed(name), value, reason(err))
 		}
 	}
 	return rest, help, nil
+}
+
+// helpAsked reads --help, or a -h that is not the command's own: alone it
+// asks for help, and a value after an equals sign is read as a bool
+// option's is, so --help=false asks for none.
+func helpAsked(name, value string, hasValue bool) (bool, error) {
+	if !hasValue {
+		return true, nil
+	}
+	on, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("option `%s` does not take %q: %s", dashed(name), value, notReadable)
+	}
+	return on, nil
+}
+
+// valueAfter is the value of an option not given one after an equals sign:
+// true for one that stands alone, as --svg does, and the next argument for
+// any other, with i moved onto it.
+func valueAfter(f *flag.Flag, name string, args []string, i int) (string, int, error) {
+	if isBool(f) {
+		return "true", i, nil
+	}
+	if i+1 >= len(args) {
+		return "", i, fmt.Errorf("option `%s` needs a value", dashed(name))
+	}
+	return args[i+1], i + 1, nil
 }
 
 // isBool reports whether an option stands alone, as --svg does, and takes
@@ -81,11 +106,14 @@ func optionNames(fs *flag.FlagSet) []string {
 	return append(names, "--help")
 }
 
+// notReadable is said of a value an option cannot read.
+const notReadable = "not a value it reads"
+
 // reason is the flag package's complaint about a value, in fewer words.
 func reason(err error) string {
 	switch s := err.Error(); s {
 	case "parse error":
-		return "not a value it reads"
+		return notReadable
 	default:
 		return s
 	}

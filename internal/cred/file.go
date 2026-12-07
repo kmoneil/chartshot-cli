@@ -75,6 +75,15 @@ func (f File) For(base string) (*Credential, error) {
 // load reads the file: nil when there is none, and an error when it is
 // one that must not be used, or cannot be.
 func (f File) load() (*stored, error) {
+	// Seen before it is opened: opening a FIFO waits for something to
+	// write to it, which would hold up every request (t98).
+	info, err := os.Stat(f.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err := f.regular(info, err); err != nil {
+		return nil, err
+	}
 	file, err := os.Open(f.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -83,12 +92,10 @@ func (f File) load() (*stored, error) {
 		return nil, f.unreadable(err.Error())
 	}
 	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return nil, f.unreadable(err.Error())
-	}
-	if !info.Mode().IsRegular() {
-		return nil, f.unreadable("it is not a regular file")
+	// And seen again as opened, should the path have changed in between.
+	info, err = file.Stat()
+	if err := f.regular(info, err); err != nil {
+		return nil, err
 	}
 	// Refused before it is read: a key others can read is no longer the
 	// user's alone, and one others can write may be theirs.
@@ -107,6 +114,18 @@ func (f File) load() (*stored, error) {
 		return nil, f.unreadable("it is not the JSON chartshot writes: " + err.Error())
 	}
 	return &s, nil
+}
+
+// regular refuses what a stat found, or could not find out, when it is
+// not a regular file.
+func (f File) regular(info fs.FileInfo, err error) error {
+	if err != nil {
+		return f.unreadable(err.Error())
+	}
+	if !info.Mode().IsRegular() {
+		return f.unreadable("it is not a regular file")
+	}
+	return nil
 }
 
 func (f File) unreadable(why string) error {
