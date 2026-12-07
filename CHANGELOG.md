@@ -34,8 +34,10 @@ notes, and will not publish a version without one (RELEASING.md).
   Russian and much of Europe's exports write them: `31.01.2026`,
   `1.2.2026`, `01.2026`, and with a time. They are drawn as dates, a
   line on a time axis, where before they were labels and drew as bars.
-  Dates with slashes are still labels: `01/02/2026` is January or
-  February by country.
+  A month with no day has two digits, and the year is from 1000 to
+  2999, so an exchange rate (`1.0850`) or a version (`1.2000`) is still
+  a number. Dates with slashes are still labels: `01/02/2026` is
+  January or February by country.
 - The guide says how to mark a release or an outage (`markLine`,
   `markArea`; on a time axis in milliseconds, since a date written as
   text draws no mark yet), how to draw a README's light and dark pair

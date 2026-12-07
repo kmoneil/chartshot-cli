@@ -334,10 +334,20 @@ func TestCSVReadsDatesWithDots(t *testing.T) {
 		{"decimals", "x,n\n1.5,1\n2.5,2\n"},
 		{"a thirteenth month", "x;n\n12.2026;1\n13.2026;2\n"},
 		{"a year first", "x;n\n2026.01;1\n2026.02;2\n"},
+		// Exchange rates and versions: a month with no day has two
+		// digits, and a dotted year is from 1000 to 2999 (t91).
+		{"exchange rates", "x,n\n1.0850,1\n1.0912,2\n"},
+		{"versions", "x,n\n1.2000,1\n2.3000,2\n"},
+		{"a rate of two digits", "x,n\n10.0850,1\n11.0912,2\n"},
+		{"a month of one digit", "x,n\n1.2026,1\n2.2026,2\n"},
+		{"a day before the year 1000", "x;n\n1.2.0850;1\n2.2.0850;2\n"},
 	} {
 		if r := csvIn(c.csv); r.code != 0 || strings.Contains(r.stderr, "(dates") {
 			t.Errorf("%s: read as dates: %q", c.name, r.stderr)
 		}
+	}
+	if r := csvIn("x,n\n1.0850,1\n1.0912,2\n", "--type", "scatter"); r.code != 0 {
+		t.Errorf("a scatter of rates: %+v", r)
 	}
 }
 

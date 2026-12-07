@@ -511,16 +511,20 @@ func (t *csvTable) numeric(i int) bool {
 	return found
 }
 
-// timeLayouts are the dates a time axis takes: the ISO 8601 forms a CSV
-// writes them in, and the dotted ones of German, Russian and much of
-// Europe's exports (31.01.2026, 1.2.2026, 01.2026), where a dot always
-// has the day first (t87). Not slashes: 01/02/2026 is January or
-// February by country. One without a zone is UTC.
+// timeLayouts are the dates a time axis takes, with dottedLayouts: the
+// ISO 8601 forms a CSV writes them in. Not slashes: 01/02/2026 is
+// January or February by country. One without a zone is UTC.
 var timeLayouts = []string{
 	"2006-01-02", "2006-01", time.RFC3339Nano,
 	"2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02T15:04", "2006-01-02 15:04",
-	"2.1.2006", "1.2006", "2.1.2006 15:04:05", "2.1.2006 15:04",
 }
+
+// dottedLayouts are the dates of German, Russian and much of Europe's
+// exports (31.01.2026, 1.2.2026, 01.2026), where a dot always has the day
+// first (t87). A month with no day has two digits, as exports write it,
+// and the year is held to 1000-2999, as a year alone is: so an exchange
+// rate (1.0850) or a version (1.2000, 10.0850) is still a number (t91).
+var dottedLayouts = []string{"2.1.2006", "01.2006", "2.1.2006 15:04:05", "2.1.2006 15:04"}
 
 // year is a year alone, 2026, which is a date too: from 1000 to 2999, as
 // timeish takes a year, so that a column of numbers such as 5000 is not
@@ -541,6 +545,11 @@ func when(s string) (int64, bool) {
 			return t.UnixMilli(), true
 		}
 	}
+	for _, layout := range dottedLayouts {
+		if t, err := time.ParseInLocation(layout, s, time.UTC); err == nil && t.Year() >= 1000 && t.Year() <= 2999 {
+			return t.UnixMilli(), true
+		}
+	}
 	return 0, false
 }
 
@@ -557,7 +566,7 @@ func (t *csvTable) dateStep(xi int) time.Duration {
 		s := strings.TrimSpace(row[xi])
 		switch {
 		case year.MatchString(s):
-		case writtenAs("2006-01", s) || writtenAs("1.2006", s):
+		case writtenAs("2006-01", s) || writtenAs("01.2006", s):
 			step = min(step, 28*day)
 		case writtenAs("2006-01-02", s) || writtenAs("2.1.2006", s):
 			step = min(step, day)
