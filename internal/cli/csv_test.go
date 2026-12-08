@@ -1448,7 +1448,7 @@ func TestCSVCountsAndAddsUpTheRowsOfAName(t *testing.T) {
 func TestASankeysNamesSayTheirAmounts(t *testing.T) {
 	r := csvIn("Von;Nach;Betrag\nBudget;Personal;412.000,50 €\nBudget;Hosting;88.000,00 €\nPersonal;Support;94.000,00 €\n", "--type", "sankey")
 	o := optionOf(t, r)
-	for n, want := range []string{"Budget  500,000.5 €", "Personal  412,000.5 €", "Hosting  88,000 €", "Support  94,000 €"} {
+	for n, want := range []string{"Budget  500.000,5 €", "Personal  412.000,5 €", "Hosting  88.000 €", "Support  94.000 €"} {
 		if got := path(t, o, "series", 0, "data", n, "label", "formatter"); got != want {
 			t.Errorf("name %d: %v, want %s", n, got, want)
 		}
@@ -1461,8 +1461,47 @@ func TestASankeysNamesSayTheirAmounts(t *testing.T) {
 		t.Errorf("plain numbers: %s", got)
 	}
 	for v, want := range map[float64]string{0: "0", 999: "999", 1000: "1,000", 1234567.5: "1,234,567.5", 12.3: "12.3"} {
-		if got := grouped3(v, 2); got != want {
+		if got := grouped3(v, 2, '.'); got != want {
 			t.Errorf("grouped3(%v) = %s, want %s", v, got, want)
 		}
+	}
+}
+
+// What a second round of fresh agents found in --count and the sankey's
+// amounts: names that are numbers go in number order, rows with no name
+// are left out and counted, a middle name that takes in one amount and
+// gives out another is said, and a line's last label has room.
+func TestCSVGroupsInNumberOrderAndSaysWhatItLeftOut(t *testing.T) {
+	r := csvIn("who,score,role\na,6,dev\nb,5,\nc,10,ops\nd,5,dev\ne,6,\n", "-x", "score", "--count")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "xAxis", "data")) + jsonOf(path(t, o, "series", 0, "data")); got != `["5","6","10"][2,2,1]` {
+		t.Errorf("scores: %s", got)
+	}
+	r = csvIn("who,score,role\na,6,dev\nb,5,\nc,10,ops\nd,5,dev\ne,6,\n", "-x", "role", "--count")
+	if got := jsonOf(path(t, optionOf(t, r), "xAxis", "data")); got != `["dev","ops"]` || !strings.Contains(r.stderr, "chartshot csv: left out 2 rows with nothing in role\n") || !strings.Contains(r.stderr, "2 names counted from 5 rows") {
+		t.Errorf("blank names: %s; %q", got, r.stderr)
+	}
+	if r := csvIn("who,role,n\na,,1\nb,,2\n", "-x", "role", "--count"); r.code != exitUsage || !strings.Contains(r.stderr, "role has nothing in any row") {
+		t.Errorf("all blank: %+v", r)
+	}
+
+	r = csvIn("from,to,n\nweb,checkout,420\ncheckout,db,605\nweb,search,100\nsearch,db,100\n", "--type", "sankey")
+	if want := "chartshot csv: checkout takes in 420 and gives out 605: it is written with what it gives out, more than reached it\n"; !strings.Contains(r.stderr, want) || strings.Contains(r.stderr, "search takes") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+	if got := grouped3(1234567.5, 2, ','); got != "1.234.567,5" {
+		t.Errorf("a decimal comma's file: %s", got)
+	}
+
+	for csv, want := range map[string]float64{
+		"m,n\nOct 2026,1\nNov 2026,2\n": 36,
+		"m,n\nOct,1\nNov,2\n":           24,
+	} {
+		if got := path(t, optionOf(t, csvIn(csv, "--type", "line")), "grid", "right"); got != want {
+			t.Errorf("%q: right %v, want %v", csv, got, want)
+		}
+	}
+	if got := path(t, optionOf(t, csvIn("m,n\nOct 2026,1\nNov 2026,2\n", "--type", "bar")), "grid", "right"); got != 24.0 {
+		t.Errorf("bars: right %v", got)
 	}
 }

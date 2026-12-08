@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -88,9 +89,10 @@ func byName(cell string) string {
 // byNames is t with the rows of one name in column xi put into one: the
 // name, then each of the columns ys summed, or averaged with mean; a row
 // a name, in the order the names are met. It is --every's table with
-// names for periods.
-func (t *csvTable) byNames(xi int, ys []int, mean bool) *csvTable {
-	out := &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below}
+// names for periods. A row with nothing in column xi has no name to go
+// under and is left out: blank is how many.
+func (t *csvTable) byNames(xi int, ys []int, mean bool) (out *csvTable, blank int) {
+	out = &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below}
 	for _, i := range ys {
 		out.header = append(out.header, t.header[i])
 	}
@@ -99,6 +101,10 @@ func (t *csvTable) byNames(xi int, ys []int, mean bool) *csvTable {
 	var names []string
 	for r, row := range t.rows {
 		name := strings.TrimSpace(row[xi])
+		if name == "" {
+			blank++
+			continue
+		}
 		n, seen := at[name]
 		if !seen {
 			n = len(buckets)
@@ -117,7 +123,27 @@ func (t *csvTable) byNames(xi int, ys []int, mean bool) *csvTable {
 		out.rows = append(out.rows, row)
 		out.lines = append(out.lines, b.line)
 	}
-	return out
+	return out, blank
+}
+
+// inNumberOrder puts t's rows in the order of the numbers in column xi,
+// which all its cells are: names that are numbers (a score from 1 to
+// 10) read along an axis in their order, not the file's.
+func (t *csvTable) inNumberOrder(xi int) {
+	order := make([]int, len(t.rows))
+	for r := range order {
+		order[r] = r
+	}
+	at := func(r int) float64 {
+		v, _, _ := t.cell(xi, strings.TrimSpace(t.rows[r][xi]))
+		return v
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(at(a), at(b)) })
+	rows, lines := make([][]string, len(order)), make([]int, len(order))
+	for n, r := range order {
+		rows[n], lines[n] = t.rows[r], t.lines[r]
+	}
+	t.rows, t.lines = rows, lines
 }
 
 // groupedHow is how the rows of one name were put into one, as the
@@ -144,14 +170,14 @@ func (a csvAsk) groupedCount(n, rows int) string {
 // is not. --count of such a table is a one for each name, which is its
 // answer.
 func (t *csvTable) nothingToGroup(xi int, xKind string, ask csvAsk) *report.Report {
-	if ask.count {
-		return nil
-	}
 	seen := map[string]bool{}
 	for _, row := range t.rows {
 		seen[strings.TrimSpace(row[xi])] = true
 	}
-	if len(seen) < len(t.rows) {
+	if len(seen) == 1 && seen[""] {
+		return csvUsage("%s has nothing in any row, so there are no names to put its rows under: -x names another column", t.header[xi])
+	}
+	if ask.count || len(seen) < len(t.rows) {
 		return nil
 	}
 	flag, does := "--sum", "adds up"

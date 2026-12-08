@@ -128,10 +128,14 @@ func headingFrom(s string, from int) int {
 	return len(s)
 }
 
-// topicOf is X when a heading ends `chartshot X`, and "" otherwise.
+// topicOf is X when a heading ends `chartshot X` or `chartshot skill X`,
+// and "" otherwise.
 func topicOf(heading string) string {
 	space := strings.LastIndexByte(heading, ' ')
-	if space < 0 || !strings.HasSuffix(heading[:space], " chartshot") {
+	// A topic that is no command is headed as it is asked for:
+	// `chartshot skill choose`.
+	before, _ := strings.CutSuffix(heading[:max(space, 0)], " skill")
+	if space < 0 || !strings.HasSuffix(before, " chartshot") {
 		return ""
 	}
 	return heading[space+1:]

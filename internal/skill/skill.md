@@ -371,7 +371,7 @@ size than 600 by 400 says so on stderr, with the `-w` and `-h` to draw
 it at. `--json` lists them with their family, variants and sizes.
 After the charts come the diagrams, `--kind diagram` for those alone.
 
-## A diagram from Mermaid: chartshot diagram
+## A diagram from Mermaid: chartshot skill diagram
 
 A diagram is its source in Mermaid, text whose first word names its
 type: `sequenceDiagram`, `flowchart LR`, `classDiagram`,
@@ -517,7 +517,7 @@ ok
 Then add what a table cannot say (a colour to pick out one series, a
 label on the last point) and render it.
 
-## Which chart for the data: chartshot choose
+## Which chart for the data: chartshot skill choose
 
 Decide what the reader must see; that picks the chart. Then name the
 example to start from.
@@ -575,7 +575,7 @@ Make it read well:
 - A title that says what to see ("Signups rose all week"), and alt text
   that does too.
 
-## Writing an option: chartshot option
+## Writing an option: chartshot skill option
 
 An option is a JSON object. Most charts need only these keys:
 
@@ -623,7 +623,7 @@ as for one).
 Without an account an option holds up to 10,000 values, more than 600
 pixels can show: sum or sample them first.
 
-## When it fails: chartshot errors
+## When it fails: chartshot skill errors
 
 Each error has a `code` that never changes meaning; branch on it, and
 read the `detail`, which says what was wrong in the server's words.
@@ -673,7 +673,7 @@ its code is the server's, or `http_` and the status (`http_404`)
 when it gave none. `CHARTSHOT_URL` points chartshot at
 another server (a dev server); a failure to reach it says it is set.
 
-## The JSON report: chartshot json
+## The JSON report: chartshot skill json
 
 With `--json` a command prints one JSON object on one line of stdout,
 and nothing on stderr; the warnings and the error are in the object.

@@ -73,8 +73,9 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	places := t.places([]int{vi})[0]
 	labels := map[string]string{}
 	for _, n := range names {
-		labels[n] = n + "  " + strings.Replace(unit, "{value}", grouped3(through(flows, n), places), 1)
+		labels[n] = n + "  " + strings.Replace(unit, "{value}", grouped3(through(flows, n), places, t.mark(vi)), 1)
 	}
+	notes = append(notes, uneven(flows, names, places, t.mark(vi))...)
 	// Room on the right for the names of where the flows end, which are
 	// written beside their bars.
 	ends := 0
@@ -273,20 +274,59 @@ func through(flows []flow, n string) float64 {
 	return max(in, out)
 }
 
-// grouped3 is v to places decimals with a comma between each three
-// digits of its whole part, as the server writes an axis's numbers.
-func grouped3(v float64, places int) string {
+// uneven is a note of the names in the middle that give out more than
+// they take in: each is written with what it gives out, which is how
+// tall it is drawn, and a reader takes it for what reached it. One
+// that gives out less is written with what reached it, and is not said.
+func uneven(flows []flow, names []string, places int, mark rune) []string {
+	var first string
+	count := 0
+	for _, n := range names {
+		in, out := 0.0, 0.0
+		for _, f := range flows {
+			if f.to == n {
+				in += f.value
+			}
+			if f.from == n {
+				out += f.value
+			}
+		}
+		if in == 0 || out <= in || grouped3(in, places, mark) == grouped3(out, places, mark) {
+			continue
+		}
+		if count++; count == 1 {
+			first = fmt.Sprintf("%s takes in %s and gives out %s", n, grouped3(in, places, mark), grouped3(out, places, mark))
+		}
+	}
+	switch count {
+	case 0:
+		return nil
+	case 1:
+		return []string{first + ": it is written with what it gives out, more than reached it"}
+	}
+	return []string{fmt.Sprintf("%s, and %d more of the names in the middle give out more than they take in: each is written with what it gives out, more than reached it", first, count-1)}
+}
+
+// grouped3 is v to places decimals with a mark between each three
+// digits of its whole part: a comma, or as a file with a decimal comma
+// writes them, a point between the threes and a comma before the
+// decimals (412.000,5).
+func grouped3(v float64, places int, mark rune) string {
+	sep, point := byte(','), "."
+	if mark == ',' {
+		sep, point = '.', ","
+	}
 	text := strconv.FormatFloat(v, 'f', places, 64)
 	whole, frac, _ := strings.Cut(text, ".")
 	var b strings.Builder
 	for i, d := range whole {
 		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
+			b.WriteByte(sep)
 		}
 		b.WriteRune(d)
 	}
 	if frac = strings.TrimRight(frac, "0"); frac != "" {
-		b.WriteString("." + frac)
+		b.WriteString(point + frac)
 	}
 	return b.String()
 }

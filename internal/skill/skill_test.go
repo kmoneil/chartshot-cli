@@ -53,6 +53,8 @@ func TestAHeadingNamesATopicWhenItEndsWithChartshotAndAWord(t *testing.T) {
 	for heading, want := range map[string]string{
 		"## Draw an image: chartshot render": "render",
 		"## Which chart? chartshot choose":   "choose",
+		"## Which: chartshot skill choose":   "choose",
+		"## This guide: chartshot skill":     "skill",
 		"## The loop":                        "",
 		"## chartshot":                       "",
 		"## Every command":                   "",

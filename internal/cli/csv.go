@@ -901,6 +901,7 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		xKind = t.xKind(xi)
 	}
 	var notes []string
+	header := t.header[xi]
 	switch {
 	case ask.every != "":
 		var bad *report.Report
@@ -913,11 +914,20 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		if bad := t.nothingToGroup(xi, xKind, ask); bad != nil {
 			return nil, 0, nil, "", nil, bad
 		}
-		t = t.byNames(xi, ys, ask.mean)
+		var blank int
+		t, blank = t.byNames(xi, ys, ask.mean)
+		if blank > 0 {
+			notes = append(notes, fmt.Sprintf("left out %d %s with nothing in %s", blank, plural(blank, "row", "rows"), header))
+		}
 		own()
+		if xKind == "numbers" {
+			t.inNumberOrder(xi)
+		}
 	}
 	if xKind == "dates" {
-		t, notes = t.inDateOrder(xi)
+		var more []string
+		t, more = t.inDateOrder(xi)
+		notes = append(notes, more...)
 	}
 	return t, xi, ys, xKind, notes, nil
 }
@@ -1497,9 +1507,21 @@ func frame(names []string, title string, right int) obj {
 	return o
 }
 
+// rightEdge is the room left of the image's right edge: 24 pixels, and
+// more for a line along labels, whose last point is at the grid's edge
+// with its label centred under it, half of it past the edge. The server
+// keeps no room for that half, and a long last label (Nov 2026) was cut.
+func (p csvPlot) rightEdge() int {
+	if (p.kind != "line" && p.kind != "line-stacked") || p.timeAxis() || len(p.t.rows) == 0 {
+		return 24
+	}
+	last := strings.TrimSpace(p.t.rows[len(p.t.rows)-1][p.xi])
+	return min(max(24, 4*len([]rune(last))+4), 80)
+}
+
 func (p csvPlot) axisOption() obj {
 	t, xi, ys, kind := p.t, p.xi, p.ys, p.kind
-	o := frame(p.names(), p.title, 24)
+	o := frame(p.names(), p.title, p.rightEdge())
 	category := obj{{"type", "category"}}
 	if kind == "line" || kind == "line-stacked" {
 		category = append(category, kv{"boundaryGap", false})
@@ -1594,7 +1616,7 @@ func (p csvPlot) splitOption() (obj, int) {
 	left := 16 + 10 + 7*(t.labelChars(ys)+t.unitChars(ys))
 	var grids, yAxes, series []any
 	for n, i := range ys {
-		grids = append(grids, layout.grid(n, left))
+		grids = append(grids, layout.grid(n, left, p.rightEdge()))
 		unit, _ := t.axisUnit(i)
 		yAxes = append(yAxes, withUnit(obj{{"type", "value"}, {"gridIndex", n}, {"name", t.header[i]}}, unit))
 		s := append(obj{{"name", t.header[i]}}, style(p.kind, len(t.rows), 0, 1)...)
@@ -1661,9 +1683,9 @@ func layPanels(count int, titled bool) panels {
 
 // grid is panel n's grid, its left edge at left: the first's top and the
 // last's bottom in pixels, and the edges between as shares of the height.
-func (l panels) grid(n, left int) obj {
+func (l panels) grid(n, left, right int) obj {
 	upper := l.top + n*(l.panel+l.gap)
-	g := obj{{"left", left}, {"right", 24}}
+	g := obj{{"left", left}, {"right", right}}
 	if n == 0 {
 		g = append(g, kv{"top", l.top})
 	} else {

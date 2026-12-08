@@ -10,7 +10,9 @@ notes, and will not publish a version without one (RELEASING.md).
 
 - `csv --type sankey` writes each name with how much flows through it
   and the unit taken off the numbers, `Personal  412,000 €`: the
-  bands alone said neither how much nor of what.
+  bands alone said neither how much nor of what. A file with a decimal
+  comma has them its way, `412.000 €`, and stderr says when a name in
+  the middle gives out more than it takes in.
 
 - `chartshot csv --count` draws how many rows each name along x has,
   for a table of a row a thing: a row an answer, an order, an error.
@@ -19,6 +21,8 @@ notes, and will not publish a version without one (RELEASING.md).
   with `--every week` how many rows each week has.
 - `chartshot csv --sum` adds up the rows of each name along x into
   one, and `--mean`, which was `--every`'s alone, averages them.
+  Names that are numbers (a score from 1 to 10) are put in number
+  order, and rows with no name are left out, with a count on stderr.
 
 ### Changed
 
@@ -37,6 +41,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- A line along labels left no room for the half of its last label
+  that reaches past the plot, and `Nov 2026` was cut at the image's
+  edge. `chartshot csv` keeps the room.
+- The hint for an image too large said `-h`, which a diagram refuses.
+- The guide's headings said `chartshot choose` and `chartshot option`
+  for topics read with `chartshot skill choose`.
 - An option quoted with its value as one word, `"-w 800"`, was called
   unknown as `--w 800`, which nobody typed. It is said as typed, with
   the two ways to write it.
