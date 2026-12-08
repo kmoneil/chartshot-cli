@@ -8,6 +8,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `csv --type sankey` writes each name with how much flows through it
+  and the unit taken off the numbers, `Personal  412,000 EUR`: the
+  bands alone said neither how much nor of what.
+
 - `chartshot csv --count` draws how many rows each name along x has,
   for a table of a row a thing: a row an answer, an order, an error.
   With `--by COLUMN` it is a series for each name in a second column

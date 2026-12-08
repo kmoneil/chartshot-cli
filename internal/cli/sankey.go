@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
@@ -61,12 +62,25 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 			t.shown, strings.Join(loop, " to ")), "take out one of those rows, or name its end another name (Returns, not "+loop[0]+")")
 	}
 
+	// Each name is written with how much flows through it, in the unit
+	// taken off the numbers: the bands alone say neither how much nor of
+	// what. The server's {c} is empty on a sankey, so the amount is
+	// worked out here and written whole.
+	unit, unitNote := t.axisUnit(vi)
+	if unit == "" {
+		unit = "{value}"
+	}
+	places := t.places([]int{vi})[0]
+	labels := map[string]string{}
+	for _, n := range names {
+		labels[n] = n + "  " + strings.Replace(unit, "{value}", grouped3(through(flows, n), places), 1)
+	}
 	// Room on the right for the names of where the flows end, which are
 	// written beside their bars.
 	ends := 0
 	for _, n := range names {
 		if !slices.ContainsFunc(flows, func(f flow) bool { return f.from == n }) {
-			ends = max(ends, len([]rune(n)))
+			ends = max(ends, len([]rune(labels[n])))
 		}
 	}
 	top := 20
@@ -77,7 +91,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	}
 	var data, links []any
 	for _, n := range names {
-		data = append(data, obj{{"name", n}})
+		data = append(data, obj{{"name", n}, {"label", obj{{"formatter", labels[n]}}}})
 	}
 	for _, f := range flows {
 		links = append(links, obj{{"source", f.from}, {"target", f.to}, {"value", f.value}})
@@ -91,7 +105,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	summary := fmt.Sprintf("sankey of %s, each row a flow from its %s to its %s: %d %s between %d names, %d %s",
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
 		len(t.rows), plural(len(t.rows), "row", "rows"))
-	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, sizeNote(text, "labels", ""))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, nonEmpty([]string{unitNote}), sizeNote(text, "labels", ""))
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")
@@ -242,4 +256,37 @@ func loopIn(flows []flow) []string {
 		}
 	}
 	return nil
+}
+
+// through is how much flows through the name n: what comes in or what
+// goes out, whichever is more, which is the height its bar is drawn.
+func through(flows []flow, n string) float64 {
+	in, out := 0.0, 0.0
+	for _, f := range flows {
+		if f.to == n {
+			in += f.value
+		}
+		if f.from == n {
+			out += f.value
+		}
+	}
+	return max(in, out)
+}
+
+// grouped3 is v to places decimals with a comma between each three
+// digits of its whole part, as the server writes an axis's numbers.
+func grouped3(v float64, places int) string {
+	text := strconv.FormatFloat(v, 'f', places, 64)
+	whole, frac, _ := strings.Cut(text, ".")
+	var b strings.Builder
+	for i, d := range whole {
+		if i > 0 && (len(whole)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(d)
+	}
+	if frac = strings.TrimRight(frac, "0"); frac != "" {
+		b.WriteString("." + frac)
+	}
+	return b.String()
 }

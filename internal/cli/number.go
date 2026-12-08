@@ -691,7 +691,7 @@ func (t *csvTable) axisUnit(ys ...int) (template, note string) {
 	}
 	before := first.before
 	if code, ok := fontCodes[unit]; ok {
-		note = fmt.Sprintf("the axis says %s for %s, which a PNG's font cannot draw", code, unit)
+		note = fmt.Sprintf("the chart says %s for %s, which a PNG's font cannot draw", code, unit)
 		unit, before = code, false
 	}
 	for _, r := range unit {

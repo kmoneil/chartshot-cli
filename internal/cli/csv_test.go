@@ -1272,11 +1272,11 @@ func TestCSVSaysTheUnitOnItsAxis(t *testing.T) {
 			t.Errorf("%s: %q, want %q; stderr %q", c.name, got, c.want, r.stderr)
 		}
 	}
-	const note = "chartshot csv: the axis says EUR for €, which a PNG's font cannot draw\n"
+	const note = "chartshot csv: the chart says EUR for €, which a PNG's font cannot draw\n"
 	if r := csvIn("m;u;v\nJan;1 €;2 €\nFeb;3 €;4 €\n", "--split"); strings.Count(r.stderr, note) != 1 {
 		t.Errorf("the note, once: %q", r.stderr)
 	}
-	if r := csvIn("m,u\nJan,$1\nFeb,$3\n"); strings.Contains(r.stderr, "the axis says") {
+	if r := csvIn("m,u\nJan,$1\nFeb,$3\n"); strings.Contains(r.stderr, "the chart says") {
 		t.Errorf("no note for a unit said as written: %q", r.stderr)
 	}
 }
@@ -1288,7 +1288,7 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 	r := csvIn("from,to,amount\nBudget,People,$60\nBudget,Hosting,25\nPeople,Engineering,44\nPeople,Engineering,6\nHosting,Servers,\n,Servers,3\nTools,Tools,1\n",
 		"--type", "sankey", "--title", "Budget")
 	o := optionOf(t, r)
-	if got, want := jsonOf(path(t, o, "series", 0, "data")), `[{"name":"Budget"},{"name":"People"},{"name":"Hosting"},{"name":"Engineering"}]`; got != want {
+	if got, want := jsonOf(path(t, o, "series", 0, "data")), `[{"label":{"formatter":"Budget  $85"},"name":"Budget"},{"label":{"formatter":"People  $60"},"name":"People"},{"label":{"formatter":"Hosting  $25"},"name":"Hosting"},{"label":{"formatter":"Engineering  $50"},"name":"Engineering"}]`; got != want {
 		t.Errorf("names %s, want %s", got, want)
 	}
 	if got, want := jsonOf(path(t, o, "series", 0, "links")), `[{"source":"Budget","target":"People","value":60},{"source":"Budget","target":"Hosting","value":25},{"source":"People","target":"Engineering","value":50}]`; got != want {
@@ -1436,6 +1436,31 @@ func TestCSVCountsAndAddsUpTheRowsOfAName(t *testing.T) {
 	} {
 		if r := csvIn(answers, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
+		}
+	}
+}
+
+// A sankey's names say how much flows through each, in the unit taken
+// off the numbers (t117): what comes in or goes out, whichever is more,
+// with a comma each three digits and the file's decimals.
+func TestASankeysNamesSayTheirAmounts(t *testing.T) {
+	r := csvIn("Von;Nach;Betrag\nBudget;Personal;412.000,50 €\nBudget;Hosting;88.000,00 €\nPersonal;Support;94.000,00 €\n", "--type", "sankey")
+	o := optionOf(t, r)
+	for n, want := range []string{"Budget  500,000.5 EUR", "Personal  412,000.5 EUR", "Hosting  88,000 EUR", "Support  94,000 EUR"} {
+		if got := path(t, o, "series", 0, "data", n, "label", "formatter"); got != want {
+			t.Errorf("name %d: %v, want %s", n, got, want)
+		}
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: the chart says EUR for €, which a PNG's font cannot draw\n") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+	o = optionOf(t, csvIn("a,b,n\nA,B,1234567\nB,C,0.25\n", "--type", "sankey"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 0, "label", "formatter")) + jsonOf(path(t, o, "series", 0, "data", 2, "label", "formatter")); got != `"A  1,234,567""C  0.25"` {
+		t.Errorf("plain numbers: %s", got)
+	}
+	for v, want := range map[float64]string{0: "0", 999: "999", 1000: "1,000", 1234567.5: "1,234,567.5", 12.3: "12.3"} {
+		if got := grouped3(v, 2); got != want {
+			t.Errorf("grouped3(%v) = %s, want %s", v, got, want)
 		}
 	}
 }
