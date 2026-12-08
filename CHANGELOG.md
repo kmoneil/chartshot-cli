@@ -57,6 +57,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv` says a column's unit on its axis. A currency or a
+  percent sign was taken off the numbers and only noted on stderr, so
+  a chart of euros had no euro on it; now the axis's labels carry it
+  where the file put it (`$1,200`, `1,200 kr`, `CHF 1,200`, `45%`),
+  when every column on the axis is in the one unit, and each panel's
+  own under `--split`. A currency a PNG's font cannot draw is said by
+  its code, `1,200 EUR` for €, with a note.
 - The server now warns of text close to unreadable on every chart,
   asked or not: a colour under 3:1 against what it is drawn on
   (`warning title[0].text: 'Dark' in #333333 on #100c2a contrasts

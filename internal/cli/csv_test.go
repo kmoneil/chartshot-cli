@@ -1227,3 +1227,56 @@ func TestACellWithAnUnderscoreIsText(t *testing.T) {
 		}
 	}
 }
+
+// The unit taken off a column's numbers is said on its axis, where the
+// file put it, so a chart of euros says so (t112). An axis shared by
+// two units says neither, and a unit a PNG's font cannot draw is said
+// by its code, with a note.
+func TestCSVSaysTheUnitOnItsAxis(t *testing.T) {
+	formatter := func(o any, keys ...any) string {
+		t.Helper()
+		axis, ok := path(t, o, keys...).(map[string]any)
+		if !ok {
+			return "no axis"
+		}
+		label, _ := axis["axisLabel"].(map[string]any)
+		s, _ := label["formatter"].(string)
+		return s
+	}
+	for _, c := range []struct {
+		name, csv string
+		args      []string
+		axis      []any
+		want      string
+	}{
+		{"dollars before", "m,net\nJan,\"$1,234.50\"\nFeb,($200.00)\n", nil, []any{"yAxis"}, "${value}"},
+		{"a code before", "m;u\nJan;CHF 1'234.50\nFeb;CHF 980.00\n", nil, []any{"yAxis"}, "CHF {value}"},
+		{"a word after", "m;u\nJan;12 kr\nFeb;9 kr\n", nil, []any{"yAxis"}, "{value} kr"},
+		{"pounds after", "m,u\nJan,12 £\nFeb,9 £\n", nil, []any{"yAxis"}, "{value} £"},
+		{"percent", "m,share\nJan,45%\nFeb,50 %\n", nil, []any{"yAxis"}, "{value}%"},
+		{"euros, by code", "m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", nil, []any{"yAxis"}, "{value} EUR"},
+		{"two columns alike", "m,a,b\nJan,$1,$2\nFeb,$3,$4\n", nil, []any{"yAxis"}, "${value}"},
+		{"two units, one axis", "m,a,b\nJan,$1,2%\nFeb,$3,4%\n", nil, []any{"yAxis"}, ""},
+		{"one of two plain", "m,a,b\nJan,$1,2\nFeb,$3,4\n", nil, []any{"yAxis"}, ""},
+		{"two currencies in one", "m,a\nJan,$1\nFeb,£3\n", nil, []any{"yAxis"}, ""},
+		{"plain", "m,a\nJan,1\nFeb,3\n", nil, []any{"yAxis"}, ""},
+		{"a unit no font draws", "m,a\nJan,₿1\nFeb,₿3\n", nil, []any{"yAxis"}, ""},
+		{"sideways, on x", "m,a\nJan,$1\nFeb,$3\n", []string{"--type", "bar-horizontal"}, []any{"xAxis"}, "${value}"},
+		{"a panel each, the first", "m,a,b\nJan,$1,2%\nFeb,$3,4%\n", []string{"--split"}, []any{"yAxis", 0}, "${value}"},
+		{"a panel each, the second", "m,a,b\nJan,$1,2%\nFeb,$3,4%\n", []string{"--split"}, []any{"yAxis", 1}, "{value}%"},
+		{"a scatter's y", "x,y\n1,$2\n3,$4\n", []string{"--type", "scatter"}, []any{"yAxis"}, "${value}"},
+		{"a scatter's x", "x,y\n1%,$2\n3%,$4\n", []string{"--type", "scatter"}, []any{"xAxis"}, "{value}%"},
+	} {
+		r := csvIn(c.csv, c.args...)
+		if got := formatter(optionOf(t, r), c.axis...); got != c.want {
+			t.Errorf("%s: %q, want %q; stderr %q", c.name, got, c.want, r.stderr)
+		}
+	}
+	const note = "chartshot csv: the axis says EUR for €, which a PNG's font cannot draw\n"
+	if r := csvIn("m;u;v\nJan;1 €;2 €\nFeb;3 €;4 €\n", "--split"); strings.Count(r.stderr, note) != 1 {
+		t.Errorf("the note, once: %q", r.stderr)
+	}
+	if r := csvIn("m,u\nJan,$1\nFeb,$3\n"); strings.Contains(r.stderr, "the axis says") {
+		t.Errorf("no note for a unit said as written: %q", r.stderr)
+	}
+}

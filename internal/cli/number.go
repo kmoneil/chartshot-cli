@@ -90,6 +90,8 @@ type numberText struct {
 	signed   bool
 	// currency is the symbol or code written beside the number.
 	currency string
+	// before is whether the currency stood before the number.
+	before bool
 	// percent is whether it was written with a percent sign.
 	percent bool
 }
@@ -162,7 +164,7 @@ func (n *numberText) cutCurrency(s string) string {
 		return s
 	}
 	if c := currencyPrefix(s); c != "" {
-		n.currency = c
+		n.currency, n.before = c, true
 		return strings.TrimSpace(s[len(c):])
 	}
 	if c := currencySuffix(s); c != "" {
@@ -339,6 +341,8 @@ type columnNumbers struct {
 	// and percent whether any is written as a percent.
 	currencies []string
 	percent    bool
+	// before is whether the first currency stood before its number.
+	before bool
 	// errors counts its formulas that failed, from the first.
 	errors     int
 	firstError evidence
@@ -371,6 +375,9 @@ func (c *columnNumbers) see(line int, s string) {
 	}
 	if n, ok := splitNumber(s); ok {
 		if n.currency != "" && !slices.Contains(c.currencies, n.currency) {
+			if len(c.currencies) == 0 {
+				c.before = n.before
+			}
 			c.currencies = append(c.currencies, n.currency)
 		}
 		c.percent = c.percent || n.percent
@@ -631,4 +638,96 @@ func (t *csvTable) markHint(i int, s string) string {
 
 func formatNumber(v float64) string {
 	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+// fontCodes are the currencies a PNG's font cannot draw, which are all
+// those written outside Latin-1, each with the ISO 4217 code an axis
+// says in its place: a euro sign would be drawn as a box.
+var fontCodes = map[string]string{
+	"€": "EUR", "₹": "INR", "zł": "PLN", "Kč": "CZK", "₩": "KRW", "₽": "RUB", "₺": "TRY", "₴": "UAH",
+	"₪": "ILS", "₫": "VND", "₱": "PHP", "฿": "THB", "₦": "NGN",
+}
+
+// axisUnit is the template for the labels of a value axis the columns ys
+// are drawn on, which says the unit taken off their numbers, and a note
+// when it is not said as the file wrote it; "" and "" when they are
+// plain numbers, are in more units than one, or in one no font here
+// draws. A currency stands where the file put it, $1,200 or 1,200 kr.
+func (t *csvTable) axisUnit(ys ...int) (template, note string) {
+	if len(ys) == 0 || ys[0] >= len(t.numbers) {
+		return "", ""
+	}
+	first := t.numbers[ys[0]]
+	unit := t.unit(ys[0])
+	for _, i := range ys[1:] {
+		if t.unit(i) != unit {
+			return "", ""
+		}
+	}
+	switch {
+	case unit == "":
+		return "", ""
+	case unit == "%":
+		return "{value}%", ""
+	case len(first.currencies) != 1 || first.percent:
+		return "", ""
+	}
+	before := first.before
+	if code, ok := fontCodes[unit]; ok {
+		note = fmt.Sprintf("the axis says %s for %s, which a PNG's font cannot draw", code, unit)
+		unit, before = code, false
+	}
+	for _, r := range unit {
+		if r > 0xff {
+			return "", ""
+		}
+	}
+	if !before {
+		return "{value} " + unit, note
+	}
+	if last, _ := utf8.DecodeLastRuneInString(unit); unicode.IsLetter(last) || last == '.' {
+		return unit + " {value}", note
+	}
+	return unit + "{value}", note
+}
+
+// withUnit is a value axis with its labels in template, when there is
+// one.
+func withUnit(axis obj, template string) obj {
+	if template == "" {
+		return axis
+	}
+	return append(axis, kv{"axisLabel", obj{{"formatter", template}}})
+}
+
+// unitNotes are axisUnit's notes for the axes ys are drawn on: one axis
+// for them all, or one each under --split, each note once.
+func (t *csvTable) unitNotes(ys []int, split bool) []string {
+	var notes []string
+	add := func(ys ...int) {
+		if _, note := t.axisUnit(ys...); note != "" && !slices.Contains(notes, note) {
+			notes = append(notes, note)
+		}
+	}
+	if !split {
+		add(ys...)
+		return notes
+	}
+	for _, i := range ys {
+		add(i)
+	}
+	return notes
+}
+
+// unitChars is the most characters a unit adds to a label of the axes
+// of ys, a panel each.
+func (t *csvTable) unitChars(ys []int) int {
+	most := 0
+	for _, i := range ys {
+		template, _ := t.axisUnit(i)
+		if template != "" {
+			most = max(most, utf8.RuneCountInString(template)-len("{value}"))
+		}
+	}
+	return most
 }

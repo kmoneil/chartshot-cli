@@ -58,7 +58,9 @@ var csvCommand = Command{
 		"for a negative, 45%. The decimal mark is the one the file's numbers\n" +
 		"show (1,5 or 3.14); when none shows one (12,500), a comma in a file of\n" +
 		"semicolons and a point otherwise; --decimal comma or point names it.\n" +
-		"stderr says which, and names a currency taken off. An empty cell, NA,\n" +
+		"stderr says which, and names a currency taken off; the axis says it,\n" +
+		"$1,200 or 1,200 kr as the file does, when its columns share one (EUR\n" +
+		"for €, which a PNG's font cannot draw). An empty cell, NA,\n" +
 		"null, - or #N/A is a gap, and so is a formula that failed (#DIV/0!),\n" +
 		"which stderr counts. A column of numbers with a cell that is not one\n" +
 		"(1O for 10) is left out with a warning, and the exit is 4; --gaps keeps\n" +
@@ -1131,11 +1133,12 @@ func (p csvPlot) draw() (option obj, notes []string, bad *report.Report) {
 		return p.pieOption()
 	case "scatter":
 		option, notes = p.scatterOption()
-		return option, notes, nil
+		return option, append(notes, p.t.unitNotes(p.ys, false)...), nil
 	}
 	if p.timeAxis() {
 		notes = p.t.sameDates(p.xi)
 	}
+	notes = append(notes, p.t.unitNotes(p.ys, p.split)...)
 	if !p.split {
 		return p.axisOption(), notes, nil
 	}
@@ -1420,7 +1423,8 @@ func (p csvPlot) axisOption() obj {
 		category = append(category, kv{"inverse", true})
 	}
 	category = append(category, kv{"data", t.labels(xi)})
-	values := obj{{"type", "value"}}
+	unit, _ := t.axisUnit(ys...)
+	values := withUnit(obj{{"type", "value"}}, unit)
 	switch {
 	case p.timeAxis():
 		o = append(o, kv{"xAxis", t.timeAxis(xi)}, kv{"yAxis", values})
@@ -1501,11 +1505,12 @@ func (p csvPlot) splitOption() (obj, int) {
 	// One left edge for every panel, wide enough for the widest axis's
 	// labels, so a point falls at the same x in each. containLabel would
 	// fit each panel to its own labels, and they would not line up.
-	left := 16 + 10 + 7*t.labelChars(ys)
+	left := 16 + 10 + 7*(t.labelChars(ys)+t.unitChars(ys))
 	var grids, yAxes, series []any
 	for n, i := range ys {
 		grids = append(grids, layout.grid(n, left))
-		yAxes = append(yAxes, obj{{"type", "value"}, {"gridIndex", n}, {"name", t.header[i]}})
+		unit, _ := t.axisUnit(i)
+		yAxes = append(yAxes, withUnit(obj{{"type", "value"}, {"gridIndex", n}, {"name", t.header[i]}}, unit))
 		s := append(obj{{"name", t.header[i]}}, style(p.kind, len(t.rows), 0, 1)...)
 		s = append(s, kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", t.seriesData(xi, i, p.timeAxis())})
 		series = append(series, s)
@@ -1611,9 +1616,11 @@ func (p csvPlot) scatterOption() (obj, []string) {
 	// The axis is named at its end, as the server does not read
 	// nameLocation, so the grid leaves room on the right for the name.
 	o := frame(p.names(), p.title, 24+len(t.header[xi])*8)
+	xUnit, _ := t.axisUnit(xi)
+	yUnit, _ := t.axisUnit(ys...)
 	o = append(o,
-		kv{"xAxis", obj{{"type", "value"}, {"scale", true}, {"name", t.header[xi]}}},
-		kv{"yAxis", obj{{"type", "value"}, {"scale", true}}})
+		kv{"xAxis", withUnit(obj{{"type", "value"}, {"scale", true}, {"name", t.header[xi]}}, xUnit)},
+		kv{"yAxis", withUnit(obj{{"type", "value"}, {"scale", true}}, yUnit)})
 	var series []any
 	skipped := 0
 	for _, i := range ys {
