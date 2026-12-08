@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-08
+
 ### Changed
 
 - `chartshot csv` draws times of day along x (08:30) as a line, as it
