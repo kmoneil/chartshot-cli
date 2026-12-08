@@ -1345,7 +1345,7 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 	}
 }
 
-// From the cold runs on 0.3.0 (t116): a cell that says in a word that
+// From fresh agents on 0.3.0 (t116): a cell that says in a word that
 // it holds no value is a gap that stderr counts, where n.v. went
 // unsaid; and a column of labels with one label on several rows says
 // that each row is drawn as its own.

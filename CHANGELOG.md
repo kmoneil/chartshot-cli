@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-08
+
 ### Added
 
 - `chartshot render --dark` draws each input a second time under the
