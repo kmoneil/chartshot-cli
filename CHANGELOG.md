@@ -79,6 +79,10 @@ notes, and will not publish a version without one (RELEASING.md).
   when every column on the axis is in the one unit, and each panel's
   own under `--split`. A currency a PNG's font cannot draw is said by
   its code, `1,200 EUR` for €, with a note.
+- `chartshot mcp` answers a batch, a JSON list of requests, with the
+  list of their replies, for a client that settled on the 2025-03-26
+  revision, the one that has them. It was refused there since 0.2.8,
+  and is still in a session of any other revision.
 - `--bg` wins over a theme's ground on the server now (`--theme dark
   --bg "#0d1117"` draws on #0d1117), and the option's
   `backgroundColor` over both: the flag's help, the guide and the MCP

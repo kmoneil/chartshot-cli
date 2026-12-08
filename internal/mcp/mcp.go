@@ -122,6 +122,8 @@ type Server struct {
 	// enc writes every reply, each on Serve's goroutine: a tool call is
 	// answered before the next message is read.
 	enc *json.Encoder
+	// version is the revision initialize settled on, "" before it.
+	version string
 }
 
 // request is a message in. ID is absent for a notification, which is why
@@ -261,28 +263,79 @@ func withoutLineEnd(line []byte) []byte {
 }
 
 func (s *Server) handle(ctx context.Context, line []byte) {
-	var req request
-	if err := json.Unmarshal(line, &req); err != nil {
-		s.notARequest(line)
+	if bytes.HasPrefix(line, []byte("[")) && json.Valid(line) {
+		s.batch(ctx, line)
 		return
 	}
+	if r := s.answer(ctx, line); r != nil {
+		s.send(*r)
+	}
+}
+
+// answer is the reply one message is owed, or nil for a notification.
+func (s *Server) answer(ctx context.Context, line []byte) *response {
+	var req request
+	if err := json.Unmarshal(line, &req); err != nil {
+		return notARequest(line)
+	}
 	if req.JSONRPC != "2.0" || req.Method == "" {
-		s.fail(req.ID, codeInvalidRequest, notRequest, nil)
-		return
+		return failed(req.ID, codeInvalidRequest, notRequest, nil)
 	}
 	if len(req.ID) == 0 {
 		// A notification (notifications/initialized, notifications/cancelled
 		// and the rest) is owed no reply, and some clients take one as a
 		// fault in the stream. Nor is it run: a tools/call sent without an
 		// id would draw a chart, one of the day's, for no one to see.
-		return
+		return nil
 	}
 	result, rpcErr := s.dispatch(ctx, req)
 	if rpcErr != nil {
-		s.fail(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
+		return failed(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
+	}
+	return &response{JSONRPC: "2.0", ID: req.ID, Result: result}
+}
+
+// batchVersion is the one revision with batches: a JSON array of
+// messages, answered with an array of their replies. The revisions
+// after it took them out.
+const batchVersion = "2025-03-26"
+
+// batch answers a list of messages, as a session that settled on
+// batchVersion may send: each in turn, their replies in one list, and
+// nothing when none is owed one (all notifications). In any other
+// session a list is refused, and so is an empty one, and an initialize
+// in one, which that revision forbids.
+func (s *Server) batch(ctx context.Context, line []byte) {
+	var messages []json.RawMessage
+	_ = json.Unmarshal(line, &messages)
+	switch {
+	case s.version != batchVersion:
+		s.fail(nil, codeInvalidRequest, "a batch (a list of requests) is taken only in a session of "+batchVersion+": send each on a line of its own", nil)
+		return
+	case len(messages) == 0:
+		s.fail(nil, codeInvalidRequest, "a batch with nothing in it", nil)
 		return
 	}
-	s.send(response{JSONRPC: "2.0", ID: req.ID, Result: result})
+	var replies []response
+	for _, m := range messages {
+		var req request
+		if json.Unmarshal(m, &req) == nil && req.Method == "initialize" {
+			replies = append(replies, *failed(req.ID, codeInvalidRequest, "initialize is not sent in a batch", nil))
+			continue
+		}
+		if r := s.answer(ctx, m); r != nil {
+			replies = append(replies, *r)
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	if len(replies) == 0 {
+		return
+	}
+	if err := s.enc.Encode(replies); err != nil && s.Log != nil {
+		fmt.Fprintf(s.Log, "chartshot mcp: a reply could not be written: %v\n", err)
+	}
 }
 
 // dispatch answers one request, and survives a tool that panics: the
@@ -367,6 +420,7 @@ func (s *Server) initialize(params json.RawMessage) any {
 			version = v
 		}
 	}
+	s.version = version
 	return map[string]any{
 		"protocolVersion": version,
 		// The tools are this build's, so their list never changes.
@@ -429,27 +483,29 @@ func (s *Server) call(ctx context.Context, params json.RawMessage, modern bool) 
 // notRequest is what a message that is not a request is told.
 const notRequest = `a request has "jsonrpc": "2.0" and a method`
 
-// notARequest answers a message that is not a request's shape. JSON-RPC
-// keeps -32700 for one that is not JSON; one that is JSON and not a
-// request ("method": 5) is -32600, with its id where one can be read, so
-// that the client waiting on it is answered: with id null, it was not
-// (t97). A batch, a list of requests, is not taken: 2025-03-26, the
-// oldest revision Legacy lists, allowed them, and the revisions after it
-// took them out.
-func (s *Server) notARequest(line []byte) {
+// notARequest is the reply to a message that is not a request's shape.
+// JSON-RPC keeps -32700 for one that is not JSON; one that is JSON and
+// not a request ("method": 5) is -32600, with its id where one can be
+// read, so that the client waiting on it is answered: with id null, it
+// was not (t97).
+func notARequest(line []byte) *response {
 	if !json.Valid(line) {
-		s.fail(nil, codeParse, "the message is not JSON", nil)
-		return
-	}
-	if bytes.HasPrefix(line, []byte("[")) {
-		s.fail(nil, codeInvalidRequest, "a batch (a list of requests) is not taken: send each on a line of its own", nil)
-		return
+		return failed(nil, codeParse, "the message is not JSON", nil)
 	}
 	var withID struct {
 		ID json.RawMessage `json:"id"`
 	}
 	_ = json.Unmarshal(line, &withID)
-	s.fail(withID.ID, codeInvalidRequest, notRequest, nil)
+	return failed(withID.ID, codeInvalidRequest, notRequest, nil)
+}
+
+// failed is the reply that refuses the request id, or one with no id
+// that could be read.
+func failed(id json.RawMessage, code int, message string, data any) *response {
+	if len(id) == 0 {
+		id = json.RawMessage("null")
+	}
+	return &response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: message, Data: data}}
 }
 
 func (s *Server) send(r response) {
@@ -459,8 +515,5 @@ func (s *Server) send(r response) {
 }
 
 func (s *Server) fail(id json.RawMessage, code int, message string, data any) {
-	if len(id) == 0 {
-		id = json.RawMessage("null")
-	}
-	s.send(response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: message, Data: data}})
+	s.send(*failed(id, code, message, data))
 }

@@ -9,8 +9,8 @@ import (
 )
 
 // Whatever a client sends, the server answers each line with one JSON-RPC
-// message or none, never more replies than lines, and nothing it does
-// panics. The tool here only echoes, so a panic logged is the server's.
+// message, a list of them (a batch's, in a 2025-03-26 session) or none,
+// never more replies than lines, and nothing it does panics. The tool here only echoes, so a panic logged is the server's.
 func FuzzServe(f *testing.F) {
 	for _, s := range []string{
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}` + "\n" +
@@ -21,6 +21,9 @@ func FuzzServe(f *testing.F) {
 		`{"jsonrpc":"2.0","id":null,"method":"server/discover"}`,
 		"not json\n{}\n[]\n{\"jsonrpc\":\"1.0\",\"id\":1,\"method\":\"x\"}\n",
 		`{"jsonrpc":"2.0","id":{"a":[1]},"method":"tools/call","params":"nope"}`,
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}` + "\n" +
+			`[{"jsonrpc":"2.0","id":2,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/initialized"},5,{"jsonrpc":"2.0","id":3,"method":"initialize"}]` + "\n[]\n" +
+			`[{"jsonrpc":"2.0","method":"x"}]` + "\n",
 	} {
 		f.Add([]byte(s))
 	}
@@ -38,14 +41,24 @@ func FuzzServe(f *testing.F) {
 		replies := 0
 		for line := range strings.Lines(out.String()) {
 			replies++
-			var m map[string]any
-			if err := json.Unmarshal([]byte(line), &m); err != nil || m["jsonrpc"] != "2.0" {
-				t.Fatalf("not a JSON-RPC message: %q", line)
+			var list []map[string]any
+			if strings.HasPrefix(line, "[") {
+				if err := json.Unmarshal([]byte(line), &list); err != nil || len(list) == 0 {
+					t.Fatalf("not a list of replies: %q", line)
+				}
+			} else {
+				var m map[string]any
+				if err := json.Unmarshal([]byte(line), &m); err != nil {
+					t.Fatalf("not a JSON-RPC message: %q", line)
+				}
+				list = append(list, m)
 			}
-			_, hasResult := m["result"]
-			_, hasError := m["error"]
-			if hasResult == hasError {
-				t.Errorf("a reply has a result and an error, or neither: %q", line)
+			for _, m := range list {
+				_, hasResult := m["result"]
+				_, hasError := m["error"]
+				if m["jsonrpc"] != "2.0" || hasResult == hasError {
+					t.Errorf("a reply is not 2.0, or has a result and an error, or neither: %q", line)
+				}
 			}
 		}
 		if lines := bytes.Count(in, []byte("\n")) + 1; replies > lines {

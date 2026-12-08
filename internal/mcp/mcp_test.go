@@ -240,7 +240,8 @@ func TestTheLimitIsTheMessagesWhereverItEnds(t *testing.T) {
 
 // JSON that is not a request is -32600, with its id where one can be
 // read, so the client waiting on it is answered; -32700 is for what is
-// not JSON (t97). A batch is refused, saying so.
+// not JSON (t97). A batch is refused in a session that is not of
+// 2025-03-26, saying so.
 func TestJSONThatIsNotARequestIsAnsweredWithItsID(t *testing.T) {
 	r := session(t, echo(nil), strings.Join([]string{
 		`{"jsonrpc":"2.0","id":7,"method":5}`,
@@ -330,5 +331,58 @@ func TestAPanickingToolFailsThatCallAlone(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "a secret in scope") {
 		t.Errorf("the log lacks the panic: %s", log.String())
+	}
+}
+
+// A session of 2025-03-26, the one revision with batches, has a list of
+// messages answered with a list of their replies, in order (t102): a
+// notification is owed none, what is not a request is refused in its
+// place, and an initialize in one is refused. A list of notifications
+// alone is answered with nothing, and an empty one refused.
+func TestABatchIsAnsweredWithAListIn20250326(t *testing.T) {
+	var out bytes.Buffer
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,
+		`[{"jsonrpc":"2.0","id":2,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/initialized"},5,` +
+			`{"jsonrpc":"2.0","id":"c","method":"tools/call","params":{"name":"say","arguments":{"a":1}}},{"jsonrpc":"2.0","id":4,"method":"initialize"}]`,
+		`[{"jsonrpc":"2.0","method":"notifications/cancelled"}]`,
+		`[]`,
+		`{"jsonrpc":"2.0","id":6,"method":"ping"}`,
+	}, "\n")
+	if err := echo(nil).Serve(t.Context(), strings.NewReader(in), &out); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("%d lines: %s", len(lines), out.String())
+	}
+	var list []map[string]any
+	if err := json.Unmarshal([]byte(lines[1]), &list); err != nil || len(list) != 4 {
+		t.Fatalf("the batch's replies: %v: %s", err, lines[1])
+	}
+	if list[0]["id"] != 2.0 || list[0]["result"] == nil ||
+		list[1]["id"] != nil || at(list[1], "error", "code") != float64(codeInvalidRequest) ||
+		list[2]["id"] != "c" || !strings.Contains(lines[1], `"text":"{\"a\":1}"`) ||
+		list[3]["id"] != 4.0 || !strings.Contains(at(list[3], "error", "message").(string), "initialize is not sent in a batch") {
+		t.Errorf("%s", lines[1])
+	}
+	if !strings.Contains(lines[2], `"id":null`) || !strings.Contains(lines[2], "a batch with nothing in it") {
+		t.Errorf("an empty list: %s", lines[2])
+	}
+	if !strings.HasPrefix(lines[3], `{"jsonrpc":"2.0","id":6,"result"`) {
+		t.Errorf("the session goes on: %s", lines[3])
+	}
+
+	// Any other session refuses one, as before.
+	for _, version := range []string{"2025-06-18", "2025-11-25", ""} {
+		open := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"` + version + `"}}` + "\n"
+		if version == "" {
+			open = ""
+		}
+		r := session(t, echo(nil), open+`[{"jsonrpc":"2.0","id":9,"method":"ping"}]`)
+		last := r[len(r)-1]
+		if last["id"] != nil || at(last, "error", "code") != float64(codeInvalidRequest) || !strings.Contains(at(last, "error", "message").(string), "only in a session of 2025-03-26") {
+			t.Errorf("%q: %v", version, last)
+		}
 	}
 }
