@@ -58,6 +58,8 @@ func chartOnlyOptions(input string, chart *chartOptions) string {
 	switch {
 	case chart.height.v != nil:
 		return fmt.Sprintf("-h sets a chart's height, and %s is a diagram, whose height follows its width: give -w alone", shownInput(input))
+	case chart.locale != "":
+		return fmt.Sprintf("--locale is the language of a chart's axis numbers, and %s is a diagram, whose words are its own", shownInput(input))
 	case chart.checkColors:
 		return fmt.Sprintf("--check-colors reads a chart's colours, and %s is a diagram, whose colours are its theme's", shownInput(input))
 	}

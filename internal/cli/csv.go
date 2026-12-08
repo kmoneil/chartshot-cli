@@ -887,6 +887,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if note := t.unitNote(ys, kind, ask.split); note != "" && ratios == nil {
 		readNotes = append(readNotes, note)
 	}
+	readNotes = append(readNotes, t.localeNote(ys, kind)...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
 	t, xi, ys, xKind, rowNotes, bad := t.arranged(xi, ys, xKind, ask)

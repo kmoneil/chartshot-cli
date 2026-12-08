@@ -750,3 +750,23 @@ func (t *csvTable) unitChars(ys []int) int {
 	}
 	return most
 }
+
+// localeNote says, of a file whose numbers have a decimal comma, that
+// the axis writes them the English way unless the chart is drawn with
+// a locale: 80,000 reads as eighty to the file's readers. Only when an
+// axis's numbers would show it, a thousand or more or with decimals,
+// and not for a pie, which has no axis.
+func (t *csvTable) localeNote(ys []int, kind string) []string {
+	if kind == "pie" {
+		return nil
+	}
+	for _, i := range ys {
+		if i >= len(t.numbers) || t.numbers[i].mark != ',' {
+			continue
+		}
+		if t.peak(i) >= 1000 || t.places([]int{i})[0] > 0 {
+			return []string{"the file writes its numbers 1.234,5, and an axis writes them the English way (80,000) unless told: draw it with `--locale de` (or es, fr, pt-br) for 80.000"}
+		}
+	}
+	return nil
+}

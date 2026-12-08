@@ -6,6 +6,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `--locale de` (or `es`, `fr`, `ja`, `pt-br`, `zh`) on `render`,
+  `validate` and `url` writes a chart's axis numbers in that
+  language's marks, `80.000 €` for `80,000 €`, and a time axis's month
+  names in it: the server takes a locale now. The MCP tools take
+  `locale` too. `chartshot csv` says so on stderr for a file whose
+  numbers have a decimal comma.
+
 ## [0.3.1] - 2026-12-08
 
 ### Added

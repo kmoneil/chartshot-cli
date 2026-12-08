@@ -104,6 +104,7 @@ var chartArgFlags = map[string]string{
 	"dpr":          "pixelRatio",
 	"theme":        "theme",
 	"bg":           "background",
+	"locale":       "locale",
 	"check-colors": "checkColors",
 }
 
@@ -117,6 +118,7 @@ var chartSchema = json.RawMessage(fmt.Sprintf(`{
 		"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 		"theme": {"type": "string", "description": "The name of one of the server's themes, such as dark; its default when not given."},
 		"background": {"type": "string", "description": "The background where the option sets no backgroundColor: a CSS colour, or transparent; it wins over a theme's ground."},
+		"locale": {"type": "string", "description": "The language a value axis's numbers and a time axis's month names are written in: en, de (80.000), es, fr, ja, pt-br or zh; en when not given."},
 		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given, when only text under 3:1, close to unreadable, is warned of."}
 	},
 	"required": ["option"],
@@ -414,6 +416,7 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 		PixelRatio  *float64        `json:"pixelRatio"`
 		Theme       string          `json:"theme"`
 		Background  string          `json:"background"`
+		Locale      string          `json:"locale"`
 		CheckColors bool            `json:"checkColors"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(args))
@@ -442,6 +445,7 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 		PixelRatio:  a.PixelRatio,
 		Theme:       a.Theme,
 		Background:  a.Background,
+		Locale:      a.Locale,
 		CheckColors: a.CheckColors,
 	}, ""
 }

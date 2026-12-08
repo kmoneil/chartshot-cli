@@ -481,6 +481,8 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   `--order Low,Medium,High` orders the names; a survey's scale orders
   itself.
 - `--name COLUMN=NAME,...` names series; `--subtitle TEXT`.
+- A decimal comma's file: draw it `--locale de` (es, fr, pt-br), for
+  80.000 on the axis.
 - `--ratio errors/requests` draws a percent of another column (of the
   sums, with `--sum`); `--sort desc` orders rows by the first series.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots

@@ -1708,3 +1708,21 @@ func TestARatiosPercentsShareTheirDecimals(t *testing.T) {
 		t.Errorf("%s", got)
 	}
 }
+
+// A file with a decimal comma is told of --locale, which writes the
+// axis its way (t122): only where an axis's numbers would show it.
+func TestCSVTellsADecimalCommasFileOfLocale(t *testing.T) {
+	const note = "chartshot csv: the file writes its numbers 1.234,5, and an axis writes them the English way (80,000) unless told: draw it with `--locale de` (or es, fr, pt-br) for 80.000\n"
+	if r := csvIn("m;u\nJan;80.000,00 €\nFeb;66.000,50 €\n"); strings.Count(r.stderr, note) != 1 {
+		t.Errorf("euros: %q", r.stderr)
+	}
+	for name, c := range map[string][]string{
+		"a point's file":    {"m,u\nJan,80000.5\nFeb,66000\n"},
+		"small whole ones":  {"m;u;v\nJan;12;1,5\nFeb;15;2,5\n", "-y", "u"},
+		"a pie has no axis": {"m;u\nJan;80.000,00\nFeb;66.000,50\n", "--type", "pie"},
+	} {
+		if r := csvIn(c[0], c[1:]...); strings.Contains(r.stderr, "--locale") {
+			t.Errorf("%s: %q", name, r.stderr)
+		}
+	}
+}

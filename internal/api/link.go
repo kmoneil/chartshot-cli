@@ -53,6 +53,9 @@ func Link(base string, r Request, asBase64 bool) string {
 	if r.Background != "" && r.Background != "auto" {
 		b.WriteString("&bg=" + QueryEscape(r.Background))
 	}
+	if r.Locale != "" && !strings.EqualFold(r.Locale, "en") {
+		b.WriteString("&locale=" + QueryEscape(r.Locale))
+	}
 	option := Compact(r.Option)
 	if asBase64 {
 		b.WriteString("&c=" + base64.RawURLEncoding.EncodeToString(option))

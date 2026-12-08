@@ -40,6 +40,8 @@ func TestLinkLeavesOutWhatIsTheServersDefault(t *testing.T) {
 		{Request{Option: []byte(`{}`), Format: "svg"}, "/v1/chart.svg?w=600&h=400&c=%7B%7D"},
 		{Request{Option: []byte(`{}`), Width: intp(800), Height: intp(300)}, "/v1/chart.png?w=800&h=300&c=%7B%7D"},
 		{Request{Option: []byte(`{}`), PixelRatio: floatp(1), Theme: "default", Background: "auto"}, "/v1/chart.png?w=600&h=400&c=%7B%7D"},
+		{Request{Option: []byte(`{}`), Locale: "EN"}, "/v1/chart.png?w=600&h=400&c=%7B%7D"},
+		{Request{Option: []byte(`{}`), Locale: "pt-br"}, "/v1/chart.png?w=600&h=400&locale=pt-br&c=%7B%7D"},
 		{Request{Option: []byte(`{}`), PixelRatio: floatp(1.5), Theme: "dark", Background: "#1e293b"}, "/v1/chart.png?w=600&h=400&dpr=1.5&theme=dark&bg=%231e293b&c=%7B%7D"},
 	}
 	for _, c := range cases {

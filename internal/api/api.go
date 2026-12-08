@@ -163,6 +163,10 @@ type Request struct {
 	Format     string // "png" or "svg"
 	Theme      string
 	Background string
+	// Locale is the language whose marks a value axis's numbers are
+	// written in, and whose month names a time axis has: de, fr, and
+	// the rest the server's capabilities list; "" for its own, en.
+	Locale string
 	// CheckColors asks for warnings of text under WCAG AA contrast and of
 	// series colours that look alike, plainly or to a colour-blind reader.
 	CheckColors bool
@@ -188,7 +192,7 @@ func (r Request) body() []byte {
 		b.WriteString(`,"pixelRatio":` + strconv.FormatFloat(*r.PixelRatio, 'g', -1, 64))
 	}
 	for _, f := range []struct{ name, value string }{
-		{"format", r.Format}, {"theme", r.Theme}, {"background", r.Background},
+		{"format", r.Format}, {"theme", r.Theme}, {"background", r.Background}, {"locale", r.Locale},
 	} {
 		if f.value != "" {
 			quoted, _ := json.Marshal(f.value)

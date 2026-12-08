@@ -34,6 +34,9 @@ type chartOptions struct {
 	width, height optInt
 	dpr           optFloat
 	theme, bg     string
+	// locale is the language a chart's axis numbers and month names are
+	// written in.
+	locale string
 	// checkColors is render's and validate's alone (bindCheckColors): a
 	// link has no reader of its warnings.
 	checkColors bool
@@ -46,6 +49,7 @@ func bindChart(fs *flag.FlagSet) *chartOptions {
 	fs.Var(&o.height, "h", "the height in `pixels` (-h is not help here: that is --help)")
 	fs.Var(&o.dpr, "dpr", "the pixel `ratio`: 2 for a PNG that is sharp on a high-density screen")
 	fs.StringVar(&o.theme, "theme", "", "the `name` of a theme, such as dark; the server's default when not given")
+	fs.StringVar(&o.locale, "locale", "", "the `language` a chart's axis numbers and month names are written in: de for 80.000, fr, es, pt-br, ja, zh; en when not given")
 	fs.StringVar(&o.bg, "bg", "", "the background `colour` where the option sets none: a CSS colour, or transparent; it wins over a theme's ground")
 	bindSecondNames(fs)
 	return o
@@ -87,6 +91,7 @@ func (o *chartOptions) request(option []byte, format string) api.Request {
 		Format:      format,
 		Theme:       o.theme,
 		Background:  o.bg,
+		Locale:      o.locale,
 		CheckColors: o.checkColors,
 	}
 }
