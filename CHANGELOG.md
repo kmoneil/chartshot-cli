@@ -41,9 +41,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot url` of a diagram printed a link that could not draw
+  when the image was past the server's size at that `--dpr`: exit 0,
+  and an error tile on the page. The image is now drawn once before
+  its link is printed, so it is refused as `render` refuses it, and
+  `--html` says the diagram's width and height.
 - A line along labels left no room for the half of its last label
   that reaches past the plot, and `Nov 2026` was cut at the image's
-  edge. `chartshot csv` keeps the room.
+  edge; so with the last number under horizontal bars. `chartshot
+  csv` keeps the room.
 - The hint for an image too large said `-h`, which a diagram refuses.
 - The guide's headings said `chartshot choose` and `chartshot option`
   for topics read with `chartshot skill choose`.

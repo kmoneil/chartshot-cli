@@ -1505,3 +1505,14 @@ func TestCSVGroupsInNumberOrderAndSaysWhatItLeftOut(t *testing.T) {
 		t.Errorf("bars: right %v", got)
 	}
 }
+
+// Horizontal bars have their numbers along the bottom, and half of the
+// last is past the plot: the right margin grows with the numbers.
+func TestHorizontalBarsKeepRoomForTheirLastNumber(t *testing.T) {
+	if got := path(t, optionOf(t, csvIn("svc,n\na,3200000\nb,15\n", "--type", "bar-horizontal")), "grid", "right"); got != 40.0 {
+		t.Errorf("millions: right %v", got)
+	}
+	if got := path(t, optionOf(t, csvIn("svc,n\na,3\nb,15\n", "--type", "bar-horizontal")), "grid", "right"); got != 24.0 {
+		t.Errorf("small numbers: right %v", got)
+	}
+}

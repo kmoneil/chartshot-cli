@@ -222,10 +222,10 @@ func TestURLPairsTheLinkWithItsDarkOne(t *testing.T) {
 	}
 
 	// A diagram's pair, with a width only when one was asked for.
-	dia := serveRecorded(t, "validate_diagram_clean", "validate_diagram_clean")
+	dia := serveDiagram(t, "validate_diagram_clean")
 	r = dia.chartshot("url", "hello.mmd", "--html", "--dark")
 	if r.code != 0 || !strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="`+dia.url+`/v1/diagram.png?theme=dark&amp;d=sequenceDiagram`) ||
-		!strings.Contains(r.stdout, `"><img src="`+dia.url+`/v1/diagram.png?d=sequenceDiagram`) || !strings.HasSuffix(r.stdout, `" alt="Diagram"></picture>`+"\n") {
+		!strings.Contains(r.stdout, `"><img src="`+dia.url+`/v1/diagram.png?d=sequenceDiagram`) || !strings.HasSuffix(r.stdout, `" width="450" height="277" alt="Diagram"></picture>`+"\n") {
 		t.Errorf("a diagram: %+v", r)
 	}
 

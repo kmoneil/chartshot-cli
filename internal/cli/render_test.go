@@ -53,6 +53,28 @@ func serveRecorded(t *testing.T, names ...string) *recorded {
 	return s
 }
 
+// serveDiagram answers /v1/validate with the recording validate and
+// any other path with a diagram drawn as a PNG, whatever the order.
+func serveDiagram(t *testing.T, validate string) *recorded {
+	t.Helper()
+	checked, drawn := apitest.Load(t, validate), apitest.Load(t, "diagram_png")
+	s := &recorded{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		s.mu.Lock()
+		s.sent = append(s.sent, sentRequest{r.URL.Path, string(body), r.Header.Get("Authorization")})
+		s.mu.Unlock()
+		if r.URL.Path == "/v1/validate" {
+			checked.Write(w)
+			return
+		}
+		drawn.Write(w)
+	}))
+	t.Cleanup(srv.Close)
+	s.url = srv.URL
+	return s
+}
+
 func (s *recorded) requests() []sentRequest {
 	s.mu.Lock()
 	defer s.mu.Unlock()

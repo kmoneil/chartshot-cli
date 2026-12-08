@@ -253,10 +253,23 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 		}}
 	}
 	out := report.Report{Exit: exitcode.OK}
+	// size is the image's, in the pixels a page shows it at, once drawn.
+	var size [2]int
 	if !ask.noCheck {
 		if out = validateDiagram(ctx, c, r, input, ask.strict); out.Error != nil {
 			out.Text = ""
 			return out
+		}
+		// A diagram's size is its layout's, and one that validates may
+		// still be too large to draw at this --dpr: an image is drawn
+		// once, so that a link printed is one that draws, and its size
+		// is known.
+		if format != "txt" {
+			a, err := c.RenderDiagram(ctx, r)
+			if err != nil {
+				return diagramFailure(err, c.BaseURL, input)
+			}
+			size = [2]int{a.Width, a.Height}
 		}
 	}
 	var dark string
@@ -281,10 +294,13 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 		out.Markdown = markdownImage(link, alt)
 		out.Text = out.Markdown + "\n"
 	case ask.html:
-		// Its height is its layout's, which only drawing it tells: the
-		// width alone is said, when one was asked for.
+		// Its size is its layout's, which drawing it told; with
+		// --no-check the width alone is said, when one was asked for.
 		width := ""
-		if r.Width != nil {
+		switch {
+		case size[0] > 0 && size[1] > 0:
+			width = `" width="` + strconv.Itoa(size[0]) + `" height="` + strconv.Itoa(size[1])
+		case r.Width != nil:
 			width = `" width="` + strconv.Itoa(*r.Width)
 		}
 		out.HTML = picture(dark, `<img src="`+htmlText(link)+width+`" alt="`+htmlText(alt)+`">`)

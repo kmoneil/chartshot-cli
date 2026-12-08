@@ -79,7 +79,8 @@ var csvCommand = Command{
 		"into a row a name first: --count draws how many rows each name along x\n" +
 		"has, and with --by a series for each name in a second column (answers\n" +
 		"by team); --sum adds up the rows of each name, and --mean averages\n" +
-		"them. With --every, --count is how many rows each period has.\n" +
+		"them. With --every, --count is how many rows each period has. Names\n" +
+		"that are numbers go in number order, and rows with no name are left out.\n" +
 		"stderr says what was read and drawn as what, when one series is so\n" +
 		"much smaller than another that it would read flat beside it, and when\n" +
 		"series on one axis are written in different units (%, $, none). Nothing\n" +
@@ -1512,6 +1513,11 @@ func frame(names []string, title string, right int) obj {
 // with its label centred under it, half of it past the edge. The server
 // keeps no room for that half, and a long last label (Nov 2026) was cut.
 func (p csvPlot) rightEdge() int {
+	if p.kind == "bar-horizontal" {
+		// The numbers run along the bottom, and half of the last is past
+		// the plot: 3,500,000 was cut.
+		return min(max(24, 4*(p.t.labelChars(p.ys)+p.t.unitChars(p.ys))+4), 80)
+	}
 	if (p.kind != "line" && p.kind != "line-stacked") || p.timeAxis() || len(p.t.rows) == 0 {
 		return 24
 	}

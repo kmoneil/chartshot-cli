@@ -390,23 +390,26 @@ func TestReadIndexKeepsTheKindAskedFor(t *testing.T) {
 // form; one with an error has no link.
 func TestURLLinksADiagram(t *testing.T) {
 	inTempDir(t, map[string]string{"hello.mmd": helloDiagram, "broken.mmd": brokenDiagram, "option.json": bars})
-	srv := serveRecorded(t, "validate_diagram_clean")
+	srv := serveDiagram(t, "validate_diagram_clean")
 	const d = "d=sequenceDiagram%0A%20%20%20%20Alice-%3E%3EBob%3A%20Hello%0A%20%20%20%20Bob--%3E%3EAlice%3A%20Hi"
 	link := srv.url + "/v1/diagram.png?" + d
 	if r := srv.chartshot("url", "hello.mmd"); r != (result{0, link + "\n", ""}) {
 		t.Errorf("%+v", r)
 	}
-	if sent := srv.requests(); len(sent) != 1 || sent[0].path != "/v1/validate" || !strings.HasPrefix(sent[0].body, `{"source":"sequenceDiagram`) {
+	// Checked, then drawn once: one that validates may be too large to
+	// draw, and its size is only known drawn.
+	if sent := srv.requests(); len(sent) != 2 || sent[0].path != "/v1/validate" || !strings.HasPrefix(sent[0].body, `{"source":"sequenceDiagram`) || sent[1].path != "/v1/diagram" {
 		t.Errorf("sent %+v", sent)
 	}
 	for argv, want := range map[string]string{
-		"url hello.mmd --markdown":              "![Diagram](" + link + ")\n",
-		"url hello.mmd --markdown --alt Hello":  "![Hello](" + link + ")\n",
-		"url hello.mmd --html":                  `<img src="` + link + `" alt="Diagram">` + "\n",
-		"url hello.mmd --html -w 300 --dpr 2":   `<img src="` + srv.url + `/v1/diagram.png?w=300&amp;dpr=2&amp;` + d + `" width="300" alt="Diagram">` + "\n",
-		"url hello.mmd --svg --theme forest":    srv.url + "/v1/diagram.svg?theme=forest&" + d + "\n",
-		"url hello.mmd --txt --cols 40 --ascii": srv.url + "/v1/diagram.txt?cols=40&ascii=1&" + d + "\n",
-		"url hello.mmd --no-check":              link + "\n",
+		"url hello.mmd --markdown":               "![Diagram](" + link + ")\n",
+		"url hello.mmd --markdown --alt Hello":   "![Hello](" + link + ")\n",
+		"url hello.mmd --html":                   `<img src="` + link + `" width="450" height="277" alt="Diagram">` + "\n",
+		"url hello.mmd --html -w 300 --dpr 2":    `<img src="` + srv.url + `/v1/diagram.png?w=300&amp;dpr=2&amp;` + d + `" width="450" height="277" alt="Diagram">` + "\n",
+		"url hello.mmd --html -w 300 --no-check": `<img src="` + srv.url + `/v1/diagram.png?w=300&amp;` + d + `" width="300" alt="Diagram">` + "\n",
+		"url hello.mmd --svg --theme forest":     srv.url + "/v1/diagram.svg?theme=forest&" + d + "\n",
+		"url hello.mmd --txt --cols 40 --ascii":  srv.url + "/v1/diagram.txt?cols=40&ascii=1&" + d + "\n",
+		"url hello.mmd --no-check":               link + "\n",
 	} {
 		if r := srv.chartshot(strings.Fields(argv)...); r != (result{0, want, ""}) {
 			t.Errorf("%s: %+v\nwant %s", argv, r, want)
@@ -465,5 +468,17 @@ func TestADiagramsSizeIsWorkedBackWhenTheServerSaysNone(t *testing.T) {
 		if w, h, ratio := diagramSize(&c.a, c.r); w != c.w || h != c.h || ratio != c.ratio {
 			t.Errorf("%s: %d by %d at %v, want %d by %d at %v", name, w, h, ratio, c.w, c.h, c.ratio)
 		}
+	}
+}
+
+// A diagram that validates may still be past the server's size at the
+// --dpr asked for: url draws it once, and prints no link for one that
+// would show an error where it is opened.
+func TestURLPrintsNoLinkForADiagramTooLargeToDraw(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram})
+	srv := serveRecorded(t, "validate_diagram_clean", "canvas_too_large")
+	r := srv.chartshot("url", "hello.mmd", "--dpr", "2")
+	if r.code != exitcode.Refused.Int() || r.stdout != "" || !strings.Contains(r.stderr, "(canvas_too_large)") {
+		t.Errorf("%+v", r)
 	}
 }
