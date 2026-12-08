@@ -21,6 +21,12 @@ func (a csvAsk) derivedMistake() string {
 		return "--sort orders the rows by their numbers and --order by their names: give one"
 	case a.sort != "" && a.kind == "sankey":
 		return "--sort orders rows along x, and a sankey's rows are flows"
+	case a.target != "" && a.limit != "":
+		return "--target is what the numbers should reach and --limit what they should stay under: give one"
+	case (a.target != "" || a.limit != "") && (a.ratio != "" || a.split || a.by != "" || a.count):
+		return "--target and --limit hold one column of numbers against another or a number: leave out --ratio, --split, --by and --count"
+	case (a.target != "" || a.limit != "") && a.kind != "" && a.kind != "bar" && a.kind != "bar-horizontal":
+		return "--target and --limit draw bars against a line, or points when the numbers lie close together: --type bar or bar-horizontal, or none"
 	case a.ratio == "":
 	case a.y != "":
 		return "--ratio names the columns it draws, one as a percent of another: leave out -y"

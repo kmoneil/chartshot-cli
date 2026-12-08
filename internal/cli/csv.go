@@ -106,6 +106,15 @@ var csvCommand = Command{
 		"the ratio of the sums, not the sum of each row's. --sort desc puts\n" +
 		"the rows in the order of the first series drawn, largest first.\n" +
 		"\n" +
+		"Against a target (--target, --limit):\n" +
+		"--target draws the one column of numbers against what it should reach,\n" +
+		"a column of targets or a number (--target 99.9): bars, the target a\n" +
+		"dashed line, and those under it in red, named on stderr. --limit is\n" +
+		"the same for what it should stay under, a plan or a budget, with those\n" +
+		"over it marked. Numbers that lie close together far from 0 (uptime of\n" +
+		"99.2 to 99.99) are drawn as points on a scale about them, where bars\n" +
+		"from 0 would all look alike.\n" +
+		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
@@ -127,6 +136,8 @@ var csvCommand = Command{
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
 		name := fs.String("name", "", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95)")
+		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
+		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget): those over it are marked")
 		ratio := fs.String("ratio", "", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests)")
 		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc")
 		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
@@ -170,7 +181,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
+			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
 			if bad := ask.derivedMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -797,6 +808,9 @@ type csvAsk struct {
 	// name is --name's pairs, a series' name for its column's, and
 	// subtitle the line under the title.
 	name, subtitle string
+	// target and limit are what the one column drawn is held against:
+	// a column or a number it should reach, or stay under.
+	target, limit string
 	// ratio is --ratio's pairs, A/B: A drawn as a percent of B; and
 	// sort the order of the rows by the first series, desc or asc.
 	ratio, sort string
@@ -869,11 +883,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		of = t.header[mi]
 		t, xi, ask.y = wide, 0, ""
 	}
-	ratios, y, bad := t.ratioColumns(ask.ratio)
+	ratios, plan, y, bad := t.askedColumns(xi, ask)
 	if bad != nil {
 		return *bad
 	}
-	if ratios != nil {
+	if y != "" {
 		ask.y = y
 	}
 	ys, leftOut, bad := t.columns(xi, ask.y)
@@ -906,7 +920,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	rowNotes = append(rowNotes, more...)
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan}
 	names := p.names()
 	if bad := p.shapeProblem(); bad != nil {
 		return *bad
@@ -1252,6 +1266,9 @@ func (a csvAsk) kindFor(xKind string) string {
 	switch {
 	case a.kind != "":
 		return a.kind
+	case a.target != "" || a.limit != "":
+		// Bars against a line of targets, whatever lies along x.
+		return "bar"
 	case xKind == "dates" || xKind == "time":
 		return "line"
 	}
@@ -1284,6 +1301,8 @@ type csvPlot struct {
 	title       string
 	split       bool
 	sameScale   bool
+	// target is what the one column drawn is held against, or nil.
+	target *target
 }
 
 // names is the columns drawn, by their headers.
@@ -1349,6 +1368,10 @@ func (p csvPlot) draw() (option obj, notes []string, bad *report.Report) {
 		notes = p.t.sameDates(p.xi)
 	}
 	notes = append(notes, p.t.unitNotes(p.ys, p.split)...)
+	if p.target != nil {
+		option, more, bad := p.targetOption()
+		return option, append(notes, more...), bad
+	}
 	if !p.split {
 		return p.axisOption(), notes, nil
 	}

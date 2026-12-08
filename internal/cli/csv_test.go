@@ -1758,3 +1758,63 @@ func TestCSVReadsTimesOfDayAndSaysWhatAChartLeavesOut(t *testing.T) {
 		t.Errorf("plain numbers have no formatter: %s", jsonOf(o))
 	}
 }
+
+// One column against what it should reach or stay under (t128): bars
+// with the target a dashed line and the misses in red, or points on a
+// scale about them when the numbers lie close together far from 0.
+func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
+	const uptime = "service,uptime\ngateway,99.99\ncheckout,99.21\nbilling,99.95\nnotify,99.88\n"
+	r := csvIn(uptime, "--target", "99.9")
+	o := optionOf(t, r)
+	if path(t, o, "series", 0, "type") != "scatter" || path(t, o, "yAxis", "scale") != true ||
+		jsonOf(path(t, o, "series", 0, "markLine", "data")) != `[{"yAxis":99.9}]` || path(t, o, "series", 0, "markLine", "label", "formatter") != "target 99.9" {
+		t.Errorf("close together: %s", jsonOf(o))
+	}
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[99.99,{"itemStyle":{"color":"#d8312e"},"value":99.21},99.95,{"itemStyle":{"color":"#d8312e"},"value":99.88}]` {
+		t.Errorf("data: %s", got)
+	}
+	for _, want := range []string{
+		"chartshot csv: 2 of 4 are under the target of 99.9, drawn in red: checkout, notify\n",
+		"chartshot csv: the numbers lie close together, 99.21 to 99.99, so they are drawn as points on a scale about them: bars from 0 would all look alike\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr %q\nwant %q", r.stderr, want)
+		}
+	}
+
+	const spend = "month,spend,plan,note\n2026-01,52,55,\n2026-02,58,55,\n2026-03,49,60,\n"
+	r = csvIn(spend, "--limit", "plan")
+	o = optionOf(t, r)
+	if path(t, o, "series", 0, "type") != "bar" || path(t, o, "series", 1, "type") != "line" || path(t, o, "series", 1, "step") != "middle" ||
+		jsonOf(path(t, o, "series", 1, "data")) != `[55,55,60]` || path(t, o, "series", 1, "name") != "plan" {
+		t.Errorf("a column of limits: %s", jsonOf(o))
+	}
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[52,{"itemStyle":{"color":"#d8312e"},"value":58},49]` || !strings.Contains(r.stderr, "chartshot csv: 1 of 3 is over plan, drawn in red: 2026-02\n") {
+		t.Errorf("data: %s; %q", got, r.stderr)
+	}
+	if r := csvIn(spend, "--target", "40", "-y", "spend"); !strings.Contains(r.stderr, "none of the 3 is under the target of 40") {
+		t.Errorf("none missed: %q", r.stderr)
+	}
+	// Sideways, the line is along x.
+	o = optionOf(t, csvIn(spend, "--limit", "56", "-y", "spend", "--type", "bar-horizontal"))
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"xAxis":56}]` {
+		t.Errorf("sideways: %s", got)
+	}
+
+	for name, c := range map[string]struct {
+		csv  string
+		args []string
+		want string
+	}{
+		"both":                {spend, []string{"--target", "plan", "--limit", "plan"}, "give one"},
+		"no such column":      {spend, []string{"--target", "plam"}, "--target names `plam`"},
+		"two columns to draw": {"m,a,b,plan\nJan,1,2,3\n", []string{"--target", "plan"}, "--target holds one column of numbers against plan, and stdin has 2 besides it: name the one with -y"},
+		"a number, two drawn": {"m,a,b\nJan,1,2\n", []string{"--target", "3"}, "--target holds one column of numbers against its target, and 2 are drawn: name the one with -y"},
+		"a line":              {spend, []string{"--target", "plan", "--type", "line"}, "--type bar or bar-horizontal, or none"},
+		"with --split":        {spend, []string{"--target", "plan", "--split"}, "leave out --ratio, --split, --by and --count"},
+	} {
+		if r := csvIn(c.csv, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
+		}
+	}
+}

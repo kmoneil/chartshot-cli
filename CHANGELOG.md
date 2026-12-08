@@ -24,6 +24,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --target` draws one column of numbers against what it
+  should reach, a column of targets or a number (`--target 99.9`):
+  bars, the target a dashed line, those under it in red and named on
+  stderr. `--limit` is the same for what it should stay under, a plan
+  or a budget. Numbers close together far from 0 (uptime of 99.2 to
+  99.99) are drawn as points on a scale about them, where bars from 0
+  all looked alike.
 - `--locale de` (or `es`, `fr`, `ja`, `pt-br`, `zh`) on `render`,
   `validate` and `url` writes a chart's axis numbers in that
   language's marks, `80.000 €` for `80,000 €`, and a time axis's month

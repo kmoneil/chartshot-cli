@@ -481,6 +481,8 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   `--order Low,Medium,High` orders the names; a survey's scale orders
   itself.
 - `--name COLUMN=NAME,...` names series; `--subtitle TEXT`.
+- `--target COLUMN|NUMBER` holds one column against what it should
+  reach, `--limit` against what it should stay under: misses in red.
 - A decimal comma's file: draw it `--locale de` (es, fr, pt-br), for
   80.000 on the axis.
 - `--ratio errors/requests` draws a percent of another column (of the
