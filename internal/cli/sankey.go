@@ -19,6 +19,8 @@ func (a csvAsk) sankeyMistake() string {
 	case a.kind != "sankey" && a.to != "":
 		return "--to names where a sankey's flows end, and --type is not sankey"
 	case a.kind != "sankey":
+	case a.name != "":
+		return "--name names a series for the legend, and a sankey has none: its names are the file's own"
 	case a.split:
 		return "--split puts each series in its own panel, and a sankey is one drawing of flows"
 	case a.every != "":
@@ -102,6 +104,9 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		{"lineStyle", obj{{"color", "gradient"}, {"opacity", 0.35}}}, {"data", data}, {"links", links},
 	}}})
 
+	if o, bad = subtitled(o, ask.subtitle); bad != nil {
+		return *bad
+	}
 	text := format(o)
 	summary := fmt.Sprintf("sankey of %s, each row a flow from its %s to its %s: %d %s between %d names, %d %s",
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),

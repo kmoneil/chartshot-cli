@@ -95,6 +95,11 @@ var csvCommand = Command{
 		"period of the dates along x, leaving out a part period at either end;\n" +
 		"--mean averages instead.\n" +
 		"\n" +
+		"Names (--name, --title, --subtitle):\n" +
+		"A series is named for its column, and the chart for its one series.\n" +
+		"--name p50_ms=p50,p95_ms=p95 names series for the legend, --title the\n" +
+		"chart, and --subtitle puts a line under the title.\n" +
+		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
@@ -115,6 +120,8 @@ var csvCommand = Command{
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months or years; bar otherwise)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
+		name := fs.String("name", "", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95)")
+		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
 		order := fs.String("order", "", "the `NAMES` along x in this order, comma-separated (Low,Medium,High); those not named follow")
 		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
@@ -155,7 +162,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
+			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -774,6 +781,9 @@ type csvAsk struct {
 	// to is --to, the column a sankey's flows end at.
 	to    string
 	split bool
+	// name is --name's pairs, a series' name for its column's, and
+	// subtitle the line under the title.
+	name, subtitle string
 	// order is the names along x in the order asked for.
 	order []string
 	// sameScale gives --split's panels one y scale.
@@ -865,6 +875,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if note := t.repeatNote(xi, xKind, kind); note != "" {
 		rowNotes = append(rowNotes, note)
 	}
+	if t, bad = t.renamed(ys, ask.name); bad != nil {
+		return *bad
+	}
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale}
 	names := p.names()
 	if bad := p.shapeProblem(); bad != nil {
@@ -878,6 +891,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	p.title = chartTitle(ask.title, kind, titled, t.header[xi])
 	option, notes, bad := p.draw()
 	if bad != nil {
+		return *bad
+	}
+	if option, bad = subtitled(option, ask.subtitle); bad != nil {
 		return *bad
 	}
 	text := format(option)

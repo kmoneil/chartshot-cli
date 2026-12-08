@@ -8,6 +8,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --name p50_ms=p50,p95_ms=p95` names series for the
+  legend, where a column is named for a database, and `--subtitle
+  TEXT` puts a line under the title: the unit, the period, the source.
+
 - `chartshot csv --order Low,Medium,High` puts the names along x in
   that order; those it does not name follow. Counted answers of a
   scale csv knows (Strongly disagree to Strongly agree, Never to

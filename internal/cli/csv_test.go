@@ -1602,3 +1602,46 @@ func TestCSVPutsNamesInTheOrderAskedForOrTheirScales(t *testing.T) {
 		}
 	}
 }
+
+// A series is named for its column, and a column for a database
+// (t126): --name gives the legend's name, and --subtitle a line under
+// the title, with what is under it moved down.
+func TestCSVNamesSeriesAndPutsALineUnderTheTitle(t *testing.T) {
+	const latency = "day,p50_ms,p95_ms\nMon,12,40\nTue,14,55\n"
+	r := csvIn(latency, "--name", "p50_ms=p50, P95_MS = p95", "--title", "Latency", "--subtitle", "milliseconds")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "name")) + jsonOf(path(t, o, "series", 1, "name")); got != `"p50""p95"` || !strings.Contains(r.stderr, "bar of p50, p95 by day") {
+		t.Errorf("names: %s; %q", got, r.stderr)
+	}
+	if path(t, o, "title", "subtext") != "milliseconds" || path(t, o, "grid", "top") != 70.0 {
+		t.Errorf("subtitle: %s", jsonOf(o))
+	}
+	plain := optionOf(t, csvIn(latency, "--title", "Latency"))
+	if path(t, plain, "grid", "top") != 52.0 {
+		t.Errorf("no subtitle: top %v", path(t, plain, "grid", "top"))
+	}
+	// A pie's centre, a sankey's top and the first panel's move down too.
+	if got := jsonOf(path(t, optionOf(t, csvIn(latency, "-y", "p50_ms", "--type", "pie", "--subtitle", "s")), "series", 0, "center")); got != `["50%","58%"]` {
+		t.Errorf("pie: %s", got)
+	}
+	if got := path(t, optionOf(t, csvIn("a,b,n\nx,y,1\n", "--type", "sankey", "--title", "T", "--subtitle", "s")), "series", 0, "top"); got != 70.0 {
+		t.Errorf("sankey: top %v", got)
+	}
+	if got := path(t, optionOf(t, csvIn(latency, "--split", "--title", "T", "--subtitle", "s")), "grid", 0, "top"); got != 90.0 {
+		t.Errorf("panels: top %v", got)
+	}
+
+	for name, c := range map[string]struct {
+		args []string
+		want string
+	}{
+		"a column not drawn": {[]string{"--name", "p5=x"}, "--name names `p5`, and no series drawn is of that column; did you mean `p50_ms`?; they are p50_ms and p95_ms"},
+		"no =":               {[]string{"--name", "p50_ms"}, "--name takes COLUMN=NAME, and was given `p50_ms`"},
+		"no title":           {[]string{"--subtitle", "s"}, "--subtitle is a line under the title, and this chart has none: give --title"},
+		"a sankey":           {[]string{"--type", "sankey", "--name", "a=b"}, "--name names a series for the legend, and a sankey has none"},
+	} {
+		if r := csvIn(latency, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
+		}
+	}
+}

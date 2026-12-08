@@ -1,0 +1,99 @@
+package cli
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// renamed is t with the columns ys named as pairs says: COLUMN=NAME,
+// and more after commas. A series is named for its column, and a
+// column is named for a database (p50_ms): this is the legend's name
+// for it. A pair that names no column drawn is a usage error.
+func (t *csvTable) renamed(ys []int, pairs string) (*csvTable, *report.Report) {
+	if strings.TrimSpace(pairs) == "" {
+		return t, nil
+	}
+	out := *t
+	out.header = slices.Clone(t.header)
+	var drawn []string
+	for _, i := range ys {
+		drawn = append(drawn, t.header[i])
+	}
+	for _, pair := range strings.Split(pairs, ",") {
+		column, name, ok := strings.Cut(pair, "=")
+		column, name = strings.TrimSpace(column), strings.TrimSpace(name)
+		if !ok || column == "" || name == "" {
+			return nil, csvUsage("--name takes COLUMN=NAME, and was given `%s`", strings.TrimSpace(pair))
+		}
+		at := slices.IndexFunc(ys, func(i int) bool { return t.header[i] == column })
+		if at < 0 {
+			at = slices.IndexFunc(ys, func(i int) bool { return strings.EqualFold(t.header[i], column) })
+		}
+		if at < 0 {
+			return nil, csvUsage("--name names `%s`, and no series drawn is of that column%s; they are %s",
+				column, didYouMean(nearest(column, drawn)), listed(drawn))
+		}
+		out.header[ys[at]] = name
+	}
+	return &out, nil
+}
+
+// subtitleRoom is the pixels a line under the title takes.
+const subtitleRoom = 18
+
+// subtitled is the option o with text as a line under its title, and
+// what is under the title moved down to make room: the plot, the
+// legend, a sankey, a pie's centre. A chart with no title has nothing
+// to put it under, which is a usage error.
+func subtitled(o obj, text string) (obj, *report.Report) {
+	if text == "" {
+		return o, nil
+	}
+	at := slices.IndexFunc(o, func(e kv) bool { return e.k == "title" })
+	if at < 0 {
+		return nil, csvUsage("--subtitle is a line under the title, and this chart has none: give --title")
+	}
+	o = slices.Clone(o)
+	o[at].v = append(slices.Clone(o[at].v.(obj)), kv{"subtext", text})
+	for i, e := range o {
+		switch e.k {
+		case "grid", "legend":
+			o[i].v = lowered(e.v)
+		case "series":
+			series := slices.Clone(e.v.([]any))
+			for n, s := range series {
+				series[n] = lowered(s)
+			}
+			o[i].v = series
+		}
+	}
+	return o, nil
+}
+
+// lowered is v moved down by a subtitle's room: an object whose top is
+// in pixels, the first of a list of them (the top panel; those under
+// it are placed by shares of the height), or a pie, by its centre.
+func lowered(v any) any {
+	switch v := v.(type) {
+	case []any:
+		if len(v) == 0 {
+			return v
+		}
+		return append([]any{lowered(v[0])}, v[1:]...)
+	case obj:
+		v = slices.Clone(v)
+		for i, e := range v {
+			top, pixels := e.v.(int)
+			switch {
+			case e.k == "top" && pixels:
+				v[i].v = top + subtitleRoom
+			case e.k == "center":
+				v[i].v = []any{"50%", "58%"}
+			}
+		}
+		return v
+	}
+	return v
+}
