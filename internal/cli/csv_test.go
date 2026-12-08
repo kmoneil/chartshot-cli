@@ -1217,3 +1217,13 @@ func TestCSVWritesOutTheControlCharactersOfItsColumns(t *testing.T) {
 		}
 	}
 }
+
+// Go writes 1_000 for a thousand, and no spreadsheet does: a cell with
+// an underscore in it is text, as the fuzz campaign of 2026-12-08 asked.
+func TestACellWithAnUnderscoreIsText(t *testing.T) {
+	for _, s := range []string{"0_0", "1_000", "0_1e2", "-0_7"} {
+		if v, gap, ok := cell(s, '.'); ok || gap {
+			t.Errorf("cell(%q) = %v, gap %v, ok %v: want text", s, v, gap, ok)
+		}
+	}
+}

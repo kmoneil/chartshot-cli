@@ -416,10 +416,11 @@ func sameJSON(a, b []byte) bool {
 // A cell is a number, a gap, or neither, with either decimal mark; never
 // a number that is not finite; and whatever strconv reads as a finite
 // decimal number, cell with a point reads alike. (A hexadecimal float,
-// which strconv reads, is not a number a spreadsheet writes.)
+// which strconv reads, is not a number a spreadsheet writes, and nor is
+// one with Go's underscores between its digits, 0_0 or 1_000: text.)
 func FuzzCell(f *testing.F) {
 	for _, s := range []string{"12", " -3.5 ", "12,500", "1,2", "45%", "NA", "null", "NaN", "inf", "1e400", "0x1p-2", "", "%",
-		"1.234,5", "1 234,5", "1'234.5", "$1,234.50", "(12)", "12-", "−3,5", "1,23,456.78", "#DIV/0!", "1,5E+03", "€ -5", "."} {
+		"1.234,5", "1 234,5", "1'234.5", "$1,234.50", "(12)", "12-", "−3,5", "1,23,456.78", "#DIV/0!", "1,5E+03", "€ -5", ".", "0_0", "1_000", "0_1e2"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
@@ -432,7 +433,7 @@ func FuzzCell(f *testing.F) {
 				t.Errorf("cell(%q, %q) = %v", s, mark, v)
 			}
 		}
-		if strings.ContainsAny(s, "xX") {
+		if strings.ContainsAny(s, "xX_") {
 			return
 		}
 		v, gap, ok := cell(s, '.')
