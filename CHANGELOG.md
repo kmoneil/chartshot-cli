@@ -79,6 +79,10 @@ notes, and will not publish a version without one (RELEASING.md).
   when every column on the axis is in the one unit, and each panel's
   own under `--split`. A currency a PNG's font cannot draw is said by
   its code, `1,200 EUR` for €, with a note.
+- `--bg` wins over a theme's ground on the server now (`--theme dark
+  --bg "#0d1117"` draws on #0d1117), and the option's
+  `backgroundColor` over both: the flag's help, the guide and the MCP
+  tools' `background` say so.
 - The server now warns of text close to unreadable on every chart,
   asked or not: a colour under 3:1 against what it is drawn on
   (`warning title[0].text: 'Dark' in #333333 on #100c2a contrasts

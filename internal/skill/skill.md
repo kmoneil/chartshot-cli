@@ -225,9 +225,9 @@ $ chartshot render option.json -o - > copy.png
   `chartshot url --html` writes one.
 - `--theme NAME` picks one of the server's themes (`chartshot
   capabilities` lists them); `--bg` is the background, a CSS colour or
-  `transparent`, where neither the option (`backgroundColor`) nor the
-  theme sets one; `dark` does. With none, a PNG is on white and an SVG
-  on nothing.
+  `transparent`: it wins over a theme's ground (as `dark`'s), and
+  the option's `backgroundColor` over both. With none, a PNG is on
+  white and an SVG on nothing.
 - A README in light and dark: `chartshot url --html --dark --dark-bg
   "#0d1117"` prints both links in a `<picture>` (GitHub's dark page is
   #0d1117, and the dark theme's own #100c2a a box on it). As files,

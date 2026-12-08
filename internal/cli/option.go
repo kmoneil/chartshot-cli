@@ -46,7 +46,7 @@ func bindChart(fs *flag.FlagSet) *chartOptions {
 	fs.Var(&o.height, "h", "the height in `pixels` (-h is not help here: that is --help)")
 	fs.Var(&o.dpr, "dpr", "the pixel `ratio`: 2 for a PNG that is sharp on a high-density screen")
 	fs.StringVar(&o.theme, "theme", "", "the `name` of a theme, such as dark; the server's default when not given")
-	fs.StringVar(&o.bg, "bg", "", "the background `colour` where neither the option nor the theme sets one: a CSS colour, or transparent")
+	fs.StringVar(&o.bg, "bg", "", "the background `colour` where the option sets none: a CSS colour, or transparent; it wins over a theme's ground")
 	bindSecondNames(fs)
 	return o
 }
