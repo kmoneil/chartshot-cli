@@ -300,16 +300,16 @@ func uneven(flows []flow, names []string, places int, mark rune) []string {
 			continue
 		}
 		if count++; count == 1 {
-			first = fmt.Sprintf("%s takes in %s and gives out %s", n, grouped3(in, places, mark), grouped3(out, places, mark))
+			first = fmt.Sprintf("%s gives out %s and takes in only %s", n, grouped3(out, places, mark), grouped3(in, places, mark))
 		}
 	}
 	switch count {
 	case 0:
 		return nil
 	case 1:
-		return []string{first + ": it is written with what it gives out, more than reached it"}
+		return []string{first + ": its label says the larger"}
 	}
-	return []string{fmt.Sprintf("%s, and %d more of the names in the middle give out more than they take in: each is written with what it gives out, more than reached it", first, count-1)}
+	return []string{fmt.Sprintf("%s: its label says the larger, as do those of %d more names that give out more than they take in", first, count-1)}
 }
 
 // grouped3 is v to places decimals with a mark between each three

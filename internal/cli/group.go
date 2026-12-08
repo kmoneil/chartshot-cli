@@ -158,6 +158,22 @@ func (a csvAsk) groupedHow() string {
 	return "summed"
 }
 
+// nameless is how many of t's rows have nothing along x when rows are
+// put into one by name: they are left out, and not among the rows the
+// summary says were counted.
+func (t *csvTable) nameless(xi int, ask csvAsk) int {
+	if !ask.grouped() {
+		return 0
+	}
+	n := 0
+	for _, row := range t.rows {
+		if strings.TrimSpace(row[xi]) == "" {
+			n++
+		}
+	}
+	return n
+}
+
 // groupedCount is counted's words for rows put into one by name:
 // "5 names counted from 312 rows".
 func (a csvAsk) groupedCount(n, rows int) string {

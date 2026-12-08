@@ -472,7 +472,7 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   warning, and exit 4; `--gaps` draws such cells as gaps.
 - `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
   `bar-horizontal`, `scatter`, `pie` or `sankey`: `line` when x holds
-  dates, months, years or quarters, and `bar` otherwise. A scatter
+  dates, months, years, quarters or times of day, and `bar` otherwise. A scatter
   needs numbers along x, and a pie draws one column. A sankey reads a
   row a flow: from, to, value (`-x`, `--to`, `-y`).
 - A row a thing (an answer, an order): `--count` draws how many rows

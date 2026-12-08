@@ -192,7 +192,7 @@ func TestCSVEveryMistakes(t *testing.T) {
 		{days("2026-01-01", 10), []string{"--mean"}, exitUsage, "--mean averages the rows of one name along x, and no cell of date is on two rows: --every week (or day, month, quarter, year) puts dates into periods"},
 		{days("2026-01-01", 10), []string{"--every", "day"}, exitUsage, "--every day puts the dates into days, and they are 1 day apart already"},
 		{"month,n\n2026-01,1\n2026-02,2\n2026-03,3\n", []string{"--every", "month"}, exitUsage, "--every month puts the dates into months, and they are 31 days apart already"},
-		{signupsCSV, []string{"--every", "month"}, malformed, "--every puts dates into periods, and stdin's month holds months, years or quarters (invalid_csv)"},
+		{signupsCSV, []string{"--every", "month"}, malformed, "--every puts dates into periods, and stdin's month holds months, years, quarters or times of day (invalid_csv)"},
 		{"team,n\nPayments,1\n", []string{"--every", "week"}, malformed, "stdin's team holds labels"},
 	} {
 		r := csvIn(c.csv, c.args...)

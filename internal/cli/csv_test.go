@@ -283,7 +283,7 @@ func TestCSVLabelsTimeAsItReads(t *testing.T) {
 		if got := jsonOf(path(t, optionOf(t, r), "xAxis")); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
-		if labelled := strings.Contains(c.want, "formatter"); labelled != strings.Contains(r.stderr, "(dates, on a time axis labelled {") {
+		if labelled := strings.Contains(c.want, "formatter"); labelled != strings.Contains(r.stderr, "(dates, on a time axis labelled by ") {
 			t.Errorf("%s: stderr %q", c.name, r.stderr)
 		}
 	}
@@ -690,7 +690,7 @@ func TestCSVLeavesOutRowsAroundTheTable(t *testing.T) {
 		t.Errorf("Nord: %s", got)
 	}
 	for _, want := range []string{
-		"chartshot csv: line of Nord, Süd by Monat (dates, on a time axis labelled {MMM}), 3 rows\n",
+		"chartshot csv: line of Nord, Süd by Monat (dates, on a time axis labelled by month), 3 rows\n",
 		"chartshot csv: left out above the header, lines 1 (Umsatz nach Region) and 2 (Stand: 01.12.2026); " +
 			"and below the data, lines 10 (Summe, a total) and 11 (Quelle: ERP-Export, vorläufige Zahlen,…)\n",
 	} {
@@ -911,7 +911,7 @@ func TestCSVMistakes(t *testing.T) {
 		{signupsCSV, []string{"--type", "lines"}, exitUsage, "no type `lines`; did you mean `line`"},
 		{signupsCSV, []string{"--type", "pie"}, exitUsage, "a pie draws one column, and 3 are to be drawn (free, pro, team): give -y one of them"},
 		{"x,n\nP,-1\n", []string{"--type", "pie"}, malformed, "stdin, line 2: n is -1, and a slice cannot be less than nothing"},
-		{signupsCSV, []string{"--type", "scatter"}, malformed, "a scatter needs numbers along x, and stdin's month holds months, years or quarters"},
+		{signupsCSV, []string{"--type", "scatter"}, malformed, "a scatter needs numbers along x, and stdin's month holds months, years, quarters or times of day"},
 		{"\xff\xfem\x00", nil, malformed, "stdin is UTF-16 text"},
 		// Found by FuzzCSV: a header not in UTF-8 went to stderr as it was.
 		{"\xaf,\n,0", nil, malformed, `stdin, line 1: "\xaf" is not UTF-8 text (invalid_csv)`},
@@ -1478,7 +1478,7 @@ func TestCSVGroupsInNumberOrderAndSaysWhatItLeftOut(t *testing.T) {
 		t.Errorf("scores: %s", got)
 	}
 	r = csvIn("who,score,role\na,6,dev\nb,5,\nc,10,ops\nd,5,dev\ne,6,\n", "-x", "role", "--count")
-	if got := jsonOf(path(t, optionOf(t, r), "xAxis", "data")); got != `["dev","ops"]` || !strings.Contains(r.stderr, "chartshot csv: left out 2 rows with nothing in role\n") || !strings.Contains(r.stderr, "2 names counted from 5 rows") {
+	if got := jsonOf(path(t, optionOf(t, r), "xAxis", "data")); got != `["dev","ops"]` || !strings.Contains(r.stderr, "chartshot csv: left out 2 rows with nothing in role\n") || !strings.Contains(r.stderr, "2 names counted from 3 rows") {
 		t.Errorf("blank names: %s; %q", got, r.stderr)
 	}
 	if r := csvIn("who,role,n\na,,1\nb,,2\n", "-x", "role", "--count"); r.code != exitUsage || !strings.Contains(r.stderr, "role has nothing in any row") {
@@ -1486,7 +1486,7 @@ func TestCSVGroupsInNumberOrderAndSaysWhatItLeftOut(t *testing.T) {
 	}
 
 	r = csvIn("from,to,n\nweb,checkout,420\ncheckout,db,605\nweb,search,100\nsearch,db,100\n", "--type", "sankey")
-	if want := "chartshot csv: checkout takes in 420 and gives out 605: it is written with what it gives out, more than reached it\n"; !strings.Contains(r.stderr, want) || strings.Contains(r.stderr, "search takes") {
+	if want := "chartshot csv: checkout gives out 605 and takes in only 420: its label says the larger\n"; !strings.Contains(r.stderr, want) || strings.Contains(r.stderr, "search gives") {
 		t.Errorf("stderr %q", r.stderr)
 	}
 	if got := grouped3(1234567.5, 2, ','); got != "1.234.567,5" {
@@ -1724,5 +1724,37 @@ func TestCSVTellsADecimalCommasFileOfLocale(t *testing.T) {
 		if r := csvIn(c[0], c[1:]...); strings.Contains(r.stderr, "--locale") {
 			t.Errorf("%s: %q", name, r.stderr)
 		}
+	}
+}
+
+// From a fifth round of fresh agents: times of day draw as a line, a
+// column of comments is said, horizontal bars' labels carry the unit,
+// and the rows counted are those that had a name.
+func TestCSVReadsTimesOfDayAndSaysWhatAChartLeavesOut(t *testing.T) {
+	r := csvIn("time,ms\n00:00,12\n00:05,14\n23:55,11\n")
+	if got := path(t, optionOf(t, r), "series", 0, "type"); got != "line" || !strings.Contains(r.stderr, "line of ms by time") {
+		t.Errorf("times of day: %v; %q", got, r.stderr)
+	}
+	if got := path(t, optionOf(t, csvIn("v,n\n1:2,3\n24:00,4\n")), "series", 0, "type"); got != "bar" {
+		t.Errorf("not times: %v", got)
+	}
+
+	const note = "chartshot csv: Kommentar has words on 2 rows (lines 3 and 6), which a chart of the numbers does not show\n"
+	r = csvIn("Monat,Umsatz,Kommentar\nJan,1,\nFeb,2,Messe\nMar,3,\nApr,4,\nMay,5,Nachbuchung\n")
+	if !strings.Contains(r.stderr, note) || r.code != 0 {
+		t.Errorf("a column of comments: %+v", r)
+	}
+	// A column of names, on every row, is not said.
+	if r := csvIn("Monat,Umsatz,Region\nJan,1,N\nFeb,2,S\nMar,3,N\n", "-y", "Umsatz"); strings.Contains(r.stderr, "has words") {
+		t.Errorf("names: %q", r.stderr)
+	}
+
+	o := optionOf(t, csvIn("s,req,err\na,1000,5\nb,1000,1\n", "--ratio", "err/req", "--type", "bar-horizontal"))
+	if got := path(t, o, "series", 0, "label", "formatter"); got != "{c}%" {
+		t.Errorf("a ratio's labels: %v", got)
+	}
+	o = optionOf(t, csvIn("s,n\na,5\nb,1\n", "--type", "bar-horizontal"))
+	if _, has := path(t, o, "series", 0, "label").(map[string]any)["formatter"]; has {
+		t.Errorf("plain numbers have no formatter: %s", jsonOf(o))
 	}
 }

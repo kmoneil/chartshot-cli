@@ -6,6 +6,22 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- `chartshot csv` draws times of day along x (08:30) as a line, as it
+  does months and years: 288 of them drew as 288 bars.
+- `chartshot csv` says on stderr when a column it does not draw has
+  words on a few rows (a comment on two months), with their lines.
+- Horizontal bars' labels say the axis's unit: `0.45%` with `--ratio`,
+  where `0.45` read as a fraction.
+- The summary of a time axis says `labelled by month`, where it showed
+  the template, `{MMM}`.
+
+### Fixed
+
+- `csv --count` said `counted from 312 rows` when 13 of them had no
+  name and were left out: it says 299.
+
 ### Added
 
 - `--locale de` (or `es`, `fr`, `ja`, `pt-br`, `zh`) on `render`,

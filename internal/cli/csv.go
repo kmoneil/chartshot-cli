@@ -123,7 +123,7 @@ var csvCommand = Command{
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
 		y := fs.String("y", "", "the `COLUMNS` to draw, comma-separated (every one but x that holds numbers when not given)")
-		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months or years; bar otherwise)")
+		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
 		name := fs.String("name", "", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95)")
@@ -736,11 +736,13 @@ func monthStarts(stamps []time.Time) bool {
 }
 
 // timeish matches labels that are points in time without being dates:
-// a month's name, a year, a quarter. A line suits them, as it does dates.
+// a month's name, a year, a quarter, a time of day (08:30). A line suits
+// them, as it does dates: 288 times of day drew as 288 bars.
 var timeish = regexp.MustCompile(`(?i)^(` +
 	`(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?( \d{2,4})?` +
 	`|[12]\d{3}` +
 	`|q[1-4][ -]?[12]\d{3}|[12]\d{3}[ -]?q[1-4]` +
+	`|([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d)?` +
 	`)$`)
 
 // xKind is what the x column holds: "dates" (every cell a date), "time"
@@ -844,8 +846,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if ask.kind == "sankey" {
 		return t.sankey(xi, ask, around, readNotes)
 	}
-	// All the rows there were, whatever they are put into below.
-	rows := len(t.rows)
+	// All the rows there were, whatever they are put into below; less
+	// those with no name to be counted under.
+	rows := len(t.rows) - t.nameless(xi, ask)
 	if ask.count {
 		ones, bad := t.ones(xi, ask.by)
 		if bad != nil {
@@ -888,6 +891,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		readNotes = append(readNotes, note)
 	}
 	readNotes = append(readNotes, t.localeNote(ys, kind)...)
+	readNotes = append(readNotes, t.wordsNote(xi, ys)...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
 	t, xi, ys, xKind, rowNotes, bad := t.arranged(xi, ys, xKind, ask)
@@ -1079,6 +1083,44 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []report.Warning, ba
 	return nil, nil, invalidCSV(detail, "-y names the columns to draw, and -x the one along the x axis")
 }
 
+// wordsNote says of each column that holds words on a few of its rows,
+// and is not drawn, that it does: a column of comments (a one-off
+// effect, a late booking) changes how its row is read, and a chart of
+// the numbers alone does not carry it. A column with words on half its
+// rows or more is one of names, and needs no saying.
+func (t *csvTable) wordsNote(xi int, ys []int) []string {
+	var notes []string
+	for i := range t.header {
+		if i == xi || slices.Contains(ys, i) || t.numeric(i) || t.leftOutNote(i) != "" {
+			continue
+		}
+		var lines []string
+		for r, row := range t.rows {
+			if strings.TrimSpace(row[i]) != "" {
+				lines = append(lines, strconv.Itoa(t.lines[r]))
+			}
+		}
+		if n := len(lines); n > 0 && 2*n < len(t.rows) {
+			notes = append(notes, fmt.Sprintf("%s has words on %d %s (%s %s), which a chart of the numbers does not show",
+				t.header[i], n, plural(n, "row", "rows"), plural(n, "line", "lines"), listed(lines[:min(n, 5)])))
+		}
+	}
+	return notes
+}
+
+// labelled is the series s with its bars' labels, when it has them, in
+// the axis's unit: 0.45% beside an axis in %, where 0.45 reads as a
+// fraction.
+func labelled(s obj, unit string) obj {
+	at := slices.IndexFunc(s, func(e kv) bool { return e.k == "label" })
+	if at < 0 || unit == "" {
+		return s
+	}
+	s = slices.Clone(s)
+	s[at].v = append(slices.Clone(s[at].v.(obj)), kv{"formatter", strings.Replace(unit, "{value}", "{c}", 1)})
+	return s
+}
+
 // leftOutNote is the warning's message for column i, left out of a call
 // with no -y for holding something other than numbers: its first cell
 // that is not a number, or that it holds only gaps. Only a column of
@@ -1220,7 +1262,7 @@ func (a csvAsk) kindFor(xKind string) string {
 // period, then the columns ys), with every's notes; x must hold dates.
 func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTable, []string, *report.Report) {
 	if xKind != "dates" {
-		held := map[string]string{"time": "months, years or quarters", "numbers": "numbers", "labels": "labels"}[xKind]
+		held := map[string]string{"time": "months, years, quarters or times of day", "numbers": "numbers", "labels": "labels"}[xKind]
 		return nil, nil, invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
 			"-x names a column of dates (2026-01-05)")
 	}
@@ -1275,7 +1317,7 @@ func (p csvPlot) shapeProblem() *report.Report {
 	case p.kind == "pie" && len(names) > 1:
 		return csvUsage("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(names, ", "))
 	case p.kind == "scatter" && p.xKind != "numbers":
-		held := map[string]string{"dates": "dates", "time": "months, years or quarters", "labels": "labels"}[p.xKind]
+		held := map[string]string{"dates": "dates", "time": "months, years, quarters or times of day", "labels": "labels"}[p.xKind]
 		return invalidCSV(fmt.Sprintf("a scatter needs numbers along x, and %s's %s holds %s", p.t.shown, p.t.header[p.xi], held),
 			"-x names a column of numbers; for labels or dates, --type line or bar")
 	}
@@ -1330,7 +1372,7 @@ func (p csvPlot) along() string {
 	if p.timeAxis() {
 		axis = "dates, on a time axis"
 		if _, labels := p.t.ticks(p.xi); labels != "" {
-			axis += " labelled " + labels
+			axis += " labelled " + map[string]string{"{MMM}": "by month", "{d} {MMM}": "by day and month"}[labels]
 		}
 	}
 	if p.split {
@@ -1633,7 +1675,7 @@ func (p csvPlot) axisOption() obj {
 	for n, i := range ys {
 		data := t.seriesData(xi, i, p.timeAxis())
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
-		series = append(series, append(s, kv{"data", data}))
+		series = append(series, append(labelled(s, unit), kv{"data", data}))
 	}
 	return append(o, kv{"series", series})
 }
