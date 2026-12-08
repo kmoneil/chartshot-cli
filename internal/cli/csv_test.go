@@ -2164,3 +2164,143 @@ func TestCSVLaysAnOptionOfOnesOwnOverItsOwn(t *testing.T) {
 		t.Errorf("both stdin: %+v", r)
 	}
 }
+
+// --ranges (t135): a column of numbers along x put into ranges before
+// its rows are counted, summed or averaged: a range as a person writes
+// one, each the user asked for drawn, an empty one as 0 or a gap.
+func TestCSVRangesPutNumbersIntoRanges(t *testing.T) {
+	years := "who,years,score\na,0,4\nb,1,6\nc,2,5\nd,12,9\ne,3,7\nf,13,8\ng,,3\nh,4,6\n"
+	r := csvIn(years, "-x", "years", "--count", "--ranges", "3,6,11")
+	o := optionOf(t, r)
+	if jsonOf(path(t, o, "xAxis", "data")) != `["0–2","3–5","6–10","11+"]` || jsonOf(path(t, o, "series", 0, "data")) != `[3,2,0,2]` ||
+		path(t, o, "title", "text") != "count by years" {
+		t.Errorf("ranges: %s", jsonOf(o))
+	}
+	for _, want := range []string{
+		"chartshot csv: bar of count by years (labels), 4 ranges counted from 7 rows\n",
+		"chartshot csv: years is put into 4 ranges: 0–2, 3–5, 6–10 and 11+; no row falls in 6–10\n",
+		"chartshot csv: left out 1 row with nothing in years\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr %q\nwant %q", r.stderr, want)
+		}
+	}
+	// An empty range has no mean, and the one under the first number is
+	// drawn only with rows in it.
+	o = optionOf(t, csvIn(years, "-x", "years", "-y", "score", "--mean", "--ranges", "0,6,11"))
+	if jsonOf(path(t, o, "xAxis", "data")) != `["0–5","6–10","11+"]` || jsonOf(path(t, o, "series", 0, "data")) != `[5.6,null,8.5]` ||
+		path(t, o, "title", "text") != "mean score by years" {
+		t.Errorf("a mean: %s", jsonOf(o))
+	}
+	// Numbers not whole say where a range ends; years are not 1,990.
+	r = csvIn("x,n\n0.5,1\n2.5,1\n7,1\n", "--count", "--ranges", "1,5")
+	if jsonOf(path(t, optionOf(t, r), "xAxis", "data")) != `["under 1","1 to 5","5 and over"]` ||
+		!strings.Contains(r.stderr, "; each holds its first number and not the next's\n") {
+		t.Errorf("not whole: %s\n%s", r.stdout, r.stderr)
+	}
+	if got := jsonOf(path(t, optionOf(t, csvIn("born,n\n1985,1\n1994,1\n2001,1\n", "--count", "--ranges", "1990,2000")), "xAxis", "data")); got != `["1985–1989","1990–1999","2000+"]` {
+		t.Errorf("years: %s", got)
+	}
+	if got := jsonOf(path(t, optionOf(t, csvIn("pay,n\n5000,1\n42000,1\n", "--count", "--ranges", "10000,50000")), "xAxis", "data")); got != `["5000–9999","10,000–49,999","50,000+"]` {
+		t.Errorf("pay: %s", got)
+	}
+
+	// Many numbers each a bar: stderr says which ranges would do.
+	var many strings.Builder
+	many.WriteString("years,n\n")
+	for n := range 20 {
+		fmt.Fprintf(&many, "%d,1\n", n)
+	}
+	if r := csvIn(many.String(), "--count"); !strings.Contains(r.stderr, "chartshot csv: years holds 20 numbers, and each is a bar: --ranges 5,10,15 puts them into ranges\n") {
+		t.Errorf("no note: %s", r.stderr)
+	}
+	if r := csvIn(years, "-x", "who", "--count", "--ranges", "3"); r.code != exitcode.MalformedInput.Int() ||
+		!strings.Contains(r.stderr, `--ranges puts numbers into ranges, and stdin, line 2: who is "a"`) {
+		t.Errorf("labels: %+v", r)
+	}
+	for args, want := range map[string]string{
+		"--ranges 3,x --count":            "--ranges takes the numbers the ranges start at, comma-separated (3,6,11), and was given `x`",
+		"--ranges 6,3 --count":            "--ranges takes its numbers from the least to the largest, and 3 is not past 6",
+		"--ranges 3":                      "--ranges puts the numbers along x into ranges for their rows to be put into one",
+		"--ranges 3 --count --order 0–2":  "--ranges draws its ranges in their order: leave out --order",
+		"--ranges 3 --count --every week": "--every puts dates into periods, and --ranges numbers into ranges: give one",
+		"--share":                         "--share draws --count's counts as percents of the rows: give --count too",
+		"--share --count --type pie":      "a pie draws each count as its share of the whole already: leave out --share",
+		"--share --count --unit ms":       "--share's numbers are percents: leave out --unit",
+		"--share --count --type sankey":   "a sankey's bands are the sums of its flows between names",
+		"--share --type likert -y score":  "--type likert counts each question's answers itself",
+	} {
+		if r := csvIn(years, append([]string{"-x", "years"}, strings.Fields(args)...)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
+			if strings.Contains(args, "likert") && r.code == exitUsage && strings.Contains(r.stderr, "-x names the column along x, and a Likert chart has none") {
+				continue
+			}
+			t.Errorf("%s: %+v", args, r)
+		}
+	}
+}
+
+// --share (t135): --count's counts as percents, of all the rows, of
+// each series' with --by, or of each bar's when stacked; those of a
+// whole add up to 100 as written.
+func TestCSVShareDrawsCountsAsPercents(t *testing.T) {
+	people := "role,site\napi,eu\napi,eu\napi,us\nweb,us\nweb,us\nweb,us\nops,eu\n"
+	r := csvIn(people, "-x", "role", "--count", "--share")
+	o := optionOf(t, r)
+	if jsonOf(path(t, o, "series", 0, "data")) != `[42.9,42.8,14.3]` || path(t, o, "series", 0, "name") != "share" ||
+		path(t, o, "title", "text") != "share of rows by role" || path(t, o, "yAxis", "axisLabel", "formatter") != "{value}%" ||
+		!strings.Contains(r.stderr, "chartshot csv: each count is drawn as a percent of all the rows counted\n") {
+		t.Errorf("of all: %s\n%s", jsonOf(o), r.stderr)
+	}
+	o = optionOf(t, csvIn(people, "-x", "role", "--count", "--by", "site", "--share"))
+	if jsonOf(path(t, o, "series", 0, "data")) != `[66.7,0,33.3]` || jsonOf(path(t, o, "series", 1, "data")) != `[25,75,0]` {
+		t.Errorf("of each series: %s", jsonOf(path(t, o, "series")))
+	}
+	o = optionOf(t, csvIn(people, "-x", "role", "--count", "--by", "site", "--share", "--type", "stacked-bars"))
+	if jsonOf(path(t, o, "series", 0, "data")) != `[66.7,0,100]` || jsonOf(path(t, o, "series", 1, "data")) != `[33.3,100,0]` {
+		t.Errorf("of each bar: %s", jsonOf(path(t, o, "series")))
+	}
+	// A share under a tenth is not written 0.
+	var rare strings.Builder
+	rare.WriteString("role,n\nops,1\n")
+	for range 2000 {
+		rare.WriteString("api,1\n")
+	}
+	if got := jsonOf(path(t, optionOf(t, csvIn(rare.String(), "--count", "--share")), "series", 0, "data")); got != `[0.05,99.95]` {
+		t.Errorf("rare: %s", got)
+	}
+	if r := csvIn(people, "-x", "role", "--count", "--share", "--labels"); !strings.Contains(r.stdout, `"formatter": "{c}%"`) {
+		t.Errorf("labels: %s", r.stdout)
+	}
+	for _, c := range []struct {
+		parts  []float64
+		places int
+		want   string
+	}{
+		{[]float64{100.0 / 3, 100.0 / 3, 100.0 / 3}, 1, "[33.4,33.3,33.3]"},
+		{[]float64{12.5, 37.5, 50}, 0, "[13,37,50]"},
+		{[]float64{0, 0}, 1, "[0,0]"},
+		{[]float64{99.99, 0.01}, 2, "[99.99,0.01]"},
+	} {
+		if got := jsonOf(toHundred(c.parts, c.places)); got != c.want {
+			t.Errorf("toHundred(%v, %d) = %s, want %s", c.parts, c.places, got, c.want)
+		}
+	}
+}
+
+// A chart of one series of rows put into one says how they were in its
+// title (survey r5 F9, F10): count by, mean of by, and by the period.
+func TestCSVTitleSaysHowRowsWerePutIntoOne(t *testing.T) {
+	for args, want := range map[string]string{
+		"-x role --count":                      "count by role",
+		"-x role -y score --mean":              "mean score by role",
+		"-x role -y score --sum":               "score",
+		"-x role --count --type pie":           "count by role",
+		"-x role --count --title Who":          "Who",
+		"-x day -y score --mean --every month": "mean score by month",
+	} {
+		o := optionOf(t, csvIn("role,day,score\na,2026-01-05,1\na,2026-01-19,2\nb,2026-02-02,4\nb,2026-02-16,5\n", strings.Fields(args)...))
+		if got := path(t, o, "title", "text"); got != want {
+			t.Errorf("%s: title %v, want %q", args, got, want)
+		}
+	}
+}

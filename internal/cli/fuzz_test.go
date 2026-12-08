@@ -59,6 +59,10 @@ func FuzzCSV(f *testing.F) {
 	f.Add([]byte(signupsCSV), uint32(1<<16|1<<17|1<<18|1<<10|2), "ms", "Feb", "")
 	f.Add([]byte(signupsCSV), uint32(1<<16|1<<17|1<<18|1<<19|1<<10), "ms", "pro", "")
 	f.Add([]byte("Monat;Ausgaben;Plan\n2026-01;48.200 €;55.000 €\n2026-02;57.300 €;55.000 €\n"), uint32(1<<16|1<<17|1<<11), "", "", "Spend")
+	// --ranges and --share (t135): counted, by a second column, stacked.
+	f.Add([]byte("years,role,score\n0,a,4\n2,b,5\n7,a,6\n12,b,9\n,a,3\n"), uint32(1<<15|1<<20|1<<21), "3,6,11", "", "")
+	f.Add([]byte("years,role,score\n0,a,4\n2,b,5\n7,a,6\n12,b,9\n2.5,a,3\n"), uint32(1<<15|1<<20|1<<21|1<<14|3), "1,2.5", "", "role")
+	f.Add([]byte("years,role,score\n0,a,4\n2,b,5\n7,a,6\n12,b,9\n"), uint32(1<<7|1<<21|1<<10|1<<16), "-1,3", "score", "")
 	f.Fuzz(func(t *testing.T, data []byte, opts uint32, x, y, title string) {
 		args := fuzzCSVArgs(opts, map[string]string{"x": x, "y": y, "title": title})
 		asJSON := opts&(1<<8) != 0
@@ -78,6 +82,9 @@ func FuzzCSV(f *testing.F) {
 		if n := int(opts>>4) & 7; n > 0 && n <= len(periods) {
 			labels = slices.DeleteFunc(labels, periodLabel.MatchString)
 			times = nil
+		}
+		if opts&(1<<21) != 0 {
+			labels = slices.DeleteFunc(labels, rangeLabel.MatchString)
 		}
 		if !oneColumnHolds(cols, labels) {
 			t.Errorf("csv %q: x labels %q are not one column's cells", args, labels)
@@ -134,7 +141,14 @@ var fuzzCSVFlags = []struct {
 	// -x string for a unit.
 	{"--highlight", 18, 1, nil, "y"},
 	{"--unit", 19, 1, nil, "x"},
+	// --ranges takes the -x string, which seeds give as numbers (t135).
+	{"--share", 20, 1, nil, ""},
+	{"--ranges", 21, 1, nil, "x"},
 }
+
+// rangeLabel is a label --ranges writes: 0–2, 11+, under 3, 1 to 5, 5
+// and over, 10,000–49,999, or 3 for a range of one whole number.
+var rangeLabel = regexp.MustCompile(`^(under )?-?[\d.,]+(–-?[\d.,]+|\+| to -?[\d.,]+| and over)?$`)
 
 // fuzzCSVArgs is csv's options as opts picks them, named the fuzzed
 // strings by name.

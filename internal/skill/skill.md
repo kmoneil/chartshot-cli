@@ -462,8 +462,8 @@ chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--by COLUMN] [--type TYPE] [--ti
 
 `chartshot csv data.csv -o data.json` writes an option with the
 CSV's columns as its series, styled as the example of its type, with
-no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
-`-o` needs no shell redirect, which command checks may stop.
+no network. FILE `-` is stdin. Without `-o` it goes to stdout; `-o`
+needs no shell redirect, which command checks may stop.
 
 - The header row names the columns. `-x` is the column along the x
   axis, the first when not given. `-y` is the columns drawn,
@@ -478,6 +478,8 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
 - A row a thing (an answer, an order): `--count` draws how many rows
   each name along x has (`--by COLUMN`, a series for each name in a
   second column); `--sum` adds up each name's rows, `--mean` averages.
+  `--ranges 3,6,11` puts numbers along x in ranges; `--share` draws
+  counts as percents.
   `--order Low,Medium,High` orders the names; a survey's scale orders
   itself.
 - `--name COLUMN=NAME,...` names series; `--subtitle TEXT`; `--unit
@@ -486,8 +488,8 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   the rest grey; `--labels` writes numbers on bars and at a line's end
   (with `--limit`, how far each miss is over); `--slide`, larger text
   for `-w 800 -h 450`.
-- `--type likert` draws a survey, a row a person and a column a
-  question, as bars of shares about the middle answer.
+- `--type likert` draws a survey (a row a person, a column a
+  question) as bars of shares about the middle answer.
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` against what it should stay under: misses in red.
 - A decimal comma's file: draw it `--locale de` (es, fr, pt-br), for
@@ -495,20 +497,18 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
 - `--ratio errors/requests` draws a percent of another column (of the
   sums, with `--sum`); `--sort desc` orders rows by the first series.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
-  day first, `05.01.2026`, `01.2026`; UTC unless they give a zone) are
-  drawn in date order, and put a line on a
-  time axis, spaced by time. Anything else along x is a label, in the
-  file's order.
+  day first, `05.01.2026`, `01.2026`; UTC unless they give a zone) put a
+  line on a time axis, in date order. Anything else along x is a label,
+  in the file's order.
 - A long table, a row for each x and name, draws a series for each
   name: `--by` names that column (found by itself when one fits), `-y`
   the one column drawn. Rows above the header, and a total or source
   under the data, are left out and named on stderr.
 - Cells are divided by commas, semicolons or tabs; a number may be
   written `1.234,5`, `$1,234.50`, `(12)` or `45%`. Its decimal mark is
-  the one the file shows, else a comma between semicolons and a point
-  otherwise: `--decimal comma` or `point` names it. An empty cell, `NA`,
-  `-` or `#N/A` is a gap.
-- One series is titled with its column's name. Give `--title` one that
+  the file's (a comma between semicolons, else a point), or `--decimal
+  comma` or `point`. An empty cell, `NA`, `-` or `#N/A` is a gap.
+- One series is titled for its column (`count by role`): `--title`
   says what to see.
 - stderr says what was read and drawn as what, and when series on one
   axis differ in unit (%, $), or one under a tenth of another reads
@@ -516,7 +516,7 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   (line or bar, 2 to 4 series), and stderr gives its `-h`;
   `--same-scale` gives the panels one y scale, to compare their sizes.
 - `--every week` (`day`, `month`, `quarter`, `year`) sums each column
-  over each period of the dates, leaving out a part one at either end;
+  over each period, leaving out a part one at either end;
   `--mean` averages. An option past 16 KB is refused without an
   account: stderr says so.
 

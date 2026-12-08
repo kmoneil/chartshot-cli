@@ -89,6 +89,10 @@ var csvCommand = Command{
 		"puts them in another, and the answers of a scale csv knows (Strongly\n" +
 		"disagree to Strongly agree, Never to Always, Poor to Excellent) are\n" +
 		"put in the scale's when they are counted.\n" +
+		"--ranges 3,6,11 puts numbers along x (years, an age) into ranges first,\n" +
+		"0–2, 3–5, 6–10 and 11+, each drawn, one with no rows as 0. --share\n" +
+		"draws --count's counts as percents of the rows: with --by, of each\n" +
+		"series' rows, and with --type stacked-bars, of each bar's.\n" +
 		"\n" +
 		"Periods (--every):\n" +
 		"--every week (or day, month, quarter, year) sums each column over each\n" +
@@ -180,6 +184,8 @@ var csvCommand = Command{
 		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
 		sum := fs.Bool("sum", false, "add up the rows of each name along x into one")
 		count := fs.Bool("count", false, "draw how many rows each name along x has (each period, with --every); with --by, a series for each name in that column")
+		ranges := fs.String("ranges", "", "put the numbers along x into ranges that start at `NUMBERS`, comma-separated (3,6,11: 0–2, 3–5, 6–10 and 11+), before --count, --sum or --mean")
+		share := fs.Bool("share", false, "draw --count's counts as percents of the rows: with --by, of each series' rows, and stacked, of each bar's")
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits)")
 		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
@@ -218,7 +224,7 @@ var csvCommand = Command{
 				return *bad
 			}
 			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide, over: over}
+				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share}
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -226,6 +232,9 @@ var csvCommand = Command{
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.emphasisMistake(); bad != "" {
+				return inv.usagef("%s", bad)
+			}
+			if bad := ask.rangesMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.groupMistake(); bad != "" {
@@ -866,6 +875,11 @@ type csvAsk struct {
 	// sum and count, and mean without every, put the rows of one name
 	// along x into one: added up, counted, or averaged.
 	sum, count bool
+	// ranges is --ranges' numbers, as given, which put the numbers along
+	// x into ranges before the rows are put into one; share draws
+	// --count's counts as percents of the rows.
+	ranges string
+	share  bool
 	// decimal is the decimal mark --decimal names, or 0 for the file to
 	// decide.
 	decimal rune
@@ -918,12 +932,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// All the rows there were, whatever they are put into below; less
 	// those with no name to be counted under.
 	rows := len(t.rows) - t.nameless(xi, ask)
-	if ask.count {
-		ones, bad := t.ones(xi, ask.by)
-		if bad != nil {
-			return *bad
-		}
-		t, xi, ask.by = ones, 0, ""
+	var drawnRanges, rangeNotes []string
+	if t, xi, ask.by, drawnRanges, rangeNotes, bad = t.toGroup(xi, ask); bad != nil {
+		return *bad
 	}
 	wide, mi, longNotes, bad := t.longTable(xi, ask)
 	if bad != nil {
@@ -967,6 +978,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if bad != nil {
 		return *bad
 	}
+	t, shareNotes := t.withEmpty(xi, ys, drawnRanges, ask.mean).asShares(ys, kind, ask)
+	rowNotes = slices.Concat(rangeNotes, rowNotes, shareNotes)
 	if note := t.repeatNote(xi, xKind, kind); note != "" {
 		rowNotes = append(rowNotes, note)
 	}
@@ -986,7 +999,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		// A long table's series are its names, and what they hold is of.
 		titled = []string{of}
 	}
-	p.title = chartTitle(ask.title, kind, titled, t.header[xi])
+	p.title = ask.titleFor(kind, titled, t.header[xi])
 	option, notes, bad := p.draw()
 	if bad != nil {
 		return *bad

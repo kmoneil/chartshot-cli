@@ -28,6 +28,19 @@ notes, and will not publish a version without one (RELEASING.md).
   hand, can be given whole, and `csv new.csv --over chart.json -o
   chart.json` keeps the edits and draws the new rows. stderr says what
   was laid over and what was left out.
+- `csv --ranges 3,6,11` puts the numbers along x (years, an age) into
+  ranges before `--count`, `--sum` or `--mean`: `0–2`, `3–5`, `6–10`
+  and `11+`, each drawn, one no row falls in as 0. Where x holds more
+  than a dozen numbers, a bar each, stderr suggests ranges.
+- `csv --count --share` draws the counts as percents of the rows: with
+  `--by`, of each series' rows, and stacked, of each bar's. Those of a
+  whole add up to 100 as written.
+
+### Changed
+
+- A chart of one series of rows put into one says how in its title:
+  `count by role`, `mean satisfaction by years`, where it was `count`
+  and `satisfaction`, which read as scores.
 
 ### Fixed
 

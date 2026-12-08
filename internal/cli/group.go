@@ -77,6 +77,19 @@ func (t *csvTable) ones(xi int, by string) (*csvTable, *report.Report) {
 	return out, nil
 }
 
+// toGroup is t made ready for its rows to be put into one: the numbers
+// along x put into --ranges' ranges, and with --count, the table of ones
+// that is summed (ones), whose x is its first column and whose --by is
+// done. drawn are the ranges drawn, and notes say what was done.
+func (t *csvTable) toGroup(xi int, ask csvAsk) (_ *csvTable, _ int, by string, drawn, notes []string, _ *report.Report) {
+	t, drawn, notes, bad := t.ranged(xi, ask)
+	if bad != nil || !ask.count {
+		return t, xi, ask.by, drawn, notes, bad
+	}
+	ones, bad := t.ones(xi, ask.by)
+	return ones, 0, "", drawn, notes, bad
+}
+
 // byName is a cell of --by's column as a series' name: trimmed, and one
 // with nothing in it said so, since a series must have a name.
 func byName(cell string) string {
@@ -177,7 +190,11 @@ func (t *csvTable) nameless(xi int, ask csvAsk) int {
 // groupedCount is counted's words for rows put into one by name:
 // "5 names counted from 312 rows".
 func (a csvAsk) groupedCount(n, rows int) string {
-	return fmt.Sprintf("%d %s %s from %d %s", n, plural(n, "name", "names"), a.groupedHow(), rows, plural(rows, "row", "rows"))
+	what := plural(n, "name", "names")
+	if a.ranges != "" {
+		what = plural(n, "range", "ranges")
+	}
+	return fmt.Sprintf("%d %s %s from %d %s", n, what, a.groupedHow(), rows, plural(rows, "row", "rows"))
 }
 
 // nothingToGroup is the usage report for --sum or --mean of a table in
