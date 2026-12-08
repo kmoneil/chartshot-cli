@@ -75,6 +75,11 @@ var csvCommand = Command{
 		"would read flat beside another. --every week (or day, month, quarter,\n" +
 		"year) sums each column over each period of the dates along x, leaving\n" +
 		"out a part period at either end; --mean averages instead.\n" +
+		"A table of a row a thing (a row an answer, an order, an error) is put\n" +
+		"into a row a name first: --count draws how many rows each name along x\n" +
+		"has, and with --by a series for each name in a second column (answers\n" +
+		"by team); --sum adds up the rows of each name, and --mean averages\n" +
+		"them. With --every, --count is how many rows each period has.\n" +
 		"stderr says what was read and drawn as what, when one series is so\n" +
 		"much smaller than another that it would read flat beside it, and when\n" +
 		"series on one axis are written in different units (%, $, none). Nothing\n" +
@@ -87,7 +92,9 @@ var csvCommand = Command{
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
-		mean := fs.Bool("mean", false, "with --every, average each period's cells in place of summing them")
+		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
+		sum := fs.Bool("sum", false, "add up the rows of each name along x into one")
+		count := fs.Bool("count", false, "draw how many rows each name along x has (each period, with --every); with --by, a series for each name in that column")
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits)")
 		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
@@ -108,9 +115,6 @@ var csvCommand = Command{
 				rep.Error.Hint = "the periods are " + strings.Join(periods, ", ")
 				return rep
 			}
-			if *mean && *every == "" {
-				return inv.usagef("--mean averages the periods --every makes, and --every was not given")
-			}
 			if *kind != "" && !slices.Contains(csvTypes, *kind) {
 				rep := inv.usagef("no type `%s`%s", *kind, didYouMean(nearest(*kind, csvTypes)))
 				rep.Error.Hint = "the types are " + strings.Join(csvTypes, ", ")
@@ -124,7 +128,10 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, decimal: mark, gaps: *gaps}
+			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
+			if bad := ask.groupMistake(); bad != "" {
+				return inv.usagef("%s", bad)
+			}
 			if bad := ask.sankeyMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -742,6 +749,9 @@ type csvAsk struct {
 	split bool
 	every string
 	mean  bool
+	// sum and count, and mean without every, put the rows of one name
+	// along x into one: added up, counted, or averaged.
+	sum, count bool
 	// decimal is the decimal mark --decimal names, or 0 for the file to
 	// decide.
 	decimal rune
@@ -779,6 +789,15 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if ask.kind == "sankey" {
 		return t.sankey(xi, ask, around, readNotes)
 	}
+	// All the rows there were, whatever they are put into below.
+	rows := len(t.rows)
+	if ask.count {
+		ones, bad := t.ones(xi, ask.by)
+		if bad != nil {
+			return *bad
+		}
+		t, xi, ask.by = ones, 0, ""
+	}
 	wide, mi, longNotes, bad := t.longTable(xi, ask)
 	if bad != nil {
 		return *bad
@@ -806,22 +825,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if note := t.unitNote(ys, kind, ask.split); note != "" {
 		readNotes = append(readNotes, note)
 	}
-	rows := len(t.rows)
-	// rowNotes say what was done to the rows: put in date order, or into
-	// --every's periods, which come out in order.
-	var rowNotes []string
-	if ask.every != "" {
-		if t, rowNotes, bad = t.periodic(xi, ys, xKind, ask); bad != nil {
-			return *bad
-		}
-		// The periods' table is the period, then the columns drawn.
-		xi, ys = 0, make([]int, len(ys))
-		for c := range ys {
-			ys[c] = c + 1
-		}
-		xKind = t.xKind(xi)
-	} else if xKind == "dates" {
-		t, rowNotes = t.inDateOrder(xi)
+	// rowNotes say what was done to the rows: put in date order, into
+	// --every's periods, or into a row a name.
+	t, xi, ys, xKind, rowNotes, bad := t.arranged(xi, ys, xKind, ask)
+	if bad != nil {
+		return *bad
 	}
 	if note := t.repeatNote(xi, xKind, kind); note != "" {
 		rowNotes = append(rowNotes, note)
@@ -863,7 +871,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 // repeatNote says when a column of labels along x holds the same label
 // on several rows: each row is drawn as its own, a bar a row, which for
 // a table of one row a person (312 answers, five roles) is not the
-// chart of the five that was wanted. csv does not count or add up.
+// chart of the five that was wanted: --count, --sum and --mean are.
 func (t *csvTable) repeatNote(xi int, xKind, kind string) string {
 	if xKind != "labels" || kind == "scatter" {
 		return ""
@@ -875,8 +883,43 @@ func (t *csvTable) repeatNote(xi int, xKind, kind string) string {
 	if len(seen) == len(t.rows) {
 		return ""
 	}
-	return fmt.Sprintf("%s holds %d names on %d rows, and each row is drawn as its own: csv does not count or add up rows of one name, so do that first for one of each",
+	return fmt.Sprintf("%s holds %d names on %d rows, and each row is drawn as its own: --count draws how many rows each name has, and --sum or --mean puts their numbers into one",
 		t.header[xi], len(seen), len(t.rows))
+}
+
+// arranged is t with its rows as they are drawn: in --every's periods,
+// which come out in order; or the rows of one name put into one
+// (--count, --sum, --mean); and dates in date order. A table made of
+// periods or of names is the x column, then the columns drawn, so xi
+// and ys are its own, and xKind what its x holds.
+func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTable, int, []int, string, []string, *report.Report) {
+	own := func() {
+		xi, ys = 0, make([]int, len(ys))
+		for c := range ys {
+			ys[c] = c + 1
+		}
+		xKind = t.xKind(xi)
+	}
+	var notes []string
+	switch {
+	case ask.every != "":
+		var bad *report.Report
+		if t, notes, bad = t.periodic(xi, ys, xKind, ask); bad != nil {
+			return nil, 0, nil, "", nil, bad
+		}
+		own()
+		return t, xi, ys, xKind, notes, nil
+	case ask.grouped():
+		if bad := t.nothingToGroup(xi, xKind, ask); bad != nil {
+			return nil, 0, nil, "", nil, bad
+		}
+		t = t.byNames(xi, ys, ask.mean)
+		own()
+	}
+	if xKind == "dates" {
+		t, notes = t.inDateOrder(xi)
+	}
+	return t, xi, ys, xKind, notes, nil
 }
 
 // xColumn is the x column: -x's, or the first.
@@ -1317,11 +1360,17 @@ func sizeNote(text, xKind, every string) []string {
 // counted is how many rows were drawn, as the aside says it: "3 rows", or
 // with --every, "3 weeks summed from 18 rows".
 func (a csvAsk) counted(n, rows int) string {
-	if a.every == "" {
+	switch {
+	case a.grouped():
+		return a.groupedCount(n, rows)
+	case a.every == "":
 		return fmt.Sprintf("%d %s", n, plural(n, "row", "rows"))
 	}
 	verb := "summed"
-	if a.mean {
+	switch {
+	case a.count:
+		verb = "counted"
+	case a.mean:
 		verb = "averaged"
 	}
 	return fmt.Sprintf("%d %s %s from %d rows", n, plural(n, a.every, a.every+"s"), verb, rows)

@@ -6,6 +6,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot csv --count` draws how many rows each name along x has,
+  for a table of a row a thing: a row an answer, an order, an error.
+  With `--by COLUMN` it is a series for each name in a second column
+  (answers by team, as stacked bars with `--type stacked-bars`), and
+  with `--every week` how many rows each week has.
+- `chartshot csv --sum` adds up the rows of each name along x into
+  one, and `--mean`, which was `--every`'s alone, averages them.
+
 ### Changed
 
 - `chartshot csv` says on stderr when a cell reads as a gap for saying
@@ -13,7 +23,7 @@ notes, and will not publish a version without one (RELEASING.md).
   many. An empty cell or a dash is a gap at sight, and still unsaid.
 - `chartshot csv` says when a column of labels along x has one label
   on several rows (312 answers, five roles): each row is drawn as its
-  own, since csv does not count or add up rows.
+  own, and `--count`, `--sum` or `--mean` puts them into one.
 - `csv --type sankey`'s summary says `each row a flow from its Von to
   its Nach`, where columns named from and to read `from from to to`.
 

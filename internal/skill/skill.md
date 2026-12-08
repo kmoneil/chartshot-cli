@@ -473,6 +473,9 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   dates, months, years or quarters, and `bar` otherwise. A scatter
   needs numbers along x, and a pie draws one column. A sankey reads a
   row a flow: from, to, value (`-x`, `--to`, `-y`).
+- A row a thing (an answer, an order): `--count` draws how many rows
+  each name along x has (`--by COLUMN`, a series for each name in a
+  second column); `--sum` adds up each name's rows, `--mean` averages.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
   day first, `05.01.2026`, `01.2026`; UTC unless they give a zone) are
   drawn in date order, and put a line on a

@@ -1,0 +1,166 @@
+package cli
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// grouped is whether the rows of one name along x are put into one:
+// --count, --sum, or --mean without --every, which puts them into
+// periods instead.
+func (a csvAsk) grouped() bool {
+	return a.every == "" && (a.count || a.sum || a.mean)
+}
+
+// groupMistake is what is wrong with --count, --sum and --mean as they
+// were given together, or "".
+func (a csvAsk) groupMistake() string {
+	switch {
+	case a.count && (a.sum || a.mean):
+		return "--count counts the rows of each name, and --sum and --mean are of a column's numbers: give one"
+	case a.sum && a.mean:
+		return "--sum adds up the rows of each name and --mean averages them: give one"
+	case a.sum && a.every != "":
+		return "--every sums each period already: leave out --sum, or give --mean to average"
+	case a.count && a.y != "":
+		return "--count counts rows, and -y names columns of numbers: --sum adds those up, and --by counts by a second column's names"
+	case a.kind == "sankey" && (a.count || a.sum || a.mean):
+		return "--count, --sum and --mean put the rows of one name into one, and a sankey adds up the rows between two names itself"
+	}
+	return ""
+}
+
+// countName is the name of --count's series when --by names no column.
+const countName = "count"
+
+// ones is the table --count draws from: column xi, then a column of
+// ones, or with by, a column for each name in that column, a one where
+// the row has that name; the names in the order they are met. Summed by
+// name or by period, as any column is, a one a row is a count.
+func (t *csvTable) ones(xi int, by string) (*csvTable, *report.Report) {
+	out := &csvTable{shown: t.shown, header: []string{t.header[xi], countName}, lines: t.lines, above: t.above, below: t.below}
+	if by == "" {
+		for _, row := range t.rows {
+			out.rows = append(out.rows, []string{row[xi], "1"})
+		}
+		return out, nil
+	}
+	bi, bad := t.column("--by", by)
+	switch {
+	case bad != nil:
+		return nil, bad
+	case bi == xi:
+		return nil, csvUsage("--by names %s, which is along x: with --count it is a second column, whose names are counted for each of x's", by)
+	}
+	var names []string
+	for _, row := range t.rows {
+		if name := byName(row[bi]); !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	out.header = append([]string{t.header[xi]}, names...)
+	for _, row := range t.rows {
+		cells := make([]string, 1+len(names))
+		cells[0] = row[xi]
+		for n, name := range names {
+			cells[1+n] = "0"
+			if byName(row[bi]) == name {
+				cells[1+n] = "1"
+			}
+		}
+		out.rows = append(out.rows, cells)
+	}
+	return out, nil
+}
+
+// byName is a cell of --by's column as a series' name: trimmed, and one
+// with nothing in it said so, since a series must have a name.
+func byName(cell string) string {
+	if s := strings.TrimSpace(cell); s != "" {
+		return s
+	}
+	return "(none)"
+}
+
+// byNames is t with the rows of one name in column xi put into one: the
+// name, then each of the columns ys summed, or averaged with mean; a row
+// a name, in the order the names are met. It is --every's table with
+// names for periods.
+func (t *csvTable) byNames(xi int, ys []int, mean bool) *csvTable {
+	out := &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below}
+	for _, i := range ys {
+		out.header = append(out.header, t.header[i])
+	}
+	at := map[string]int{}
+	var buckets []*bucket
+	var names []string
+	for r, row := range t.rows {
+		name := strings.TrimSpace(row[xi])
+		n, seen := at[name]
+		if !seen {
+			n = len(buckets)
+			at[name] = n
+			names = append(names, name)
+			buckets = append(buckets, &bucket{line: t.lines[r], sums: make([]float64, len(ys)), counts: make([]int, len(ys))})
+		}
+		buckets[n].add(t, row, ys)
+	}
+	places := t.places(ys)
+	for n, b := range buckets {
+		row := []string{names[n]}
+		for c := range ys {
+			row = append(row, b.text(c, places[c], mean))
+		}
+		out.rows = append(out.rows, row)
+		out.lines = append(out.lines, b.line)
+	}
+	return out
+}
+
+// groupedHow is how the rows of one name were put into one, as the
+// summary says it.
+func (a csvAsk) groupedHow() string {
+	switch {
+	case a.count:
+		return "counted"
+	case a.mean:
+		return "averaged"
+	}
+	return "summed"
+}
+
+// groupedCount is counted's words for rows put into one by name:
+// "5 names counted from 312 rows".
+func (a csvAsk) groupedCount(n, rows int) string {
+	return fmt.Sprintf("%d %s %s from %d %s", n, plural(n, "name", "names"), a.groupedHow(), rows, plural(rows, "row", "rows"))
+}
+
+// nothingToGroup is the usage report for --sum or --mean of a table in
+// which no name along x is on two rows: there is nothing to put into
+// one, and the chart would be the one without it, called something it
+// is not. --count of such a table is a one for each name, which is its
+// answer.
+func (t *csvTable) nothingToGroup(xi int, xKind string, ask csvAsk) *report.Report {
+	if ask.count {
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, row := range t.rows {
+		seen[strings.TrimSpace(row[xi])] = true
+	}
+	if len(seen) < len(t.rows) {
+		return nil
+	}
+	flag, does := "--sum", "adds up"
+	if ask.mean {
+		flag, does = "--mean", "averages"
+	}
+	hint := ""
+	if xKind == "dates" {
+		hint = ": --every week (or day, month, quarter, year) puts dates into periods"
+	}
+	return csvUsage("%s %s the rows of one name along x, and no cell of %s is on two rows%s", flag, does, t.header[xi], hint)
+}

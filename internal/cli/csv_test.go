@@ -1361,7 +1361,7 @@ func TestCSVSaysWordsReadAsGapsAndLabelsThatRepeat(t *testing.T) {
 		t.Errorf("an empty cell or a dash is a gap at sight: %q", r.stderr)
 	}
 
-	const note = "chartshot csv: role holds 2 names on 4 rows, and each row is drawn as its own: csv does not count or add up rows of one name, so do that first for one of each\n"
+	const note = "chartshot csv: role holds 2 names on 4 rows, and each row is drawn as its own: --count draws how many rows each name has, and --sum or --mean puts their numbers into one\n"
 	if r := csvIn("role,score\ndev,7\nops,5\ndev,9\nops,6\n"); r.code != 0 || !strings.Contains(r.stderr, note) {
 		t.Errorf("repeated labels: %+v", r)
 	}
@@ -1373,6 +1373,69 @@ func TestCSVSaysWordsReadAsGapsAndLabelsThatRepeat(t *testing.T) {
 	} {
 		if r := csvIn(c[0], c[1:]...); strings.Contains(r.stderr, "each row is drawn as its own") {
 			t.Errorf("%s: %q", name, r.stderr)
+		}
+	}
+}
+
+// A table of a row a thing is put into a row a name (t118): --count is
+// how many rows each name has, with --by a series for each name of a
+// second column, and with --every how many each period has; --sum adds
+// up a name's rows, and --mean averages them. The names keep the order
+// they are met in.
+func TestCSVCountsAndAddsUpTheRowsOfAName(t *testing.T) {
+	const answers = "who,role,score,when,team\na,dev,7,2026-01-05,red\nb,ops,5,2026-01-06,blue\nc,dev,9,2026-01-13,blue\nd,ops,,2026-01-14,red\ne,dev,8,2026-01-20,red\n"
+	for _, c := range []struct {
+		name            string
+		args            []string
+		x, data, wantIn string
+	}{
+		{"--count", []string{"-x", "role", "--count"}, `["dev","ops"]`, `[3,2]`, "bar of count by role (labels), 2 names counted from 5 rows"},
+		{"--sum", []string{"-x", "role", "-y", "score", "--sum"}, `["dev","ops"]`, `[24,5]`, "2 names summed from 5 rows"},
+		{"--mean, a gap left out", []string{"-x", "role", "-y", "score", "--mean"}, `["dev","ops"]`, `[8,5]`, "2 names averaged from 5 rows"},
+		{"a pie of counts", []string{"-x", "team", "--count", "--type", "pie"}, "", `[{"name":"red","value":3},{"name":"blue","value":2}]`, "pie of count by team"},
+	} {
+		r := csvIn(answers, c.args...)
+		o := optionOf(t, r)
+		if c.x != "" {
+			if got := jsonOf(path(t, o, "xAxis", "data")); got != c.x {
+				t.Errorf("%s: x %s, want %s", c.name, got, c.x)
+			}
+		}
+		if got := jsonOf(path(t, o, "series", 0, "data")); got != c.data || !strings.Contains(r.stderr, c.wantIn) || strings.Contains(r.stderr, "each row is drawn as its own") {
+			t.Errorf("%s: %s, want %s; stderr %q", c.name, got, c.data, r.stderr)
+		}
+	}
+
+	// By a second column: a series for each of its names.
+	o := optionOf(t, csvIn(answers, "-x", "role", "--count", "--by", "team", "--type", "stacked-bars"))
+	if got := jsonOf(path(t, o, "series", 0, "name")) + jsonOf(path(t, o, "series", 0, "data")) + jsonOf(path(t, o, "series", 1, "name")) + jsonOf(path(t, o, "series", 1, "data")); got != `"red"[2,1]"blue"[1,1]` {
+		t.Errorf("--count --by: %s", got)
+	}
+	// By period: how many rows each week has.
+	r := csvIn(answers, "-x", "when", "--count", "--every", "week", "--type", "bar")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[2,2,1]` || !strings.Contains(r.stderr, "3 weeks counted from 5 rows") {
+		t.Errorf("--count --every: %s; %q", got, r.stderr)
+	}
+	// By date, with no period: the rows of one date into one, in date order.
+	o = optionOf(t, csvIn("day,n\n2026-01-06,1\n2026-01-05,2\n2026-01-06,4\n", "--sum", "--type", "bar"))
+	if got := jsonOf(path(t, o, "xAxis", "data")) + jsonOf(path(t, o, "series", 0, "data")); got != `["2026-01-05","2026-01-06"][2,5]` {
+		t.Errorf("--sum by date: %s", got)
+	}
+
+	for name, c := range map[string]struct {
+		args []string
+		want string
+	}{
+		"--count --sum":      {[]string{"--count", "--sum"}, "--count counts the rows of each name, and --sum and --mean are of a column's numbers: give one"},
+		"--sum --mean":       {[]string{"--sum", "--mean"}, "--sum adds up the rows of each name and --mean averages them: give one"},
+		"--sum --every":      {[]string{"-x", "when", "--sum", "--every", "week"}, "--every sums each period already"},
+		"--count -y":         {[]string{"--count", "-y", "score"}, "--count counts rows, and -y names columns of numbers"},
+		"--count --by x":     {[]string{"-x", "role", "--count", "--by", "role"}, "--by names role, which is along x"},
+		"--count --by none":  {[]string{"--count", "--by", "nope"}, "--by names `nope`"},
+		"--count for sankey": {[]string{"--count", "--type", "sankey"}, "a sankey adds up the rows between two names itself"},
+	} {
+		if r := csvIn(answers, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
 		}
 	}
 }

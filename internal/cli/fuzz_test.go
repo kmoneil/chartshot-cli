@@ -122,6 +122,7 @@ var fuzzCSVFlags = []struct {
 	// The title's string, so -x and --by may name two columns.
 	{"--by", 14, 1, nil, "title"},
 	{"--decimal", 12, 2, []string{"comma", "point", "dot"}, ""},
+	{"--count", 15, 1, nil, ""},
 }
 
 // fuzzCSVArgs is csv's options as opts picks them, named the fuzzed
