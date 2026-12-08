@@ -31,7 +31,7 @@ const csvName = "csv"
 var csvCommand = Command{
 	Name:    csvName,
 	Summary: "an option from a CSV file's columns, to check and draw",
-	Args:    "FILE",
+	Args:    "FILE [-x COLUMN] [-y COLUMNS] [--type TYPE] [--title TITLE] [-o FILE] [options]",
 	Help: "Prints an option on stdout with a CSV file's columns as its series,\n" +
 		"ready for validate and render, so a table of numbers never has to be\n" +
 		"typed out as JSON:\n" +
@@ -42,17 +42,21 @@ var csvCommand = Command{
 		"The first row names the columns. -x is the column along the x axis, the\n" +
 		"first when not given; -y the columns drawn, every one but x that holds\n" +
 		"numbers when not given. --type is line when x holds dates, months or\n" +
-		"years, and bar otherwise. Dates (2026-01-05, 2026-01-05 08:30, 2026-01,\n" +
-		"2026, and with dots, day first: 05.01.2026, 01.2026) are drawn in date\n" +
-		"order, and a line puts them on a time axis,\n" +
-		"spaced by time; anything else is a label, in the file's order. The\n" +
-		"delimiter is a comma, a semicolon or a tab: whichever most of the first\n" +
-		"ten lines hold the same number of. Rows above the header (a title, a\n" +
-		"date) and under the data (a total, a source) are left out, and stderr\n" +
-		"names them.\n" +
-		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
-		"series for each name: --by names the column of names, found by itself\n" +
-		"when one column fits, and -y the one column of numbers drawn.\n" +
+		"years, and bar otherwise. stderr says what was read and drawn as what.\n" +
+		"Nothing is sent: it needs no network. More is under the options.",
+	More: "The file:\n" +
+		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
+		"first ten lines hold the same number of. Rows above the header (a\n" +
+		"title, a date) and under the data (a total, a source) are left out,\n" +
+		"and stderr names them.\n" +
+		"\n" +
+		"Dates and labels along x:\n" +
+		"Dates (2026-01-05, 2026-01-05 08:30, 2026-01, 2026, and with dots, day\n" +
+		"first: 05.01.2026, 01.2026) are drawn in date order, and a line puts\n" +
+		"them on a time axis, spaced by time; anything else is a label, in the\n" +
+		"file's order.\n" +
+		"\n" +
+		"Numbers:\n" +
 		"Numbers are read as a spreadsheet in any country writes them: 1,234.5\n" +
 		"or 1.234,5, 1 234,5 or 1'234.5, $1,234.50 or 1.234,50 €, (12) or 12-\n" +
 		"for a negative, 45%. The decimal mark is the one the file's numbers\n" +
@@ -60,32 +64,48 @@ var csvCommand = Command{
 		"semicolons and a point otherwise; --decimal comma or point names it.\n" +
 		"stderr says which, and names a currency taken off; the axis says it,\n" +
 		"$1,200 or 1,200 kr as the file does, when its columns share one (THB\n" +
-		"for ฿, which a PNG's font cannot draw). An empty cell, NA,\n" +
-		"null, n.v., - or #N/A is a gap (stderr counts those said in a word),\n" +
-		"and so is a formula that failed (#DIV/0!), which stderr counts too. A column of numbers with a cell that is not one\n" +
-		"(1O for 10) is left out with a warning, and the exit is 4; --gaps keeps\n" +
+		"for ฿, which a PNG's font cannot draw).\n" +
+		"\n" +
+		"Gaps:\n" +
+		"An empty cell, NA, null, n.v., - or #N/A is a gap (stderr counts those\n" +
+		"said in a word), and so is a formula that failed (#DIV/0!), which\n" +
+		"stderr counts too. A column of numbers with a cell that is not one (1O\n" +
+		"for 10) is left out with a warning, and the exit is 4; --gaps keeps\n" +
 		"it, reading each such cell as a gap, and stderr names them.\n" +
-		"--type sankey reads a row for each flow, from a name to a name: -x is\n" +
-		"the column the flows start at, --to the one they end at (the first of\n" +
-		"names besides x), -y their sizes (the one column of numbers). Rows\n" +
-		"between the same two names are added up, and flows that run in a\n" +
-		"circle are refused: a sankey's run one way.\n" +
-		"--split puts each series in its own panel, one above the next, each\n" +
-		"with its own axis: for series whose sizes differ so much that one\n" +
-		"would read flat beside another; --same-scale gives the panels one y\n" +
-		"scale, for series of one measure (revenue by region). --every week (or day, month, quarter,\n" +
-		"year) sums each column over each period of the dates along x, leaving\n" +
-		"out a part period at either end; --mean averages instead.\n" +
+		"\n" +
+		"A long table (--by):\n" +
+		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
+		"series for each name: --by names the column of names, found by itself\n" +
+		"when one column fits, and -y the one column of numbers drawn.\n" +
+		"\n" +
+		"A row a thing (--count, --sum, --mean):\n" +
 		"A table of a row a thing (a row an answer, an order, an error) is put\n" +
 		"into a row a name first: --count draws how many rows each name along x\n" +
 		"has, and with --by a series for each name in a second column (answers\n" +
 		"by team); --sum adds up the rows of each name, and --mean averages\n" +
 		"them. With --every, --count is how many rows each period has. Names\n" +
-		"that are numbers go in number order, and rows with no name are left out.\n" +
-		"stderr says what was read and drawn as what, when one series is so\n" +
-		"much smaller than another that it would read flat beside it, and when\n" +
-		"series on one axis are written in different units (%, $, none). Nothing\n" +
-		"is sent: it needs no network.",
+		"that are numbers go in number order, and rows with no name are left\n" +
+		"out.\n" +
+		"\n" +
+		"Periods (--every):\n" +
+		"--every week (or day, month, quarter, year) sums each column over each\n" +
+		"period of the dates along x, leaving out a part period at either end;\n" +
+		"--mean averages instead.\n" +
+		"\n" +
+		"Panels (--split):\n" +
+		"--split puts each series in its own panel, one above the next, each\n" +
+		"with its own axis: for series whose sizes differ so much that one\n" +
+		"would read flat beside another, which stderr says when it sees it, as\n" +
+		"it does series on one axis written in different units (%, $, none).\n" +
+		"--same-scale gives the panels one y scale, for series of one measure\n" +
+		"(revenue by region).\n" +
+		"\n" +
+		"Flows (--type sankey):\n" +
+		"--type sankey reads a row for each flow, from a name to a name: -x is\n" +
+		"the column the flows start at, --to the one they end at (the first of\n" +
+		"names besides x), -y their sizes (the one column of numbers). Rows\n" +
+		"between the same two names are added up, and flows that run in a\n" +
+		"circle are refused: a sankey's run one way.",
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
 		y := fs.String("y", "", "the `COLUMNS` to draw, comma-separated (every one but x that holds numbers when not given)")

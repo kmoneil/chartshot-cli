@@ -82,6 +82,9 @@ func commandHelp(cmd *Command) report.Report {
 		rows[i] = []string{name, o.Help}
 	}
 	writeColumns(&b, rows)
+	if d.More != "" {
+		b.WriteString("\n" + d.More + "\n")
+	}
 	return report.Report{Text: b.String(), Commands: []report.Command{d}}
 }
 
@@ -94,6 +97,7 @@ func describe(cmd *Command) report.Command {
 		Summary: cmd.Summary,
 		Usage:   "chartshot " + cmd.Name,
 		Help:    cmd.Help,
+		More:    cmd.More,
 	}
 	if cmd.Args != "" {
 		d.Usage += " " + cmd.Args

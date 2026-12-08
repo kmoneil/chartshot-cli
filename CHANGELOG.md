@@ -31,6 +31,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot help csv` has its options near the top: a usage line
+  with the common ones, a short opening, the options, then the rest
+  under headings (the file, dates, numbers, gaps, a long table, a row
+  a thing, periods, panels, flows). `help csv --json` has that rest
+  as `more`.
 - `chartshot csv` writes a euro sign, and zł, Kč, ₹ and the other
   currency signs, on the axis as the file has them: the server's PNGs
   draw them now. 0.3.0 wrote the code, `1,200 EUR`. Only ฿ still

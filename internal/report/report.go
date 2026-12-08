@@ -224,10 +224,12 @@ type Build struct {
 
 // Command is one command as `help --json` gives it.
 type Command struct {
-	Name    string   `json:"name"`
-	Summary string   `json:"summary"`
-	Usage   string   `json:"usage"`
-	Help    string   `json:"help"`
+	Name    string `json:"name"`
+	Summary string `json:"summary"`
+	Usage   string `json:"usage"`
+	Help    string `json:"help"`
+	// More is what a long help says after its options, when it has it.
+	More    string   `json:"more,omitempty"`
 	Options []Option `json:"options"`
 }
 

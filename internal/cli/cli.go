@@ -64,6 +64,9 @@ type Command struct {
 	Args string
 	// Help is the body of `chartshot help NAME`, in whole sentences.
 	Help string
+	// More is what a long help says after its options, under headings,
+	// so that the options are near the top: "" for most commands.
+	More string
 	// Bind declares the command's options on fs and returns what runs the
 	// command once they are read. It is called afresh for each run, so a
 	// command keeps no state between runs. --json and --help are every
