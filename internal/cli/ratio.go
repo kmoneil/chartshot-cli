@@ -1,0 +1,172 @@
+package cli
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// derivedMistake is what is wrong with --ratio and --sort as they were
+// given with the rest, or "".
+func (a csvAsk) derivedMistake() string {
+	switch {
+	case a.sort != "" && a.sort != "desc" && a.sort != "asc":
+		return fmt.Sprintf("--sort takes desc, largest first, or asc, and was given `%s`", a.sort)
+	case a.sort != "" && len(a.order) > 0:
+		return "--sort orders the rows by their numbers and --order by their names: give one"
+	case a.sort != "" && a.kind == "sankey":
+		return "--sort orders rows along x, and a sankey's rows are flows"
+	case a.ratio == "":
+	case a.y != "":
+		return "--ratio names the columns it draws, one as a percent of another: leave out -y"
+	case a.count:
+		return "--ratio is of two columns of numbers, and --count counts rows: --sum adds the columns up, and --ratio is then of the sums"
+	case a.by != "":
+		return "--ratio is of two columns, and --by draws one column for each name: give one"
+	case a.kind == "sankey":
+		return "--ratio draws a column as a percent of another, and a sankey's rows are flows"
+	}
+	return ""
+}
+
+// ratio is one of --ratio's pairs: the places, among the columns read
+// for them, of the column drawn and of the one it is a percent of.
+type ratio struct{ of, per int }
+
+// ratioColumns is --ratio's pairs, A/B and more after commas, and the
+// columns they name as -y names columns, each once: those are read
+// (and summed or averaged) as any column is, and the ratios made of
+// them after. nil for no --ratio.
+func (t *csvTable) ratioColumns(pairs string) ([]ratio, string, *report.Report) {
+	if strings.TrimSpace(pairs) == "" {
+		return nil, "", nil
+	}
+	var names []string
+	place := func(name string) int {
+		if i := slices.Index(names, name); i >= 0 {
+			return i
+		}
+		names = append(names, name)
+		return len(names) - 1
+	}
+	var ratios []ratio
+	for _, pair := range strings.Split(pairs, ",") {
+		of, per, ok := strings.Cut(pair, "/")
+		of, per = strings.TrimSpace(of), strings.TrimSpace(per)
+		switch {
+		case !ok || of == "" || per == "":
+			return nil, "", csvUsage("--ratio takes A/B, column A as a percent of column B, and was given `%s`", strings.TrimSpace(pair))
+		case of == per:
+			return nil, "", csvUsage("--ratio names %s as a percent of itself", of)
+		}
+		for _, name := range []string{of, per} {
+			if _, bad := t.column("--ratio", name); bad != nil {
+				return nil, "", bad
+			}
+		}
+		ratios = append(ratios, ratio{place(of), place(per)})
+	}
+	return ratios, strings.Join(names, ","), nil
+}
+
+// withRatios is t with a column more for each of ratios, and those the
+// columns drawn: ys[r.of] as a percent of ys[r.per], row by row, to
+// three figures. A row with a gap in either, or nothing to be a percent
+// of, has a gap, and a note counts those of the second kind.
+func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []string) {
+	out := *t
+	out.header = slices.Clone(t.header)
+	out.numbers = make([]columnNumbers, len(t.header), len(t.header)+len(ratios))
+	copy(out.numbers, t.numbers)
+	out.rows = make([][]string, len(t.rows))
+	for r, row := range t.rows {
+		out.rows[r] = slices.Clone(row)
+	}
+	var drawn []int
+	var notes []string
+	for _, pair := range ratios {
+		of, per := ys[pair.of], ys[pair.per]
+		zeros := 0
+		for r, row := range t.rows {
+			a, gapA, _ := t.cell(of, row[of])
+			b, gapB, _ := t.cell(per, row[per])
+			text := ""
+			switch {
+			case gapA || gapB:
+			case b == 0:
+				zeros++
+			default:
+				v := a / b * 100
+				text = strconv.FormatFloat(roundTo(v, max(1, 2-magnitude(v))), 'f', -1, 64) + "%"
+			}
+			out.rows[r] = append(out.rows[r], text)
+		}
+		name := t.header[of] + " / " + t.header[per]
+		out.header = append(out.header, name)
+		out.numbers = append(out.numbers, columnNumbers{mark: '.', percent: true})
+		drawn = append(drawn, len(out.header)-1)
+		notes = append(notes, fmt.Sprintf("%s is %s as a percent of %s", name, t.header[of], t.header[per]))
+		if zeros > 0 {
+			notes = append(notes, fmt.Sprintf("%s: %d %s 0 in %s, and nothing to be a percent of: drawn as %s",
+				name, zeros, plural(zeros, "row has", "rows have"), t.header[per], plural(zeros, "a gap", "gaps")))
+		}
+	}
+	return &out, drawn, notes
+}
+
+// sorted is t with its rows in the order of their numbers in column i,
+// largest first when desc; rows with a gap there come last, and rows
+// alike keep their order.
+func (t *csvTable) sorted(i int, desc bool) *csvTable {
+	at := make([]int, len(t.rows))
+	for r := range at {
+		at[r] = r
+	}
+	slices.SortStableFunc(at, func(a, b int) int {
+		va, gapA, _ := t.cell(i, t.rows[a][i])
+		vb, gapB, _ := t.cell(i, t.rows[b][i])
+		switch {
+		case gapA || gapB:
+			return cmp.Compare(btoi(gapA), btoi(gapB))
+		case desc:
+			return cmp.Compare(vb, va)
+		}
+		return cmp.Compare(va, vb)
+	})
+	out := *t
+	out.rows, out.lines = make([][]string, len(at)), make([]int, len(at))
+	for n, r := range at {
+		out.rows[n], out.lines[n] = t.rows[r], t.lines[r]
+	}
+	return &out
+}
+
+// btoi is 1 for true and 0 for false.
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// derived is t as --ratio, --sort and --name leave it, once its rows
+// are arranged: the ratios in place of the columns they are of, the
+// rows in the order of the first series, and the series named.
+func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, ask csvAsk) (*csvTable, []int, []string, *report.Report) {
+	var notes []string
+	if ratios != nil {
+		t, ys, notes = t.withRatios(ys, ratios)
+	}
+	if ask.sort != "" {
+		if xKind == "dates" {
+			return nil, nil, nil, csvUsage("--sort puts the rows in the order of their numbers, and %s holds dates, which are drawn in date order", t.header[xi])
+		}
+		t = t.sorted(ys[0], ask.sort == "desc")
+	}
+	t, bad := t.renamed(ys, ask.name)
+	return t, ys, notes, bad
+}

@@ -1645,3 +1645,57 @@ func TestCSVNamesSeriesAndPutsALineUnderTheTitle(t *testing.T) {
 		}
 	}
 }
+
+// Errors by service mean something only as a rate (t129): --ratio
+// draws a column as a percent of another, of the sums when rows are
+// put into one, and --sort orders the rows by the first series.
+func TestCSVDrawsAColumnAsAPercentOfAnotherAndSortsRows(t *testing.T) {
+	const errs = "service,requests,errors\ncheckout,2000,8\nbilling,3000,3\nidle,0,0\ncheckout,2000,12\nsearch,1000,\n"
+	r := csvIn(errs, "--ratio", "errors/requests", "--sum", "--sort", "desc")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "xAxis", "data")) + jsonOf(path(t, o, "series", 0, "data")); got != `["checkout","billing","idle","search"][0.5,0.1,null,null]` {
+		t.Errorf("of the sums, sorted: %s", got)
+	}
+	if path(t, o, "series", 0, "name") != "errors / requests" || path(t, o, "yAxis", "axisLabel", "formatter") != "{value}%" {
+		t.Errorf("name and axis: %s", jsonOf(o))
+	}
+	for _, want := range []string{
+		"chartshot csv: bar of errors / requests by service (labels), 4 names summed from 5 rows\n",
+		"chartshot csv: errors / requests is errors as a percent of requests\n",
+		"chartshot csv: errors / requests: 1 row has 0 in requests, and nothing to be a percent of: drawn as a gap\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr %q\nwant %q", r.stderr, want)
+		}
+	}
+	// Row by row, and named for the legend.
+	o = optionOf(t, csvIn("m,a,b\nJan,1,4\nFeb,3,4\n", "--ratio", "a/b", "--name", "a / b=share"))
+	if got := jsonOf(path(t, o, "series", 0, "name")) + jsonOf(path(t, o, "series", 0, "data")); got != `"share"[25,75]` {
+		t.Errorf("row by row: %s", got)
+	}
+	// --sort alone, smallest first, a gap last.
+	o = optionOf(t, csvIn("m,n\na,3\nb,\nc,1\nd,2\n", "--sort", "asc"))
+	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["c","d","a","b"]` {
+		t.Errorf("--sort asc: %s", got)
+	}
+
+	for name, c := range map[string]struct {
+		args []string
+		want string
+	}{
+		"no slash":        {[]string{"--ratio", "errors"}, "--ratio takes A/B, column A as a percent of column B, and was given `errors`"},
+		"of itself":       {[]string{"--ratio", "errors/errors"}, "--ratio names errors as a percent of itself"},
+		"no such column":  {[]string{"--ratio", "errors/reqests"}, "--ratio names `reqests`"},
+		"with -y":         {[]string{"--ratio", "errors/requests", "-y", "errors"}, "leave out -y"},
+		"with --count":    {[]string{"--ratio", "errors/requests", "--count"}, "--count counts rows"},
+		"--sort up":       {[]string{"--sort", "up"}, "--sort takes desc, largest first, or asc, and was given `up`"},
+		"--sort, --order": {[]string{"--sort", "desc", "--order", "idle"}, "give one"},
+	} {
+		if r := csvIn(errs, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
+		}
+	}
+	if r := csvIn("d,n\n2026-01-01,1\n2026-01-02,2\n", "--sort", "desc"); r.code != exitUsage || !strings.Contains(r.stderr, "--sort puts the rows in the order of their numbers, and d holds dates") {
+		t.Errorf("dates: %+v", r)
+	}
+}

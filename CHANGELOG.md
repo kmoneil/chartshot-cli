@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --ratio errors/requests` draws one column as a
+  percent of another, and with `--sum`, `--mean` or `--every` it is
+  the ratio of the sums. `--sort desc` puts the rows in the order of
+  the first series drawn, largest first (`asc` for smallest).
+
 - `chartshot csv --name p50_ms=p50,p95_ms=p95` names series for the
   legend, where a column is named for a database, and `--subtitle
   TEXT` puts a line under the title: the unit, the period, the source.

@@ -100,6 +100,12 @@ var csvCommand = Command{
 		"--name p50_ms=p50,p95_ms=p95 names series for the legend, --title the\n" +
 		"chart, and --subtitle puts a line under the title.\n" +
 		"\n" +
+		"A percent of another column (--ratio), and --sort:\n" +
+		"--ratio errors/requests draws errors as a percent of requests, in\n" +
+		"place of the columns themselves: with --sum, --mean or --every it is\n" +
+		"the ratio of the sums, not the sum of each row's. --sort desc puts\n" +
+		"the rows in the order of the first series drawn, largest first.\n" +
+		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
@@ -121,6 +127,8 @@ var csvCommand = Command{
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
 		name := fs.String("name", "", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95)")
+		ratio := fs.String("ratio", "", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests)")
+		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc")
 		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
 		order := fs.String("order", "", "the `NAMES` along x in this order, comma-separated (Low,Medium,High); those not named follow")
 		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
@@ -162,7 +170,10 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
+			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
+			if bad := ask.derivedMistake(); bad != "" {
+				return inv.usagef("%s", bad)
+			}
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -784,6 +795,9 @@ type csvAsk struct {
 	// name is --name's pairs, a series' name for its column's, and
 	// subtitle the line under the title.
 	name, subtitle string
+	// ratio is --ratio's pairs, A/B: A drawn as a percent of B; and
+	// sort the order of the rows by the first series, desc or asc.
+	ratio, sort string
 	// order is the names along x in the order asked for.
 	order []string
 	// sameScale gives --split's panels one y scale.
@@ -852,6 +866,13 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		of = t.header[mi]
 		t, xi, ask.y = wide, 0, ""
 	}
+	ratios, y, bad := t.ratioColumns(ask.ratio)
+	if bad != nil {
+		return *bad
+	}
+	if ratios != nil {
+		ask.y = y
+	}
 	ys, leftOut, bad := t.columns(xi, ask.y)
 	if bad != nil {
 		return *bad
@@ -863,7 +884,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	kind := ask.kindFor(xKind)
 	// Said here, of the file's own cells: --every's table of periods keeps
 	// their numbers and not how they were written.
-	if note := t.unitNote(ys, kind, ask.split); note != "" {
+	if note := t.unitNote(ys, kind, ask.split); note != "" && ratios == nil {
 		readNotes = append(readNotes, note)
 	}
 	// rowNotes say what was done to the rows: put in date order, into
@@ -875,9 +896,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if note := t.repeatNote(xi, xKind, kind); note != "" {
 		rowNotes = append(rowNotes, note)
 	}
-	if t, bad = t.renamed(ys, ask.name); bad != nil {
+	t, ys, more, bad := t.derived(xi, ys, xKind, ratios, ask)
+	if bad != nil {
 		return *bad
 	}
+	rowNotes = append(rowNotes, more...)
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale}
 	names := p.names()
 	if bad := p.shapeProblem(); bad != nil {

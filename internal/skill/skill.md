@@ -479,6 +479,8 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   `--order Low,Medium,High` orders the names; a survey's scale orders
   itself.
 - `--name COLUMN=NAME,...` names series; `--subtitle TEXT`.
+- `--ratio errors/requests` draws a percent of another column (of the
+  sums, with `--sum`); `--sort desc` orders rows by the first series.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
   day first, `05.01.2026`, `01.2026`; UTC unless they give a zone) are
   drawn in date order, and put a line on a
