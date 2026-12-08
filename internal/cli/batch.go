@@ -20,8 +20,11 @@ import (
 // at once a worker, and a third would wait in its queue.
 const maxJobs = 2
 
-// batch is how render draws several inputs.
+// batch is render's options, how it draws one input or several.
 type batch struct {
+	// out is -o's file, "" for one named as its input, "-" for stdout.
+	out string
+	svg bool
 	// dir is where the images go, "" for the working directory.
 	dir      string
 	jobs     int
@@ -42,7 +45,8 @@ type job struct {
 // planJobs is where each input's image goes, or what is wrong with how
 // they were asked for. Nothing is read or sent before it says yes, so
 // two inputs that would be drawn to one file cost nothing.
-func planJobs(inputs []string, out, dir string, svg, asJSON, changed bool) ([]job, string) {
+func planJobs(inputs []string, b batch, asJSON bool) ([]job, string) {
+	out, dir, changed := b.out, b.dir, b.changed
 	switch {
 	case out != "" && len(inputs) > 1:
 		return nil, fmt.Sprintf("-o names the file of one input, and %d were given: draw several into a directory with -d DIR", len(inputs))
@@ -60,7 +64,7 @@ func planJobs(inputs []string, out, dir string, svg, asJSON, changed bool) ([]jo
 		case in == "-" && changed:
 			return nil, "--changed compares a file's time with its image's, and stdin has none"
 		}
-		d, bad := destinationOf(in, out, svg, asJSON)
+		d, bad := destinationOf(in, out, b.svg, asJSON)
 		if bad != "" {
 			return nil, bad
 		}
@@ -84,11 +88,11 @@ func planJobs(inputs []string, out, dir string, svg, asJSON, changed bool) ([]jo
 // renderSeveral is render with several inputs, or one under -d, --changed
 // or --sheet: what is wrong with how they were asked for is said before
 // anything is sent.
-func renderSeveral(ctx context.Context, inv *Invocation, net *netOptions, chart *chartOptions, out string, svg bool, b batch) report.Report {
+func renderSeveral(ctx context.Context, inv *Invocation, net *netOptions, chart *chartOptions, b batch) report.Report {
 	if b.sheet && b.dir == "" {
 		return inv.usagef("--sheet writes index.html beside the images: give -d DIR")
 	}
-	planned, bad := planJobs(inv.Args, out, b.dir, svg, inv.JSON, b.changed)
+	planned, bad := planJobs(inv.Args, b, inv.JSON)
 	if bad == "" && b.sheet {
 		bad = sheetFree(b.dir)
 	}
@@ -199,7 +203,7 @@ func (r *batchRun) draw(i int) {
 	if r.skipped(i) {
 		return
 	}
-	row, rep, asked := drawOne(r.ctx, r.inv, r.c, r.chart, r.jobs[i], r.b.strict, r.pace, func() bool { return !r.skipped(i) })
+	row, rep, asked := r.drawOne(r.jobs[i], func() bool { return !r.skipped(i) })
 	if !asked {
 		return
 	}
@@ -216,7 +220,7 @@ func (r *batchRun) skipped(i int) bool {
 	if stop == nil {
 		return false
 	}
-	r.rows[i] = notAsked(r.jobs[i].input, stop, at, r.b.failFast)
+	r.rows[i] = r.b.notAsked(r.jobs[i].input, stop, at)
 	return true
 }
 
@@ -255,8 +259,8 @@ func (s *runStop) set(i int, row *report.Input, input string) {
 
 // drawOne reads one input and draws it, as render does one alone; false
 // when send said no once its turn came, and nothing was sent.
-func drawOne(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, strict bool, pace func() *pacer, send func() bool) (report.Input, report.Report, bool) {
-	rep, asked := drawReport(ctx, inv, c, chart, j, strict, pace, send)
+func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report, bool) {
+	rep, asked := r.drawReport(j, send)
 	if !asked {
 		return report.Input{}, report.Report{}, false
 	}
@@ -277,23 +281,23 @@ func drawOne(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOp
 // pace's wait. It runs on a worker's goroutine, where dispatch's recover
 // cannot reach, so a panic here is the report of one, and the input's
 // row says so.
-func drawReport(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, strict bool, pace func() *pacer, send func() bool) (rep report.Report, asked bool) {
+func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked bool) {
 	defer func() {
 		if v := recover(); v != nil {
 			rep, asked = crashed(v), true
 		}
 	}()
-	option, bad := readOption(ctx, inv, j.input)
+	option, bad := readOption(r.ctx, r.inv, j.input)
 	if bad != nil {
 		return *bad, true
 	}
-	if err := pace().wait(ctx); err != nil {
-		return failure(err, c.BaseURL), true
+	if err := r.pace().wait(r.ctx); err != nil {
+		return failure(err, r.c.BaseURL), true
 	}
 	if !send() {
 		return report.Report{}, false
 	}
-	return render(ctx, inv, c, chart.request(option, j.dest.format), j.dest, strict), true
+	return render(r.ctx, r.inv, r.c, r.chart.request(option, j.dest.format), j.dest, r.b.strict), true
 }
 
 // stopsTheRun is whether a failure is one every input after it would
@@ -311,13 +315,14 @@ func stopsTheRun(row report.Input) bool {
 	return false
 }
 
-// notAsked is the row of an input the run stopped before.
-func notAsked(input string, stop *report.Input, at string, failFast bool) report.Input {
+// notAsked is the row of an input the run stopped before, at the input
+// at, whose row is stop.
+func (b batch) notAsked(input string, stop *report.Input, at string) report.Input {
 	why := "the run stopped at " + at
 	if stop.Error != nil {
 		why += ": " + stop.Error.Title
 	}
-	if failFast && !stopsTheRun(*stop) {
+	if b.failFast && !stopsTheRun(*stop) {
 		why = "--fail-fast stopped the run at " + at
 	}
 	return report.Input{

@@ -54,10 +54,10 @@ var renderCommand = Command{
 }
 
 func bindRender(fs *flag.FlagSet) Run {
-	out := fs.String("o", "", "write the image to `file`, .png or .svg, or - for stdout")
-	svg := fs.Bool("svg", false, "draw an SVG, not a PNG")
-	strict := fs.Bool("strict", false, "write nothing, and exit 5, when the server finds a warning")
 	var b batch
+	fs.StringVar(&b.out, "o", "", "write the image to `file`, .png or .svg, or - for stdout")
+	fs.BoolVar(&b.svg, "svg", false, "draw an SVG, not a PNG")
+	fs.BoolVar(&b.strict, "strict", false, "write nothing, and exit 5, when the server finds a warning")
 	fs.StringVar(&b.dir, "d", "", "draw each FILE into `dir`, named as its input")
 	fs.IntVar(&b.jobs, "jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
 	fs.BoolVar(&b.failFast, "fail-fast", false, "of several FILEs, stop at the first that is not drawn")
@@ -74,11 +74,10 @@ func bindRender(fs *flag.FlagSet) Run {
 			return inv.usagef("--jobs is 1 or %d, and was given %d: the server draws two at once", maxJobs, b.jobs)
 		}
 		if len(inv.Args) > 1 || b.dir != "" || b.changed || b.sheet {
-			b.strict = *strict
-			return renderSeveral(ctx, inv, net, chart, *out, *svg, b)
+			return renderSeveral(ctx, inv, net, chart, b)
 		}
 		input := inv.Args[0]
-		dest, bad := destinationOf(input, *out, *svg, inv.JSON)
+		dest, bad := destinationOf(input, b.out, b.svg, inv.JSON)
 		if bad != "" {
 			return inv.usagef("%s", bad)
 		}
@@ -90,7 +89,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		return render(ctx, inv, c, chart.request(option, dest.format), dest, *strict)
+		return render(ctx, inv, c, chart.request(option, dest.format), dest, b.strict)
 	}
 }
 

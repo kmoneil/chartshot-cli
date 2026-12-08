@@ -493,11 +493,11 @@ func jsonString(s string) string {
 // planJobs refuses `-o -` for what --changed needs, and only under
 // --changed: the case says so itself, not the order of those above it.
 func TestPlanJobsRefusesStdoutOnlyUnderChanged(t *testing.T) {
-	jobs, bad := planJobs([]string{"a.json"}, "-", "", false, false, false)
+	jobs, bad := planJobs([]string{"a.json"}, batch{out: "-"}, false)
 	if bad != "" || len(jobs) != 1 || jobs[0].dest.path != "-" {
 		t.Errorf("-o -: %+v, %q", jobs, bad)
 	}
-	if _, bad := planJobs([]string{"a.json"}, "-", "", false, false, true); !strings.Contains(bad, "`-o -` writes no file") {
+	if _, bad := planJobs([]string{"a.json"}, batch{out: "-", changed: true}, false); !strings.Contains(bad, "`-o -` writes no file") {
 		t.Errorf("--changed -o -: %q", bad)
 	}
 }
