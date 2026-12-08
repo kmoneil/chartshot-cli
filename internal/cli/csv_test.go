@@ -1280,3 +1280,65 @@ func TestCSVSaysTheUnitOnItsAxis(t *testing.T) {
 		t.Errorf("no note for a unit said as written: %q", r.stderr)
 	}
 }
+
+// --type sankey reads a row for each flow, from, to, value (t113): the
+// names in the order they are met, rows between the same two added up,
+// and what cannot be a flow left out and counted.
+func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
+	r := csvIn("from,to,amount\nBudget,People,$60\nBudget,Hosting,25\nPeople,Engineering,44\nPeople,Engineering,6\nHosting,Servers,\n,Servers,3\nTools,Tools,1\n",
+		"--type", "sankey", "--title", "Budget")
+	o := optionOf(t, r)
+	if got, want := jsonOf(path(t, o, "series", 0, "data")), `[{"name":"Budget"},{"name":"People"},{"name":"Hosting"},{"name":"Engineering"}]`; got != want {
+		t.Errorf("names %s, want %s", got, want)
+	}
+	if got, want := jsonOf(path(t, o, "series", 0, "links")), `[{"source":"Budget","target":"People","value":60},{"source":"Budget","target":"Hosting","value":25},{"source":"People","target":"Engineering","value":50}]`; got != want {
+		t.Errorf("links %s, want %s", got, want)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "type")) + jsonOf(path(t, o, "title", "text")) + jsonOf(path(t, o, "series", 0, "top")); got != `"sankey""Budget"52` {
+		t.Errorf("type, title, top: %s", got)
+	}
+	want := "chartshot csv: sankey of amount from from to to, 3 flows between 4 names, 7 rows\n" +
+		"chartshot csv: amount is in $, taken off its numbers\n" +
+		"chartshot csv: 1 row left out for no size in amount\n" +
+		"chartshot csv: 1 row left out for a name missing\n" +
+		"chartshot csv: 1 row left out for going from a name to itself\n" +
+		"chartshot csv: 1 row added to an earlier row between the same two names\n"
+	if r.code != 0 || r.stderr != want {
+		t.Errorf("exit %d, stderr %q, want %q", r.code, r.stderr, want)
+	}
+
+	// The columns by name, in any order, and names that are numbers.
+	o = optionOf(t, csvIn("n,dst,src,other\n5,2,1,9\n7,3,2,9\n", "--type", "sankey", "-x", "src", "--to", "dst", "-y", "n"))
+	if got, want := jsonOf(path(t, o, "series", 0, "links")), `[{"source":"1","target":"2","value":5},{"source":"2","target":"3","value":7}]`; got != want {
+		t.Errorf("named columns: %s, want %s", got, want)
+	}
+
+	for _, c := range []struct {
+		name, csv string
+		args      []string
+		code      int
+		want      string
+	}{
+		{"a circle", "a,b,n\nA,B,1\nB,C,2\nC,A,3\n", nil, 3, "stdin's flows run in a circle, A to B to C to A, and a sankey's run one way"},
+		{"below nothing", "a,b,n\nA,B,-1\n", nil, 3, "stdin, line 2: n is -1, and a flow cannot be less than nothing"},
+		{"a sum past any number", "a,b,n\nA,B,1e308\nA,B,1e308\n", nil, 3, "stdin, line 3: the rows from A to B add up past the largest number there is"},
+		{"no names to end at", "a,n,m\nA,1,2\n", nil, 3, "stdin has no column of names besides a for the flows to end at"},
+		{"no sizes", "a,b\nA,B\n", nil, 3, "stdin has no column of numbers besides a"},
+		{"no flow", "a,b,n\nA,A,1\nB,,2\n", nil, 3, "stdin has no row with a name in a, another in b and a size in n"},
+		{"two sizes", "a,b,n,m\nA,B,1,2\n", nil, 1, "a sankey draws one column of sizes, and 2 could be it (n, m): give -y one of them"},
+		{"--to is x", "a,b,n\nA,B,1\n", []string{"--to", "a"}, 1, "--to names a, which is where the flows start (-x)"},
+		{"--to is -y", "a,b,n\nA,B,1\n", []string{"--to", "n", "-y", "n"}, 1, "-y and --to both name n"},
+		{"--to names nothing", "a,b,n\nA,B,1\n", []string{"--to", "c"}, 1, "--to names `c`, and stdin has no column called that"},
+		{"--split", "a,b,n\nA,B,1\n", []string{"--split"}, 1, "--split puts each series in its own panel, and a sankey is one drawing of flows"},
+		{"--every", "a,b,n\nA,B,1\n", []string{"--every", "week"}, 1, "--every puts dates into periods, and a sankey's rows are flows"},
+		{"--by", "a,b,n\nA,B,1\n", []string{"--by", "b"}, 1, "--by names a long table's series, and a sankey's rows are flows"},
+	} {
+		r := csvIn(c.csv, append([]string{"--type", "sankey"}, c.args...)...)
+		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant exit %d and stderr holding %q", c.name, r, c.code, c.want)
+		}
+	}
+	if r := csvIn("a,b,n\nA,B,1\n", "--to", "b"); r.code != exitUsage || !strings.Contains(r.stderr, "--to names where a sankey's flows end, and --type is not sankey") {
+		t.Errorf("--to alone: %+v", r)
+	}
+}

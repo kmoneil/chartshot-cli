@@ -47,6 +47,14 @@ notes, and will not publish a version without one (RELEASING.md).
   own: `render_diagram` (the PNG, or with `format` `txt` the diagram
   as text) and `validate_diagram`. `chart_reference` lists the
   diagrams after the charts and gives one's source.
+- `chartshot csv --type sankey` draws a table of flows, a row each:
+  from, to, value. `-x` names the column the flows start at (the
+  first), `--to` the one they end at (the first of names besides it)
+  and `-y` their sizes (the one column of numbers). Rows between the
+  same two names are added up; a row with no size, a name missing or
+  from a name to itself is left out and counted on stderr; flows that
+  run in a circle, or a size below zero, are refused (exit 3) with the
+  rows to change.
 - `--png` on render, for the format that is drawn when none is asked
   for. `--svg`, `--png` and `--txt` together, or one against what
   `-o`'s file is named, is a usage error that names both.

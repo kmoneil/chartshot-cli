@@ -1,0 +1,245 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// sankeyAsk is what is wrong with the options given beside --type
+// sankey, or with --to given without it; "" for nothing.
+func (a csvAsk) sankeyMistake() string {
+	switch {
+	case a.kind != "sankey" && a.to != "":
+		return "--to names where a sankey's flows end, and --type is not sankey"
+	case a.kind != "sankey":
+	case a.split:
+		return "--split puts each series in its own panel, and a sankey is one drawing of flows"
+	case a.every != "":
+		return "--every puts dates into periods, and a sankey's rows are flows, from a name to a name"
+	case a.by != "":
+		return "--by names a long table's series, and a sankey's rows are flows: -x is where each starts, --to where it ends, -y its size"
+	}
+	return ""
+}
+
+// flow is one of a sankey's links: so much from a name to a name.
+type flow struct {
+	from, to string
+	value    float64
+}
+
+// sankey is the option that draws t as flows: a row for each, from the
+// name in column xi to the name in --to's column (the first other
+// column that is not numbers when not given), as wide as its number in
+// -y's column (the one column of numbers when not given).
+func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string) report.Report {
+	ti, vi, leftOut, bad := t.sankeyColumns(xi, ask)
+	if bad != nil {
+		return *bad
+	}
+	readNotes = append(readNotes, t.numberNotes([]int{vi})...)
+	flows, notes, bad := t.flows(xi, ti, vi)
+	if bad != nil {
+		return *bad
+	}
+	var names []string
+	for _, f := range flows {
+		for _, n := range []string{f.from, f.to} {
+			if !slices.Contains(names, n) {
+				names = append(names, n)
+			}
+		}
+	}
+	if loop := loopIn(flows); loop != nil {
+		return *invalidCSV(fmt.Sprintf("%s's flows run in a circle, %s, and a sankey's run one way, from left to right",
+			t.shown, strings.Join(loop, " to ")), "take out one of those rows, or name its end another name (Returns, not "+loop[0]+")")
+	}
+
+	// Room on the right for the names of where the flows end, which are
+	// written beside their bars.
+	ends := 0
+	for _, n := range names {
+		if !slices.ContainsFunc(flows, func(f flow) bool { return f.from == n }) {
+			ends = max(ends, len([]rune(n)))
+		}
+	}
+	top := 20
+	o := obj{{"color", anys(palette[:min(len(names), len(palette))])}}
+	if ask.title != "" {
+		o = append(o, kv{"title", obj{{"text", ask.title}, {"left", 16}, {"top", 12}}})
+		top = 52
+	}
+	var data, links []any
+	for _, n := range names {
+		data = append(data, obj{{"name", n}})
+	}
+	for _, f := range flows {
+		links = append(links, obj{{"source", f.from}, {"target", f.to}, {"value", f.value}})
+	}
+	o = append(o, kv{"series", []any{obj{
+		{"type", "sankey"}, {"left", 16}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}, {"nodeWidth", 14}, {"nodeGap", 14},
+		{"lineStyle", obj{{"color", "gradient"}, {"opacity", 0.35}}}, {"data", data}, {"links", links},
+	}}})
+
+	text := format(o)
+	summary := fmt.Sprintf("sankey of %s from %s to %s, %d %s between %d names, %d %s",
+		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
+		len(t.rows), plural(len(t.rows), "row", "rows"))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, sizeNote(text, "labels", ""))
+	var aside strings.Builder
+	for _, n := range notes {
+		aside.WriteString("chartshot csv: " + n + "\n")
+	}
+	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside.String(), Warnings: leftOut, Notes: notes}
+	if len(leftOut) > 0 {
+		rep.Exit = exitcode.Warnings
+	}
+	return rep
+}
+
+// sankeyColumns are the column of the names the flows end at and the
+// column of their sizes.
+func (t *csvTable) sankeyColumns(xi int, ask csvAsk) (ti, vi int, leftOut []report.Warning, bad *report.Report) {
+	ti = -1
+	if ask.to != "" {
+		if ti, bad = t.column("--to", ask.to); bad != nil {
+			return 0, 0, nil, bad
+		}
+		if ti == xi {
+			return 0, 0, nil, csvUsage("--to names %s, which is where the flows start (-x): a flow goes from one column's name to another's", ask.to)
+		}
+	} else {
+		for i := range t.header {
+			if i != xi && !t.numeric(i) && t.leftOutNote(i) == "" {
+				ti = i
+				break
+			}
+		}
+		if ti < 0 {
+			return 0, 0, nil, invalidCSV(fmt.Sprintf("%s has no column of names besides %s for the flows to end at", t.shown, t.header[xi]),
+				"a sankey reads a row for each flow: from, to, value; --to names the column the flows end at")
+		}
+	}
+	var ys []int
+	if ask.y != "" {
+		if ys, bad = t.named(ask.y, xi); bad != nil {
+			return 0, 0, nil, bad
+		}
+	} else {
+		if ys, leftOut, bad = t.numberColumns(xi); bad != nil {
+			return 0, 0, nil, bad
+		}
+		ys = slices.DeleteFunc(ys, func(i int) bool { return i == ti })
+		leftOut = slices.DeleteFunc(leftOut, func(w report.Warning) bool { return w.Path == t.header[ti] })
+	}
+	switch {
+	case len(ys) == 0:
+		return 0, 0, nil, invalidCSV(fmt.Sprintf("%s has no column of numbers for the flows' sizes", t.shown),
+			"a sankey reads a row for each flow: from, to, value; -y names the column of sizes")
+	case len(ys) > 1:
+		names := make([]string, len(ys))
+		for c, i := range ys {
+			names[c] = t.header[i]
+		}
+		return 0, 0, nil, csvUsage("a sankey draws one column of sizes, and %d could be it (%s): give -y one of them", len(ys), strings.Join(names, ", "))
+	case ys[0] == ti:
+		return 0, 0, nil, csvUsage("-y and --to both name %s: one is the flows' sizes, the other where they end", t.header[ti])
+	}
+	return ti, ys[0], leftOut, nil
+}
+
+// flows are t's rows as links, in the file's order, the rows from one
+// name to the same other added up; with notes on rows left out for
+// having no size or a name missing. A size below nothing is refused.
+func (t *csvTable) flows(xi, ti, vi int) ([]flow, []string, *report.Report) {
+	var flows []flow
+	gaps, nameless, same, joined := 0, 0, 0, 0
+	for r, row := range t.rows {
+		from, to := strings.TrimSpace(row[xi]), strings.TrimSpace(row[ti])
+		v, _ := t.value(vi, row[vi]).(float64)
+		switch {
+		case t.value(vi, row[vi]) == nil || v == 0:
+			gaps++
+			continue
+		case v < 0:
+			return nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: %s is %v, and a flow cannot be less than nothing", t.shown, t.lines[r], t.header[vi], v),
+				"write it the other way round, from "+to+" to "+from+", with the amount above zero")
+		case from == "" || to == "":
+			nameless++
+			continue
+		case from == to:
+			same++
+			continue
+		}
+		if at := slices.IndexFunc(flows, func(f flow) bool { return f.from == from && f.to == to }); at >= 0 {
+			flows[at].value += v
+			if math.IsInf(flows[at].value, 0) {
+				return nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: the rows from %s to %s add up past the largest number there is", t.shown, t.lines[r], from, to),
+					"write the sizes in a larger unit")
+			}
+			joined++
+			continue
+		}
+		flows = append(flows, flow{from, to, v})
+	}
+	if len(flows) == 0 {
+		return nil, nil, invalidCSV(fmt.Sprintf("%s has no row with a name in %s, another in %s and a size in %s", t.shown, t.header[xi], t.header[ti], t.header[vi]),
+			"a sankey reads a row for each flow: from, to, value")
+	}
+	var notes []string
+	say := func(n int, what string) {
+		if n > 0 {
+			notes = append(notes, fmt.Sprintf("%d %s %s", n, plural(n, "row", "rows"), what))
+		}
+	}
+	say(gaps, "left out for no size in "+t.header[vi])
+	say(nameless, "left out for a name missing")
+	say(same, "left out for going from a name to itself")
+	say(joined, "added to an earlier row between the same two names")
+	return flows, notes, nil
+}
+
+// loopIn is a way round a circle in flows, its first name repeated at
+// the end, or nil when they run one way.
+func loopIn(flows []flow) []string {
+	next := map[string][]string{}
+	for _, f := range flows {
+		next[f.from] = append(next[f.from], f.to)
+	}
+	const walking, done = 1, 2
+	state := map[string]int{}
+	var trail []string
+	var walk func(n string) []string
+	walk = func(n string) []string {
+		state[n] = walking
+		trail = append(trail, n)
+		for _, m := range next[n] {
+			switch state[m] {
+			case walking:
+				return append(slices.Clone(trail[slices.Index(trail, m):]), m)
+			case done:
+				continue
+			}
+			if loop := walk(m); loop != nil {
+				return loop
+			}
+		}
+		trail = trail[:len(trail)-1]
+		state[n] = done
+		return nil
+	}
+	for _, f := range flows {
+		if state[f.from] == 0 {
+			if loop := walk(f.from); loop != nil {
+				return loop
+			}
+		}
+	}
+	return nil
+}

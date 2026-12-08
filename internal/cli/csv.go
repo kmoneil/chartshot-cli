@@ -65,6 +65,11 @@ var csvCommand = Command{
 		"which stderr counts. A column of numbers with a cell that is not one\n" +
 		"(1O for 10) is left out with a warning, and the exit is 4; --gaps keeps\n" +
 		"it, reading each such cell as a gap, and stderr names them.\n" +
+		"--type sankey reads a row for each flow, from a name to a name: -x is\n" +
+		"the column the flows start at, --to the one they end at (the first of\n" +
+		"names besides x), -y their sizes (the one column of numbers). Rows\n" +
+		"between the same two names are added up, and flows that run in a\n" +
+		"circle are refused: a sankey's run one way.\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
 		"would read flat beside another. --every week (or day, month, quarter,\n" +
@@ -85,6 +90,7 @@ var csvCommand = Command{
 		mean := fs.Bool("mean", false, "with --every, average each period's cells in place of summing them")
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits)")
+		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
@@ -118,7 +124,11 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			rep := fromCSV(table, csvAsk{x: *x, y: *y, by: *by, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, decimal: mark, gaps: *gaps})
+			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, decimal: mark, gaps: *gaps}
+			if bad := ask.sankeyMistake(); bad != "" {
+				return inv.usagef("%s", bad)
+			}
+			rep := fromCSV(table, ask)
 			if rep.Error != nil || *out == "" || *out == "-" {
 				return rep
 			}
@@ -189,7 +199,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "sankey"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers.
@@ -726,7 +736,9 @@ func (t *csvTable) column(flagName, name string) (int, *report.Report) {
 type csvAsk struct {
 	x, y, kind, title string
 	// by is --by, the column of a long table's names.
-	by    string
+	by string
+	// to is --to, the column a sankey's flows end at.
+	to    string
 	split bool
 	every string
 	mean  bool
@@ -763,6 +775,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	readNotes := t.readNumbers(ask.decimal, xi)
 	if ask.gaps {
 		t.gapBadCells(xi)
+	}
+	if ask.kind == "sankey" {
+		return t.sankey(xi, ask, around, readNotes)
 	}
 	wide, mi, longNotes, bad := t.longTable(xi, ask)
 	if bad != nil {

@@ -496,3 +496,62 @@ func FuzzLooksLikeMermaid(f *testing.F) {
 		}
 	})
 }
+
+// Whatever the bytes, a sankey from them is refused or is one: every
+// link between two of its names, not one to itself, of a size above
+// nothing, each pair once, and none in a circle.
+func FuzzSankey(f *testing.F) {
+	f.Add([]byte("from,to,n\nA,B,1\nB,C,2\n"), false)
+	f.Add([]byte("a;b;n\nA;B;1,5\nB;A;2\n"), false)
+	f.Add([]byte("a,b,n\nA,B,1e308\nA,B,1e308\n"), true)
+	f.Add([]byte("a,b,n\n\"A\n\",B,$3\nA,B,(4)\n"), false)
+	f.Fuzz(func(t *testing.T, data []byte, title bool) {
+		args := []string{"--type", "sankey"}
+		if title {
+			args = append(args, "--title", "T")
+		}
+		r := csvIn(string(data), args...)
+		switch r.code {
+		case 0, 4:
+		case 1, 3:
+			if r.stdout != "" || r.stderr == "" {
+				t.Fatalf("refused, with %q on stdout and %q on stderr", r.stdout, r.stderr)
+			}
+			return
+		default:
+			t.Fatalf("exit %d: %q", r.code, r.stderr)
+		}
+		var o struct {
+			Series []struct {
+				Data  []struct{ Name string }
+				Links []struct {
+					Source, Target string
+					Value          float64
+				}
+			}
+		}
+		if err := json.Unmarshal([]byte(r.stdout), &o); err != nil || len(o.Series) != 1 || len(o.Series[0].Links) == 0 {
+			t.Fatalf("not a sankey: %v: %q", err, r.stdout)
+		}
+		names := map[string]bool{}
+		for _, d := range o.Series[0].Data {
+			if names[d.Name] || d.Name == "" {
+				t.Errorf("the name %q twice, or empty", d.Name)
+			}
+			names[d.Name] = true
+		}
+		seen := map[[2]string]bool{}
+		var flows []flow
+		for _, l := range o.Series[0].Links {
+			pair := [2]string{l.Source, l.Target}
+			if !names[l.Source] || !names[l.Target] || l.Source == l.Target || !(l.Value > 0) || math.IsInf(l.Value, 0) || seen[pair] {
+				t.Errorf("link %+v", l)
+			}
+			seen[pair] = true
+			flows = append(flows, flow{l.Source, l.Target, l.Value})
+		}
+		if loop := loopIn(flows); loop != nil {
+			t.Errorf("a circle: %v", loop)
+		}
+	})
+}
