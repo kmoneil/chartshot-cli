@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,10 +47,11 @@ func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt strin
 		if out := drawn[i].Outputs; len(out) > 0 && out[0].Width > 0 && out[0].Height > 0 {
 			size = `" width="` + strconv.Itoa(out[0].Width) + `" height="` + strconv.Itoa(out[0].Height)
 		}
-		img := `<img src="` + htmlText(rows[i].Output) + size + `" alt="` + htmlText(altOf(j, alt)) + `">`
+		// A page's paths have forward slashes, whatever this system's.
+		img := `<img src="` + htmlText(filepath.ToSlash(rows[i].Output)) + size + `" alt="` + htmlText(altOf(j, alt)) + `">`
 		dark := ""
 		if i+1 < len(jobs) && jobs[i+1].dark {
-			dark = rows[i+1].Output
+			dark = filepath.ToSlash(rows[i+1].Output)
 		}
 		b.WriteString(picture(dark, img) + "\n")
 	}
