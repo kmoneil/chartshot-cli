@@ -144,8 +144,13 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 	}
 	places, mark := p.t.places([]int{i})[0], p.t.mark(i)
 	texts := make([]string, len(data))
-	same := true
+	// On a time axis a point is [date, number], all of which {c} prints:
+	// each bar's is written on it.
+	same := !p.timeAxis()
 	for r, v := range data {
+		if pair, ok := v.(compact); ok && len(pair) == 2 {
+			v = pair[1]
+		}
 		if f, ok := v.(float64); ok {
 			texts[r] = labelText(f, places, mark, unit)
 			same = same && texts[r] == rawText(f, unit)

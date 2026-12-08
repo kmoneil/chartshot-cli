@@ -77,7 +77,7 @@ func TestCSVSumsEachWeekAndLeavesOutPartWeeks(t *testing.T) {
 	// A sum has the places its cells had: 0.1 and 0.2 are 0.3, not the
 	// 0.30000000000000004 a float adds them to.
 	o = optionOf(t, csvIn("date,n\n2026-01-05,0.1\n2026-01-06,0.2\n", "--every", "week", "--type", "bar"))
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[0.3]` {
+	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != `[0.3]` {
 		t.Errorf("0.1 and 0.2: %s", got)
 	}
 }
@@ -94,10 +94,10 @@ func TestCSVAveragesWithMeanAndKeepsPartWeeks(t *testing.T) {
 	}
 	// An average keeps four figures: 2,734.571... is 2735, 66.25 stays.
 	o = optionOf(t, csvIn("date,n,m\n2026-01-05,2700,66\n2026-01-06,2769,66.5\n2026-01-07,2735,66.25\n", "--every", "week", "--mean", "--type", "bar"))
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[2735]` {
+	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != `[2735]` {
 		t.Errorf("n: %s", got)
 	}
-	if got := jsonOf(path(t, o, "series", 1, "data")); got != `[66.25]` {
+	if got := jsonOf(numbersOf(path(t, o, "series", 1, "data"))); got != `[66.25]` {
 		t.Errorf("m: %s", got)
 	}
 }
@@ -109,15 +109,19 @@ func TestCSVLabelsMonthsQuartersAndYears(t *testing.T) {
 		{days("2026-01-01", 90), "month", `["Jan","Feb","Mar"]`},
 		{days("2025-12-01", 62), "month", `["Dec 2025","Jan 2026"]`},
 		{days("2026-01-01", 181), "quarter", `["Q1 2026","Q2 2026"]`},
-		{days("2025-01-01", 730), "year", `["2025","2026"]`},
 	} {
 		r := csvIn(c.csv, "--every", c.period, "--type", "bar")
 		if got := jsonOf(path(t, optionOf(t, r), "xAxis", "data")); got != c.want {
 			t.Errorf("%s: %s, want %s", c.period, got, c.want)
 		}
 	}
+	// Years are dates: their bars are on a time axis (t137).
+	o := optionOf(t, csvIn(days("2025-01-01", 730), "--every", "year", "--type", "bar"))
+	if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); path(t, o, "xAxis", "type") != "time" || got != `["2025-01-01","2026-01-01"]` {
+		t.Errorf("year: %s", jsonOf(o))
+	}
 	// A line of months keeps them as labels, as the line example does.
-	o := optionOf(t, csvIn(days("2026-01-01", 59), "--every", "month"))
+	o = optionOf(t, csvIn(days("2026-01-01", 59), "--every", "month"))
 	if got := jsonOf(path(t, o, "xAxis")); got != `{"boundaryGap":false,"data":["Jan","Feb"],"type":"category"}` {
 		t.Errorf("line of months: %s", got)
 	}
@@ -130,10 +134,10 @@ func TestCSVEveryTakesRowsAsTheyCome(t *testing.T) {
 		"2026-01-19,\n2026-01-20,\n2026-01-26,7\n2026-02-01,1\n"
 	r := csvIn(in, "--every", "week", "--type", "bar")
 	o := optionOf(t, r)
-	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["2026-01-05","2026-01-12","2026-01-19","2026-01-26"]` {
+	if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); got != `["2026-01-05","2026-01-12","2026-01-19","2026-01-26"]` {
 		t.Errorf("weeks: %s", got)
 	}
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[6,9,null,8]` || strings.Contains(r.stderr, "left out") {
+	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != `[6,9,null,8]` || strings.Contains(r.stderr, "left out") {
 		t.Errorf("sums: %s, %q", got, r.stderr)
 	}
 	// Hours into days: a day begun at 08:00 is a part day.
@@ -143,7 +147,7 @@ func TestCSVEveryTakesRowsAsTheyCome(t *testing.T) {
 		fmt.Fprintf(&hours, "2026-03-%02d %02d:00,1\n", 2+h/24, h%24)
 	}
 	r = csvIn(hours.String(), "--every", "day", "--type", "bar")
-	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[24,24]` || !strings.Contains(r.stderr, "left out the part day at the start (from 2026-03-02)") {
+	if got := jsonOf(numbersOf(path(t, optionOf(t, r), "series", 0, "data"))); got != `[24,24]` || !strings.Contains(r.stderr, "left out the part day at the start (from 2026-03-02)") {
 		t.Errorf("hours: %s, %q", got, r.stderr)
 	}
 }
@@ -161,7 +165,7 @@ func TestCSVEveryPutsADateOnTwoRowsIntoOne(t *testing.T) {
 		{"y,n\n2023,1\n2023,5\n2024,2\n", "year", `[6,2]`},
 	} {
 		r := csvIn(c.csv, "--every", c.period, "--type", "bar")
-		if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != c.want || strings.Contains(r.stderr, "part") {
+		if got := jsonOf(numbersOf(path(t, optionOf(t, r), "series", 0, "data"))); got != c.want || strings.Contains(r.stderr, "part") {
 			t.Errorf("--every %s: %s, want %s; stderr %q", c.period, got, c.want, r.stderr)
 		}
 	}
@@ -171,7 +175,7 @@ func TestCSVEveryPutsADateOnTwoRowsIntoOne(t *testing.T) {
 // so they stay and stderr says their sums read low.
 func TestCSVKeepsPartPeriodsWhenNothingElseIsLeft(t *testing.T) {
 	r := csvIn(days("2026-01-01", 10), "--every", "week", "--type", "bar")
-	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[10,45]` {
+	if got := jsonOf(numbersOf(path(t, optionOf(t, r), "series", 0, "data"))); got != `[10,45]` {
 		t.Errorf("data %s", got)
 	}
 	if !strings.Contains(r.stderr, "the week at the start (from 2026-01-01) and at the end (to 2026-01-10) holds only part of one, and its sum reads low: --mean averages each week instead") {

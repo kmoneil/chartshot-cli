@@ -52,9 +52,9 @@ var csvCommand = Command{
 		"\n" +
 		"Dates and labels along x:\n" +
 		"Dates (2026-01-05, 2026-01-05 08:30, 2026-01, 2026, and with dots, day\n" +
-		"first: 05.01.2026, 01.2026) are drawn in date order, and a line puts\n" +
-		"them on a time axis, spaced by time; anything else is a label, in the\n" +
-		"file's order.\n" +
+		"first: 05.01.2026, 01.2026) are drawn in date order, and a line or\n" +
+		"bars put them on a time axis, spaced by time, its months named in\n" +
+		"render's --locale; anything else is a label, in the file's order.\n" +
 		"\n" +
 		"Numbers:\n" +
 		"Numbers are read as a spreadsheet in any country writes them: 1,234.5\n" +
@@ -1375,9 +1375,17 @@ func (p csvPlot) names() []string {
 	return names
 }
 
-// timeAxis is whether x is a time axis: a line along dates.
+// timeAxis is whether x is a time axis: a line along dates, or bars
+// (t137), so that a locale names their months as it does a line's,
+// where a category axis writes the file's 2026-01 in any. Not
+// horizontal bars, whose time axis is the y, on which the server draws
+// each bar a pixel thin; nor bars against a target, whose data are a
+// category axis's.
 func (p csvPlot) timeAxis() bool {
-	return p.xKind == "dates" && (p.kind == "line" || p.kind == "line-stacked")
+	if p.xKind != "dates" || p.target != nil {
+		return false
+	}
+	return lineKind(p.kind) || p.kind == "bar" || p.kind == "stacked-bars"
 }
 
 // shapeProblem is what keeps p from being drawn: --split's limits, a pie
@@ -1426,7 +1434,7 @@ func (p csvPlot) draw() (option obj, notes []string, bad *report.Report) {
 		return p.recoloured(option), append(notes, p.t.unitNotes(p.ys, false)...), nil
 	}
 	if p.timeAxis() {
-		notes = p.t.sameDates(p.xi)
+		notes = p.t.sameDates(p.xi, !lineKind(p.kind))
 	}
 	notes = append(notes, p.t.unitNotes(p.ys, p.split)...)
 	if p.target != nil {
@@ -1467,10 +1475,10 @@ func (p csvPlot) along() string {
 
 // sameDates says when a date is on two rows or more, which a line on a
 // time axis joins straight up or down, a jump that is not in the data,
-// and how to put them into one: --every at the step the dates are written
-// to. Bars keep each row as a label of its own, which reads as it is.
-// The rows are in date order, so rows of one date are side by side.
-func (t *csvTable) sameDates(xi int) []string {
+// and bars draw one over the other, the least alone seen; and how to
+// put them into one: --every at the step the dates are written to. The
+// rows are in date order, so rows of one date are side by side.
+func (t *csvTable) sameDates(xi int, bars bool) []string {
 	stamps := make([]int64, len(t.rows))
 	for r, row := range t.rows {
 		stamps[r], _ = when(row[xi])
@@ -1499,7 +1507,11 @@ func (t *csvTable) sameDates(xi int) []string {
 	if others := len(runs) - 1; others > 0 {
 		note += fmt.Sprintf(" (%d other %s on more than one line too)", others, plural(others, "date is", "dates are"))
 	}
-	note += ", and the line joins them straight up or down: "
+	if bars {
+		note += ", and their bars are drawn one over the other: "
+	} else {
+		note += ", and the line joins them straight up or down: "
+	}
 	period := map[time.Duration]string{365 * 24 * time.Hour: "year", 28 * 24 * time.Hour: "month", 24 * time.Hour: "day"}[t.dateStep(xi)]
 	if period == "" {
 		return []string{note + "sum or average them into one row first"}

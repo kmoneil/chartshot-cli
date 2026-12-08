@@ -41,6 +41,13 @@ notes, and will not publish a version without one (RELEASING.md).
 - A chart of one series of rows put into one says how in its title:
   `count by role`, `mean satisfaction by years`, where it was `count`
   and `satisfaction`, which read as scores.
+- `csv --type bar` and `stacked-bars` over a date column draw on a time
+  axis, as a line does, so that `render --locale de` names the months
+  (Jan, Feb, Mrz) where the bars were labelled 2026-01, 2026-02 in any
+  locale. A month with no row is a gap. Horizontal bars keep the dates
+  as labels: on a time axis up the side the server draws each bar a
+  pixel thin. Bars of one date are drawn one over the other, and stderr
+  says so, as it says of a line's.
 - The guide's warnings name text past an edge and a series that draws
   nothing (an `encode` naming no column), which the server now warns of.
 

@@ -149,11 +149,56 @@ func TestCSVPutsDatesOnATimeAxis(t *testing.T) {
 	if !strings.Contains(r.stderr, "line of signups by week (dates, on a time axis), 3 rows") {
 		t.Errorf("stderr: %q", r.stderr)
 	}
-	// A month alone is a date too, and bars keep dates as labels.
-	o = optionOf(t, csvIn("month,n\n2026-01,1\n2026-02,2\n", "--type", "bar"))
-	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["2026-01","2026-02"]` {
-		t.Errorf("bars on dates: %s", got)
+	// A month alone is a date too, and bars are on a time axis as a line
+	// is (t137), so that a locale names their months: as labels, the
+	// server wrote 2026-01 in any.
+	r = csvIn("month,n\n2026-01,1\n2026-02,2\n", "--type", "bar")
+	o = optionOf(t, r)
+	if path(t, o, "xAxis", "type") != "time" || path(t, o, "xAxis", "axisLabel", "formatter") != "{MMM}" ||
+		jsonOf(datesOf(path(t, o, "series", 0, "data"))) != `["2026-01-01","2026-02-01"]` || jsonOf(numbersOf(path(t, o, "series", 0, "data"))) != `[1,2]` ||
+		!strings.Contains(r.stderr, "bar of n by month (dates, on a time axis labelled by month), 2 rows") {
+		t.Errorf("bars on dates: %s\n%s", jsonOf(o), r.stderr)
 	}
+	// {c} prints all of a point on a time axis, its date too: --labels
+	// writes each bar's number on it, and --highlight colours its point.
+	o = optionOf(t, csvIn("month,n\n2026-01,1200\n2026-02,2400\n", "--type", "bar", "--labels", "--highlight", "2026-02"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 1)); got != `{"itemStyle":{"color":"#075fc9"},"label":{"formatter":"2,400"},"value":[1769904000000,2400]}` {
+		t.Errorf("labels and highlight: %s", got)
+	}
+	// Horizontal bars keep them as labels: on a time axis up the side the
+	// server draws each bar a pixel thin.
+	if got := jsonOf(path(t, optionOf(t, csvIn("month,n\n2026-01,1\n2026-02,2\n", "--type", "bar-horizontal")), "yAxis", "data")); got != `["2026-01","2026-02"]` {
+		t.Errorf("horizontal: %s", got)
+	}
+}
+
+// numbersOf is a series' data as its numbers: on a time axis, each
+// point's second, so that a test of what was summed reads alike on
+// either axis.
+func numbersOf(data any) []any {
+	list, _ := data.([]any)
+	out := make([]any, len(list))
+	for n, p := range list {
+		out[n] = p
+		if pair, ok := p.([]any); ok && len(pair) == 2 {
+			out[n] = pair[1]
+		}
+	}
+	return out
+}
+
+// datesOf is the dates of a series' data on a time axis, each point's
+// first, as 2026-01-05 in UTC.
+func datesOf(data any) []string {
+	list, _ := data.([]any)
+	var out []string
+	for _, p := range list {
+		if pair, ok := p.([]any); ok && len(pair) == 2 {
+			ms, _ := pair[0].(float64)
+			out = append(out, time.UnixMilli(int64(ms)).UTC().Format("2006-01-02"))
+		}
+	}
+	return out
 }
 
 // Dates out of order are drawn in date order, and stderr names the first
@@ -176,18 +221,21 @@ func TestCSVDrawsDatesInDateOrder(t *testing.T) {
 	}
 	r = csvIn(shuffled, "--type", "bar")
 	o := optionOf(t, r)
-	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["2026-03-01","2026-03-07","2026-03-08"]` {
-		t.Errorf("bar labels: %s", got)
+	if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); got != `["2026-03-01","2026-03-07","2026-03-08"]` {
+		t.Errorf("bar dates: %s", got)
 	}
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[5,1,2]` || !strings.Contains(r.stderr, note) {
+	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != `[5,1,2]` || !strings.Contains(r.stderr, note) {
 		t.Errorf("bar data %s, stderr %q", got, r.stderr)
 	}
 
-	// Rows of one date keep the file's order; in order already, nothing
-	// is said; and --every's periods come out in order with no note.
-	o = optionOf(t, csvIn("day,n\n2026-03-02,1\n2026-03-01,2\n2026-03-01,3\n", "--type", "bar"))
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[2,3,1]` {
-		t.Errorf("one date twice: %s", got)
+	// Rows of one date keep the file's order, and bars of one date are
+	// drawn one over the other, which stderr says; in order already,
+	// nothing is said; and --every's periods come out in order with no
+	// note.
+	r = csvIn("day,n\n2026-03-02,1\n2026-03-01,2\n2026-03-01,3\n", "--type", "bar")
+	if got := jsonOf(numbersOf(path(t, optionOf(t, r), "series", 0, "data"))); got != `[2,3,1]` ||
+		!strings.Contains(r.stderr, "chartshot csv: 2026-03-01 is on lines 3 and 4, and their bars are drawn one over the other: --every day sums each day's rows into one, and with --mean averages them\n") {
+		t.Errorf("one date twice: %s\n%s", got, r.stderr)
 	}
 	for _, args := range [][]string{nil, {"--every", "week"}} {
 		in := "day,n\n2026-03-02,1\n2026-03-03,2\n2026-03-09,3\n2026-03-10,4\n2026-03-16,5\n2026-03-17,6\n"
@@ -227,10 +275,10 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 	if !strings.Contains(r.stderr, "line of n by y (dates, on a time axis), 3 rows") {
 		t.Errorf("stderr: %q", r.stderr)
 	}
-	// Bars keep years as labels, as they keep dates; out of order, they
-	// are put in order.
+	// Bars of years are on a time axis too (t137); out of order, they are
+	// put in order.
 	o = optionOf(t, csvIn("y,n\n2021,5\n2020,4\n", "--type", "bar"))
-	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["2020","2021"]` {
+	if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); got != `["2020-01-01","2021-01-01"]` {
 		t.Errorf("bars: %s", got)
 	}
 	// --every year writes its periods as years: a line of them is on a
@@ -1415,12 +1463,12 @@ func TestCSVCountsAndAddsUpTheRowsOfAName(t *testing.T) {
 	}
 	// By period: how many rows each week has.
 	r := csvIn(answers, "-x", "when", "--count", "--every", "week", "--type", "bar")
-	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != `[2,2,1]` || !strings.Contains(r.stderr, "3 weeks counted from 5 rows") {
+	if got := jsonOf(numbersOf(path(t, optionOf(t, r), "series", 0, "data"))); got != `[2,2,1]` || !strings.Contains(r.stderr, "3 weeks counted from 5 rows") {
 		t.Errorf("--count --every: %s; %q", got, r.stderr)
 	}
 	// By date, with no period: the rows of one date into one, in date order.
 	o = optionOf(t, csvIn("day,n\n2026-01-06,1\n2026-01-05,2\n2026-01-06,4\n", "--sum", "--type", "bar"))
-	if got := jsonOf(path(t, o, "xAxis", "data")) + jsonOf(path(t, o, "series", 0, "data")); got != `["2026-01-05","2026-01-06"][2,5]` {
+	if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))) + jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != `["2026-01-05","2026-01-06"][2,5]` {
 		t.Errorf("--sum by date: %s", got)
 	}
 

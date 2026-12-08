@@ -497,8 +497,8 @@ needs no shell redirect, which command checks may stop.
   sums, with `--sum`); `--sort desc` orders rows by the first series.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
   day first, `05.01.2026`, `01.2026`; UTC unless they give a zone) put a
-  line on a time axis, in date order. Anything else along x is a label,
-  in the file's order.
+  line or bars on a time axis, in date order. Anything else along x is
+  a label, in the file's order.
 - A long table, a row for each x and name, draws a series for each
   name: `--by` names that column (found by itself when one fits), `-y`
   the one column drawn. Rows above the header, and a total or source
