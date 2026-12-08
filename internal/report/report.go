@@ -53,6 +53,8 @@ type Report struct {
 	URL      string `json:"url,omitempty"`
 	Markdown string `json:"markdown,omitempty"`
 	HTML     string `json:"html,omitempty"`
+	// DarkURL is the link `url --dark` pairs with URL, for a dark page.
+	DarkURL string `json:"darkUrl,omitempty"`
 	// Examples is `examples`'s list, or the one example asked for, and
 	// Option that one's option.
 	Examples []Example       `json:"examples,omitempty"`

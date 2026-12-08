@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -41,6 +42,11 @@ var urlCommand = Command{
 		"--ascii), for a terminal's curl and not for an image. A diagram with an\n" +
 		"error in it prints no link: each error is a line on stderr, and exit 3.\n" +
 		"\n" +
+		"--html --dark prints a <picture> of two links, the chart again in the dark\n" +
+		"theme for a reader whose page is dark, as a README on GitHub is shown;\n" +
+		"--dark-bg is that one's background, to match the page's (#0d1117 there).\n" +
+		"Both are checked, and a warning only the dark one has says so.\n" +
+		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help url`.",
 	Bind: bindURL,
 }
@@ -52,6 +58,8 @@ func bindURL(fs *flag.FlagSet) Run {
 	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's title")
 	fs.BoolVar(&ask.svg, "svg", false, "link to an SVG, not a PNG")
 	fs.BoolVar(&ask.txt, "txt", false, "link to a diagram as text")
+	fs.BoolVar(&ask.dark, "dark", false, "with --html, a <picture> of two links: the dark theme's for a reader whose page is dark, and this one otherwise")
+	fs.StringVar(&ask.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
 	ask.bindMermaid(fs)
 	ask.bindText(fs)
 	fs.BoolVar(&ask.strict, "strict", false, "print no link, and exit 5, when the server finds a warning")
@@ -72,6 +80,10 @@ type urlAsk struct {
 	alt             string
 	svg, txt        bool
 	strict, noCheck bool
+	// dark pairs the link with the dark theme's, in a <picture>, and
+	// darkBg is that one's background.
+	dark   bool
+	darkBg string
 	// diagramOptions are a diagram's: --mermaid, --cols and --ascii.
 	diagramOptions
 }
@@ -96,6 +108,10 @@ func (a urlAsk) mistake(args []string) string {
 		return fmt.Sprintf("--txt links to a diagram as text, and %s is read as a chart's option: a diagram is named .mmd or .mermaid, or given with --mermaid", shownInput(args[0]))
 	case a.txt && (a.markdown || a.html):
 		return "--markdown and --html are an image's, and --txt links to text: give one"
+	case a.dark && !a.html:
+		return "--dark prints a <picture> of two links, which is HTML: give --html with it"
+	case a.darkBg != "" && !a.dark:
+		return "--dark-bg is the background of --dark's link: give --dark with it"
 	case !a.txt && (a.cols.v != nil || a.ascii):
 		return "--cols and --ascii are a diagram's as text: give --txt"
 	}
@@ -110,6 +126,9 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 		if bad := chartOnlyOptions(input, chart); bad != "" {
 			return inv.usagef("%s", bad)
 		}
+	}
+	if ask.dark && chart.theme == "dark" {
+		return inv.usagef("--dark pairs the link with the dark theme's, and --theme dark makes both dark: give --theme the light one's, or leave it out")
 	}
 	c, rep := net.client(inv)
 	if rep != nil {
@@ -145,16 +164,69 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 			return out
 		}
 	}
+	var dark string
+	if ask.dark {
+		d := r
+		d.Theme, d.Background = "dark", ask.darkBg
+		if dark, rep = linkFor(c.BaseURL, d); rep != nil {
+			return *rep
+		}
+		if !ask.noCheck {
+			var drawn bool
+			if out, drawn = withDark(out, validate(ctx, c, d, ask.strict)); !drawn {
+				return out
+			}
+		}
+	}
 	out.URL, out.Text = link, link+"\n"
 	switch {
 	case ask.markdown:
 		out.Markdown = markdownImage(link, altText(ask.alt, option))
 		out.Text = out.Markdown + "\n"
 	case ask.html:
-		out.HTML = htmlImage(link, altText(ask.alt, option), r)
+		out.HTML = picture(dark, htmlImage(link, altText(ask.alt, option), r))
+		out.DarkURL = dark
 		out.Text = out.HTML + "\n"
 	}
 	return out
+}
+
+// picture is an <img> as a page shows it, or with dark, the dark
+// theme's link, in a <picture> that gives a reader whose page is dark
+// that one: what a README on GitHub shows in each of its themes.
+func picture(dark, img string) string {
+	if dark == "" {
+		return img
+	}
+	return `<picture><source media="(prefers-color-scheme: dark)" srcset="` + htmlText(dark) + `">` + img + `</picture>`
+}
+
+// darkSaid opens a warning the dark one alone has.
+const darkSaid = "under the dark theme: "
+
+// withDark is url's report after the dark one was checked too: light's,
+// with the warnings only dark's has, each said to be the dark one's;
+// or, with false, dark's refusal, when it has an error or --strict
+// found a warning, and then no link is printed.
+func withDark(light, dark report.Report) (report.Report, bool) {
+	var own []report.Warning
+	for _, w := range dark.Warnings {
+		if !slices.ContainsFunc(light.Warnings, func(l report.Warning) bool { return l.Path == w.Path && l.Message == w.Message }) {
+			w.Message = darkSaid + w.Message
+			own = append(own, w)
+		}
+	}
+	if dark.Error != nil {
+		dark.Text = ""
+		dark.Warnings = append(light.Warnings, own...)
+		dark.Error.Detail += ", " + strings.TrimSuffix(darkSaid, ": ")
+		return dark, false
+	}
+	light.Warnings = append(light.Warnings, own...)
+	if dark.Exit != exitcode.OK && light.Exit == exitcode.OK {
+		light.Exit, light.Aside = dark.Exit, dark.Aside
+	}
+	return light, true
 }
 
 // diagramURL is url's work for a diagram: its source in inv.Args[0],
@@ -187,6 +259,18 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 			return out
 		}
 	}
+	var dark string
+	if ask.dark {
+		d := r
+		d.Theme, d.Background = "dark", ask.darkBg
+		dark = api.DiagramLink(c.BaseURL, d, len(api.DiagramLink(c.BaseURL, d, false)) > api.MaxLink)
+		if !ask.noCheck {
+			var drawn bool
+			if out, drawn = withDark(out, validateDiagram(ctx, c, d, input, ask.strict)); !drawn {
+				return out
+			}
+		}
+	}
 	alt := ask.alt
 	if alt == "" {
 		alt = "Diagram"
@@ -203,7 +287,8 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 		if r.Width != nil {
 			width = `" width="` + strconv.Itoa(*r.Width)
 		}
-		out.HTML = `<img src="` + htmlText(link) + width + `" alt="` + htmlText(alt) + `">`
+		out.HTML = picture(dark, `<img src="`+htmlText(link)+width+`" alt="`+htmlText(alt)+`">`)
+		out.DarkURL = dark
 		out.Text = out.HTML + "\n"
 	}
 	return out

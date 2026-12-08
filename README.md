@@ -95,7 +95,7 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 |---|---|
 | `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout); several with `-d DIR`, paced to the limit; a diagram from a `.mmd` file, `--txt` for text |
 | `chartshot validate` | what the server would warn about, nothing drawn; a diagram's errors by line and column |
-| `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html` |
+| `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html`, and `--dark` for a light and dark pair |
 | `chartshot examples` | a working option for each type of chart, and a diagram of each type, to start from |
 | `chartshot csv` | an option with a CSV file's columns as its series, ready to check and draw |
 | `chartshot thin` | an option with its long lines cut to fewer points, every peak kept, to fit the 16 KB limit |

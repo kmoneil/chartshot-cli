@@ -168,3 +168,76 @@ func TestURLReadsStdin(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+// --html --dark is a <picture> of two links, the dark theme's for a
+// dark page (t114): both checked, the dark one's background its own,
+// and a warning only the dark one has said to be its.
+func TestURLPairsTheLinkWithItsDarkOne(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars, "hello.mmd": helloDiagram})
+	srv := serveRecorded(t, "validate_clean", "validate_clean")
+	r := srv.chartshot("url", "option.json", "--html", "--dark", "--dark-bg", "#0d1117", "--bg", "#fff", "-w", "300", "-h", "200", "--alt", "Sales")
+	light := srv.url + "/v1/chart.png?w=300&amp;h=200&amp;bg=%23fff&amp;c="
+	dark := srv.url + "/v1/chart.png?w=300&amp;h=200&amp;theme=dark&amp;bg=%230d1117&amp;c="
+	if r.code != 0 || r.stderr != "" ||
+		!strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="`+dark) ||
+		!strings.Contains(r.stdout, `"><img src="`+light) ||
+		!strings.HasSuffix(r.stdout, `" width="300" height="200" alt="Sales"></picture>`+"\n") {
+		t.Errorf("%+v", r)
+	}
+	sent := srv.requests()
+	if len(sent) != 2 || strings.Contains(sent[0].body, `"theme"`) || !strings.Contains(sent[0].body, `"background":"#fff"`) ||
+		!strings.Contains(sent[1].body, `"theme":"dark","background":"#0d1117"`) {
+		t.Errorf("sent %+v", sent)
+	}
+
+	// With no --dark-bg the dark one has the theme's ground, not --bg's.
+	o := parseObject(t, "url --dark --json", chartshot("url", "--no-check", "option.json", "--html", "--dark", "--bg", "#fff", "--json"))
+	if !strings.Contains(o.raw, `"darkUrl":"https://charts.littleguy.dev/v1/chart.png?w=600&h=400&theme=dark&c=`) ||
+		!strings.Contains(o.raw, `"url":"https://charts.littleguy.dev/v1/chart.png?w=600&h=400&bg=%23fff&c=`) {
+		t.Errorf("%s", o.raw)
+	}
+
+	// A warning both have is said once; the dark one's own, as its.
+	both := serveRecorded(t, "validate_warnings", "validate_warnings")
+	r = both.chartshot("url", "option.json", "--html", "--dark")
+	if r.code != exitcode.Warnings.Int() || !strings.HasPrefix(r.stdout, "<picture>") || strings.Contains(r.stderr, darkSaid) ||
+		strings.Count(r.stderr, "warning ") != strings.Count(both.chartshot("validate", "option.json").stderr, "warning ") {
+		t.Errorf("a warning both have: %+v", r)
+	}
+	own := serveRecorded(t, "validate_clean", "validate_warnings")
+	r = own.chartshot("url", "option.json", "--html", "--dark")
+	if r.code != exitcode.Warnings.Int() || !strings.HasPrefix(r.stdout, "<picture>") || !strings.Contains(r.stderr, ": "+darkSaid) ||
+		!strings.HasSuffix(r.stderr, warningsHint) {
+		t.Errorf("a warning of the dark one's: %+v", r)
+	}
+	// Under --strict that is no link, and an error in the dark one too.
+	strict := serveRecorded(t, "validate_clean", "validate_warnings")
+	if r = strict.chartshot("url", "option.json", "--html", "--dark", "--strict"); r.code != exitcode.StrictRefusal.Int() || r.stdout != "" ||
+		!strings.Contains(r.stderr, ", under the dark theme (strict_refusal)") {
+		t.Errorf("--strict: %+v", r)
+	}
+	bad := serveRecorded(t, "validate_clean", "validate_error")
+	if r = bad.chartshot("url", "option.json", "--html", "--dark"); r.code != exitcode.MalformedInput.Int() || r.stdout != "" {
+		t.Errorf("an error in the dark one: %+v", r)
+	}
+
+	// A diagram's pair, with a width only when one was asked for.
+	dia := serveRecorded(t, "validate_diagram_clean", "validate_diagram_clean")
+	r = dia.chartshot("url", "hello.mmd", "--html", "--dark")
+	if r.code != 0 || !strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="`+dia.url+`/v1/diagram.png?theme=dark&amp;d=sequenceDiagram`) ||
+		!strings.Contains(r.stdout, `"><img src="`+dia.url+`/v1/diagram.png?d=sequenceDiagram`) || !strings.HasSuffix(r.stdout, `" alt="Diagram"></picture>`+"\n") {
+		t.Errorf("a diagram: %+v", r)
+	}
+
+	for argv, want := range map[string]string{
+		"url option.json --dark":                     "--dark prints a <picture> of two links, which is HTML: give --html with it",
+		"url option.json --markdown --dark":          "--dark prints a <picture> of two links, which is HTML: give --html with it",
+		"url option.json --html --dark-bg #000":      "--dark-bg is the background of --dark's link: give --dark with it",
+		"url option.json --html --dark --theme dark": "--dark pairs the link with the dark theme's, and --theme dark makes both dark",
+	} {
+		r := chartshot(strings.Fields(argv)...)
+		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)
+		}
+	}
+}

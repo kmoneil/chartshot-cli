@@ -228,11 +228,12 @@ $ chartshot render option.json -o - > copy.png
   `transparent`, where neither the option (`backgroundColor`) nor the
   theme sets one; `dark` does. With none, a PNG is on white and an SVG
   on nothing.
-- A README in light and dark: draw it again `--theme dark` with
-  `--check-colors`, and let the page pick: `<picture><source
-  media="(prefers-color-scheme: dark)" srcset="dark.png"><img
-  src="light.png" alt="..."></picture>`. Dark's ground, #100c2a, is a
-  box on GitHub's #0d1117: set `"backgroundColor": "#0d1117"`.
+- A README in light and dark: `chartshot url --html --dark --dark-bg
+  "#0d1117"` prints both links in a `<picture>` (GitHub's dark page is
+  #0d1117, and the dark theme's own #100c2a a box on it). As files,
+  draw it again `--theme dark --bg "#0d1117"` and write `<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="dark.png"><img
+  src="light.png" alt="..."></picture>`.
 - Warnings are on stderr and the image is still written: exit 4.
   `--strict` writes nothing when there is one: exit 5.
 
@@ -307,7 +308,7 @@ it both.
 ## Print a link: chartshot url
 
 ```
-chartshot url FILE [--markdown | --html] [--alt TEXT] [--svg]
+chartshot url FILE [--markdown | --html [--dark [--dark-bg COLOUR]]] [--alt TEXT] [--svg]
                    [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
                    [--strict] [--no-check]
 ```
@@ -697,7 +698,7 @@ Seven fields are always there:
   `status` (the HTTP status, 0 when no answer came), `retryAfter`
   (seconds, 0 for none), `docs` (the page on the code) and `requestId`.
 
-Some commands add their own: `url` adds `url`, and `markdown` or `html`;
+Some commands add their own: `url` adds `url`, and `markdown` or `html` (and `darkUrl`);
 `examples` adds `examples`, and with a name `option`, or a diagram's
 `source`; `render --txt` with no `-o` adds `diagram`, the text, and
 writes no file; `capabilities`

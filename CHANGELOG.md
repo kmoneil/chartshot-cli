@@ -55,6 +55,13 @@ notes, and will not publish a version without one (RELEASING.md).
   from a name to itself is left out and counted on stderr; flows that
   run in a circle, or a size below zero, are refused (exit 3) with the
   rows to change.
+- `chartshot url --html --dark` prints a light and dark pair as one
+  `<picture>`: the link, and the same chart or diagram in the dark
+  theme for a reader whose page is dark, as a README on GitHub is
+  shown. `--dark-bg` is the dark one's background, to match the page's
+  (`#0d1117` there). Both are checked: a warning only the dark one has
+  (a title's colour set for a white ground) says `under the dark
+  theme`. `--json` adds `darkUrl`.
 - `--png` on render, for the format that is drawn when none is asked
   for. `--svg`, `--png` and `--txt` together, or one against what
   `-o`'s file is named, is a usage error that names both.
