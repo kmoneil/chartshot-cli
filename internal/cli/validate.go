@@ -23,6 +23,8 @@ var validateCommand = Command{
 		"use, and --svg for an SVG: text the PNG's font lacks (CJK, emoji) warns in\n" +
 		"a PNG, and not in an SVG, whose viewer draws it.\n" +
 		"\n" +
+		bodyHelp +
+		"\n" +
 		"Every chart is checked for text close to unreadable: a colour that\n" +
 		"contrasts under 3:1 with what it is drawn on is a warning, asked for or\n" +
 		"not. --check-colors also warns of text under WCAG AA's 4.5:1 and of\n" +
@@ -77,15 +79,15 @@ func bindValidate(fs *flag.FlagSet) Run {
 			}
 			return validateDiagram(ctx, c, diagram.request(chart, source, ""), input, *strict)
 		}
-		option, rep := readOption(ctx, inv, input)
+		f, rep := readChart(ctx, inv, input)
 		if rep != nil {
 			return *rep
 		}
-		format := ""
+		format := f.set.format
 		if *svg {
 			format = "svg"
 		}
-		return validate(ctx, c, chart.request(option, format), *strict)
+		return validate(ctx, c, chart.with(f.set).request(f.option, format), *strict)
 	}
 }
 

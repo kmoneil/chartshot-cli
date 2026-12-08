@@ -21,6 +21,9 @@ import (
 type overlay struct {
 	option obj
 	shown  string
+	// set is what the file carries beside its option where it is the
+	// server's body (t136), which csv's file then carries too.
+	set settings
 }
 
 // readOver reads --over's file, which is JSON and an object: an option,
@@ -37,6 +40,20 @@ func readOver(ctx context.Context, inv *Invocation, name, csvFile string) (*over
 	if bad != nil {
 		bad.Error.Hint = "--over takes an option, or a part of one, as JSON"
 		return nil, bad
+	}
+	f, bad := asBody(data, shownInput(name))
+	if bad != nil {
+		return nil, bad
+	}
+	if f.body != nil {
+		// Last month's file as csv --locale wrote it: its option is laid
+		// over, and its settings kept.
+		o, isObj := keyOf(f.body, "option").(obj)
+		if !isObj {
+			rep := inv.usagef("--over %s is the server's body, and its option is not an object of an option's keys", shownInput(name))
+			return nil, &rep
+		}
+		return &overlay{option: o, shown: shownInput(name), set: f.set}, nil
 	}
 	dec := json.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))))
 	dec.UseNumber()

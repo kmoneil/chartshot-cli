@@ -23,6 +23,8 @@ var urlCommand = Command{
 		"is opened, and no account is needed. --markdown and --html print it ready\n" +
 		"to paste, with --alt as its text, or else the option's title.\n" +
 		"\n" +
+		bodyHelp +
+		"\n" +
 		"The option is checked with the server first, as validate does, so a link\n" +
 		"printed is one that draws: warnings are lines on stderr and exit 4, an\n" +
 		"error exits 3 and prints no link. --no-check sends nothing.\n" +
@@ -144,10 +146,18 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	if ask.isDiagram(input) {
 		return diagramURL(ctx, inv, c, chart, ask, format)
 	}
-	option, rep := readOption(ctx, inv, input)
+	f, rep := readChart(ctx, inv, input)
 	if rep != nil {
 		return *rep
 	}
+	if !ask.svg && f.set.format != "" {
+		format = f.set.format
+	}
+	// A link has no reader of its warnings: a body's checkColors is
+	// render's and validate's.
+	chart = chart.with(f.set)
+	chart.checkColors = false
+	option := f.option
 	r := chart.request(option, format)
 	link, rep := linkFor(c.BaseURL, r)
 	if rep != nil {

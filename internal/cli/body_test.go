@@ -1,0 +1,125 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+)
+
+// A chart's file may be the server's body (t136): its option, and the
+// settings it is drawn with beside it, which render, validate and url
+// send where no flag gives them; a flag wins over the file.
+func TestAChartsFileMayCarryItsSettings(t *testing.T) {
+	slide := `{"option": ` + bars + `, "locale": "de", "width": 960, "height": 540, "theme": "dark"}`
+	inTempDir(t, map[string]string{"slide.json": slide, "plain.json": bars, "small.json": `{"option": ` + bars + `, "width": 300}`})
+
+	srv := serveRecorded(t, "render_clean")
+	if r := srv.chartshot("render", "slide.json", "-o", "chart.png"); r != (result{0, "chart.png\n", ""}) {
+		t.Fatalf("%+v", r)
+	}
+	want := `{"option":` + bars + `,"width":960,"height":540,"format":"png","theme":"dark","locale":"de"}`
+	if got := srv.requests(); len(got) != 1 || got[0].body != want {
+		t.Errorf("sent %+v\nwant %s", got, want)
+	}
+	srv = serveRecorded(t, "render_clean")
+	srv.chartshot("render", "slide.json", "-o", "chart.png", "-w", "400", "--locale", "fr")
+	if got := srv.requests()[0].body; !strings.Contains(got, `"width":400,"height":540,`) || !strings.Contains(got, `"locale":"fr"`) {
+		t.Errorf("a flag wins: %s", got)
+	}
+	// Several files, each drawn at its own size; an option as it stands
+	// at the server's.
+	srv = serveRecorded(t, "render_clean")
+	if r := srv.chartshot("render", "small.json", "plain.json", "-d", "out"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	bodies := map[string]bool{}
+	for _, s := range srv.requests() {
+		bodies[s.body] = true
+	}
+	if !bodies[`{"option":`+bars+`,"width":300,"format":"png"}`] || !bodies[`{"option":`+bars+`,"format":"png"}`] {
+		t.Errorf("each its own: %v", bodies)
+	}
+
+	srv = serveRecorded(t, "validate_clean")
+	if r := srv.chartshot("validate", "slide.json"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	if got := srv.requests()[0].body; got != `{"option":`+bars+`,"width":960,"height":540,"theme":"dark","locale":"de"}` {
+		t.Errorf("validate sent %s", got)
+	}
+	r := chartshot("url", "slide.json", "--no-check")
+	if r.code != 0 || !strings.Contains(r.stdout, "w=960&h=540") || !strings.Contains(r.stdout, "theme=dark") || !strings.Contains(r.stdout, "locale=de") {
+		t.Errorf("url: %+v", r)
+	}
+}
+
+// A body the server does not read is refused in words, and nothing is
+// sent.
+func TestABodyTheServerDoesNotReadIsRefused(t *testing.T) {
+	inTempDir(t, map[string]string{
+		"size.json":  `{"option": ` + bars + `, "size": [960, 540], "lang": "de"}`,
+		"width.json": `{"option": ` + bars + `, "width": "960"}`,
+	})
+	srv := serveRecorded(t, "render_clean")
+	for file, want := range map[string]string{
+		"size.json":  "size.json has an option, so it is read as the server's body, which has no `lang` and `size`",
+		"width.json": `width.json's width is a whole number of pixels, and was "960"`,
+	} {
+		r := srv.chartshot("render", file, "-o", "chart.png")
+		if r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, want) || !strings.Contains(r.stderr, "nothing was sent to the server") {
+			t.Errorf("%s: %+v", file, r)
+		}
+	}
+	if n := len(srv.requests()); n != 0 {
+		t.Errorf("sent %d", n)
+	}
+}
+
+// thin thins a body's option and keeps its settings; csv writes them
+// when given one, and keeps --over's file's.
+func TestThinAndCSVKeepABodysSettings(t *testing.T) {
+	inTempDir(t, map[string]string{"slide.json": "{\"option\": " + bars + ",\n \"locale\": \"de\"}"})
+	r := chartshot("thin", "slide.json", "--json")
+	var thinned struct {
+		Option, Settings json.RawMessage
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &thinned); err != nil || string(thinned.Option) != bars || string(thinned.Settings) != `{"locale":"de"}` {
+		t.Errorf("thin --json: %v %+v", err, r)
+	}
+	r = chartshot("thin", "slide.json")
+	if want := "{\n  \"option\": " + bars + ",\n  \"locale\": \"de\"\n}\n"; r.stdout != want {
+		t.Errorf("thin: %q, want %q", r.stdout, want)
+	}
+
+	german := "Monat;Umsatz\n2026-01;80.000,00\n2026-02;66.000,50\n"
+	r = csvIn(german, "--locale", "de")
+	body := optionOf(t, r)
+	if body["locale"] != "de" || len(body) != 2 || chartOf(body)["series"] == nil ||
+		!strings.HasPrefix(r.stdout, "{\n  \"option\": {\n    \"color\": ") || strings.Contains(r.stderr, "--locale") {
+		t.Errorf("csv --locale: %s\n%s", r.stdout, r.stderr)
+	}
+	if !strings.Contains(csvIn(german).stderr, "csv `--locale de` (or es, fr, pt-br) writes it into the file, for 80.000") {
+		t.Errorf("the note")
+	}
+	r = csvIn(german, "--locale", "de", "-w", "960", "--json")
+	var asked struct {
+		Option, Settings json.RawMessage
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &asked); err != nil || !strings.HasPrefix(string(asked.Option), `{"color"`) ||
+		string(asked.Settings) != `{"width":960,"locale":"de"}` {
+		t.Errorf("csv --json: %v %s", err, r.stdout)
+	}
+
+	// Last month's file, carried by csv: drawn again over it, its
+	// settings stay, but for those csv is given.
+	if err := os.WriteFile("march.json", []byte(csvIn(german, "--locale", "de", "-h", "500").stdout), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	body = optionOf(t, csvIn(german, "--over", "march.json", "--locale", "fr"))
+	if body["locale"] != "fr" || body["height"] != 500.0 || chartOf(body)["option"] != nil {
+		t.Errorf("--over a body: %s", jsonOf(body))
+	}
+}

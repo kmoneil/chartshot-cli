@@ -121,7 +121,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	if bad != nil {
 		return *bad
 	}
-	notes = slices.Concat(notes, laid, slideNotes(ask.slide, false))
+	notes = slices.Concat(notes, laid, ask.slideNotes(false))
 	text := format(o)
 	summary := fmt.Sprintf("sankey of %s, each row a flow from its %s to its %s: %d %s between %d names, %d %s",
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
@@ -135,7 +135,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	if len(leftOut) > 0 {
 		rep.Exit = exitcode.Warnings
 	}
-	return rep
+	return ask.carry(rep, false)
 }
 
 // sankeyColumns are the column of the names the flows end at and the

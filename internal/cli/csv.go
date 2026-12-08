@@ -146,6 +146,12 @@ var csvCommand = Command{
 		"--over chart.json -o chart.json keeps the edits and draws the new rows.\n" +
 		"--title and --subtitle win over the file's title.\n" +
 		"\n" +
+		"Settings the file carries (--locale, -w, -h):\n" +
+		"--locale de, -w and -h are written into the file beside the option, as\n" +
+		"the server's body, so render, validate and url draw it so with no flag;\n" +
+		"--slide writes the 800 by 450 it lays a chart out for. --over a body\n" +
+		"keeps its settings, but for those given.\n" +
+		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
@@ -186,6 +192,11 @@ var csvCommand = Command{
 		count := fs.Bool("count", false, "draw how many rows each name along x has (each period, with --every); with --by, a series for each name in that column")
 		ranges := fs.String("ranges", "", "put the numbers along x into ranges that start at `NUMBERS`, comma-separated (3,6,11: 0–2, 3–5, 6–10 and 11+), before --count, --sum or --mean")
 		share := fs.Bool("share", false, "draw --count's counts as percents of the rows: with --by, of each series' rows, and stacked, of each bar's")
+		var set settings
+		fs.Var(&set.width, "w", "the width in `pixels` it is drawn at, which the file carries beside the option (the server's body), so render and url need no -w")
+		fs.Var(&set.height, "h", "the height in `pixels`, which the file carries likewise (-h is not help here: that is --help)")
+		fs.StringVar(&set.locale, "locale", "", "the `language` of its axis numbers and month names, which the file carries likewise: de for 80.000, fr, es, pt-br, ja, zh")
+		bindSecondNames(fs)
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits)")
 		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
@@ -224,7 +235,7 @@ var csvCommand = Command{
 				return *bad
 			}
 			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share}
+				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set}
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -880,6 +891,9 @@ type csvAsk struct {
 	// --count's counts as percents of the rows.
 	ranges string
 	share  bool
+	// set is what csv's file carries beside the option (t136): --locale,
+	// -w and -h as given.
+	set settings
 	// decimal is the decimal mark --decimal names, or 0 for the file to
 	// decide.
 	decimal rune
@@ -970,7 +984,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if note := t.unitNote(ys, kind, ask.split); note != "" && ratios == nil && ask.unit == "" {
 		readNotes = append(readNotes, note)
 	}
-	readNotes = append(readNotes, t.localeNote(ys, kind)...)
+	readNotes = append(readNotes, t.localeNote(ys, kind, ask.carried(ask.split).locale != "")...)
 	readNotes = append(readNotes, t.wordsNote(xi, ys)...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
@@ -1007,7 +1021,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if option, more, bad = dressed(option, ask); bad != nil {
 		return *bad
 	}
-	notes = slices.Concat(notes, more, slideNotes(ask.slide, ask.split))
+	notes = slices.Concat(notes, more, ask.slideNotes(ask.split))
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
@@ -1024,7 +1038,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if len(leftOut) > 0 {
 		rep.Exit = exitcode.Warnings
 	}
-	return rep
+	return ask.carry(rep, ask.split)
 }
 
 // repeatNote says when a column of labels along x holds the same label

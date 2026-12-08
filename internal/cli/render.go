@@ -29,6 +29,8 @@ var renderCommand = Command{
 		"option.png in the working directory, or option.svg with --svg; an option\n" +
 		"from stdin needs -o. stdout is the path written, one line.\n" +
 		"\n" +
+		bodyHelp +
+		"\n" +
 		"Each warning the server finds is a line on stderr,\n" +
 		"`severity path: message`, and the image is still written: exit 4. With\n" +
 		"--strict a warning writes nothing: exit 5. The file is written whole or\n" +
@@ -117,20 +119,25 @@ func bindRender(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		data, rep := j.read(ctx, inv)
+		data, set, rep := j.read(ctx, inv)
 		if rep != nil {
 			return *rep
 		}
-		return b.draw(ctx, inv, c, chart, j, data)
+		return b.draw(ctx, inv, c, chart.with(set), j, data)
 	}
 }
 
-// read reads the job's input: a chart's option, or a diagram's source.
-func (j job) read(ctx context.Context, inv *Invocation) ([]byte, *report.Report) {
+// read reads the job's input: a chart's option, and the settings its
+// file carries where it is the server's body (t136); or a diagram's
+// source. The image's format is the one its file's name says, or a
+// flag's, and not a body's: -o names it.
+func (j job) read(ctx context.Context, inv *Invocation) ([]byte, settings, *report.Report) {
 	if j.dest.diagram {
-		return readSource(ctx, inv, j.input)
+		source, bad := readSource(ctx, inv, j.input)
+		return source, settings{}, bad
 	}
-	return readOption(ctx, inv, j.input)
+	f, bad := readChart(ctx, inv, j.input)
+	return f.option, f.set, bad
 }
 
 // draw asks the server to draw a job's input, as read, to its

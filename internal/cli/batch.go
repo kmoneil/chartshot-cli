@@ -340,7 +340,7 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 			rep, asked = crashed(v), true
 		}
 	}()
-	data, bad := j.read(r.ctx, r.inv)
+	data, set, bad := j.read(r.ctx, r.inv)
 	if bad != nil {
 		return *bad, true
 	}
@@ -350,7 +350,7 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 	if !send() {
 		return report.Report{}, false
 	}
-	return r.b.draw(r.ctx, r.inv, r.c, r.chart, j, data), true
+	return r.b.draw(r.ctx, r.inv, r.c, r.chart.with(set), j, data), true
 }
 
 // stopsTheRun is whether a failure is one every input after it would

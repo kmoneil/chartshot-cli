@@ -1,0 +1,253 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// A chart's file may be the server's body (t136): {"option": {...},
+// "locale": "de", "width": 960, "height": 540}, the chart with the
+// settings it is drawn with, as POST /v1/chart reads it. A German chart
+// was drawn with English numbers for a --locale forgotten once, and one
+// laid out for 960 by 540 at the default size. The option stays the
+// chart as the reference reads it, with no setting inside it: the
+// settings sit beside it, as in a request. render, validate and url
+// take each from the file where no flag gives it; thin and csv --over
+// keep them; csv writes them when given one.
+
+// bodyHelp is what render's, validate's and url's help say of a body.
+const bodyHelp = "A FILE whose top level has option is the server's body, {\"option\": {...},\n" +
+	"\"width\": 960, \"height\": 540, \"locale\": \"de\"}: the chart and the settings it\n" +
+	"is drawn with, each used where no flag gives one (csv --locale writes one).\n"
+
+// settings are what a body carries beside its option, each unset where
+// it carries none.
+type settings struct {
+	width, height             optInt
+	dpr                       optFloat
+	format, theme, bg, locale string
+	checkColors               bool
+}
+
+// bodyFields are the server's body's fields, as its POST /v1/chart
+// reads them.
+var bodyFields = []string{"option", "width", "height", "pixelRatio", "format", "theme", "background", "locale", "checkColors"}
+
+// chartFile is a chart's file as read: its option as written, and where
+// the file is a body, the body in the order it is written and the
+// settings it carries.
+type chartFile struct {
+	option []byte
+	body   obj
+	set    settings
+}
+
+// readChart reads a chart's file as readOption does, and a body as one.
+func readChart(ctx context.Context, inv *Invocation, name string) (chartFile, *report.Report) {
+	data, bad := readOption(ctx, inv, name)
+	if bad != nil {
+		return chartFile{}, bad
+	}
+	return asBody(data, shownInput(name))
+}
+
+// asBody is data, JSON, as a chart's file: the server's body where its
+// top level is an object with an option, and else an option as it
+// stands. An option has no key option at its top: the reference has
+// none.
+func asBody(data []byte, shown string) (chartFile, *report.Report) {
+	var top map[string]json.RawMessage
+	if json.Unmarshal(data, &top) != nil || top["option"] == nil {
+		return chartFile{option: data}, nil
+	}
+	var unknown []string
+	for k := range top {
+		if !slices.Contains(bodyFields, k) {
+			unknown = append(unknown, "`"+k+"`")
+		}
+	}
+	if len(unknown) > 0 {
+		slices.Sort(unknown)
+		return chartFile{}, badBody(fmt.Sprintf("%s has an option, so it is read as the server's body, which has no %s", shown, listed(unknown)))
+	}
+	f := chartFile{option: bytes.TrimSpace(top["option"])}
+	if bad := f.set.read(top, shown); bad != nil {
+		return chartFile{}, bad
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	v, _ := ordered(dec)
+	f.body, _ = v.(obj)
+	return f, nil
+}
+
+// read is s as the body top holds it, each field of the kind the server
+// takes, or the report of one that is not.
+func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Report {
+	field := func(name string, into any, kind string) *report.Report {
+		raw, ok := top[name]
+		if !ok || json.Unmarshal(raw, into) == nil {
+			return nil
+		}
+		return badBody(fmt.Sprintf("%s's %s is %s, and was %s", shown, name, kind, bytes.TrimSpace(raw)))
+	}
+	var width, height *int
+	var dpr *float64
+	var check *bool
+	for _, bad := range []*report.Report{
+		field("width", &width, "a whole number of pixels"),
+		field("height", &height, "a whole number of pixels"),
+		field("pixelRatio", &dpr, "a number, such as 2"),
+		field("format", &s.format, "png or svg"),
+		field("theme", &s.theme, "a theme's name"),
+		field("background", &s.bg, "a colour, or transparent"),
+		field("locale", &s.locale, "a language, such as de"),
+		field("checkColors", &check, "true or false"),
+	} {
+		if bad != nil {
+			return bad
+		}
+	}
+	s.width, s.height, s.dpr = optInt{width}, optInt{height}, optFloat{dpr}
+	s.checkColors = check != nil && *check
+	return nil
+}
+
+// badBody is the report of a body that is not one the server reads.
+func badBody(detail string) *report.Report {
+	return &report.Report{Exit: exitcode.MalformedInput, Error: &report.Error{
+		Code:   report.CodeInvalidJSON,
+		Title:  "The file is not a body the server reads",
+		Detail: detail,
+		Hint: "a file whose top level has option is the server's body: option, and beside it width, height, pixelRatio, format, " +
+			"theme, background, locale and checkColors; nothing was sent to the server",
+	}}
+}
+
+// or is s, and where s leaves one unset, file's: a flag wins over what
+// the file carries.
+func (s settings) or(file settings) settings {
+	if s.width.v == nil {
+		s.width = file.width
+	}
+	if s.height.v == nil {
+		s.height = file.height
+	}
+	if s.dpr.v == nil {
+		s.dpr = file.dpr
+	}
+	for _, f := range []struct{ mine, theirs *string }{
+		{&s.format, &file.format}, {&s.theme, &file.theme}, {&s.bg, &file.bg}, {&s.locale, &file.locale},
+	} {
+		if *f.mine == "" {
+			*f.mine = *f.theirs
+		}
+	}
+	s.checkColors = s.checkColors || file.checkColors
+	return s
+}
+
+// with is o with the settings a chart's file carries where no flag gave
+// one.
+func (o *chartOptions) with(file settings) *chartOptions {
+	mine := settings{width: o.width, height: o.height, dpr: o.dpr, theme: o.theme, bg: o.bg, locale: o.locale, checkColors: o.checkColors}.or(file)
+	out := *o
+	out.width, out.height, out.dpr = mine.width, mine.height, mine.dpr
+	out.theme, out.bg, out.locale, out.checkColors = mine.theme, mine.bg, mine.locale, mine.checkColors
+	return &out
+}
+
+// fields is s as a body's fields beside its option, in the server's
+// order: those it carries.
+func (s settings) fields() obj {
+	var o obj
+	if s.width.v != nil {
+		o = append(o, kv{"width", *s.width.v})
+	}
+	if s.height.v != nil {
+		o = append(o, kv{"height", *s.height.v})
+	}
+	if s.dpr.v != nil {
+		o = append(o, kv{"pixelRatio", *s.dpr.v})
+	}
+	for _, f := range []kv{{"format", s.format}, {"theme", s.theme}, {"background", s.bg}, {"locale", s.locale}} {
+		if f.v != "" {
+			o = append(o, f)
+		}
+	}
+	if s.checkColors {
+		o = append(o, kv{"checkColors", true})
+	}
+	return o
+}
+
+// bodyText is a body's text: option's, as it was written, under
+// "option", and then each of rest's fields a line.
+func bodyText(option string, rest obj) string {
+	var b strings.Builder
+	b.WriteString("{\n  \"option\": ")
+	// No line ends inside a JSON string, so each after the first is the
+	// option's own, and moves in with it.
+	b.WriteString(strings.ReplaceAll(strings.TrimRight(option, "\n"), "\n", "\n  "))
+	for _, f := range rest {
+		b.WriteString(",\n  ")
+		writeJSON(&b, f.k)
+		b.WriteString(": ")
+		writeJSON(&b, f.v)
+	}
+	b.WriteString("\n}\n")
+	return b.String()
+}
+
+// rest is a body's fields but its option, as written.
+func (f chartFile) rest() obj {
+	return f.body.without("option")
+}
+
+// inBody is rep with what it writes as the server's body, rest beside
+// its option, where rest has a field: --json's option stays the option,
+// and its settings are rest.
+func inBody(rep report.Report, rest obj) report.Report {
+	if rep.Error != nil || len(rest) == 0 {
+		return rep
+	}
+	rep.Text = bodyText(rep.Text, rest)
+	var b strings.Builder
+	writeJSON(&b, rest)
+	rep.Settings = json.RawMessage(b.String())
+	return rep
+}
+
+// slideSized is whether --slide writes the size it lays a chart out for
+// into the file: when -w and -h are not given, and the chart is not
+// tall, whose height a note gives.
+func (a csvAsk) slideSized(tall bool) bool {
+	return a.slide && !tall && a.set.width.v == nil && a.set.height.v == nil
+}
+
+// carried is the settings csv's file carries: --locale, -w and -h as
+// given, --slide's size, and where neither gives one, --over's file's.
+func (a csvAsk) carried(tall bool) settings {
+	s := a.set
+	if a.slideSized(tall) {
+		w, h := 800, 450
+		s.width, s.height = optInt{&w}, optInt{&h}
+	}
+	if a.over != nil {
+		s = s.or(a.over.set)
+	}
+	return s
+}
+
+// carry is csv's rep as it writes it: the server's body where its file
+// carries settings, and the option as it stands where it carries none.
+func (a csvAsk) carry(rep report.Report, tall bool) report.Report {
+	return inBody(rep, a.carried(tall).fields())
+}

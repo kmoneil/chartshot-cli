@@ -36,6 +36,16 @@ notes, and will not publish a version without one (RELEASING.md).
   `--by`, of each series' rows, and stacked, of each bar's. Those of a
   whole add up to 100 as written.
 
+- A chart's file may be the server's body, `{"option": {...}, "width":
+  960, "height": 540, "locale": "de"}`: render, validate and url draw
+  it with those settings where no flag gives them, so a German chart is
+  not drawn with English numbers for a `--locale` forgotten once, and
+  several files in one render each keep their own size. A field the
+  server's body has not is refused. `csv --locale`, `-w` and `-h` write
+  them there, `--slide` its 800 by 450, `--over` a body keeps them, and
+  `thin` keeps a body's. `--json` gives the option alone, and the rest
+  in `settings`.
+
 ### Changed
 
 - A chart of one series of rows put into one says how in its title:

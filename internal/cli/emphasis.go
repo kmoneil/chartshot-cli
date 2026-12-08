@@ -410,18 +410,20 @@ const (
 	slideLabel   = 15
 )
 
-// slideNotes is what stderr says of --slide, when slide: the size to
-// draw it, with the height of a note before it when the chart is tall
-// (panels, many questions).
-func slideNotes(slide, tall bool) []string {
-	if !slide {
+// slideNotes is what stderr says of --slide: that the file carries the
+// size it is laid out for (t136), or with -w or -h given, that it is
+// laid out for that size; and when the chart is tall (panels, many
+// questions), the size to draw it, the height a note's before it.
+func (a csvAsk) slideNotes(tall bool) []string {
+	switch {
+	case !a.slide:
 		return nil
+	case a.slideSized(tall):
+		return []string{"its text is for a slide, and the file carries the size it is laid out for, 800 by 450: draw it with --dpr 2 for a PNG 1600 pixels wide"}
+	case tall:
+		return []string{"its text is for a slide: render it -w 800 and the -h above, and with --dpr 2 for a PNG 1600 pixels wide"}
 	}
-	size := "-w 800 -h 450"
-	if tall {
-		size = "-w 800 and the -h above"
-	}
-	return []string{"its text is for a slide: render it " + size + ", and with --dpr 2 for a PNG 1600 pixels wide"}
+	return []string{"its text is for a slide, laid out for 800 by 450"}
 }
 
 // dressed is o as --subtitle, --slide and --over leave it: a line under

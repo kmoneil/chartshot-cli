@@ -229,6 +229,9 @@ $ chartshot render option.json -o - > copy.png
   `transparent`: it wins over a theme's ground (as `dark`'s), and
   the option's `backgroundColor` over both. With none, a PNG is on
   white and an SVG on nothing.
+- A file may carry its settings as the server's body: `{"option":
+  {...}, "width": 960, "height": 540, "locale": "de"}`. render,
+  validate and url take each from it, and a flag wins.
 - A README in light and dark: `chartshot url --html --dark --dark-bg
   "#0d1117"` prints both links in a `<picture>` (GitHub's dark page is
   #0d1117, and the dark theme's own #100c2a a box on it). As files,
@@ -491,8 +494,9 @@ needs no shell redirect, which command checks may stop.
   question) as bars of shares about the middle answer.
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` against what it should stay under: misses in red.
-- A decimal comma's file: draw it `--locale de` (es, fr, pt-br), for
-  80.000 on the axis.
+- A decimal comma's file: `--locale de` (es, fr, pt-br) writes the
+  locale into the file, for 80.000 on the axis; `-w`, `-h` and
+  `--slide`'s size go there too.
 - `--ratio errors/requests` draws a percent of another column (of the
   sums, with `--sum`); `--sort desc` orders rows by the first series.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots

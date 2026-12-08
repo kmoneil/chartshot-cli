@@ -765,8 +765,8 @@ func (t *csvTable) unitChars(ys []int) int {
 // a locale: 80,000 reads as eighty to the file's readers. Only when an
 // axis's numbers would show it, a thousand or more or with decimals,
 // and not for a pie, which has no axis.
-func (t *csvTable) localeNote(ys []int, kind string) []string {
-	if kind == "pie" {
+func (t *csvTable) localeNote(ys []int, kind string, carried bool) []string {
+	if kind == "pie" || carried {
 		return nil
 	}
 	for _, i := range ys {
@@ -774,7 +774,7 @@ func (t *csvTable) localeNote(ys []int, kind string) []string {
 			continue
 		}
 		if t.peak(i) >= 1000 || t.places([]int{i})[0] > 0 {
-			return []string{"the file writes its numbers 1.234,5, and an axis writes them the English way (80,000) unless told: draw it with `--locale de` (or es, fr, pt-br) for 80.000"}
+			return []string{"the file writes its numbers 1.234,5, and an axis writes them the English way (80,000) unless told: csv `--locale de` (or es, fr, pt-br) writes it into the file, for 80.000"}
 		}
 	}
 	return nil

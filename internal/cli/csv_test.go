@@ -49,6 +49,15 @@ func optionOf(t *testing.T, r result) map[string]any {
 	return o
 }
 
+// chartOf is the option of a file csv wrote: its option where it is the
+// server's body (t136), else the file.
+func chartOf(o map[string]any) map[string]any {
+	if inner, ok := o["option"].(map[string]any); ok {
+		return inner
+	}
+	return o
+}
+
 // path walks a decoded option: a string is a key, an int an index.
 func path(t *testing.T, v any, steps ...any) any {
 	t.Helper()
@@ -1760,7 +1769,7 @@ func TestARatiosPercentsShareTheirDecimals(t *testing.T) {
 // A file with a decimal comma is told of --locale, which writes the
 // axis its way (t122): only where an axis's numbers would show it.
 func TestCSVTellsADecimalCommasFileOfLocale(t *testing.T) {
-	const note = "chartshot csv: the file writes its numbers 1.234,5, and an axis writes them the English way (80,000) unless told: draw it with `--locale de` (or es, fr, pt-br) for 80.000\n"
+	const note = "chartshot csv: the file writes its numbers 1.234,5, and an axis writes them the English way (80,000) unless told: csv `--locale de` (or es, fr, pt-br) writes it into the file, for 80.000\n"
 	if r := csvIn("m;u\nJan;80.000,00 €\nFeb;66.000,50 €\n"); strings.Count(r.stderr, note) != 1 {
 		t.Errorf("euros: %q", r.stderr)
 	}
@@ -2101,10 +2110,15 @@ func TestCSVUnitSaysWhatTheNumbersAreIn(t *testing.T) {
 }
 
 // --slide (t139): the text a third larger, for a chart drawn 800 pixels
-// wide, and what is under the title moved down as far as it grows.
+// wide, and what is under the title moved down as far as it grows. The
+// file carries that size beside the option (t136).
 func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 	r := csvIn(signupsCSV, "--title", "Signups", "--subtitle", "a month", "--slide")
-	o := optionOf(t, r)
+	body := optionOf(t, r)
+	if body["width"] != 800.0 || body["height"] != 450.0 || len(body) != 3 {
+		t.Errorf("body: %s", jsonOf(body))
+	}
+	o := chartOf(body)
 	if jsonOf(path(t, o, "title")) != `{"left":16,"subtext":"a month","subtextStyle":{"fontSize":15},"text":"Signups","textStyle":{"fontSize":24},"top":12}` ||
 		jsonOf(path(t, o, "legend", "textStyle")) != `{"fontSize":15}` || path(t, o, "xAxis", "axisLabel", "fontSize") != 16.0 ||
 		path(t, o, "yAxis", "axisLabel", "fontSize") != 16.0 || path(t, o, "series", 0, "lineStyle", "width") != 4.0 {
@@ -2114,8 +2128,12 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 	if got := path(t, o, "grid", "top"); got != 52.0+18+12 {
 		t.Errorf("grid top %v", got)
 	}
-	if !strings.Contains(r.stderr, "chartshot csv: its text is for a slide: render it -w 800 -h 450, and with --dpr 2 for a PNG 1600 pixels wide\n") {
+	if !strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 450: draw it with --dpr 2 for a PNG 1600 pixels wide\n") {
 		t.Errorf("stderr: %q", r.stderr)
+	}
+	// -w or -h given, the file carries those.
+	if body := optionOf(t, csvIn(signupsCSV, "--slide", "-w", "960")); body["width"] != 960.0 || body["height"] != nil {
+		t.Errorf("-w: %s", jsonOf(body))
 	}
 	// Panels give their own height, and their left edge holds labels a
 	// third wider.
@@ -2125,15 +2143,15 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 		!strings.Contains(r.stderr, "render it -w 800 and the -h above") {
 		t.Errorf("panels: left %v from %v; %q", left, was, r.stderr)
 	}
-	o = optionOf(t, csvIn("id,q\n1,Agree\n2,Disagree\n", "--type", "likert", "--slide"))
+	o = chartOf(optionOf(t, csvIn("id,q\n1,Agree\n2,Disagree\n", "--type", "likert", "--slide")))
 	if path(t, o, "series", 0, "barWidth") != 40.0 || path(t, o, "yAxis", "axisLabel", "fontSize") != 16.0 || path(t, o, "legend", "textStyle", "fontSize") != 15.0 {
 		t.Errorf("a survey: %s", jsonOf(o))
 	}
-	o = optionOf(t, csvIn("from,to,n\nweb,api,2\n", "--type", "sankey", "--slide"))
+	o = chartOf(optionOf(t, csvIn("from,to,n\nweb,api,2\n", "--type", "sankey", "--slide")))
 	if path(t, o, "series", 0, "label", "fontSize") != 15.0 {
 		t.Errorf("a sankey: %s", jsonOf(o))
 	}
-	o = optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--labels", "--slide"))
+	o = chartOf(optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--labels", "--slide")))
 	if path(t, o, "series", 0, "data", 0, "label", "fontSize") != 15.0 || path(t, o, "series", 0, "barMaxWidth") != 53.0 {
 		t.Errorf("labels: %s", jsonOf(path(t, o, "series", 0)))
 	}

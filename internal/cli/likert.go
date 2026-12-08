@@ -440,11 +440,11 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if height > drawnHigh {
 		notes = append(notes, fmt.Sprintf("%d questions: render it -h %d or taller, for room for each bar", len(qs), height))
 	}
-	notes = slices.Concat(notes, laid, slideNotes(ask.slide, height > drawnHigh))
+	notes = slices.Concat(notes, laid, ask.slideNotes(height > drawnHigh))
 	notes = append(notes, sizeNote(text, "labels", "")...)
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")
 	}
-	return report.Report{Option: json.RawMessage(text), Text: text, Aside: aside.String(), Notes: notes}
+	return ask.carry(report.Report{Option: json.RawMessage(text), Text: text, Aside: aside.String(), Notes: notes}, height > drawnHigh)
 }

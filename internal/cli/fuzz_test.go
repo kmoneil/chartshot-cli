@@ -218,6 +218,14 @@ func fuzzCSVRun(t *testing.T, data []byte, args []string, asJSON bool) (code int
 			}
 		}
 		option = []byte(stdout)
+		// --slide's file is the server's body, its size beside the option
+		// (t136).
+		var body struct {
+			Option json.RawMessage `json:"option"`
+		}
+		if json.Unmarshal(option, &body) == nil && body.Option != nil {
+			option = body.Option
+		}
 	}
 	if !done {
 		return code, nil, nil

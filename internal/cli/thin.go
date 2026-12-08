@@ -64,11 +64,12 @@ func bindThin(fs *flag.FlagSet) Run {
 		if bad := optionOutput(inv, inv.Args[0], *out); bad != nil {
 			return *bad
 		}
-		option, bad := readOption(ctx, inv, inv.Args[0])
+		f, bad := readChart(ctx, inv, inv.Args[0])
 		if bad != nil {
 			return *bad
 		}
-		rep := thinReport(option, *n)
+		// A body's option is thinned, and its settings kept (t136).
+		rep := inBody(thinReport(f.option, *n), f.rest())
 		if rep.Error != nil || *out == "" || *out == "-" {
 			return rep
 		}

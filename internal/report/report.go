@@ -78,6 +78,9 @@ type Report struct {
 	// Notes are csv's: what it read and drew as what, then each note on
 	// how the chart will read, as stderr says them without --json.
 	Notes []string `json:"notes,omitempty"`
+	// Settings are csv's and thin's where what they write is the server's
+	// body: its fields beside the option, which Option holds alone.
+	Settings json.RawMessage `json:"settings,omitempty"`
 
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`
