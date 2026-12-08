@@ -1,7 +1,8 @@
 # chartshot
 
-A chart described in JSON in; a PNG, an SVG or a link out. chartshot is
-the command line for [charts.littleguy.dev](https://charts.littleguy.dev),
+A chart described in JSON or a diagram in Mermaid in; a PNG, an SVG,
+text or a link out. chartshot is the command line for
+[charts.littleguy.dev](https://charts.littleguy.dev),
 which draws the charts with its own charting engine, written from
 scratch in Zig: no browser, no JavaScript.
 
@@ -92,19 +93,59 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 
 | Command | What it does |
 |---|---|
-| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout); several with `-d DIR`, paced to the limit |
-| `chartshot validate` | what the server would warn about, nothing drawn |
+| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout); several with `-d DIR`, paced to the limit; a diagram from a `.mmd` file, `--txt` for text |
+| `chartshot validate` | what the server would warn about, nothing drawn; a diagram's errors by line and column |
 | `chartshot url` | the link that draws the chart wherever it is opened; `--markdown`, `--html` |
-| `chartshot examples` | a working option for each type of chart, to start from |
+| `chartshot examples` | a working option for each type of chart, and a diagram of each type, to start from |
 | `chartshot csv` | an option with a CSV file's columns as its series, ready to check and draw |
 | `chartshot thin` | an option with its long lines cut to fewer points, every peak kept, to fit the 16 KB limit |
 | `chartshot capabilities` | what the server draws, what it does not, each plan's limits |
 | `chartshot skill` | the guide for AI agents, built in |
-| `chartshot mcp` | the chart tools for an AI agent, over MCP on stdin and stdout |
+| `chartshot mcp` | the chart and diagram tools for an AI agent, over MCP on stdin and stdout |
 | `chartshot version` | the version and the build |
 | `chartshot help` | the commands, a command's options, and the exit statuses |
 
 A file of `-` is stdin. `chartshot help render` gives render's options.
+
+## Diagrams
+
+A file named `.mmd` or `.mermaid` is a diagram in
+[Mermaid](https://mermaid.js.org/intro/syntax-reference.html): a
+sequence, a flowchart, classes, states, a gantt and more, 22 types in
+all. `render` draws it as a PNG or an SVG, and with `--txt` as text,
+straight to the terminal:
+
+```console
+$ chartshot examples sequence-diagram > hello.mmd
+$ chartshot render hello.mmd -o hello.png
+hello.png
+$ chartshot render - --mermaid --txt <<'EOF'
+sequenceDiagram
+    Alice->>Bob: Hello
+    Bob-->>Alice: Hi
+EOF
+╭───────╮  ╭─────╮
+│ Alice │  │ Bob │
+╰───┬───╯  ╰──┬──╯
+    │         │
+    │  Hello  │
+    ├────────►│
+    │   Hi    │
+    │◄╌╌╌╌╌╌╌╌┤
+    │         │
+╭───┴───╮  ╭──┴──╮
+│ Alice │  │ Bob │
+╰───────╯  ╰─────╯
+charts.littleguy.dev
+```
+
+The text form is for where no image shows (a terminal, a commit
+message, a code block), and draws sequence and flowchart diagrams so
+far. A diagram with an error in it is not drawn: `validate` and
+`render` say where, a line each as a compiler writes one
+(`flow.mmd:2:13: error: expected a participant after the arrow
+(E0100)`), and exit 3. `--mermaid` reads any file, or stdin, as a
+diagram.
 
 ## For AI agents
 
@@ -126,15 +167,16 @@ link points to.
 
 An agent whose client starts MCP servers, and gives it no shell, has
 the same through `chartshot mcp`: `render_chart` (the PNG and its
-warnings), `validate_chart` and `chart_reference` (a working option for
-each type), on stdin and stdout. `chartshot help mcp` has the config
+warnings), `validate_chart`, `chart_reference` (a working option or
+diagram for each type), `render_diagram` (the PNG, or the diagram as
+text) and `validate_diagram`, on stdin and stdout. `chartshot help mcp` has the config
 for other clients.
 
 ```sh
 claude mcp add chartshot -- chartshot mcp
 ```
 
-With nothing installed, the server serves the same three tools itself,
+With nothing installed, the server serves the same five tools itself,
 by the same names and with the same answers, over HTTP at
 `https://charts.littleguy.dev/mcp`. It suits a client that cannot start
 a program, or a machine chartshot is not on:
@@ -169,7 +211,7 @@ nothing on stderr. Seven fields are always there:
 - `chartshot`: the object's version, 1. A field may be added under it; none is renamed or removed.
 - `command` and `exit`.
 - `outputs`: each file written, with `path`, `format`, `bytes`, `width`, `height` and `pixelRatio`.
-- `warnings`: each with `severity`, `path` and `message`.
+- `warnings`: each with `severity`, `path` and `message`; a diagram's has `line`, `column` and `code` too.
 - `renderMs`: how long the server took to draw, or null.
 - `error`: null, or `code`, `title`, `detail`, `hint`, `status`, `retryAfter`, `docs` and `requestId`.
 
@@ -194,7 +236,7 @@ the site's playground.
 ## What leaves the machine
 
 `chartshot render`, `validate`, `url` and `mcp` send the chart's
-option, numbers and all, to charts.littleguy.dev; `url --no-check`
+option or the diagram, numbers and all, to charts.littleguy.dev; `url --no-check`
 sends nothing, and `csv` and `thin` work on the machine alone.
 
 - A link carries the whole option in its URL: anyone with the link can

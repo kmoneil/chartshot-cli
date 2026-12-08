@@ -83,14 +83,19 @@ func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 	recorded := apitest.Load(t, "capabilities").Body
 	var all map[string]json.RawMessage
 	if err := json.Unmarshal(recorded, &all); err != nil || all["diagrams"] == nil {
-		t.Fatalf("the recording has no diagrams to leave out (%v)", err)
+		t.Fatalf("the recording has no diagrams to print (%v)", err)
 	}
 	text, err := capabilitiesText(recorded)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(text, "diagrams") || strings.Contains(text, "sequenceDiagram") {
-		t.Errorf("diagrams printed:\n%s", text)
+	// render and validate draw and check diagrams, so the text has them:
+	// each type with the formats it draws as, which is where to read
+	// whether one draws as text.
+	for _, want := range []string{"\n  diagrams\n", "sequence      sequenceDiagram     png, svg, txt\n", "themes    default, neutral, dark, forest, base\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in:\n%s", want, text)
+		}
 	}
 
 	diagrams := `{"renderer":"ceab14f",` +

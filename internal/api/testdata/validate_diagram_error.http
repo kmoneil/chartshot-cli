@@ -1,0 +1,5 @@
+HTTP 200
+cache-control: no-store
+content-type: application/json
+
+{"ok":false,"warnings":[{"severity":"error","message":"expected a participant after the arrow","code":"E0100","line":2,"column":13}]}

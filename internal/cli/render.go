@@ -19,7 +19,7 @@ import (
 
 var renderCommand = Command{
 	Name:    "render",
-	Summary: "draw a chart: its option in, a PNG or SVG file out",
+	Summary: "draw a chart or a diagram: its option or its Mermaid in, a PNG or SVG file out",
 	Args:    "FILE...",
 	Help: "Sends the chart's option, the JSON in FILE, to the server and writes the\n" +
 		"image it draws. FILE - reads the option from stdin.\n" +
@@ -49,14 +49,29 @@ var renderCommand = Command{
 		"and 4 still mean every image was written. With --json, inputs has a row for\n" +
 		"each.\n" +
 		"\n" +
+		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
+		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
+		"SVG at its layout's own size, or at -w's width; --dpr, --theme (default,\n" +
+		"neutral, dark, forest, base) and --bg are a chart's, and -h is not a\n" +
+		"diagram's. --txt draws it as text, in box-drawing characters, which reads\n" +
+		"in a terminal or a code block: to stdout when there is no -o, or to -o's\n" +
+		".txt; --cols is the width to fit, and --ascii keeps to plain ASCII. Only\n" +
+		"some types draw as text (`chartshot capabilities` lists each type's\n" +
+		"formats). A diagram with an error in it is not drawn: each error is a line\n" +
+		"on stderr, `file:line:column: error: message (code)`, and the exit is 3.\n" +
+		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
 	Bind: bindRender,
 }
 
 func bindRender(fs *flag.FlagSet) Run {
 	var b batch
-	fs.StringVar(&b.out, "o", "", "write the image to `file`, .png or .svg, or - for stdout")
+	fs.StringVar(&b.out, "o", "", "write the image to `file`, .png or .svg (.txt for a diagram as text), or - for stdout")
 	fs.BoolVar(&b.svg, "svg", false, "draw an SVG, not a PNG")
+	fs.BoolVar(&b.png, "png", false, "draw a PNG, which is what is drawn when no format is asked for")
+	fs.BoolVar(&b.txt, "txt", false, "draw a diagram as text: to stdout, or to -o's file")
+	b.bindMermaid(fs)
+	b.bindText(fs)
 	fs.BoolVar(&b.strict, "strict", false, "write nothing, and exit 5, when the server finds a warning")
 	fs.StringVar(&b.dir, "d", "", "draw each FILE into `dir`, named as its input")
 	fs.IntVar(&b.jobs, "jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
@@ -68,7 +83,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		if len(inv.Args) == 0 {
-			return inv.usagef("needs the option to draw: a file, or - for stdin")
+			return inv.usagef("needs the option or the diagram to draw: a file, or - for stdin")
 		}
 		if b.jobs < 1 || b.jobs > maxJobs {
 			return inv.usagef("--jobs is 1 or %d, and was given %d: the server draws two at once", maxJobs, b.jobs)
@@ -77,44 +92,118 @@ func bindRender(fs *flag.FlagSet) Run {
 			return renderSeveral(ctx, inv, net, chart, b)
 		}
 		input := inv.Args[0]
-		dest, bad := destinationOf(input, b.out, b.svg, inv.JSON)
-		if bad != "" {
+		if b.out == "" && b.txt && b.isDiagram(input) {
+			// The terminal's preview: a diagram as text with nowhere
+			// named goes to stdout.
+			b.out = "-"
+		}
+		j := job{input: input}
+		var bad string
+		if j.dest, bad = destinationOf(input, b, chart, inv.JSON); bad != "" {
 			return inv.usagef("%s", bad)
 		}
 		c, rep := net.client(inv)
 		if rep != nil {
 			return *rep
 		}
-		option, rep := readOption(ctx, inv, input)
+		data, rep := j.read(ctx, inv)
 		if rep != nil {
 			return *rep
 		}
-		return render(ctx, inv, c, chart.request(option, dest.format), dest, b.strict)
+		return b.draw(ctx, inv, c, chart, j, data)
 	}
+}
+
+// read reads the job's input: a chart's option, or a diagram's source.
+func (j job) read(ctx context.Context, inv *Invocation) ([]byte, *report.Report) {
+	if j.dest.diagram {
+		return readSource(ctx, inv, j.input)
+	}
+	return readOption(ctx, inv, j.input)
+}
+
+// draw asks the server to draw a job's input, as read, to its
+// destination: a chart from its option, or a diagram from its source.
+func (b batch) draw(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, data []byte) report.Report {
+	if j.dest.diagram {
+		return renderDiagram(ctx, inv, c, b.diagramOptions.request(chart, data, j.dest.format), j.input, j.dest, b.strict)
+	}
+	return render(ctx, inv, c, chart.request(data, j.dest.format), j.dest, b.strict)
+}
+
+// format is the format the options ask for, "" when none does, with
+// the option that asked; or what is wrong with how they were given.
+func (b batch) format() (format, flag, bad string) {
+	var asked []string
+	for _, f := range []struct {
+		set  bool
+		name string
+	}{{b.png, "png"}, {b.svg, "svg"}, {b.txt, "txt"}} {
+		if f.set {
+			asked = append(asked, f.name)
+		}
+	}
+	switch len(asked) {
+	case 0:
+		return "", "", ""
+	case 1:
+		return asked[0], "--" + asked[0], ""
+	}
+	return "", "", fmt.Sprintf("--%s each name the format, and one image has one: give one", strings.Join(asked, " and --"))
+}
+
+// aFormat is a format with its article, as a message names it.
+func aFormat(format string) string {
+	switch format {
+	case "svg":
+		return "an SVG"
+	case "txt":
+		return "text"
+	}
+	return "a PNG"
 }
 
 // destination is where an image goes, and in which format.
 type destination struct {
 	// path is the file, or "-" for stdout.
 	path string
-	// format is "png" or "svg".
+	// format is "png" or "svg", or for a diagram as text "txt".
 	format string
+	// diagram is whether the input is a diagram in Mermaid, and not a
+	// chart's option.
+	diagram bool
 }
 
-// destinationOf is where the image of the option in input goes, given -o,
-// --svg and --json, or what is wrong with how they were given.
-func destinationOf(input, out string, svg, asJSON bool) (destination, string) {
-	format := "png"
-	if svg {
-		format = "svg"
+// destinationOf is where the image of the option or the diagram in input
+// goes, given -o, the format's options and --json, or what is wrong with
+// how they, or a chart's options for a diagram, were given.
+func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (destination, string) {
+	diagram := b.isDiagram(input)
+	asked, flag, bad := b.format()
+	switch {
+	case bad != "":
+		return destination{}, bad
+	case !diagram && asked == "txt":
+		return destination{}, fmt.Sprintf("--txt draws a diagram as text, and %s is read as a chart's option: a diagram is named .mmd or .mermaid, or given with --mermaid", shownInput(input))
+	case diagram:
+		if bad := chartOnlyOptions(input, chart); bad != "" {
+			return destination{}, bad
+		}
+	}
+	out, format, noun := b.out, asked, "option"
+	if format == "" {
+		format = "png"
+	}
+	if diagram {
+		noun = "diagram"
 	}
 	switch {
-	case out == "-" && asJSON:
+	case out == "-" && asJSON && format != "txt":
 		return destination{}, "--json and `-o -` both want stdout: write the image to a file, or leave out --json"
 	case out == "-":
-		return destination{"-", format}, ""
+		return b.textOptions(destination{"-", format, diagram})
 	case out == "" && input == "-":
-		return destination{}, "an option read from stdin needs `-o FILE`, or `-o -` for the image on stdout"
+		return destination{}, aNoun(noun) + " read from stdin needs `-o FILE`, or `-o -` for the image on stdout"
 	case out == "":
 		base := filepath.Base(input)
 		stem := strings.TrimSuffix(base, filepath.Ext(base))
@@ -123,21 +212,41 @@ func destinationOf(input, out string, svg, asJSON bool) (destination, string) {
 		}
 		out = stem + "." + format
 	}
-	switch strings.ToLower(filepath.Ext(out)) {
-	case ".png":
-		if svg {
-			return destination{}, fmt.Sprintf("--svg asks for an SVG, and `-o %s` names a PNG: leave out --svg, or name the file .svg", out)
+	named := strings.TrimPrefix(strings.ToLower(filepath.Ext(out)), ".")
+	switch {
+	case named == "txt" && !diagram:
+		return destination{}, fmt.Sprintf("`-o %s`: a chart is drawn as .png or .svg; .txt is a diagram's, as text", out)
+	case named != "png" && named != "svg" && named != "txt":
+		also := ""
+		if diagram {
+			also = ", and a diagram as .txt too"
 		}
-		format = "png"
-	case ".svg":
-		format = "svg"
-	default:
-		return destination{}, fmt.Sprintf("`-o %s`: the file's extension is the format, and chartshot draws .png and .svg", out)
+		return destination{}, fmt.Sprintf("`-o %s`: the file's extension is the format, and chartshot draws .png and .svg%s", out, also)
+	case asked != "" && asked != named:
+		return destination{}, fmt.Sprintf("%s asks for %s, and `-o %s` names %s: leave out %s, or name the file .%s",
+			flag, aFormat(asked), out, aFormat(named), flag, asked)
 	}
 	if input != "-" && sameFile(input, out) {
-		return destination{}, fmt.Sprintf("the image would be written over the option in %s: name another file with -o", input)
+		return destination{}, fmt.Sprintf("the image would be written over the %s in %s: name another file with -o", noun, input)
 	}
-	return destination{out, format}, ""
+	return b.textOptions(destination{out, named, diagram})
+}
+
+// aNoun is "an option" or "a diagram".
+func aNoun(noun string) string {
+	if noun == "option" {
+		return "an option"
+	}
+	return "a " + noun
+}
+
+// textOptions is d, or what is wrong with the text form's options given
+// for a drawing that is not text.
+func (b batch) textOptions(d destination) (destination, string) {
+	if d.format != "txt" && (b.cols.v != nil || b.ascii) {
+		return destination{}, "--cols and --ascii are a diagram's as text: give --txt, or name the file .txt"
+	}
+	return d, ""
 }
 
 // sameFile reports whether two paths are one file that exists.
@@ -150,19 +259,30 @@ func sameFile(a, b string) bool {
 	return err == nil && os.SameFile(ai, bi)
 }
 
+// openDestination opens the file an image is to be written to, nil for
+// stdout. It is opened before the server is asked, so an output that
+// cannot be written costs no chart of the day's; the caller discards it.
+func openDestination(dest destination) (*pending, *report.Report) {
+	if dest.path == "-" {
+		return nil, nil
+	}
+	file, err := create(dest.path)
+	if err != nil {
+		rep := unwritable(dest.path, err)
+		return nil, &rep
+	}
+	return file, nil
+}
+
 // render asks the server to draw r and writes the image to dest.
 func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, dest destination, strict bool) report.Report {
-	// The file is opened before the server is asked, so an output that
-	// cannot be written costs no chart of the day's.
-	var file *pending
-	if dest.path != "-" {
-		var err error
-		if file, err = create(dest.path); err != nil {
-			return unwritable(dest.path, err)
-		}
+	file, bad := openDestination(dest)
+	if bad != nil {
+		return *bad
+	}
+	if file != nil {
 		defer file.discard()
 	}
-
 	a, err := c.Render(ctx, r)
 	if err != nil {
 		return failure(err, c.BaseURL)
@@ -171,51 +291,89 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 		return failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
 			"asked for %s, and the server's answer is %s", strings.ToUpper(dest.format), strings.ToUpper(a.Format()))}, c.BaseURL)
 	}
-	warnings := warningsOf(a.Warnings)
-	if strict && len(warnings) > 0 {
+	d := drawing{
+		bytes:      a.Image,
+		width:      a.Width,
+		height:     a.Height,
+		pixelRatio: a.PixelRatio,
+		warnings:   warningsOf(a.Warnings),
+		renderMs:   a.RenderMs,
+		noun:       "option",
+		hint:       warningsHint,
+	}
+	return d.write(inv, dest, file, strict)
+}
+
+// drawing is what the server drew, a chart or a diagram, with what it
+// found on the way.
+type drawing struct {
+	bytes         []byte
+	width, height int
+	pixelRatio    float64
+	warnings      []report.Warning
+	renderMs      int64
+	// text is a diagram drawn as text, which --json carries in its
+	// object when it would have gone to stdout.
+	text string
+	// noun is what the warnings point into, "option" or "diagram", and
+	// hint the line that follows them.
+	noun, hint string
+}
+
+// write puts the drawing in its destination, file or stdout, and is the
+// report of it; under strict, a warning writes nothing.
+func (d drawing) write(inv *Invocation, dest destination, file *pending, strict bool) report.Report {
+	if strict && len(d.warnings) > 0 {
 		return report.Report{
 			Exit:     exitcode.StrictRefusal,
-			Warnings: warnings,
-			RenderMs: &a.RenderMs,
+			Warnings: d.warnings,
+			RenderMs: &d.renderMs,
 			Error: &report.Error{
 				Code:   report.CodeStrictRefusal,
 				Title:  "Warnings under --strict",
-				Detail: fmt.Sprintf("the server found %s, so nothing was written", count(len(warnings), "warning")),
-				Hint:   "fix the option where each warning points, or leave out --strict to write the image with them",
+				Detail: fmt.Sprintf("the server found %s, so nothing was written", count(len(d.warnings), "warning")),
+				Hint:   "fix the " + d.noun + " where each warning points, or leave out --strict to write the image with them",
 			},
 		}
 	}
 
 	rep := report.Report{
-		Exit: exitcode.OK,
-		Outputs: []report.Output{{
-			Path:       dest.path,
-			Format:     dest.format,
-			Bytes:      int64(len(a.Image)),
-			Width:      a.Width,
-			Height:     a.Height,
-			PixelRatio: a.PixelRatio,
-		}},
-		Warnings: warnings,
-		RenderMs: &a.RenderMs,
+		Exit:     exitcode.OK,
+		Warnings: d.warnings,
+		RenderMs: &d.renderMs,
 	}
-	if len(warnings) > 0 {
+	if len(d.warnings) > 0 {
 		// The server draws an option with a warning of severity "error"
 		// too, and the image is written, so it is 4 as any warning is: 0
 		// and 4 always mean an image was written.
 		rep.Exit = exitcode.Warnings
-		rep.Aside = warningsHint
+		rep.Aside = d.hint
 	}
-	if file == nil {
-		if _, err := inv.Stdout.Write(a.Image); err != nil {
+	output := report.Output{
+		Path:       dest.path,
+		Format:     dest.format,
+		Bytes:      int64(len(d.bytes)),
+		Width:      d.width,
+		Height:     d.height,
+		PixelRatio: d.pixelRatio,
+	}
+	switch {
+	case file == nil && inv.JSON:
+		// Only a diagram as text comes here (destinationOf): stdout is
+		// the object's, which carries the text and names no file.
+		rep.Diagram = d.text
+	case file == nil:
+		if _, err := inv.Stdout.Write(d.bytes); err != nil {
 			return unwritable("stdout", err)
 		}
-		return rep
+		rep.Outputs = []report.Output{output}
+	default:
+		if err := file.commit(d.bytes); err != nil {
+			return unwritable(dest.path, err)
+		}
+		rep.Outputs = []report.Output{output}
+		rep.Text = dest.path + "\n"
 	}
-	if err := file.commit(a.Image); err != nil {
-		return unwritable(dest.path, err)
-	}
-	rep.Text = dest.path + "\n"
 	return rep
 }
 

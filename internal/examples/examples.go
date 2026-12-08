@@ -1,9 +1,11 @@
-// Package examples holds the example charts: the server's, as an Index,
-// and a copy of them compiled into the binary, so that an agent can start
-// from an option that draws even with no network.
+// Package examples holds the example charts and diagrams: the server's,
+// as an Index, and a copy of them compiled into the binary, so that an
+// agent can start from an option or a diagram that draws even with no
+// network.
 //
 // The files in data are written by tools/genexamples from the server's
-// examples (make examples) and are not edited by hand. Each draws with
+// examples (make examples) and are not edited by hand: a chart's option
+// is <slug>.json and a diagram's source <slug>.mmd. Each draws with
 // nothing to warn about, which is the site's rule for them.
 package examples
 
@@ -14,15 +16,25 @@ import (
 	"strings"
 )
 
-//go:embed data/*.json
+//go:embed data/*.json data/*.mmd
 var data embed.FS
 
-// Example is one example chart.
+// The kinds of example.
+const (
+	KindChart   = "chart"
+	KindDiagram = "diagram"
+)
+
+// Example is one example chart or diagram.
 type Example struct {
-	// Slug is its name: "bar", "line-steps".
+	// Slug is its name: "bar", "line-steps", "sequence-diagram".
 	Slug string `json:"slug"`
 	Name string `json:"name"`
-	// Type is the type of the option's first series: "bar", "effectScatter".
+	// Kind is KindChart or KindDiagram; a list written before there were
+	// diagrams has none, and IsDiagram reads that as a chart.
+	Kind string `json:"kind"`
+	// Type is the type of the option's first series ("bar",
+	// "effectScatter"), or of the diagram ("sequence", "flowchart").
 	Type string `json:"type"`
 	// Family is how the site's gallery groups a type ("axes", "flow"), or
 	// "" for a variant or an example of no one type.
@@ -33,10 +45,15 @@ type Example struct {
 	Of string `json:"of"`
 	// Variant is its short name among its type's variants: "Stacked".
 	Variant string `json:"variant"`
-	// Width and Height are the size the site draws it at.
+	// Width and Height are the size the site draws it at; 0 for a
+	// diagram, whose size is its layout's own.
 	Width  int `json:"width"`
 	Height int `json:"height"`
 }
+
+// IsDiagram is whether the example is a diagram in Mermaid, and not a
+// chart's option.
+func (e Example) IsDiagram() bool { return e.Kind == KindDiagram }
 
 // Index is a list of examples in the site's order: the one built into
 // chartshot (Builtin), or the server's.
@@ -68,14 +85,26 @@ func Find(name string) (Example, bool) { return all.Find(name) }
 // Names is every built-in slug and chart type (Index.Names).
 func Names() []string { return all.Names() }
 
-// All is every example in the order to read them: each chart type the
-// gallery shows, followed by its variants, then the examples of no one
-// type. The slice is the caller's own.
+// Diagrams is every example diagram, in the site's order. The slice is
+// the caller's own.
+func (x Index) Diagrams() []Example {
+	var list []Example
+	for _, e := range x {
+		if e.IsDiagram() {
+			list = append(list, e)
+		}
+	}
+	return list
+}
+
+// All is every example chart in the order to read them: each chart type
+// the gallery shows, followed by its variants, then the examples of no
+// one type. The diagrams are Diagrams'. The slice is the caller's own.
 func (x Index) All() []Example {
 	var list []Example
 	placed := map[string]bool{}
 	for _, t := range x {
-		if t.Family == "" {
+		if t.Family == "" || t.IsDiagram() {
 			continue
 		}
 		list = append(list, t)
@@ -88,7 +117,7 @@ func (x Index) All() []Example {
 		}
 	}
 	for _, e := range x {
-		if !placed[e.Slug] {
+		if !placed[e.Slug] && !e.IsDiagram() {
 			list = append(list, e)
 		}
 	}
@@ -101,25 +130,33 @@ func (x Index) All() []Example {
 // ("Effect_Scatter"); or a form built on a type, by the example's name
 // ("waterfall" is "bar-waterfall", whose name is Waterfall) or by a
 // variant only one example has ("pyramid"; not "sideways", which four
-// have).
+// have). A name that means no chart is tried as a diagram's: its slug
+// ("sequence-diagram", "Sequence Diagram") or its type ("flowchart").
+// A type both have ("pie", "sankey") is the chart's, and the diagram is
+// found by its slug.
 func (x Index) Find(name string) (Example, bool) {
 	if e, ok := x.find(name); ok {
 		return e, true
 	}
 	n := fold(name)
 	for _, e := range x {
-		if fold(e.Name) == n {
+		if !e.IsDiagram() && fold(e.Name) == n {
 			return e, true
 		}
 	}
 	var only []Example
 	for _, e := range x {
-		if e.Variant != "" && fold(e.Variant) == n {
+		if !e.IsDiagram() && e.Variant != "" && fold(e.Variant) == n {
 			only = append(only, e)
 		}
 	}
 	if len(only) == 1 {
 		return only[0], true
+	}
+	for _, e := range x {
+		if e.IsDiagram() && (fold(e.Type) == n || fold(e.Name) == n) {
+			return e, true
+		}
 	}
 	return Example{}, false
 }
@@ -132,7 +169,7 @@ func (x Index) find(name string) (Example, bool) {
 		}
 	}
 	for _, e := range x {
-		if e.Family != "" && e.Type == name {
+		if e.Family != "" && !e.IsDiagram() && e.Type == name {
 			return e, true
 		}
 	}
@@ -143,15 +180,15 @@ func (x Index) find(name string) (Example, bool) {
 		}
 	}
 	for _, e := range x {
-		if e.Family != "" && fold(e.Type) == n {
+		if e.Family != "" && !e.IsDiagram() && fold(e.Type) == n {
 			return e, true
 		}
 	}
 	return Example{}, false
 }
 
-// Names is every slug and every chart type, for naming the near misses of
-// a name that is neither.
+// Names is every slug and every chart and diagram type, for naming the
+// near misses of a name that is none.
 func (x Index) Names() []string {
 	var names []string
 	seen := map[string]bool{}
@@ -167,7 +204,7 @@ func (x Index) Names() []string {
 }
 
 // Option is the built-in example's option as the site writes it,
-// indented, ending in a newline.
+// indented, ending in a newline; a diagram's is its source.
 func Option(e Example) []byte {
 	raw, ok := OptionOf(e.Slug)
 	if !ok {
@@ -176,13 +213,19 @@ func Option(e Example) []byte {
 	return raw
 }
 
-// OptionOf is the option of the built-in example called slug, and false
-// when none is: the server may have an example this chartshot does not.
+// OptionOf is the option of the built-in example called slug, or the
+// source of a diagram, and false when none is: the server may have an
+// example this chartshot does not.
 func OptionOf(slug string) ([]byte, bool) {
-	if !slices.ContainsFunc(all, func(e Example) bool { return e.Slug == slug }) {
+	i := slices.IndexFunc(all, func(e Example) bool { return e.Slug == slug })
+	if i < 0 {
 		return nil, false
 	}
-	raw, err := data.ReadFile("data/" + slug + ".json")
+	ext := ".json"
+	if all[i].IsDiagram() {
+		ext = ".mmd"
+	}
+	raw, err := data.ReadFile("data/" + slug + ext)
 	return raw, err == nil
 }
 

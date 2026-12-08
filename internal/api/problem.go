@@ -32,6 +32,9 @@ type Problem struct {
 	Code string `json:"code"`
 	// RequestID is the server's name for the request.
 	RequestID string `json:"request_id"`
+	// Warnings are a diagram's errors, each at its line and column, when
+	// the code is invalid_diagram; none otherwise.
+	Warnings []Warning `json:"warnings"`
 	// RetryAfter is the seconds the Retry-After header asked for, 0 for none.
 	RetryAfter int `json:"-"`
 	// KeyFrom is where the key sent with the request came from

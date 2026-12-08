@@ -493,11 +493,11 @@ func jsonString(s string) string {
 // planJobs refuses `-o -` for what --changed needs, and only under
 // --changed: the case says so itself, not the order of those above it.
 func TestPlanJobsRefusesStdoutOnlyUnderChanged(t *testing.T) {
-	jobs, bad := planJobs([]string{"a.json"}, batch{out: "-"}, false)
+	jobs, bad := planJobs([]string{"a.json"}, batch{out: "-"}, &chartOptions{}, false)
 	if bad != "" || len(jobs) != 1 || jobs[0].dest.path != "-" {
 		t.Errorf("-o -: %+v, %q", jobs, bad)
 	}
-	if _, bad := planJobs([]string{"a.json"}, batch{out: "-", changed: true}, false); !strings.Contains(bad, "`-o -` writes no file") {
+	if _, bad := planJobs([]string{"a.json"}, batch{out: "-", changed: true}, &chartOptions{}, false); !strings.Contains(bad, "`-o -` writes no file") {
 		t.Errorf("--changed -o -: %q", bad)
 	}
 }
@@ -532,7 +532,7 @@ func TestAStopInThePacesWaitIsHeeded(t *testing.T) {
 		if bad != nil {
 			t.Fatal(bad.Error)
 		}
-		jobs := []job{{"a.json", destination{"a.png", "png"}}, {"b.json", destination{"b.png", "png"}}}
+		jobs := []job{{"a.json", destination{path: "a.png", format: "png"}}, {"b.json", destination{path: "b.png", format: "png"}}}
 		run := &batchRun{ctx: context.Background(), inv: inv, c: client, chart: &chartOptions{}, b: batch{jobs: 2}, jobs: jobs,
 			rows: make([]report.Input, 2), drawn: make([]report.Report, 2)}
 		run.rows[c.stopper] = spent

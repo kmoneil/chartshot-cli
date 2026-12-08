@@ -57,6 +57,10 @@ type Report struct {
 	// Option that one's option.
 	Examples []Example       `json:"examples,omitempty"`
 	Option   json.RawMessage `json:"option,omitempty"`
+	// Source is the one example's when it is a diagram: its Mermaid.
+	Source string `json:"source,omitempty"`
+	// Diagram is render's, a diagram drawn as text to stdout: the text.
+	Diagram string `json:"diagram,omitempty"`
 	// Capabilities is the server's answer to GET /v1/capabilities, as it
 	// came.
 	Capabilities json.RawMessage `json:"capabilities,omitempty"`
@@ -96,14 +100,23 @@ type Output struct {
 	PixelRatio float64 `json:"pixelRatio"`
 }
 
-// Warning is one thing the renderer found in the option, at its path in the
-// JSON. The three fields after Input are the server's own.
+// Warning is one thing the renderer found: in a chart's option, at its
+// path in the JSON; in a diagram, at its line and column in the source.
+// The fields after Input are the server's own.
 type Warning struct {
 	// Input is the option it was found in, in a render of several.
 	Input    string `json:"input,omitempty"`
 	Severity string `json:"severity"`
 	Path     string `json:"path"`
 	Message  string `json:"message"`
+	// Line and Column are where in a diagram's source, from 1, and Code
+	// the kind of finding ("E0100"): a diagram's alone, absent from a
+	// chart's warning.
+	Line   int    `json:"line,omitempty"`
+	Column int    `json:"column,omitempty"`
+	Code   string `json:"code,omitempty"`
+	// File is the diagram's file as it was given, for its line on stderr.
+	File string `json:"-"`
 }
 
 // Input is one input of a render of several: what became of it.
@@ -173,7 +186,10 @@ const (
 	// CodeInvalidOption: the option is JSON, and the server found a warning
 	// of severity error in it (validate's "ok": false).
 	CodeInvalidOption = "invalid_option"
-	CodeStrictRefusal = "strict_refusal"
+	// CodeInvalidDiagram: the diagram has an error in it, and is not
+	// drawn. The server's code, for what it or a check here found.
+	CodeInvalidDiagram = "invalid_diagram"
+	CodeStrictRefusal  = "strict_refusal"
 	// CodeLinkTooLong: the option is too large to go in a link that the
 	// server would read whole.
 	CodeLinkTooLong = "link_too_long"
@@ -226,8 +242,10 @@ type Option struct {
 
 // Example is one example chart as `examples --json` gives it.
 type Example struct {
-	Slug    string `json:"slug"`
-	Name    string `json:"name"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	// Kind is "chart" or "diagram".
+	Kind    string `json:"kind"`
 	Type    string `json:"type"`
 	Family  string `json:"family"`
 	About   string `json:"about"`
@@ -335,8 +353,13 @@ func writeText(stdout, stderr io.Writer, r Report) {
 
 // WarningLine is a warning as stderr carries it, in the shape the server's
 // own tools use: `severity path: message`, or with several inputs
-// `severity input path: message`, always one line.
+// `severity input path: message`, always one line. A diagram's is as a
+// compiler writes one, which an editor reads and jumps to:
+// `file:line:column: severity: message (code)`.
 func WarningLine(w Warning) string {
+	if w.Line > 0 {
+		return diagramLine(w)
+	}
 	head := oneLine(w.Severity)
 	if w.Input != "" {
 		head += " " + oneLine(w.Input)
@@ -345,6 +368,23 @@ func WarningLine(w Warning) string {
 		return head + ": " + oneLine(w.Message)
 	}
 	return head + " " + oneLine(w.Path) + ": " + oneLine(w.Message)
+}
+
+// diagramLine is WarningLine for a finding in a diagram's source.
+func diagramLine(w Warning) string {
+	file := w.File
+	if file == "" {
+		file = w.Input
+	}
+	var b strings.Builder
+	if file != "" {
+		b.WriteString(oneLine(file) + ":")
+	}
+	fmt.Fprintf(&b, "%d:%d: %s: %s", w.Line, max(w.Column, 1), oneLine(w.Severity), oneLine(w.Message))
+	if w.Code != "" {
+		b.WriteString(" (" + oneLine(w.Code) + ")")
+	}
+	return b.String()
 }
 
 // Tally is the line that ends a render of several on stderr, counting

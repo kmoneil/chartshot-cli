@@ -1,0 +1,11 @@
+requirementDiagram
+    requirement fast_render {
+        id: 1
+        text: A chart draws in under 50 ms.
+        risk: medium
+        verifymethod: test
+    }
+    element render_timing {
+        type: "timing test"
+    }
+    render_timing - verifies -> fast_render

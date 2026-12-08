@@ -1,0 +1,5 @@
+HTTP 200
+cache-control: no-store
+content-type: application/json
+
+{"text":"╭───────╮  ╭─────╮\n│ Alice │  │ Bob │\n╰───┬───╯  ╰──┬──╯\n    │         │\n    │  Hello  │\n    ├────────►│\n    │   Hi    │\n    │◄╌╌╌╌╌╌╌╌┤\n    │         │\n╭───┴───╮  ╭──┴──╮\n│ Alice │  │ Bob │\n╰───────╯  ╰─────╯\ncharts.littleguy.dev\n","mimeType":"text/plain; charset=utf-8","warnings":[],"renderMs":2}

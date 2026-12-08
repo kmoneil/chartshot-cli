@@ -287,7 +287,7 @@ func TestRenderUsageMistakesSendNothing(t *testing.T) {
 		argv []string
 		want string
 	}{
-		{[]string{"render"}, "chartshot render: needs the option to draw: a file, or - for stdin"},
+		{[]string{"render"}, "chartshot render: needs the option or the diagram to draw: a file, or - for stdin"},
 		{[]string{"render", "option.json", "chart.png", "-o", "c.png"}, "-o names the file of one input, and 2 were given: draw several into a directory with -d DIR"},
 		{[]string{"render", "option.json", "-d", "out", "-o", "c.png"}, "-o and -d both say where the image goes: give one"},
 		{[]string{"render", "option.json", "-"}, "stdin (-) is an input alone: draw it on its own, with -o"},

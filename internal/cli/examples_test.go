@@ -26,7 +26,25 @@ func examplesAsServed(t *testing.T, w http.ResponseWriter, r *http.Request) bool
 	if !one && r.URL.Path != "/v1/examples" {
 		return false
 	}
-	body := must(json.Marshal(examples.Builtin()))
+	// The list is the charts, or with ?kind=diagram the diagrams; a
+	// diagram's own answer is its source, as text.
+	kind := examples.KindChart
+	if r.URL.Query().Get("kind") == examples.KindDiagram {
+		kind = examples.KindDiagram
+	}
+	var list examples.Index
+	for _, e := range examples.Builtin() {
+		if e.IsDiagram() == (kind == examples.KindDiagram) {
+			list = append(list, e)
+		}
+	}
+	body := must(json.Marshal(list))
+	if e, ok := examples.Find(slug); one && ok && e.Slug == slug && e.IsDiagram() {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = w.Write(examples.Option(e))
+		return true
+	}
 	if one {
 		raw, ok := examples.OptionOf(slug)
 		if !ok {
@@ -76,7 +94,7 @@ func TestExamplesListsEachOnALine(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
-	all := examples.All()
+	all := everyExample()
 	if len(lines) != len(all) {
 		t.Fatalf("%d lines for %d examples:\n%s", len(lines), len(all), r.stdout)
 	}
@@ -101,10 +119,10 @@ func TestExamplesJSONListsThemWithTheirSizes(t *testing.T) {
 	if err := json.Unmarshal([]byte(o.raw), &got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Examples) != len(examples.All()) || got.Option != nil {
+	if len(got.Examples) != len(everyExample()) || got.Option != nil {
 		t.Fatalf("%d examples, option %s", len(got.Examples), got.Option)
 	}
-	for i, e := range examples.All() {
+	for i, e := range everyExample() {
 		if got.Examples[i] != e {
 			t.Errorf("example %d: %+v, want %+v", i, got.Examples[i], e)
 		}
@@ -148,9 +166,9 @@ func TestExamplesNearMiss(t *testing.T) {
 	aCacheOfItsOwn(t)
 	srv := serveExamples(t, nil)
 	for argv, want := range map[string]string{
-		"examples bars":        "chartshot examples: no example or chart type is called `bars`; did you mean `bars-and-line` or `bar`?",
+		"examples bars":        "chartshot examples: no example, chart type or diagram type is called `bars`; did you mean `bars-and-line` or `bar`?",
 		"examples sankee":      "did you mean `sankey`?",
-		"examples zzzzzz":      "no example or chart type is called `zzzzzz`\n",
+		"examples zzzzzz":      "no example, chart type or diagram type is called `zzzzzz`\n",
 		"examples bar line":    "prints one example a call, and was given 2: bar line",
 		"examples bar --theme": "unknown option `--theme`",
 	} {
@@ -173,10 +191,14 @@ func TestExamplesAreTheServersAndKept(t *testing.T) {
 		About: "An example the server has and this chartshot does not.", Width: 600, Height: 400}
 	laidOut := "{\n  \"xAxis\": {}, \"yAxis\": {},\n  \"series\": [{\"type\": \"bar\", \"data\": [1, 2]}]\n}"
 	srv := serveExamples(t, func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.RawQuery != "" {
+			// The diagrams' list is the server's own.
+			return false
+		}
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		switch r.URL.Path {
 		case "/v1/examples":
-			_, _ = w.Write(must(json.Marshal(append(examples.Builtin(), later))))
+			_, _ = w.Write(must(json.Marshal(append(charts(), later))))
 		case "/v1/examples/bar":
 			_, _ = w.Write([]byte(laidOut))
 		case "/v1/examples/not-built-in":
@@ -197,8 +219,8 @@ func TestExamplesAreTheServersAndKept(t *testing.T) {
 		t.Errorf("not-built-in: %+v", r)
 	}
 	asked := len(srv.requests())
-	if asked != 3 {
-		t.Errorf("asked %d times, want 3: the list, then each option", asked)
+	if asked != 4 {
+		t.Errorf("asked %d times, want 4: the two lists, then each option", asked)
 	}
 	again := []result{srv.chartshot("examples"), srv.chartshot("examples", "bar"), srv.chartshot("examples", "not-built-in")}
 	if !slices.Equal(again, first) || len(srv.requests()) != asked {
@@ -213,7 +235,7 @@ func TestExamplesWithNoServerAreTheBuiltInOnes(t *testing.T) {
 	none := &recorded{url: noServer}
 	note := "chartshot examples: the server's examples could not be had (127.0.0.1:1 could not be reached: "
 	r := none.chartshot("examples")
-	if r.code != 0 || strings.Count(r.stdout, "\n") != len(examples.All()) || !strings.HasPrefix(r.stderr, note) ||
+	if r.code != 0 || strings.Count(r.stdout, "\n") != len(everyExample()) || !strings.HasPrefix(r.stderr, note) ||
 		!strings.HasSuffix(r.stderr, "), so these are the ones built into chartshot, which may be older\n") {
 		t.Errorf("the list: %+v", r)
 	}
@@ -241,15 +263,18 @@ func TestExamplesTheServerCannotGive(t *testing.T) {
 		_, _ = w.Write([]byte("[]"))
 		return true
 	})
-	if r := empty.chartshot("examples"); r.code != 0 || strings.Count(r.stdout, "\n") != len(examples.All()) ||
-		!strings.HasPrefix(r.stderr, "chartshot examples: the server's examples could not be had (its list is not one of examples), ") {
+	if r := empty.chartshot("examples"); r.code != 0 || strings.Count(r.stdout, "\n") != len(everyExample()) ||
+		!strings.HasPrefix(r.stderr, "chartshot examples: the server's examples could not be had (its list is not one of chart examples), ") {
 		t.Errorf("an empty list: %+v", r)
 	}
 
 	later := examples.Example{Slug: "not-built-in", Name: "Not built in", Type: "scatter", Width: 600, Height: 400}
 	listsOnly := serveExamples(t, func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.RawQuery != "" {
+			return false
+		}
 		if r.URL.Path == "/v1/examples" {
-			_, _ = w.Write(must(json.Marshal(append(examples.Builtin(), later))))
+			_, _ = w.Write(must(json.Marshal(append(charts(), later))))
 		} else {
 			apitest.Load(t, "not_found").Write(w)
 		}
@@ -277,4 +302,22 @@ func TestAnExamplePipesIntoRender(t *testing.T) {
 	if sent := srv.requests(); len(sent) != 1 || !strings.HasPrefix(sent[0].body, `{"option":{`) {
 		t.Errorf("sent %+v", sent)
 	}
+}
+
+// everyExample is every built-in example in the order `chartshot examples`
+// lists them: the charts, then the diagrams.
+func everyExample() []examples.Example {
+	return append(examples.All(), examples.Builtin().Diagrams()...)
+}
+
+// charts is the built-in list of charts, as GET /v1/examples answers:
+// the diagrams are another list's.
+func charts() examples.Index {
+	var list examples.Index
+	for _, e := range examples.Builtin() {
+		if !e.IsDiagram() {
+			list = append(list, e)
+		}
+	}
+	return list
 }

@@ -1,9 +1,9 @@
 ---
 name: chartshot
-description: Draw a chart as a PNG or SVG file, or as a link that draws it wherever it is opened, from the chart described in JSON, with the chartshot command. charts.littleguy.dev draws it with its own charting engine, written from scratch in Zig: no browser or JavaScript. Use it whenever a chart, graph or plot is wanted as an image or a link (in a README, a report, an email, a slide, a chat or a web page); to check a chart's JSON for mistakes before drawing it; to start from a working chart of a type (bar, line, pie, scatter, heatmap, sankey, treemap and more); or to choose which chart suits some data. No account is needed.
+description: Draw a chart as a PNG or SVG file, or as a link that draws it wherever it is opened, from the chart described in JSON, and a diagram (sequence, flowchart, class, state, gantt and more) from its Mermaid, as an image or as text for a terminal, with the chartshot command. charts.littleguy.dev draws them with its own charting engine, written from scratch in Zig: no browser or JavaScript. Use it whenever a chart, graph, plot or diagram is wanted as an image or a link (in a README, a report, an email, a slide, a chat or a web page); to check a chart's JSON or a diagram's Mermaid for mistakes before drawing it; to start from a working chart of a type (bar, line, pie, scatter, heatmap, sankey, treemap and more); or to choose which chart suits some data. No account is needed.
 ---
 
-# chartshot: a chart described in JSON in, a PNG, an SVG or a link out
+# chartshot: a chart described in JSON or a diagram in Mermaid in, a PNG, SVG, text or a link out
 
 chartshot is the command line for charts.littleguy.dev. A chart is
 described by its option, JSON holding its series, axes, title, legend
@@ -14,8 +14,13 @@ them: `validate` says what it did not read, and `chartshot
 capabilities` lists what it does not draw. It never draws offline, so
 it needs the network.
 
+It draws diagrams too, from Mermaid: a file named `.mmd` is one, and
+`chartshot render flow.mmd --txt` draws it as text in the terminal.
+`chartshot skill diagram` is their part of this guide.
+
 What leaves the machine: `render`, `validate`, `url` and `mcp` send
-the option, numbers and all (`csv` and `thin` send nothing). A link
+the option or the diagram, numbers and all (`csv` and `thin` send
+nothing). A link
 carries it in its URL, for anyone with the link to read, and Cloudflare
 keeps its image up to 30 days. The server logs a request's path, time,
 size and address, never the option, and stores no chart. Numbers that
@@ -107,7 +112,7 @@ was done: the image written, the link printed, the option checked.
 | 0 | ok | done, nothing to report |
 | 1 | usage | a command, option or argument chartshot does not have; the near misses are named |
 | 2 | file | a file could not be read, or the output could not be written |
-| 3 | malformed_input | the option is not JSON (its line and column are given), or has an error in it |
+| 3 | malformed_input | the option is not JSON (its line and column are given), or it or a diagram has an error in it |
 | 4 | warnings | done, and the option has warnings, on stderr |
 | 5 | strict_refusal | `--strict` and there were warnings; nothing written |
 | 6 | refused | the server will not draw it as asked: a wrong parameter, too large, too slow |
@@ -125,7 +130,8 @@ code means and what to change.
 Without an account, each address may draw 30 charts a minute (10 of
 them in a burst) and 100 a day, from an option of up to 16 KB, at up to
 4 million pixels, with `charts.littleguy.dev` in small grey letters in
-a corner clear of its text. An option past 16 KB:
+a corner clear of its text. A diagram counts as a chart, and may be
+50,000 bytes of Mermaid. An option past 16 KB:
 `chartshot thin FILE -o small.json` cuts its lines to fit, and says
 what it cut. A chart refused or failed counts nothing; a validate
 counts toward the minute only. When a limit is reached the
@@ -143,16 +149,18 @@ on stderr (`chartshot skill json`). Options may stand before or after
 the file. `chartshot help COMMAND` lists a command's options.
 
 - `chartshot render FILE -o chart.png`: draw it to a file, PNG or SVG;
-  `render FILE... -d DIR` draws several.
+  `render FILE... -d DIR` draws several. A FILE named `.mmd` is a
+  diagram, and `--txt` draws it as text.
 - `chartshot validate FILE`: what is wrong with it, nothing drawn.
 - `chartshot url FILE`: the link that draws it, `--markdown`, `--html`.
-- `chartshot examples [NAME]`: the examples, or one's option.
+- `chartshot examples [NAME]`: the examples, or one's option or diagram.
 - `chartshot csv FILE`: an option with a CSV's columns as its series.
 - `chartshot thin FILE`: its long lines cut to fit 16 KB, peaks kept.
 - `chartshot capabilities`: what the server draws and its limits.
 - `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
-- `chartshot mcp`: `render_chart`, `validate_chart` and `chart_reference`
-  over MCP on stdio, for an agent with no shell.
+- `chartshot mcp`: `render_chart`, `validate_chart`, `chart_reference`,
+  `render_diagram` and `validate_diagram` over MCP on stdio, for an
+  agent with no shell.
   The same, with nothing installed: `https://charts.littleguy.dev/mcp`.
 - `chartshot version`, `chartshot help [COMMAND]`.
 
@@ -163,6 +171,8 @@ calls above:
 - `chartshot skill validate`: the check, and what its answer means.
 - `chartshot skill url`: links, Markdown and HTML, and their limits.
 - `chartshot skill examples`: the examples and how to find one.
+- `chartshot skill diagram`: a diagram from Mermaid, as an image or as
+  text, and when to draw one and not a chart.
 - `chartshot skill csv`: a CSV's columns as an option, and what it
   guesses.
 - `chartshot skill choose`: which chart suits the data, and how to make
@@ -347,7 +357,7 @@ stdout, indented as a person would write it.
 ```console
 $ chartshot examples effectScatter > ringed.json
 $ chartshot examples bars
-chartshot examples: no example or chart type is called `bars`; did you mean `bars-and-line` or `bar`?
+chartshot examples: no example, chart type or diagram type is called `bars`; did you mean `bars-and-line` or `bar`?
 run `chartshot examples` for the list
 ```
 
@@ -357,6 +367,84 @@ example draws with nothing to warn about. They are the server's, and
 copies built in stand in when it cannot be reached. One drawn at another
 size than 600 by 400 says so on stderr, with the `-w` and `-h` to draw
 it at. `--json` lists them with their family, variants and sizes.
+After the charts come the diagrams, `--kind diagram` for those alone.
+
+## A diagram from Mermaid: chartshot diagram
+
+A diagram is its source in Mermaid, text whose first word names its
+type: `sequenceDiagram`, `flowchart LR`, `classDiagram`,
+`stateDiagram-v2`, `erDiagram`, `gantt` and more (`chartshot
+capabilities` lists each type, with the formats it draws as). `render`
+and `validate` read a FILE named `.mmd` or `.mermaid` as one, and any
+FILE, stdin too, with `--mermaid`.
+
+```
+chartshot render FILE.mmd [-o OUT] [--svg | --txt] [-w PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
+                          [--cols COLUMNS] [--ascii] [--strict]
+chartshot validate FILE.mmd
+```
+
+```console
+$ chartshot examples sequence-diagram > start.mmd
+$ chartshot render - --mermaid --txt <<'EOF'
+sequenceDiagram
+    Alice->>Bob: Hello
+    Bob-->>Alice: Hi
+EOF
+╭───────╮  ╭─────╮
+│ Alice │  │ Bob │
+╰───┬───╯  ╰──┬──╯
+    │         │
+    │  Hello  │
+    ├────────►│
+    │   Hi    │
+    │◄╌╌╌╌╌╌╌╌┤
+    │         │
+╭───┴───╮  ╭──┴──╮
+│ Alice │  │ Bob │
+╰───────╯  ╰─────╯
+charts.littleguy.dev
+$ chartshot render start.mmd -o hello.png
+hello.png
+```
+
+- `chartshot examples` lists a diagram of each type after the charts
+  (`sequence-diagram`, `flowchart-diagram`); its name, or a type no
+  chart has (`flowchart`), prints its source. Start from one.
+- A PNG or an SVG is drawn at the layout's own size: `-w` scales it to
+  a width, and its height follows (`-h` is a usage error). `--theme` is
+  `default`, `neutral`, `dark`, `forest` or `base`, not a chart's.
+- `--txt` draws it in box-drawing characters, to stdout, or to `-o`'s
+  `.txt`: the picture to show in a terminal, a commit message or a code
+  block, which reads back as text. Show it in a monospace font, as it
+  is. `--cols` is the width to fit, 20 to 200 (80), and `--ascii` keeps
+  to `+-|<>`. Only some types draw as text, sequence and flowchart so
+  far: another is refused (`bad_parameter`, exit 6), and still draws
+  as a PNG.
+- A diagram with an error in it is not drawn at all, where a chart with
+  a warning still is. Each error is a line on stderr as a compiler
+  writes one, `file:line:column: error: message (code)`, and the exit
+  is 3. `validate` says the same and counts toward the minute only.
+
+```console
+$ chartshot validate - --mermaid <<'EOF'
+sequenceDiagram
+    Alice->>: Hello
+EOF
+not ok, 1 error
+stdin:2:13: error: expected a participant after the arrow (E0100)
+chartshot validate: The diagram has an error in it: the server found 1 error (invalid_diagram)
+fix the diagram where each error points; it is not drawn while it has one
+$ echo $?
+3
+```
+
+A chart or a diagram: numbers to compare are a chart; steps, messages,
+states, tables or structure, with no number to plot, are a diagram.
+Mermaid has charts of its own (`pie`, `xychart-beta`, `sankey-beta`),
+plainer than an option's: use them when the source must stay Mermaid.
+A report often wants both, a chart of what was measured and a diagram
+of how it works; draw each from its own file.
 
 ## A CSV's columns as an option: chartshot csv
 
@@ -448,6 +536,9 @@ example to start from.
 | things and the links between them | a graph | `graph`, `graph-force` |
 | several scores to compare as shapes | a radar | `radar` |
 
+When it is steps, messages, states or structure, not numbers, it is a
+diagram: `chartshot skill diagram`.
+
 When it is one number, it is not a chart: write the number. A chart of
 one bar, or a pie of two slices, says less than the sentence would.
 
@@ -532,6 +623,7 @@ read the `detail`, which says what was wrong in the server's words.
 | `invalid_json` | 3 | the option is not JSON; the CLI gives the line and column |
 | `invalid_csv` | 3 | the CSV is not a table, or a column drawn holds a cell that is not a number; the CLI gives the line |
 | `invalid_option` | 3 | a warning of severity `error`: fix the option where it points |
+| `invalid_diagram` | 3 | the diagram has an error, and is not drawn: fix it at each line and column given; or it is empty, or not text |
 | `bad_parameter` | 6 | a size, ratio, theme, format or background is wrong; the detail names it and what it may be |
 | `option_too_large` | 6 | the option is larger than the plan takes: `chartshot thin` cuts its lines; sum bars into fewer |
 | `option_too_complex` | 6 | more values, or deeper nesting, than the plan takes |
@@ -547,7 +639,7 @@ read the `detail`, which says what was wrong in the server's words.
 | `network` | 9 | no answer: the network, or the server, is down |
 | `bad_answer` | 9 | what came back was not the server's: a proxy's page, a redirect |
 | `usage` | 1 | the call was wrong; the error names the near misses |
-| `unreadable_input` | 2 | the option's file could not be read |
+| `unreadable_input` | 2 | the option's or the diagram's file could not be read |
 | `unwritable_output` | 2 | the image's or the skill's file could not be written: the directory, its permissions, or a link where the skill goes |
 | `strict_refusal` | 5 | warnings under `--strict`: fix them, or drop `--strict` |
 | `not_asked` | the stop's | a render of several stopped before this input: fix what stopped it, and run again with `--changed` |
@@ -593,14 +685,17 @@ Seven fields are always there:
 - `outputs`: each file written, with its `path`, `format`, `bytes`,
   `width`, `height` and `pixelRatio`. Empty when none was. The option
   `csv -o` writes has the format `json`, and 0 for its size.
-- `warnings`: each with `severity`, `path` and `message`.
+- `warnings`: each with `severity`, `path` and `message`; a diagram's
+  has `line`, `column` and `code` too, and an empty `path`.
 - `renderMs`: how long the server took to draw, or null.
 - `error`: null, or `code`, `title`, `detail`, `hint` (what to do next),
   `status` (the HTTP status, 0 when no answer came), `retryAfter`
   (seconds, 0 for none), `docs` (the page on the code) and `requestId`.
 
 Some commands add their own: `url` adds `url`, and `markdown` or `html`;
-`examples` adds `examples`, and with a name `option`; `capabilities`
+`examples` adds `examples`, and with a name `option`, or a diagram's
+`source`; `render --txt` with no `-o` adds `diagram`, the text, and
+writes no file; `capabilities`
 adds `capabilities`, the server's answer as it came; `skill` adds
 `guide`, the text printed, or with `--install` `installed`, the path;
 `version` adds `build`; `help` adds `commands` and `exits`; `csv`

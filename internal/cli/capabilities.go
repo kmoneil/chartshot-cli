@@ -170,8 +170,9 @@ func keep(base string, a answer, body []byte, until, now time.Time) {
 
 // notDrawnHere names the fields of the server's answer that are about
 // drawings no command here makes yet: the text leaves them out, so as not
-// to offer what chartshot cannot do, and --json keeps them.
-var notDrawnHere = map[string]bool{"diagrams": true}
+// to offer what chartshot cannot do, and --json keeps them. None now:
+// diagrams are render's and validate's.
+var notDrawnHere = map[string]bool{}
 
 // capabilitiesText is the server's answer as text: each field on a line
 // of its own, the plans' limits as a table, and what does not draw as a

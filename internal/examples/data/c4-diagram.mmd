@@ -1,0 +1,9 @@
+C4Context
+    title A chart in a README
+    Person(reader, "Reader", "Opens the README")
+    System(site, "Code host", "Shows the README and its images")
+    System_Ext(charts, "Chart service", "Draws the chart a link describes")
+    Rel(reader, site, "Reads")
+    Rel(site, charts, "Fetches")
+    UpdateRelStyle(reader, site, $offsetY="-20")
+    UpdateRelStyle(site, charts, $offsetX="-25", $offsetY="-30")

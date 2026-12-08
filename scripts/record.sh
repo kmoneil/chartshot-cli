@@ -22,7 +22,8 @@
 # 0. Recording again then shows a difference only where the API's answer
 # changed.
 #
-# What it costs, without an account: three renders of the day's hundred.
+# What it costs, without an account: six renders of the day's hundred,
+# three of them diagrams.
 # The rest are refusals and validates, which count toward the minute only.
 # The requests are paced under the minute's limit, and the last case then
 # spends the burst on purpose, with validates, to record the 429.
@@ -100,6 +101,18 @@ record validate_warnings /v1/validate "{\"option\":$flawed}"
 record validate_error    /v1/validate '{"option":{"series":[{"type":"bar","data":[1]}]}}'
 # What the server draws and each plan's limits; counts toward no limit.
 get capabilities /v1/capabilities
+
+# A diagram in Mermaid, as a PNG, an SVG scaled to a width and as text;
+# one with an error in it, which is refused with where it is and costs
+# nothing; and each checked. The clean one is what the guide draws.
+hello='sequenceDiagram\n    Alice->>Bob: Hello\n    Bob-->>Alice: Hi\n'
+broken='sequenceDiagram\n    Alice->>: Hello\n'
+record diagram_png     /v1/diagram  "{\"source\":\"$hello\",\"format\":\"png\"}"
+record diagram_svg     /v1/diagram  "{\"source\":\"$hello\",\"format\":\"svg\",\"theme\":\"dark\",\"width\":300}"
+record diagram_txt     /v1/diagram  "{\"source\":\"$hello\",\"format\":\"txt\"}"
+record diagram_invalid /v1/diagram  "{\"source\":\"$broken\",\"format\":\"png\"}"
+record validate_diagram_clean /v1/validate "{\"source\":\"$hello\"}"
+record validate_diagram_error /v1/validate "{\"source\":\"$broken\"}"
 
 record bad_parameter    /v1/chart "{\"option\":$bars,\"width\":99999}"
 record invalid_json     /v1/chart '{"option":{"series":[}}'

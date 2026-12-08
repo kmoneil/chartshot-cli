@@ -24,7 +24,11 @@ const maxJobs = 2
 type batch struct {
 	// out is -o's file, "" for one named as its input, "-" for stdout.
 	out string
-	svg bool
+	// svg, png and txt each ask for a format; none is a PNG, or what
+	// -o's file is named.
+	svg, png, txt bool
+	// diagramOptions are a diagram's: --mermaid, --cols and --ascii.
+	diagramOptions
 	// dir is where the images go, "" for the working directory.
 	dir      string
 	jobs     int
@@ -45,7 +49,7 @@ type job struct {
 // planJobs is where each input's image goes, or what is wrong with how
 // they were asked for. Nothing is read or sent before it says yes, so
 // two inputs that would be drawn to one file cost nothing.
-func planJobs(inputs []string, b batch, asJSON bool) ([]job, string) {
+func planJobs(inputs []string, b batch, chart *chartOptions, asJSON bool) ([]job, string) {
 	out, dir, changed := b.out, b.dir, b.changed
 	switch {
 	case out != "" && len(inputs) > 1:
@@ -64,14 +68,21 @@ func planJobs(inputs []string, b batch, asJSON bool) ([]job, string) {
 		case in == "-" && changed:
 			return nil, "--changed compares a file's time with its image's, and stdin has none"
 		}
-		d, bad := destinationOf(in, out, b.svg, asJSON)
+		d, bad := destinationOf(in, b, chart, asJSON)
 		if bad != "" {
 			return nil, bad
+		}
+		if d.format == "txt" && b.sheet {
+			return nil, fmt.Sprintf("--sheet is a page of images, and %s would be drawn as text: draw the text in a run of its own", in)
 		}
 		if dir != "" {
 			d.path = filepath.Join(dir, filepath.Base(d.path))
 			if sameFile(in, d.path) {
-				return nil, fmt.Sprintf("the image would be written over the option in %s: name another directory with -d", in)
+				noun := "option"
+				if d.diagram {
+					noun = "diagram"
+				}
+				return nil, fmt.Sprintf("the image would be written over the %s in %s: name another directory with -d", noun, in)
 			}
 		}
 		// In lower case: on macOS and Windows, a.png and A.png are one file.
@@ -92,7 +103,7 @@ func renderSeveral(ctx context.Context, inv *Invocation, net *netOptions, chart 
 	if b.sheet && b.dir == "" {
 		return inv.usagef("--sheet writes index.html beside the images: give -d DIR")
 	}
-	planned, bad := planJobs(inv.Args, b, inv.JSON)
+	planned, bad := planJobs(inv.Args, b, chart, inv.JSON)
 	if bad == "" && b.sheet {
 		bad = sheetFree(b.dir)
 	}
@@ -287,7 +298,7 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 			rep, asked = crashed(v), true
 		}
 	}()
-	option, bad := readOption(r.ctx, r.inv, j.input)
+	data, bad := j.read(r.ctx, r.inv)
 	if bad != nil {
 		return *bad, true
 	}
@@ -297,7 +308,7 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 	if !send() {
 		return report.Report{}, false
 	}
-	return render(r.ctx, r.inv, r.c, r.chart.request(option, j.dest.format), j.dest, r.b.strict), true
+	return r.b.draw(r.ctx, r.inv, r.c, r.chart, j, data), true
 }
 
 // stopsTheRun is whether a failure is one every input after it would

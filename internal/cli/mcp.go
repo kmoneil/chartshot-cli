@@ -13,6 +13,7 @@ import (
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/buildinfo"
+	"github.com/kmoneil/chartshot-cli/internal/examples"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/mcp"
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -20,11 +21,13 @@ import (
 
 var mcpCommand = Command{
 	Name:    "mcp",
-	Summary: "serve the chart tools to an AI agent over MCP, on stdin and stdout",
-	Help: "Serves three tools over the Model Context Protocol, for a client that\n" +
+	Summary: "serve the chart and diagram tools to an AI agent over MCP, on stdin and stdout",
+	Help: "Serves five tools over the Model Context Protocol, for a client that\n" +
 		"starts chartshot itself: render_chart (an option in; the PNG and its\n" +
-		"warnings out), validate_chart (the warnings only, nothing drawn) and\n" +
-		"chart_reference (the types, and a working option for each). It speaks\n" +
+		"warnings out), validate_chart (the warnings only, nothing drawn),\n" +
+		"chart_reference (the types, and a working option or diagram for each),\n" +
+		"render_diagram (a diagram in Mermaid in; the PNG, or the diagram as\n" +
+		"text, out) and validate_diagram (what is wrong, by line and column). It speaks\n" +
 		"the protocol's 2026-07-28 revision and the 2025 ones with initialize.\n" +
 		"stdout is the protocol's alone; stderr is the log.\n" +
 		"\n" +
@@ -86,7 +89,11 @@ const mcpInstructions = "chartshot draws charts with its own charting engine, wr
 	"of chart; with one it gives a working option to change. validate_chart says what the " +
 	"server would not draw as asked (a key left out, text over text), and where, without " +
 	"drawing; render_chart returns the PNG and " +
-	"those warnings. Each warning has a path into the option: fix the option there and draw again."
+	"those warnings. Each warning has a path into the option: fix the option there and draw again. " +
+	"It draws diagrams in Mermaid too (sequence, flowchart, class, state, gantt and more): " +
+	"render_diagram returns the PNG, or the diagram as text for a terminal or a code block, and " +
+	"validate_diagram says what is wrong and where, by line and column; chart_reference lists an " +
+	"example of each type."
 
 // chartArgFlags is each argument of render_chart and validate_chart that is
 // one of render's chart options, by the option's flag: the two are one
@@ -119,12 +126,49 @@ var chartSchema = json.RawMessage(fmt.Sprintf(`{
 var referenceSchema = json.RawMessage(`{
 	"type": "object",
 	"properties": {
-		"type": {"type": "string", "description": "A type of chart, an example's name or a form's, such as bar, line-stacked or waterfall. Leave it out for the list."}
+		"type": {"type": "string", "description": "A type of chart or diagram, or an example's name, such as bar, line-stacked, pie or flowchart. Leave it out for the list."}
 	},
 	"additionalProperties": false
 }`)
 
-// chartTools is the three tools, asking the server through c, with now
+// The arguments of render_diagram and validate_diagram, a property a
+// line: validate_diagram's are render_diagram's without those of the
+// text form.
+const (
+	diagramSourceArg = `"source": {"type": "string", "description": "The diagram, in Mermaid: its first word names its type, as sequenceDiagram or flowchart."}`
+	diagramFormatArg = `"format": {"type": "string", "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence and flowchart diagrams are drawn so far."}`
+	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given."},
+	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
+	"theme": {"type": "string", "description": "The theme: default, neutral, dark, forest or base; default when not given."},
+	"background": {"type": "string", "description": "The background where the option sets no backgroundColor: a CSS colour, or transparent; it wins over a theme's ground."}`
+	diagramTextArgs = `"columns": {"type": "integer", "description": "As text: the width to fit, in columns, 20 to 200: 80 when not given. Labels wrap to fit."},
+	"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (+-|<>) in place of box-drawing characters."}`
+)
+
+var (
+	renderDiagramSchema = json.RawMessage(`{
+"type": "object",
+"properties": {
+	` + diagramSourceArg + `,
+	` + diagramFormatArg + `,
+	` + diagramSizeArgs + `,
+	` + diagramTextArgs + `
+},
+"required": ["source"],
+"additionalProperties": false
+}`)
+	validateDiagramSchema = json.RawMessage(`{
+"type": "object",
+"properties": {
+	` + diagramSourceArg + `,
+	` + diagramSizeArgs + `
+},
+"required": ["source"],
+"additionalProperties": false
+}`)
+)
+
+// chartTools is the five tools, asking the server through c, with now
 // the run's clock for the answers kept. The server's own MCP endpoint
 // copies them, their names, schemas and words: a change here is one to
 // make there too.
@@ -190,14 +234,174 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 		{
 			Name:        "chart_reference",
 			Title:       "Start from a working chart",
-			Description: "With no type, lists the types of chart and their examples. With a type, gives a working option for it, to change rather than write from nothing.",
+			Description: "With no type, lists the types of chart and their examples, then a diagram in Mermaid of each type. With a type, gives a working option for it, or a diagram's source, to change rather than write from nothing.",
 			InputSchema: referenceSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
 				return chartReference(ctx, &exampleSource{c: c, now: now}, args)
 			},
 		},
+		{
+			Name:  "render_diagram",
+			Title: "Draw a diagram",
+			Description: "Draws a diagram in Mermaid and returns the PNG, or with format txt the diagram as text, " +
+				"with each warning the server found, by line and column. A diagram with an error is not drawn: " +
+				"the answer says where it is.",
+			InputSchema: renderDiagramSchema,
+			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
+			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
+				return renderDiagramTool(ctx, c, args)
+			},
+		},
+		{
+			Name:  "validate_diagram",
+			Title: "Check a diagram",
+			Description: "Says what is wrong in a diagram in Mermaid, and where, by line and column, without " +
+				"drawing it: ok, ok with warnings, or not ok with an error, which a diagram is not drawn with.",
+			InputSchema: validateDiagramSchema,
+			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
+			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
+				r, bad := diagramRequest(args, false)
+				if bad != "" {
+					return mcp.Failed(bad)
+				}
+				v, err := c.ValidateDiagram(ctx, r)
+				if err != nil {
+					return diagramToolFailure("validate_diagram", err, c.BaseURL)
+				}
+				warnings := diagnosticsOf(v.Warnings, "")
+				errs, others := tally(warnings)
+				text := verdict(v.OK, errs, others) + "\n"
+				switch {
+				case !v.OK:
+					text += "the diagram is not drawn while it has an error; fix each where it points\n"
+				case len(warnings) > 0:
+					text += diagramHint
+				}
+				return mcp.Result{Content: []mcp.Content{mcp.Text(text + diagnosticLines(warnings))}}
+			},
+		},
 	}
+}
+
+// diagramRequest is the request the arguments of render_diagram or
+// validate_diagram ask for, or what is wrong with them. render is
+// whether the format and the text form's arguments are among them.
+func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, string) {
+	var a struct {
+		Source     *string  `json:"source"`
+		Format     string   `json:"format"`
+		Width      *int     `json:"width"`
+		PixelRatio *float64 `json:"pixelRatio"`
+		Theme      string   `json:"theme"`
+		Background string   `json:"background"`
+		Columns    *int     `json:"columns"`
+		ASCII      bool     `json:"ascii"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(args))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&a); err != nil {
+		var te *json.UnmarshalTypeError
+		if errors.As(err, &te) && te.Field != "" {
+			return api.DiagramRequest{}, fmt.Sprintf("%s is a %s, and was given a %s", te.Field, kindOf(te.Type.String()), te.Value)
+		}
+		return api.DiagramRequest{}, "the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: ")
+	}
+	switch {
+	case a.Source == nil:
+		return api.DiagramRequest{}, "source is the diagram in Mermaid, as a string; chart_reference gives a working one of each type to start from"
+	case !render && (a.Format != "" || a.Columns != nil || a.ASCII):
+		return api.DiagramRequest{}, "the arguments are not the inputSchema's: format, columns and ascii are render_diagram's"
+	case a.Format != "" && a.Format != "png" && a.Format != "txt":
+		return api.DiagramRequest{}, "A parameter is wrong: format is png or txt: an image here is a PNG"
+	}
+	if a.Format == "" {
+		a.Format = "png"
+	}
+	return api.DiagramRequest{
+		Source:     []byte(*a.Source),
+		Format:     a.Format,
+		Width:      a.Width,
+		PixelRatio: a.PixelRatio,
+		Theme:      a.Theme,
+		Background: a.Background,
+		Columns:    a.Columns,
+		ASCII:      a.ASCII,
+	}, ""
+}
+
+// renderDiagramTool is render_diagram: the PNG and a line on it, or the
+// diagram as text and how to show it.
+func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage) mcp.Result {
+	r, bad := diagramRequest(args, true)
+	if bad != "" {
+		return mcp.Failed(bad)
+	}
+	a, err := c.RenderDiagram(ctx, r)
+	if err != nil {
+		return diagramToolFailure("render_diagram", err, c.BaseURL)
+	}
+	if a.Format() != r.Format {
+		return toolFailure("render_diagram", failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
+			"asked for %s, and the server's answer is %s", formatName(r.Format), formatName(a.Format()))}, c.BaseURL))
+	}
+	warnings := diagnosticsOf(a.Warnings, "")
+	found := ", with nothing to warn about\n"
+	if len(warnings) > 0 {
+		errs, others := tally(warnings)
+		found = ", with " + findings(errs, others) + ": " + diagramHint + diagnosticLines(warnings)
+	}
+	if r.Format == "txt" {
+		columns := api.DefaultColumns
+		if r.Columns != nil {
+			columns = *r.Columns
+		}
+		return mcp.Result{Content: []mcp.Content{
+			mcp.Text(a.Text),
+			mcp.Text(fmt.Sprintf("drawn as text to fit %d columns", columns) + found +
+				"show the drawing as it is, in a code block: its lines meet only in a monospace font\n"),
+		}}
+	}
+	text := "drawn"
+	if w, h := a.Size(); w > 0 {
+		ratio := 1.0
+		if a.PixelRatio > 0 {
+			ratio = a.PixelRatio
+		} else if r.PixelRatio != nil {
+			ratio = *r.PixelRatio
+		}
+		text = fmt.Sprintf("drawn at %d by %d pixels, pixel ratio %g", w, h, ratio)
+	}
+	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(text + found)}}
+}
+
+// diagramToolFailure is toolFailure for a diagram's tool: a diagram with
+// an error in it is refused with where each is, a line each after the
+// refusal's own.
+func diagramToolFailure(tool string, err error, baseURL string) mcp.Result {
+	rep := diagramFailure(err, baseURL, "")
+	lines := diagnosticLines(rep.Warnings)
+	rep.Warnings = nil
+	res := toolFailure(tool, rep)
+	if lines != "" {
+		res.Content = append(res.Content, mcp.Text(lines))
+	}
+	return res
+}
+
+// diagnosticLines is each finding in a diagram, a line each, in the
+// words the server's own tools use: `error line 2, column 11: message
+// (E0100)`. A tool is given no file to name.
+func diagnosticLines(ws []report.Warning) string {
+	var b strings.Builder
+	for _, w := range ws {
+		fmt.Fprintf(&b, "%s line %d, column %d: %s", w.Severity, w.Line, w.Column, w.Message)
+		if w.Code != "" {
+			b.WriteString(" (" + w.Code + ")")
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
 }
 
 // chartRequest is the request the arguments of render_chart or
@@ -291,22 +495,29 @@ func chartReference(ctx context.Context, src *exampleSource, args json.RawMessag
 	}
 	var text string
 	if a.Type == "" {
-		var rows [][]string
-		for _, e := range x.All() {
-			what := e.About
-			if what == "" {
-				what = e.Name
+		rowsOf := func(list []examples.Example) [][]string {
+			var rows [][]string
+			for _, e := range list {
+				what := e.About
+				if what == "" {
+					what = e.Name
+				}
+				rows = append(rows, []string{e.Slug, e.Type, what})
 			}
-			rows = append(rows, []string{e.Slug, e.Type, what})
+			return rows
 		}
 		var b strings.Builder
 		b.WriteString("Each example is a working option; call chart_reference with its name (the first column) or a type (the second) for it.\n\n")
-		writeColumns(&b, rows)
+		writeColumns(&b, rowsOf(x.All()))
+		if diagrams := x.Diagrams(); len(diagrams) > 0 {
+			b.WriteString("\nA diagram in Mermaid of each type, which render_diagram draws; call chart_reference with its name or type for its source.\n\n")
+			writeColumns(&b, rowsOf(diagrams))
+		}
 		text = b.String()
 	} else {
 		e, ok := x.Find(a.Type)
 		if !ok {
-			return mcp.Failed(fmt.Sprintf("no example or chart type is called %q%s\nchart_reference with no type lists them",
+			return mcp.Failed(fmt.Sprintf("no example, chart type or diagram type is called %q%s\nchart_reference with no type lists them",
 				a.Type, didYouMean(nearest(a.Type, x.Names()))))
 		}
 		option, err := src.option(ctx, e)
@@ -317,8 +528,13 @@ func chartReference(ctx context.Context, src *exampleSource, args json.RawMessag
 		if what == "" {
 			what = e.Name + "."
 		}
-		text = fmt.Sprintf("%s: %s It is drawn at %d by %d (width and height). Change its data and labels, and keep its shape:\n\n%s",
-			e.Slug, what, e.Width, e.Height, option)
+		if e.IsDiagram() {
+			text = fmt.Sprintf("%s: %s render_diagram draws it at its layout's own size. Change its labels, and keep its shape:\n\n%s",
+				e.Slug, what, option)
+		} else {
+			text = fmt.Sprintf("%s: %s It is drawn at %d by %d (width and height). Change its data and labels, and keep its shape:\n\n%s",
+				e.Slug, what, e.Width, e.Height, option)
+		}
 	}
 	content := []mcp.Content{mcp.Text(text)}
 	if note := src.note(); note != "" {

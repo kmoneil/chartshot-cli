@@ -142,7 +142,7 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 			t.Errorf("%v", tool)
 		}
 	}
-	if !slices.Equal(names, []string{"render_chart", "validate_chart", "chart_reference"}) {
+	if !slices.Equal(names, []string{"render_chart", "validate_chart", "chart_reference", "render_diagram", "validate_diagram"}) {
 		t.Errorf("tools %q", names)
 	}
 
@@ -256,7 +256,7 @@ func TestChartReferenceListsAndGivesAWorkingOption(t *testing.T) {
 			t.Errorf("%s: %d texts, the last %q", base, len(content), note)
 		}
 		content, isError = c.call("chart_reference", `{"type":"barz"}`)
-		if text, _ := content[0]["text"].(string); !isError || text != "no example or chart type is called \"barz\"; did you mean `bar`?\nchart_reference with no type lists them" {
+		if text, _ := content[0]["text"].(string); !isError || text != "no example, chart type or diagram type is called \"barz\"; did you mean `bar`?\nchart_reference with no type lists them" {
 			t.Errorf("%s: %v %q", base, isError, text)
 		}
 		if code, _, stderr := c.end(); code != 0 || stderr != "" {

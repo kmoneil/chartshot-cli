@@ -1,0 +1,211 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"mime"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+	"unicode/utf8"
+)
+
+// DefaultColumns is the width a diagram as text is fitted to when none
+// is asked for: the server's, kept here for the one sentence that says
+// it (the MCP tool's), as DefaultWidth is.
+const DefaultColumns = 80
+
+// DiagramRequest is one diagram to draw or check.
+type DiagramRequest struct {
+	// Source is the diagram in Mermaid, in the bytes the user wrote, so
+	// the server's lines and columns are the file's. The caller has
+	// checked that it is UTF-8.
+	Source []byte
+	// The rest are sent only when set, as a chart's are.
+	Format     string // "png", "svg" or "txt"
+	Width      *int
+	PixelRatio *float64
+	Theme      string
+	Background string
+	// Columns and ASCII are the text form's: the width to fit, and plain
+	// ASCII in place of box-drawing characters.
+	Columns *int
+	ASCII   bool
+}
+
+// body is the request as the server reads it: {"source": "...", ...}.
+func (r DiagramRequest) body() []byte {
+	var b bytes.Buffer
+	b.WriteString(`{"source":`)
+	b.Write(jsonString(string(r.Source)))
+	for _, f := range []struct{ name, value string }{
+		{"format", r.Format}, {"theme", r.Theme}, {"background", r.Background},
+	} {
+		if f.value != "" {
+			b.WriteString(`,"` + f.name + `":`)
+			b.Write(jsonString(f.value))
+		}
+	}
+	if r.Width != nil {
+		fmt.Fprintf(&b, `,"width":%d`, *r.Width)
+	}
+	if r.PixelRatio != nil {
+		b.WriteString(`,"pixelRatio":` + strconv.FormatFloat(*r.PixelRatio, 'g', -1, 64))
+	}
+	if r.Columns != nil {
+		fmt.Fprintf(&b, `,"columns":%d`, *r.Columns)
+	}
+	if r.ASCII {
+		b.WriteString(`,"ascii":true`)
+	}
+	b.WriteString("}")
+	return b.Bytes()
+}
+
+// jsonString is s as a JSON string, with < > & left as they are: a
+// diagram's arrows are made of them.
+func jsonString(s string) []byte {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(s)
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n"))
+}
+
+// DiagramAnswer is a diagram, drawn.
+type DiagramAnswer struct {
+	// Image is the PNG's or the SVG's bytes, and Text the diagram as
+	// text: one of the two, by the format asked for.
+	Image []byte `json:"image"`
+	Text  string `json:"text"`
+	// MimeType is "image/png", "image/svg+xml" or "text/plain", the last
+	// with its charset.
+	MimeType string `json:"mimeType"`
+	// Width, Height and PixelRatio are the size drawn, when the server
+	// says it. Size reads a PNG's own when it does not.
+	Width      int       `json:"width"`
+	Height     int       `json:"height"`
+	PixelRatio float64   `json:"pixelRatio"`
+	Warnings   []Warning `json:"warnings"`
+	RenderMs   int64     `json:"renderMs"`
+}
+
+// Format is "png", "svg" or "txt", from the answer's media type, or ""
+// for one this build does not know.
+func (a *DiagramAnswer) Format() string {
+	media, _, _ := mime.ParseMediaType(a.MimeType)
+	switch media {
+	case "image/png":
+		return "png"
+	case "image/svg+xml":
+		return "svg"
+	case "text/plain":
+		return "txt"
+	default:
+		return ""
+	}
+}
+
+// Bytes is what the answer draws, as a file holds it: the image, or the
+// text.
+func (a *DiagramAnswer) Bytes() []byte {
+	if a.Format() == "txt" {
+		return []byte(a.Text)
+	}
+	return a.Image
+}
+
+// Size is the drawing's width and height in device pixels: the server's
+// when it gave them (scaled by its pixel ratio), else a PNG's own, read
+// from its header; 0 and 0 when neither says (an SVG, a text).
+func (a *DiagramAnswer) Size() (width, height int) {
+	if a.Width > 0 && a.Height > 0 {
+		ratio := a.PixelRatio
+		if ratio <= 0 {
+			ratio = 1
+		}
+		return int(float64(a.Width)*ratio + 0.5), int(float64(a.Height)*ratio + 0.5)
+	}
+	// A PNG opens with its signature (8 bytes) and the IHDR chunk: a
+	// length, "IHDR", then the width and the height, 4 bytes each.
+	const header = 24
+	if a.Format() != "png" || len(a.Image) < header || !bytes.HasPrefix(a.Image, []byte("\x89PNG\r\n\x1a\n")) || string(a.Image[12:16]) != "IHDR" {
+		return 0, 0
+	}
+	w, h := binary.BigEndian.Uint32(a.Image[16:20]), binary.BigEndian.Uint32(a.Image[20:24])
+	if w > 1<<30 || h > 1<<30 {
+		return 0, 0
+	}
+	return int(w), int(h)
+}
+
+// RenderDiagram draws a diagram: POST /v1/diagram, asking for the image
+// or the text and every warning in one JSON answer. A diagram with an
+// error is not drawn: the *Problem is invalid_diagram, and its Warnings
+// say where each is.
+func (c *Client) RenderDiagram(ctx context.Context, r DiagramRequest) (*DiagramAnswer, error) {
+	var a DiagramAnswer
+	if _, err := c.call(ctx, http.MethodPost, "/v1/diagram", r.body(), &a); err != nil {
+		return nil, err
+	}
+	if len(a.Bytes()) == 0 || a.Format() == "" {
+		return nil, &TransportError{
+			Status: http.StatusOK,
+			Detail: fmt.Sprintf("the server's answer holds no diagram this build can write (%d bytes of %q)", len(a.Bytes()), a.MimeType),
+		}
+	}
+	return &a, nil
+}
+
+// ValidateDiagram checks a diagram and draws nothing: POST /v1/validate
+// with its source. The format and the text form's options are a draw's,
+// and are not sent.
+func (c *Client) ValidateDiagram(ctx context.Context, r DiagramRequest) (*Validation, error) {
+	r.Format, r.Columns, r.ASCII = "", nil, false
+	var v Validation
+	if _, err := c.call(ctx, http.MethodPost, "/v1/validate", r.body(), &v); err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+// DiagramExamples is the server's list of example diagrams, GET
+// /v1/examples?kind=diagram, as it came, with how long it may be kept: a
+// JSON array as Examples' is, each entry's kind "diagram".
+func (c *Client) DiagramExamples(ctx context.Context) (json.RawMessage, time.Duration, error) {
+	var raw json.RawMessage
+	header, err := c.call(ctx, http.MethodGet, "/v1/examples?kind=diagram", nil, &raw)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(raw) == 0 || raw[0] != '[' {
+		return nil, 0, &TransportError{Status: http.StatusOK, Detail: "the server's diagram examples are not a JSON array: " + excerpt(raw)}
+	}
+	return raw, maxAge(header.Get("Cache-Control")), nil
+}
+
+// DiagramExample is the source of the server's example diagram called
+// slug, GET /v1/examples/{slug}: Mermaid as text, ending in a newline,
+// with how long it may be kept.
+func (c *Client) DiagramExample(ctx context.Context, slug string) ([]byte, time.Duration, error) {
+	var raw rawText
+	header, err := c.call(ctx, http.MethodGet, "/v1/examples/"+url.PathEscape(slug), nil, &raw)
+	if err != nil {
+		return nil, 0, err
+	}
+	text := bytes.TrimRight(raw, " \t\r\n")
+	// A chart's example is a JSON object, and a diagram's never opens
+	// with a brace: its first word names its type.
+	if len(text) == 0 || text[0] == '{' || !utf8.Valid(text) {
+		return nil, 0, &TransportError{Status: http.StatusOK, Detail: "the server's example " + slug + " is not a diagram's source: " + excerpt(raw)}
+	}
+	return append(text, '\n'), maxAge(header.Get("Cache-Control")), nil
+}
+
+// rawText is an answer kept as its bytes, where call's other answers are
+// JSON to decode.
+type rawText []byte

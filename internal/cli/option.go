@@ -136,26 +136,12 @@ func (o *optFloat) Set(s string) error {
 // the option when it cannot be read (exit 2) or is not JSON (exit 3), and
 // then nothing has been sent.
 func readOption(ctx context.Context, inv *Invocation, name string) ([]byte, *report.Report) {
-	var (
-		data []byte
-		err  error
-	)
-	shown := name
-	if name == "-" {
-		shown = "stdin"
-		data, err = readStdin(ctx, inv.Stdin)
-	} else {
-		data, err = readFile(name)
+	data, rep := readInput(ctx, inv, name, "option")
+	if rep != nil {
+		return nil, rep
 	}
-	switch {
-	case errors.Is(err, context.Canceled):
-		rep := interrupted("stopped while " + shown + " was read")
-		return nil, &rep
-	case err != nil:
-		return nil, unreadable(fmt.Sprintf("%s could not be read: %s", shown, pathReason(err)))
-	case len(data) > maxOption:
-		return nil, unreadable(fmt.Sprintf("%s is larger than %d MB, far more than any chart's option", shown, maxOption>>20))
-	}
+	shown := shownInput(name)
+	var err error
 	// A byte-order mark is not part of the JSON (RFC 8259 lets a reader
 	// skip it), and some editors on Windows write one.
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
@@ -183,7 +169,43 @@ func readOption(ctx context.Context, inv *Invocation, name string) ([]byte, *rep
 	default:
 		e.Detail = shown + ": " + err.Error()
 	}
+	// A diagram given where an option is read: say how one is given,
+	// to the commands that draw and check them.
+	if cmd := inv.Command; cmd != nil && (cmd.Name == "render" || cmd.Name == "validate") && looksLikeMermaid(data) {
+		e.Hint = mermaidHint
+	}
 	return nil, &report.Report{Exit: exitcode.MalformedInput, Error: e}
+}
+
+// readInput reads what a command was given whole, an option or a
+// diagram (noun), from the file name, or from stdin when name is "-". A
+// report is returned in its place when it cannot be read, or is past
+// maxOption.
+func readInput(ctx context.Context, inv *Invocation, name, noun string) ([]byte, *report.Report) {
+	var (
+		data []byte
+		err  error
+	)
+	shown := shownInput(name)
+	if name == "-" {
+		data, err = readStdin(ctx, inv.Stdin)
+	} else {
+		data, err = readFile(name)
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		rep := interrupted("stopped while " + shown + " was read")
+		return nil, &rep
+	case err != nil:
+		return nil, unreadable(noun, fmt.Sprintf("%s could not be read: %s", shown, pathReason(err)))
+	case len(data) > maxOption:
+		most := "chart's option"
+		if noun != "option" {
+			most = noun
+		}
+		return nil, unreadable(noun, fmt.Sprintf("%s is larger than %d MB, far more than any %s", shown, maxOption>>20, most))
+	}
+	return data, nil
 }
 
 // errIsDirectory is reading a directory, said as Unix says it: Windows
@@ -225,10 +247,12 @@ func readFile(name string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(f, maxOption+1))
 }
 
-func unreadable(detail string) *report.Report {
+// unreadable is the report of an input, an option or a diagram (noun),
+// that could not be read.
+func unreadable(noun, detail string) *report.Report {
 	return &report.Report{Exit: exitcode.File, Error: &report.Error{
 		Code:   report.CodeUnreadableInput,
-		Title:  "The option could not be read",
+		Title:  "The " + noun + " could not be read",
 		Detail: detail,
 	}}
 }

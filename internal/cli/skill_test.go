@@ -257,8 +257,23 @@ func serveTheGuide(t *testing.T) string {
 		switch r.URL.Path {
 		case "/v1/capabilities":
 			name = "capabilities"
+		case "/v1/diagram":
+			switch {
+			case has("->>:"):
+				name = "diagram_invalid"
+			case has(`"format":"txt"`):
+				name = "diagram_txt"
+			case has(`"format":"svg"`):
+				name = "diagram_svg"
+			default:
+				name = "diagram_png"
+			}
 		case "/v1/validate":
 			switch {
+			case has(`"source"`) && has("->>:"):
+				name = "validate_diagram_error"
+			case has(`"source"`):
+				name = "validate_diagram_clean"
 			case has("#zz"):
 				name = "validate_warnings"
 			case !has("xAxis"):

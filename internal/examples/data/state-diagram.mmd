@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> Queued
+    Queued --> Drawing : a slot frees
+    Drawing --> Done : drawn
+    Drawing --> Refused : past the deadline
+    Done --> [*]
+    Refused --> [*]

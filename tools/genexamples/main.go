@@ -1,8 +1,10 @@
 // Command genexamples writes internal/examples/data from the server's
-// examples: index.json, the list GET /v1/examples answers, and
-// <slug>.json, each option GET /v1/examples/{slug} answers, laid out as
-// the server writes it and ending in a newline. They are the examples
-// chartshot falls back on when it cannot ask the server for its own.
+// examples: index.json, the list GET /v1/examples answers followed by
+// its diagrams (?kind=diagram); <slug>.json, each chart's option as GET
+// /v1/examples/{slug} answers, laid out as the server writes it and
+// ending in a newline; and <slug>.mmd, each diagram's source. They are
+// the examples chartshot falls back on when it cannot ask the server for
+// its own.
 //
 //	make examples                  (CHARTSHOT_URL, else the public server)
 //
@@ -20,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/examples"
@@ -41,40 +44,82 @@ func run(ctx context.Context, fromEnv, out string) error {
 		return err
 	}
 	c := api.New(base, api.UserAgent("genexamples"))
-	raw, _, err := c.Examples(ctx)
+	index, err := lists(ctx, c)
 	if err != nil {
-		return fmt.Errorf("the list: %w", err)
-	}
-	var index examples.Index
-	if err := json.Unmarshal(raw, &index); err != nil {
-		return fmt.Errorf("the list is not one of examples: %w", err)
+		return err
 	}
 	options := make(map[string][]byte, len(index))
 	for _, e := range index {
-		if options[e.Slug], _, err = c.Example(ctx, e.Slug); err != nil {
+		if e.IsDiagram() {
+			options[e.Slug], _, err = c.DiagramExample(ctx, e.Slug)
+		} else {
+			options[e.Slug], _, err = c.Example(ctx, e.Slug)
+		}
+		if err != nil {
 			return fmt.Errorf("%s: %w", e.Slug, err)
 		}
 	}
 	if err := check(index, options); err != nil {
 		return err
 	}
-
-	// Every example file is written afresh, so one the server has dropped
-	// does not stay behind.
-	old, err := filepath.Glob(filepath.Join(out, "*.json"))
-	if err != nil {
+	if err := write(out, index, options); err != nil {
 		return err
 	}
-	for _, f := range old {
-		if err := os.Remove(f); err != nil {
+	fmt.Fprintf(os.Stderr, "genexamples: %d examples, %d of them diagrams, from %s into %s\n", len(index), len(index.Diagrams()), base, out)
+	return nil
+}
+
+// lists is the server's examples: its charts, then its diagrams, each
+// marked with its kind.
+func lists(ctx context.Context, c *api.Client) (examples.Index, error) {
+	var index examples.Index
+	for _, list := range []struct {
+		kind, what string
+		fetch      func(context.Context) (json.RawMessage, time.Duration, error)
+	}{
+		{examples.KindChart, "the list", c.Examples},
+		{examples.KindDiagram, "the list of diagrams", c.DiagramExamples},
+	} {
+		raw, _, err := list.fetch(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", list.what, err)
+		}
+		var part examples.Index
+		if err := json.Unmarshal(raw, &part); err != nil {
+			return nil, fmt.Errorf("%s is not one of examples: %w", list.what, err)
+		}
+		for i := range part {
+			part[i].Kind = list.kind
+		}
+		index = append(index, part...)
+	}
+	return index, nil
+}
+
+// write puts the index and each example's file in out. Every example
+// file is written afresh, so one the server has dropped does not stay
+// behind.
+func write(out string, index examples.Index, options map[string][]byte) error {
+	for _, pattern := range []string{"*.json", "*.mmd"} {
+		old, err := filepath.Glob(filepath.Join(out, pattern))
+		if err != nil {
 			return err
+		}
+		for _, f := range old {
+			if err := os.Remove(f); err != nil {
+				return err
+			}
 		}
 	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
 	for _, e := range index {
-		if err := os.WriteFile(filepath.Join(out, e.Slug+".json"), options[e.Slug], 0o644); err != nil {
+		ext := ".json"
+		if e.IsDiagram() {
+			ext = ".mmd"
+		}
+		if err := os.WriteFile(filepath.Join(out, e.Slug+ext), options[e.Slug], 0o644); err != nil {
 			return err
 		}
 	}
@@ -85,17 +130,13 @@ func run(ctx context.Context, fromEnv, out string) error {
 	if err := enc.Encode(index); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(out, "index.json"), b.Bytes(), 0o644); err != nil {
-		return err
-	}
-	fmt.Fprintf(os.Stderr, "genexamples: %d examples from %s into %s\n", len(index), base, out)
-	return nil
+	return os.WriteFile(filepath.Join(out, "index.json"), b.Bytes(), 0o644)
 }
 
 // check holds the server's examples to what chartshot needs of them: a
-// slug a file may be named for, once each; a size; an option that is JSON
-// whose first series names the type the list gives; and a variant of an
-// example that is there.
+// slug a file may be named for, once each; for a chart, a size and an
+// option that is JSON whose first series names the type the list gives;
+// for a diagram, a type; and a variant of an example that is there.
 func check(index examples.Index, options map[string][]byte) error {
 	if len(index) == 0 {
 		return errors.New("the server has no examples")
@@ -107,10 +148,15 @@ func check(index examples.Index, options map[string][]byte) error {
 			return fmt.Errorf("slug %q is not one word or words joined by -, which a file is named for", e.Slug)
 		case seen[e.Slug]:
 			return fmt.Errorf("slug %q is there twice", e.Slug)
-		case e.Width <= 0 || e.Height <= 0:
+		case e.IsDiagram() && e.Type == "":
+			return fmt.Errorf("%s: a diagram of no type", e.Slug)
+		case !e.IsDiagram() && (e.Width <= 0 || e.Height <= 0):
 			return fmt.Errorf("%s: a size of %d by %d", e.Slug, e.Width, e.Height)
 		}
 		seen[e.Slug] = true
+		if e.IsDiagram() {
+			continue
+		}
 		var option struct {
 			Series []struct {
 				Type string `json:"type"`

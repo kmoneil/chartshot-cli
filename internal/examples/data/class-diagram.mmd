@@ -1,0 +1,15 @@
+classDiagram
+    class Chart {
+        +String option
+        +render() Image
+    }
+    class Diagram {
+        +String source
+        +render() Image
+    }
+    class Image {
+        +String mimeType
+        +int width
+    }
+    Chart --> Image : draws
+    Diagram --> Image : draws

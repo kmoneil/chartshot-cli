@@ -13,10 +13,32 @@ func TestEveryExampleIsInTheIndexAndIsJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) == 0 || len(files) != len(all)+1 {
-		t.Fatalf("%d files for %d examples and the index", len(files), len(all))
+	sources, err := fs.Glob(data, "data/*.mmd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	diagrams := all.Diagrams()
+	if len(all) == 0 || len(files)+len(sources) != len(all)+1 || len(sources) != len(diagrams) || len(diagrams) == 0 {
+		t.Fatalf("%d options and %d sources for %d examples, %d of them diagrams, and the index", len(files), len(sources), len(all), len(diagrams))
+	}
+	for _, e := range diagrams {
+		source := string(Option(e))
+		// A diagram's source is text whose first word names its type, and
+		// never JSON: that is how the two are told apart when read.
+		if strings.TrimSpace(source) == "" || strings.HasPrefix(source, "{") || !strings.HasSuffix(source, "\n") || strings.HasSuffix(source, "\n\n") {
+			t.Errorf("%s: the source is not text ending in one newline: %q", e.Slug, source)
+		}
+		if e.Name == "" || e.Type == "" || e.About == "" || e.Slug != e.Type+"-diagram" {
+			t.Errorf("%s: %+v", e.Slug, e)
+		}
 	}
 	for _, e := range all {
+		if e.IsDiagram() {
+			continue
+		}
+		if e.Kind != KindChart {
+			t.Errorf("%s: kind %q", e.Slug, e.Kind)
+		}
 		option := Option(e)
 		if !json.Valid(option) || !strings.HasSuffix(string(option), "}\n") {
 			t.Errorf("%s: the option is not JSON ending in a newline", e.Slug)
@@ -32,8 +54,8 @@ func TestEveryExampleIsInTheIndexAndIsJSON(t *testing.T) {
 
 func TestAllListsEachOnceWithItsVariantsAfterIt(t *testing.T) {
 	list := All()
-	if len(list) != len(all) {
-		t.Fatalf("All has %d, the index %d", len(list), len(all))
+	if len(list) != len(all)-len(all.Diagrams()) {
+		t.Fatalf("All has %d, the index %d with %d diagrams", len(list), len(all), len(all.Diagrams()))
 	}
 	seen := map[string]int{}
 	for i, e := range list {
@@ -71,6 +93,18 @@ func TestFind(t *testing.T) {
 		"Population pyramid": "bar-pyramid",
 		"pyramid":            "bar-pyramid",
 		"stat tile":          "stat-tile",
+		// A diagram, by its slug, its type or its name; a type a chart
+		// has too is the chart's.
+		"sequence-diagram": "sequence-diagram",
+		"Sequence Diagram": "sequence-diagram",
+		"sequence":         "sequence-diagram",
+		"flowchart":        "flowchart-diagram",
+		"Flowchart":        "flowchart-diagram",
+		"gitGraph":         "gitgraph-diagram",
+		"pie":              "pie",
+		"pie-diagram":      "pie-diagram",
+		"sankey":           "sankey",
+		"sankey diagram":   "sankey-diagram",
 	} {
 		e, ok := Find(name)
 		if !ok || e.Slug != want {
@@ -83,7 +117,8 @@ func TestFind(t *testing.T) {
 			t.Errorf("Find(%q) found %s", name, e.Slug)
 		}
 	}
-	if names := Names(); !slices.Contains(names, "effectScatter") || !slices.Contains(names, "line-steps") {
+	if names := Names(); !slices.Contains(names, "effectScatter") || !slices.Contains(names, "line-steps") ||
+		!slices.Contains(names, "flowchart") || !slices.Contains(names, "sequence-diagram") {
 		t.Errorf("Names lacks a type or a slug: %q", names)
 	}
 }

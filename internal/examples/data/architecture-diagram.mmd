@@ -1,0 +1,9 @@
+architecture-beta
+    service reader[Browser]
+    service edge[Cache]
+    group host[One machine]
+    service server[Server] in host
+    service db[Database] in host
+    reader:R --> L:edge
+    edge:R --> L:server
+    server:R -- L:db

@@ -94,6 +94,7 @@ func All() []Code {
 // status a command exits with.
 var problems = map[string]Code{
 	"invalid_json":       MalformedInput,
+	"invalid_diagram":    MalformedInput,
 	"bad_parameter":      Refused,
 	"option_too_large":   Refused,
 	"option_too_complex": Refused,

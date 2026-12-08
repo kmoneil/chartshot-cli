@@ -339,3 +339,28 @@ func TestOneLine(t *testing.T) {
 		}
 	}
 }
+
+// A finding in a diagram is a line as a compiler writes one, which an
+// editor reads: the file, the line and the column, then what and its
+// code. With no file to name (an MCP tool's), it opens at the line.
+func TestADiagramsWarningLineIsACompilers(t *testing.T) {
+	w := Warning{Severity: "error", Message: "expected a participant after the arrow", Line: 2, Column: 13, Code: "E0100", File: "flow.mmd"}
+	if got, want := WarningLine(w), "flow.mmd:2:13: error: expected a participant after the arrow (E0100)"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	w.File, w.Input, w.Code, w.Column = "", "a\nb.mmd", "", 0
+	if got, want := WarningLine(w), `a\nb.mmd:2:1: error: expected a participant after the arrow`; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	w.Input = ""
+	if got, want := WarningLine(w), "2:1: error: expected a participant after the arrow"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	// The object keeps the server's fields, and a chart's warning has
+	// none of a diagram's.
+	var b strings.Builder
+	Write(&b, &b, true, Report{Warnings: []Warning{{Severity: "warning", Path: "bogus", Message: "unknown key ignored"}, {Severity: "error", Message: "m", Line: 2, Column: 13, Code: "E0100", File: "flow.mmd"}}})
+	if want := `"warnings":[{"severity":"warning","path":"bogus","message":"unknown key ignored"},{"severity":"error","path":"","message":"m","line":2,"column":13,"code":"E0100"}]`; !strings.Contains(b.String(), want) {
+		t.Errorf("%s lacks %s", b.String(), want)
+	}
+}

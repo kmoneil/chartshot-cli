@@ -1,0 +1,97 @@
+package api
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+const hello = "sequenceDiagram\n    Alice->>Bob: Hello\n    Bob-->>Alice: Hi\n"
+
+// The source goes as it was written, so the server's lines and columns
+// are the file's; its arrows are not escaped; and only what was asked
+// for is sent.
+func TestADiagramIsSentAsWrittenWithOnlyWhatWasAsked(t *testing.T) {
+	f := serve(t, "diagram_png")
+	a, err := f.client.RenderDiagram(ctx, DiagramRequest{Source: []byte(hello), Format: "png"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := f.seen[0].body, `{"source":"sequenceDiagram\n    Alice->>Bob: Hello\n    Bob-->>Alice: Hi\n","format":"png"}`; got != want || f.seen[0].path != "/v1/diagram" {
+		t.Errorf("sent %s to %s, want %s", got, f.seen[0].path, want)
+	}
+	if w, h := a.Size(); a.Format() != "png" || w < 100 || h < 100 || len(a.Image) == 0 || a.Text != "" {
+		t.Errorf("format %q, %d by %d, %d bytes, text %q", a.Format(), w, h, len(a.Image), a.Text)
+	}
+
+	every := DiagramRequest{Source: []byte("pie\n"), Format: "txt", Width: intp(300), PixelRatio: floatp(1.5),
+		Theme: "dark", Background: "transparent", Columns: intp(40), ASCII: true}
+	if got, want := string(every.body()), `{"source":"pie\n","format":"txt","theme":"dark","background":"transparent","width":300,"pixelRatio":1.5,"columns":40,"ascii":true}`; got != want {
+		t.Errorf("body %s, want %s", got, want)
+	}
+}
+
+func TestADiagramAsTextIsItsText(t *testing.T) {
+	f := serve(t, "diagram_txt")
+	a, err := f.client.RenderDiagram(ctx, DiagramRequest{Source: []byte(hello), Format: "txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, h := a.Size(); a.Format() != "txt" || !strings.Contains(a.Text, "│ Alice │") || string(a.Bytes()) != a.Text || w != 0 || h != 0 {
+		t.Errorf("format %q, %d by %d, text %q", a.Format(), w, h, a.Text)
+	}
+}
+
+// A diagram with an error in it is refused, and the refusal says where
+// each error is.
+func TestADiagramWithAnErrorIsRefusedWithWhereItIs(t *testing.T) {
+	f := serve(t, "diagram_invalid")
+	_, err := f.client.RenderDiagram(ctx, DiagramRequest{Source: []byte("sequenceDiagram\n    Alice->>: Hello\n")})
+	var p *Problem
+	if !errors.As(err, &p) || p.Code != "invalid_diagram" || p.Status != 400 {
+		t.Fatalf("%v", err)
+	}
+	want := Warning{Severity: "error", Message: "expected a participant after the arrow", Line: 2, Column: 13, Code: "E0100"}
+	if len(p.Warnings) != 1 || p.Warnings[0] != want {
+		t.Errorf("warnings %+v, want %+v", p.Warnings, want)
+	}
+}
+
+// Validate sends the source and what scales it, never the format or the
+// text form's options, which are a draw's.
+func TestValidateDiagram(t *testing.T) {
+	f := serve(t, "validate_diagram_clean", "validate_diagram_error")
+	v, err := f.client.ValidateDiagram(ctx, DiagramRequest{Source: []byte(hello), Format: "txt", Columns: intp(40), ASCII: true, Theme: "forest"})
+	if err != nil || !v.OK || len(v.Warnings) != 0 {
+		t.Fatalf("clean: %+v, %v", v, err)
+	}
+	if got, want := f.seen[0].body, `{"source":"sequenceDiagram\n    Alice->>Bob: Hello\n    Bob-->>Alice: Hi\n","theme":"forest"}`; got != want || f.seen[0].path != "/v1/validate" {
+		t.Errorf("sent %s to %s, want %s", got, f.seen[0].path, want)
+	}
+	v, err = f.client.ValidateDiagram(ctx, DiagramRequest{Source: []byte("sequenceDiagram\n    Alice->>: Hello\n")})
+	if err != nil || v.OK || len(v.Warnings) != 1 || v.Warnings[0].Line != 2 || v.Warnings[0].Column != 13 || v.Warnings[0].Code != "E0100" {
+		t.Errorf("with an error: %+v, %v", v, err)
+	}
+}
+
+// The size is the server's when it gives one, a PNG's own otherwise, and
+// none for what has none or is cut short.
+func TestADiagramsSize(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x02\x58\x00\x00\x01\x72rest")
+	for name, c := range map[string]struct {
+		a    DiagramAnswer
+		w, h int
+	}{
+		"a PNG's header":         {DiagramAnswer{Image: png, MimeType: "image/png"}, 600, 370},
+		"the server's":           {DiagramAnswer{Image: png, MimeType: "image/png", Width: 300, Height: 185, PixelRatio: 2}, 600, 370},
+		"the server's, no ratio": {DiagramAnswer{Image: png, MimeType: "image/png", Width: 300, Height: 185}, 300, 185},
+		"an SVG":                 {DiagramAnswer{Image: []byte("<svg/>"), MimeType: "image/svg+xml"}, 0, 0},
+		"a PNG cut short":        {DiagramAnswer{Image: png[:20], MimeType: "image/png"}, 0, 0},
+		"not a PNG":              {DiagramAnswer{Image: []byte(strings.Repeat("x", 40)), MimeType: "image/png"}, 0, 0},
+		"text":                   {DiagramAnswer{Text: "a", MimeType: "text/plain; charset=utf-8"}, 0, 0},
+	} {
+		if w, h := c.a.Size(); w != c.w || h != c.h {
+			t.Errorf("%s: %d by %d, want %d by %d", name, w, h, c.w, c.h)
+		}
+	}
+}

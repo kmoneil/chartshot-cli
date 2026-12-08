@@ -206,6 +206,26 @@ func TestANewlineInALabelBreaksTheLine(t *testing.T) {
 	}
 }
 
+// Every built-in diagram still validates with nothing to say, as its
+// chart examples do below. Validates count toward the minute only.
+func TestEveryDiagramExampleValidatesWithNothingToWarnAbout(t *testing.T) {
+	c := client(t)
+	diagrams := examples.Builtin().Diagrams()
+	if len(diagrams) == 0 {
+		t.Fatal("no diagrams built in")
+	}
+	for _, e := range diagrams {
+		time.Sleep(pace)
+		v, err := c.ValidateDiagram(t.Context(), api.DiagramRequest{Source: examples.Option(e)})
+		switch {
+		case err != nil:
+			t.Errorf("%s: %v", e.Slug, err)
+		case !v.OK || len(v.Warnings) > 0:
+			t.Errorf("%s: ok %t, %d warnings: %+v", e.Slug, v.OK, len(v.Warnings), v.Warnings)
+		}
+	}
+}
+
 // Every built-in example still validates, at its own size, with nothing
 // to warn about: what `chartshot examples` promises. Validates count
 // toward the minute's limit only, and are paced under it.

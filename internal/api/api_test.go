@@ -112,8 +112,8 @@ func TestRenderCarriesEveryWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Warning{
-		{"warning", "series[0].itemStyle.color", "'#zz' is not a recognised colour"},
-		{"warning", "bogus", "unknown key ignored"},
+		{Severity: "warning", Path: "series[0].itemStyle.color", Message: "'#zz' is not a recognised colour"},
+		{Severity: "warning", Path: "bogus", Message: "unknown key ignored"},
 	}
 	if len(a.Warnings) != len(want) {
 		t.Fatalf("%d warnings, want %d: %+v", len(a.Warnings), len(want), a.Warnings)

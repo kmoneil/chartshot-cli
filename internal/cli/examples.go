@@ -7,12 +7,13 @@ import (
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/examples"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
 var examplesCommand = Command{
 	Name:    "examples",
-	Summary: "list the example charts, or print one's option to start from",
+	Summary: "list the example charts and diagrams, or print one to start from",
 	Args:    "[name]",
 	Help: "With no name, lists the examples, a line each: its name, the type of\n" +
 		"chart it draws, and what it is for. With one, prints that example's\n" +
@@ -27,12 +28,28 @@ var examplesCommand = Command{
 		"to warn about. They are the server's, kept in the user's cache directory\n" +
 		"for as long as it says (an hour), so asking again costs nothing. When\n" +
 		"the server cannot be asked, the examples built into chartshot stand in,\n" +
-		"and stderr says so: they need no network, and may be older.",
+		"and stderr says so: they need no network, and may be older.\n" +
+		"\n" +
+		"After the charts come the diagrams in Mermaid, one of each type the server\n" +
+		"draws, each named for its type (sequence-diagram): its name, or a type no\n" +
+		"chart has (flowchart), prints its source, ready for render:\n" +
+		"\n" +
+		"    chartshot examples sequence-diagram > flow.mmd\n" +
+		"    chartshot examples flowchart | chartshot render - --mermaid --txt\n" +
+		"\n" +
+		"--kind chart or --kind diagram lists the one kind.",
 	Bind: func(fs *flag.FlagSet) Run {
+		kind := fs.String("kind", "", "list only the examples of `kind`: chart or diagram")
 		net := bindNet(fs)
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			if len(inv.Args) > 1 {
 				return inv.usagef("prints one example a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
+			}
+			switch {
+			case *kind != "" && *kind != examples.KindChart && *kind != examples.KindDiagram:
+				return inv.usagef("--kind is chart or diagram, and was given `%s`", *kind)
+			case *kind != "" && len(inv.Args) == 1:
+				return inv.usagef("--kind is for the list: %s is one example, of the kind it is", inv.Args[0])
 			}
 			c, rep := net.client(inv)
 			if rep != nil {
@@ -40,7 +57,7 @@ var examplesCommand = Command{
 			}
 			src := &exampleSource{c: c, now: inv.now}
 			if len(inv.Args) == 0 {
-				rep = listExamples(ctx, src)
+				rep = listExamples(ctx, src, *kind)
 			} else {
 				rep = oneExample(ctx, inv, src, inv.Args[0])
 			}
@@ -52,8 +69,9 @@ var examplesCommand = Command{
 	},
 }
 
-// listExamples is the list: a line each, and a row each under --json.
-func listExamples(ctx context.Context, src *exampleSource) *report.Report {
+// listExamples is the list, the charts and then the diagrams, or those
+// of one kind: a line each, and a row each under --json.
+func listExamples(ctx context.Context, src *exampleSource, kind string) *report.Report {
 	x, err := src.index(ctx)
 	if err != nil {
 		rep := failure(err, src.c.BaseURL)
@@ -61,7 +79,14 @@ func listExamples(ctx context.Context, src *exampleSource) *report.Report {
 	}
 	rep := &report.Report{}
 	var rows [][]string
-	for _, e := range x.All() {
+	var listed []examples.Example
+	if kind != examples.KindDiagram {
+		listed = x.All()
+	}
+	if kind != examples.KindChart {
+		listed = append(listed, x.Diagrams()...)
+	}
+	for _, e := range listed {
 		rep.Examples = append(rep.Examples, report.Example(e))
 		what := e.About
 		if what == "" {
@@ -75,7 +100,8 @@ func listExamples(ctx context.Context, src *exampleSource) *report.Report {
 	return rep
 }
 
-// oneExample is the option of the example a name means, on stdout.
+// oneExample is the option of the example a name means, or the source
+// of a diagram, on stdout.
 func oneExample(ctx context.Context, inv *Invocation, src *exampleSource, name string) *report.Report {
 	x, err := src.index(ctx)
 	if err != nil {
@@ -84,7 +110,7 @@ func oneExample(ctx context.Context, inv *Invocation, src *exampleSource, name s
 	}
 	e, ok := x.Find(name)
 	if !ok {
-		rep := usage(inv.Command.Name, fmt.Sprintf("no example or chart type is called `%s`%s",
+		rep := usage(inv.Command.Name, fmt.Sprintf("no example, chart type or diagram type is called `%s`%s",
 			name, didYouMean(nearest(name, x.Names()))))
 		rep.Error.Hint = "run `chartshot examples` for the list"
 		return &rep
@@ -93,6 +119,14 @@ func oneExample(ctx context.Context, inv *Invocation, src *exampleSource, name s
 	if err != nil {
 		rep := failure(err, src.c.BaseURL)
 		return &rep
+	}
+	if e.IsDiagram() {
+		// A diagram has no size to say: it is drawn at its layout's own.
+		return &report.Report{
+			Examples: []report.Example{report.Example(e)},
+			Source:   string(option),
+			Text:     string(option),
+		}
 	}
 	rep := &report.Report{
 		Examples: []report.Example{report.Example(e)},

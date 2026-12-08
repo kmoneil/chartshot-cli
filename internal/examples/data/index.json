@@ -2,6 +2,7 @@
   {
     "slug": "bars-and-line",
     "name": "Bars and a line",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -13,6 +14,7 @@
   {
     "slug": "line",
     "name": "Line",
+    "kind": "chart",
     "type": "line",
     "family": "axes",
     "about": "Values in order, joined up: how something moved over time.",
@@ -24,6 +26,7 @@
   {
     "slug": "bar",
     "name": "Bar",
+    "kind": "chart",
     "type": "bar",
     "family": "axes",
     "about": "Amounts side by side, to compare at a glance.",
@@ -35,6 +38,7 @@
   {
     "slug": "stacked-bars",
     "name": "Stacked bars",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -46,6 +50,7 @@
   {
     "slug": "scatter",
     "name": "Scatter",
+    "kind": "chart",
     "type": "scatter",
     "family": "axes",
     "about": "One dot for each pair of values, to show how two things go together.",
@@ -57,6 +62,7 @@
   {
     "slug": "effect-scatter",
     "name": "Effect scatter",
+    "kind": "chart",
     "type": "effectScatter",
     "family": "axes",
     "about": "A scatter with a few points ringed, to pick them out.",
@@ -68,6 +74,7 @@
   {
     "slug": "pictorial-bar",
     "name": "Pictorial bar",
+    "kind": "chart",
     "type": "pictorialBar",
     "family": "axes",
     "about": "Bars built from a repeated shape, for a chart with some character.",
@@ -79,6 +86,7 @@
   {
     "slug": "candlestick",
     "name": "Candlestick",
+    "kind": "chart",
     "type": "candlestick",
     "family": "axes",
     "about": "Each day's open, close, low and high: how a price moved.",
@@ -90,6 +98,7 @@
   {
     "slug": "boxplot",
     "name": "Boxplot",
+    "kind": "chart",
     "type": "boxplot",
     "family": "axes",
     "about": "How values spread: the middle half in the box, the rest in the whiskers.",
@@ -101,6 +110,7 @@
   {
     "slug": "violin",
     "name": "Violin",
+    "kind": "chart",
     "type": "violin",
     "family": "axes",
     "about": "How values spread, as the shape of their density, with a box inside.",
@@ -112,6 +122,7 @@
   {
     "slug": "ridgeline",
     "name": "Ridgeline",
+    "kind": "chart",
     "type": "ridgeline",
     "family": "axes",
     "about": "Each group's spread as a ridge, stacked so the shapes compare: a year's temperatures, by month.",
@@ -123,6 +134,7 @@
   {
     "slug": "heatmap",
     "name": "Heatmap",
+    "kind": "chart",
     "type": "heatmap",
     "family": "axes",
     "about": "A grid of cells coloured by value: busy hours, by day.",
@@ -134,6 +146,7 @@
   {
     "slug": "pie",
     "name": "Pie",
+    "kind": "chart",
     "type": "pie",
     "family": "whole",
     "about": "Slices of one total; with a hole in it, a donut.",
@@ -145,6 +158,7 @@
   {
     "slug": "funnel",
     "name": "Funnel",
+    "kind": "chart",
     "type": "funnel",
     "family": "whole",
     "about": "Stages that narrow: how many get from one step to the next.",
@@ -156,6 +170,7 @@
   {
     "slug": "gauge",
     "name": "Gauge",
+    "kind": "chart",
     "type": "gauge",
     "family": "whole",
     "about": "One number against its scale, as a dial.",
@@ -167,6 +182,7 @@
   {
     "slug": "tree",
     "name": "Tree",
+    "kind": "chart",
     "type": "tree",
     "family": "hierarchy",
     "about": "Parents and children, branching out.",
@@ -178,6 +194,7 @@
   {
     "slug": "treemap",
     "name": "Treemap",
+    "kind": "chart",
     "type": "treemap",
     "family": "hierarchy",
     "about": "Nested rectangles sized by value: what takes the most room.",
@@ -189,6 +206,7 @@
   {
     "slug": "sunburst",
     "name": "Sunburst",
+    "kind": "chart",
     "type": "sunburst",
     "family": "hierarchy",
     "about": "A tree as rings: each ring a level, each arc its share.",
@@ -200,6 +218,7 @@
   {
     "slug": "circle-packing",
     "name": "Circle packing",
+    "kind": "chart",
     "type": "circlePacking",
     "family": "hierarchy",
     "about": "A tree as circles inside circles, each leaf as big as its value: a codebase, by folder.",
@@ -211,6 +230,7 @@
   {
     "slug": "graph",
     "name": "Graph",
+    "kind": "chart",
     "type": "graph",
     "family": "flow",
     "about": "Things and the links between them.",
@@ -222,6 +242,7 @@
   {
     "slug": "sankey",
     "name": "Sankey",
+    "kind": "chart",
     "type": "sankey",
     "family": "flow",
     "about": "Where an amount goes, in bands as wide as their share.",
@@ -233,6 +254,7 @@
   {
     "slug": "chord",
     "name": "Chord",
+    "kind": "chart",
     "type": "chord",
     "family": "flow",
     "about": "Flows between members of one group, around a circle.",
@@ -244,6 +266,7 @@
   {
     "slug": "lines",
     "name": "Lines",
+    "kind": "chart",
     "type": "lines",
     "family": "flow",
     "about": "Routes between points, each its own line or curve: moves, shipments, transfers.",
@@ -255,6 +278,7 @@
   {
     "slug": "radar",
     "name": "Radar",
+    "kind": "chart",
     "type": "radar",
     "family": "other",
     "about": "Several scores on spokes from one centre, to compare shapes.",
@@ -266,6 +290,7 @@
   {
     "slug": "parallel",
     "name": "Parallel",
+    "kind": "chart",
     "type": "parallel",
     "family": "other",
     "about": "Each row a line across one axis per column, to see patterns in many columns.",
@@ -277,6 +302,7 @@
   {
     "slug": "theme-river",
     "name": "Theme river",
+    "kind": "chart",
     "type": "themeRiver",
     "family": "other",
     "about": "Topics as streams over time, each as wide as its count.",
@@ -288,6 +314,7 @@
   {
     "slug": "calendar",
     "name": "Calendar",
+    "kind": "chart",
     "type": "heatmap",
     "family": "other",
     "about": "A value for each day, laid out as the weeks of a calendar.",
@@ -299,6 +326,7 @@
   {
     "slug": "word-cloud",
     "name": "Word cloud",
+    "kind": "chart",
     "type": "wordCloud",
     "family": "other",
     "about": "Words as big as how often they come up, packed together.",
@@ -310,6 +338,7 @@
   {
     "slug": "line-steps",
     "name": "Step line",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "",
@@ -321,6 +350,7 @@
   {
     "slug": "line-stacked",
     "name": "Stacked areas",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "",
@@ -332,6 +362,7 @@
   {
     "slug": "line-marks",
     "name": "Line with marks",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "",
@@ -343,6 +374,7 @@
   {
     "slug": "bar-horizontal",
     "name": "Horizontal bars",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -354,6 +386,7 @@
   {
     "slug": "bar-diverging",
     "name": "Diverging bars",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -365,6 +398,7 @@
   {
     "slug": "bar-polar",
     "name": "Polar bars",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -376,6 +410,7 @@
   {
     "slug": "scatter-groups",
     "name": "Scatter in groups",
+    "kind": "chart",
     "type": "scatter",
     "family": "",
     "about": "",
@@ -387,6 +422,7 @@
   {
     "slug": "pie-rose",
     "name": "Rose",
+    "kind": "chart",
     "type": "pie",
     "family": "",
     "about": "",
@@ -398,6 +434,7 @@
   {
     "slug": "pie-whole",
     "name": "Whole pie",
+    "kind": "chart",
     "type": "pie",
     "family": "",
     "about": "",
@@ -409,6 +446,7 @@
   {
     "slug": "pie-half",
     "name": "Half donut",
+    "kind": "chart",
     "type": "pie",
     "family": "",
     "about": "",
@@ -420,6 +458,7 @@
   {
     "slug": "funnel-up",
     "name": "Rising funnel",
+    "kind": "chart",
     "type": "funnel",
     "family": "",
     "about": "",
@@ -431,6 +470,7 @@
   {
     "slug": "gauge-dial",
     "name": "Dial",
+    "kind": "chart",
     "type": "gauge",
     "family": "",
     "about": "",
@@ -442,6 +482,7 @@
   {
     "slug": "tree-radial",
     "name": "Radial tree",
+    "kind": "chart",
     "type": "tree",
     "family": "",
     "about": "",
@@ -453,6 +494,7 @@
   {
     "slug": "tree-down",
     "name": "Top-down tree",
+    "kind": "chart",
     "type": "tree",
     "family": "",
     "about": "",
@@ -464,6 +506,7 @@
   {
     "slug": "graph-force",
     "name": "Force graph",
+    "kind": "chart",
     "type": "graph",
     "family": "",
     "about": "",
@@ -475,6 +518,7 @@
   {
     "slug": "radar-circle",
     "name": "Round radar",
+    "kind": "chart",
     "type": "radar",
     "family": "",
     "about": "",
@@ -486,6 +530,7 @@
   {
     "slug": "violin-sideways",
     "name": "Sideways violins",
+    "kind": "chart",
     "type": "violin",
     "family": "",
     "about": "",
@@ -497,6 +542,7 @@
   {
     "slug": "scatter-bubbles",
     "name": "Bubbles",
+    "kind": "chart",
     "type": "scatter",
     "family": "",
     "about": "",
@@ -508,6 +554,7 @@
   {
     "slug": "boxplot-sideways",
     "name": "Sideways boxplots",
+    "kind": "chart",
     "type": "boxplot",
     "family": "",
     "about": "",
@@ -519,6 +566,7 @@
   {
     "slug": "bar-histogram",
     "name": "Histogram",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -530,6 +578,7 @@
   {
     "slug": "line-density",
     "name": "Density",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "",
@@ -541,6 +590,7 @@
   {
     "slug": "line-ranges",
     "name": "Shaded ranges",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "",
@@ -552,6 +602,7 @@
   {
     "slug": "line-annotated",
     "name": "Annotated lines",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "",
@@ -563,6 +614,7 @@
   {
     "slug": "line-slope",
     "name": "Slope",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "",
@@ -574,6 +626,7 @@
   {
     "slug": "line-bump",
     "name": "Bump",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "",
@@ -585,6 +638,7 @@
   {
     "slug": "line-multiples",
     "name": "Small multiples",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "",
@@ -596,6 +650,7 @@
   {
     "slug": "candlestick-volume",
     "name": "Candles and volume",
+    "kind": "chart",
     "type": "candlestick",
     "family": "",
     "about": "",
@@ -607,6 +662,7 @@
   {
     "slug": "scatter-dumbbell",
     "name": "Dumbbell",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -618,6 +674,7 @@
   {
     "slug": "bar-patterns",
     "name": "Patterned bars",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -629,6 +686,7 @@
   {
     "slug": "bar-lollipop",
     "name": "Lollipop",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -640,6 +698,7 @@
   {
     "slug": "bar-waterfall",
     "name": "Waterfall",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -651,6 +710,7 @@
   {
     "slug": "bar-bullet",
     "name": "Bullet",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -662,6 +722,7 @@
   {
     "slug": "bar-pyramid",
     "name": "Population pyramid",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -673,6 +734,7 @@
   {
     "slug": "bar-rings",
     "name": "Progress rings",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -684,6 +746,7 @@
   {
     "slug": "bar-error",
     "name": "Error bars",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -695,6 +758,7 @@
   {
     "slug": "heatmap-scale",
     "name": "Heatmap with its scale",
+    "kind": "chart",
     "type": "heatmap",
     "family": "",
     "about": "",
@@ -706,6 +770,7 @@
   {
     "slug": "heatmap-waffle",
     "name": "Waffle",
+    "kind": "chart",
     "type": "heatmap",
     "family": "",
     "about": "",
@@ -717,6 +782,7 @@
   {
     "slug": "heatmap-uptime",
     "name": "Uptime",
+    "kind": "chart",
     "type": "heatmap",
     "family": "",
     "about": "",
@@ -728,6 +794,7 @@
   {
     "slug": "heatmap-tiles",
     "name": "Tile map",
+    "kind": "chart",
     "type": "heatmap",
     "family": "",
     "about": "",
@@ -739,6 +806,7 @@
   {
     "slug": "scatter-punch-card",
     "name": "Punch card",
+    "kind": "chart",
     "type": "scatter",
     "family": "",
     "about": "",
@@ -750,6 +818,7 @@
   {
     "slug": "scatter-beeswarm",
     "name": "Beeswarm",
+    "kind": "chart",
     "type": "scatter",
     "family": "",
     "about": "",
@@ -761,6 +830,7 @@
   {
     "slug": "funnel-sideways",
     "name": "Sideways funnel",
+    "kind": "chart",
     "type": "funnel",
     "family": "",
     "about": "",
@@ -772,6 +842,7 @@
   {
     "slug": "themes",
     "name": "One chart, any theme",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "",
@@ -783,6 +854,7 @@
   {
     "slug": "sparkline",
     "name": "Sparkline",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "A line with no axes and a dot on its last point, small enough for a table cell or a line of text.",
@@ -794,6 +866,7 @@
   {
     "slug": "stat-tile",
     "name": "Stat tile",
+    "kind": "chart",
     "type": "line",
     "family": "",
     "about": "One number with its caption and its change, over the line that led to it: a status email's headline figure.",
@@ -805,6 +878,7 @@
   {
     "slug": "benchmark",
     "name": "Benchmark bars",
+    "kind": "chart",
     "type": "bar",
     "family": "",
     "about": "Sideways bars with no value axis, each labelled with its value and unit, yours in colour and the rest grey.",
@@ -812,5 +886,269 @@
     "variant": "",
     "width": 520,
     "height": 220
+  },
+  {
+    "slug": "pie-diagram",
+    "name": "Pie",
+    "kind": "diagram",
+    "type": "pie",
+    "family": "",
+    "about": "Parts of a whole: a title, then a label and its value on each line.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "sequence-diagram",
+    "name": "Sequence",
+    "kind": "diagram",
+    "type": "sequence",
+    "family": "",
+    "about": "Messages between participants, top to bottom in the order they are sent.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "flowchart-diagram",
+    "name": "Flowchart",
+    "kind": "diagram",
+    "type": "flowchart",
+    "family": "",
+    "about": "Steps and the choices between them, as shapes joined by arrows.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "class-diagram",
+    "name": "Class",
+    "kind": "diagram",
+    "type": "class",
+    "family": "",
+    "about": "Types, their fields and methods, and how they relate.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "state-diagram",
+    "name": "State",
+    "kind": "diagram",
+    "type": "state",
+    "family": "",
+    "about": "The states a thing passes through, and what moves it from one to the next.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "er-diagram",
+    "name": "Entity relationship",
+    "kind": "diagram",
+    "type": "er",
+    "family": "",
+    "about": "Tables, their columns and keys, and how many of one go with another.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "requirement-diagram",
+    "name": "Requirement",
+    "kind": "diagram",
+    "type": "requirement",
+    "family": "",
+    "about": "Requirements, what satisfies or verifies each, and how they trace to one another.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "gantt-diagram",
+    "name": "Gantt",
+    "kind": "diagram",
+    "type": "gantt",
+    "family": "",
+    "about": "Tasks on a calendar: when each starts, how long it takes, and what it waits for.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "xychart-diagram",
+    "name": "XY chart",
+    "kind": "diagram",
+    "type": "xychart",
+    "family": "",
+    "about": "Bars and lines over a category or number axis, from a few lines of text.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "quadrant-diagram",
+    "name": "Quadrant",
+    "kind": "diagram",
+    "type": "quadrant",
+    "family": "",
+    "about": "Items placed by two measures on a square split in four.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "radar-diagram",
+    "name": "Radar",
+    "kind": "diagram",
+    "type": "radar",
+    "family": "",
+    "about": "Several things scored on the same axes, each a closed curve around the middle.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "timeline-diagram",
+    "name": "Timeline",
+    "kind": "diagram",
+    "type": "timeline",
+    "family": "",
+    "about": "What happened in each period, in order.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "journey-diagram",
+    "name": "User journey",
+    "kind": "diagram",
+    "type": "journey",
+    "family": "",
+    "about": "The steps someone takes, scored by how each one felt.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "kanban-diagram",
+    "name": "Kanban",
+    "kind": "diagram",
+    "type": "kanban",
+    "family": "",
+    "about": "Work as cards in columns, one column a stage.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "packet-diagram",
+    "name": "Packet",
+    "kind": "diagram",
+    "type": "packet",
+    "family": "",
+    "about": "The fields of a header or a record, bit by bit.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "gitgraph-diagram",
+    "name": "Git graph",
+    "kind": "diagram",
+    "type": "gitgraph",
+    "family": "",
+    "about": "Commits, branches and merges, as a repository's history draws them.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "mindmap-diagram",
+    "name": "Mind map",
+    "kind": "diagram",
+    "type": "mindmap",
+    "family": "",
+    "about": "One idea in the middle and the ideas branching from it.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "treemap-diagram",
+    "name": "Treemap",
+    "kind": "diagram",
+    "type": "treemap",
+    "family": "",
+    "about": "A whole split into boxes sized by value, nested by group.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "sankey-diagram",
+    "name": "Sankey",
+    "kind": "diagram",
+    "type": "sankey",
+    "family": "",
+    "about": "Amounts flowing from sources to targets, each band as wide as its amount.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "block-diagram",
+    "name": "Block",
+    "kind": "diagram",
+    "type": "block",
+    "family": "",
+    "about": "Blocks laid out in columns you set, joined by arrows.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "architecture-diagram",
+    "name": "Architecture",
+    "kind": "diagram",
+    "type": "architecture",
+    "family": "",
+    "about": "Services and the groups they run in, joined by the edges of the boxes that face each other.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
+  },
+  {
+    "slug": "c4-diagram",
+    "name": "C4",
+    "kind": "diagram",
+    "type": "c4",
+    "family": "",
+    "about": "People and the systems they use, each with what it is and does, and what passes between them.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0
   }
 ]

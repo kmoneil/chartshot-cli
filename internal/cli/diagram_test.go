@@ -1,0 +1,387 @@
+package cli
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
+	"github.com/kmoneil/chartshot-cli/internal/examples"
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+)
+
+const (
+	helloDiagram  = "sequenceDiagram\n    Alice->>Bob: Hello\n    Bob-->>Alice: Hi\n"
+	brokenDiagram = "sequenceDiagram\n    Alice->>: Hello\n"
+)
+
+// recordedDiagram is what a recording of a drawn diagram holds.
+func recordedDiagram(t *testing.T, name string) api.DiagramAnswer {
+	t.Helper()
+	var a api.DiagramAnswer
+	if err := json.Unmarshal(apitest.Load(t, name).Body, &a); err != nil || len(a.Bytes()) == 0 {
+		t.Fatalf("%s holds no diagram: %v", name, err)
+	}
+	return a
+}
+
+// A file named .mmd is a diagram: drawn through /v1/diagram to a PNG
+// named as it is, its source sent as written and nothing of a chart's.
+func TestRenderDrawsADiagramNamedMmd(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram})
+	srv := serveRecorded(t, "diagram_png")
+	r := srv.chartshot("render", "hello.mmd")
+	if r != (result{0, "hello.png\n", ""}) {
+		t.Fatalf("%+v", r)
+	}
+	sent := srv.requests()
+	if len(sent) != 1 || sent[0].path != "/v1/diagram" ||
+		sent[0].body != `{"source":"sequenceDiagram\n    Alice->>Bob: Hello\n    Bob-->>Alice: Hi\n","format":"png"}` {
+		t.Errorf("sent %+v", sent)
+	}
+	want := recordedDiagram(t, "diagram_png")
+	if got, err := os.ReadFile("hello.png"); err != nil || string(got) != string(want.Image) {
+		t.Errorf("hello.png is not the image the server drew: %v", err)
+	}
+
+	// --json: the file, and its size worked back from the PNG's pixels
+	// and the ratio asked for.
+	o := parseObject(t, "render --json", srv.chartshot("render", "hello.mmd", "--dpr", "2", "--json"))
+	var got struct {
+		Outputs []struct {
+			Path, Format  string
+			Width, Height int
+			PixelRatio    float64
+		}
+	}
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil {
+		t.Fatal(err)
+	}
+	w, h := want.Size()
+	if len(got.Outputs) != 1 || got.Outputs[0].Path != "hello.png" || got.Outputs[0].Format != "png" ||
+		got.Outputs[0].Width != (w+1)/2 || got.Outputs[0].Height != (h+1)/2 || got.Outputs[0].PixelRatio != 2 {
+		t.Errorf("outputs %+v for a PNG of %d by %d", got.Outputs, w, h)
+	}
+}
+
+// --txt with no -o is the terminal's preview: the text on stdout and
+// nothing else, from a file, from stdin with --mermaid, and under --json
+// in the object, where no file is named.
+func TestRenderTxtPrintsTheDiagram(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram})
+	srv := serveRecorded(t, "diagram_txt")
+	text := recordedDiagram(t, "diagram_txt").Text
+	if r := srv.chartshot("render", "hello.mmd", "--txt", "--cols", "60", "--ascii"); r != (result{0, text, ""}) {
+		t.Errorf("%+v", r)
+	}
+	if body := srv.requests()[0].body; !strings.HasSuffix(body, `,"format":"txt","columns":60,"ascii":true}`) {
+		t.Errorf("sent %s", body)
+	}
+	if r := srv.chartshotAt(t.Context(), helloDiagram, "render", "-", "--mermaid", "--txt"); r != (result{0, text, ""}) {
+		t.Errorf("stdin: %+v", r)
+	}
+	if r := srv.chartshot("render", "hello.mmd", "--txt", "-o", "hello.txt"); r != (result{0, "hello.txt\n", ""}) {
+		t.Errorf("-o: %+v", r)
+	} else if got, _ := os.ReadFile("hello.txt"); string(got) != text {
+		t.Errorf("hello.txt holds %q", got)
+	}
+	o := parseObject(t, "render --txt --json", srv.chartshot("render", "hello.mmd", "--txt", "--json"))
+	var got struct {
+		Diagram string
+		Outputs []any
+	}
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || got.Diagram != text || len(got.Outputs) != 0 {
+		t.Errorf("diagram %q, outputs %v: %v", got.Diagram, got.Outputs, err)
+	}
+}
+
+// A diagram with an error is not drawn: each error is a line as a
+// compiler writes one, the exit is 3, and no file is left.
+func TestRenderRefusesADiagramWithAnError(t *testing.T) {
+	inTempDir(t, map[string]string{"broken.mmd": brokenDiagram})
+	srv := serveRecorded(t, "diagram_invalid")
+	r := srv.chartshot("render", "broken.mmd")
+	want := "broken.mmd:2:13: error: expected a participant after the arrow (E0100)\n" +
+		"chartshot render: The diagram has an error: line 2, column 13: expected a participant after the arrow (invalid_diagram)\n" +
+		"fix the diagram where each error points; it is not drawn while it has one\n" +
+		"see https://charts.littleguy.dev/docs/errors#invalid_diagram\n" +
+		"request recorded0request\n"
+	if r != (result{exitcode.MalformedInput.Int(), "", want}) {
+		t.Errorf("%+v\nwant stderr:\n%s", r, want)
+	}
+	if names := filesIn(t); len(names) != 1 {
+		t.Errorf("left %v", names)
+	}
+	o := parseObject(t, "render --json", srv.chartshot("render", "broken.mmd", "--json"))
+	if !strings.Contains(o.raw, `"warnings":[{"severity":"error","path":"","message":"expected a participant after the arrow","line":2,"column":13,"code":"E0100"}]`) ||
+		!strings.Contains(o.raw, `"code":"invalid_diagram"`) {
+		t.Errorf("%s", o.raw)
+	}
+}
+
+func TestValidateChecksADiagram(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram, "broken.mermaid": brokenDiagram})
+	srv := serveRecorded(t, "validate_diagram_clean", "validate_diagram_error")
+	if r := srv.chartshot("validate", "hello.mmd", "-w", "300", "--theme", "forest"); r != (result{0, "ok\n", ""}) {
+		t.Errorf("clean: %+v", r)
+	}
+	if sent := srv.requests()[0]; sent.path != "/v1/validate" ||
+		sent.body != `{"source":"sequenceDiagram\n    Alice->>Bob: Hello\n    Bob-->>Alice: Hi\n","theme":"forest","width":300}` {
+		t.Errorf("sent %+v", sent)
+	}
+	want := "broken.mermaid:2:13: error: expected a participant after the arrow (E0100)\n" +
+		"chartshot validate: The diagram has an error in it: the server found 1 error (invalid_diagram)\n" +
+		"fix the diagram where each error points; it is not drawn while it has one\n"
+	if r := srv.chartshot("validate", "broken.mermaid"); r != (result{exitcode.MalformedInput.Int(), "not ok, 1 error\n", want}) {
+		t.Errorf("with an error: %+v", r)
+	}
+	if r := srv.chartshotAt(t.Context(), brokenDiagram, "validate", "-", "--mermaid"); !strings.HasPrefix(r.stderr, "stdin:2:13: error: ") {
+		t.Errorf("stdin: %+v", r)
+	}
+}
+
+// What is wrong with how a diagram was asked for is said before anything
+// is sent; and a diagram given where an option is read says how one is
+// given.
+func TestDiagramMistakesSayWhatIsWrong(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram, "option.json": bars, "unnamed.json": helloDiagram, "empty.mmd": " \n", "bytes.mmd": "flowchart\n\xff\xfe\n"})
+	srv := serveRecorded(t, "diagram_png")
+	for argv, want := range map[string]string{
+		"render hello.mmd -h 200":               "-h sets a chart's height, and hello.mmd is a diagram, whose height follows its width: give -w alone",
+		"render hello.mmd --check-colors":       "--check-colors reads a chart's colours, and hello.mmd is a diagram",
+		"render hello.mmd --svg --txt":          "--svg and --txt each name the format, and one image has one: give one",
+		"render hello.mmd --cols 40":            "--cols and --ascii are a diagram's as text: give --txt, or name the file .txt",
+		"render hello.mmd --svg -o hello.txt":   "--svg asks for an SVG, and `-o hello.txt` names text: leave out --svg, or name the file .svg",
+		"render hello.mmd --txt -o hello.png":   "--txt asks for text, and `-o hello.png` names a PNG: leave out --txt, or name the file .txt",
+		"render hello.mmd -o hello.pdf":         "`-o hello.pdf`: the file's extension is the format, and chartshot draws .png and .svg, and a diagram as .txt too",
+		"render option.json --txt":              "--txt draws a diagram as text, and option.json is read as a chart's option: a diagram is named .mmd or .mermaid, or given with --mermaid",
+		"render option.json -o option.txt":      "`-o option.txt`: a chart is drawn as .png or .svg; .txt is a diagram's, as text",
+		"render - --mermaid":                    "a diagram read from stdin needs `-o FILE`, or `-o -` for the image on stdout",
+		"render hello.mmd -d out --txt --sheet": "--sheet is a page of images, and hello.mmd would be drawn as text",
+		"validate hello.mmd -h 200":             "-h sets a chart's height, and hello.mmd is a diagram",
+		"examples --kind graph":                 "--kind is chart or diagram, and was given `graph`",
+		"examples bar --kind chart":             "--kind is for the list: bar is one example, of the kind it is",
+	} {
+		r := srv.chartshot(strings.Fields(argv)...)
+		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)
+		}
+	}
+	for argv, want := range map[string]string{
+		"render unnamed.json":   "chartshot render: The option is not JSON: unnamed.json, line 1, column 1: invalid character 's' looking for beginning of value (invalid_json)\n" + mermaidHint + "\n",
+		"validate unnamed.json": mermaidHint + "\n",
+		"render empty.mmd":      "chartshot render: The diagram is empty: empty.mmd is empty (invalid_diagram)\nnothing was sent to the server\n",
+		"validate bytes.mmd":    "chartshot validate: The diagram is not text: bytes.mmd is not UTF-8 text (invalid_diagram)\nnothing was sent to the server\n",
+	} {
+		r := srv.chartshot(strings.Fields(argv)...)
+		if r.code != exitcode.MalformedInput.Int() || r.stdout != "" || !strings.HasSuffix(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant stderr ending %q", argv, r, want)
+		}
+	}
+	if r := srv.chartshot("render", "missing.mmd"); r.code != exitcode.File.Int() ||
+		r.stderr != "chartshot render: The diagram could not be read: missing.mmd could not be read: no such file or directory (unreadable_input)\n" {
+		t.Errorf("missing: %+v", r)
+	}
+	if sent := srv.requests(); len(sent) != 0 {
+		t.Errorf("sent %+v", sent)
+	}
+	// An option that is not JSON and does not open as a diagram keeps
+	// its own hint.
+	if err := os.WriteFile("cut.json", []byte(`{"series":[}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := srv.chartshot("render", "cut.json"); !strings.HasSuffix(r.stderr, "\nnothing was sent to the server\n") {
+		t.Errorf("cut.json: %+v", r)
+	}
+}
+
+func TestLooksLikeMermaid(t *testing.T) {
+	for text, want := range map[string]bool{
+		"sequenceDiagram\n  A->>B: hi": true,
+		"flowchart LR\n":               true,
+		"  stateDiagram-v2\n":          true,
+		"xychart-beta":                 true,
+		"%% a comment\npie":            true,
+		"---\ntitle: x\n---\npie":      true,
+		`{"series": []}`:               false,
+		"[1, 2]":                       false,
+		`"flowchart"`:                  false,
+		"true":                         false,
+		"null\n":                       false,
+		"-1":                           false,
+		"12 monkeys":                   false,
+		"":                             false,
+		"x: 1":                         false,
+		"month,free,pro\nJan,1,2":      false,
+	} {
+		if got := looksLikeMermaid([]byte(text)); got != want {
+			t.Errorf("looksLikeMermaid(%q) = %t", text, got)
+		}
+	}
+}
+
+// Several inputs may be charts and diagrams together, each drawn by its
+// own kind's endpoint and named as its input.
+func TestRenderDrawsChartsAndDiagramsInOneRun(t *testing.T) {
+	inTempDir(t, map[string]string{"a.json": bars, "b.mmd": helloDiagram})
+	charts, diagrams := apitest.Load(t, "render_clean"), apitest.Load(t, "diagram_png")
+	srv := serveExamples(t, func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Path {
+		case "/v1/chart":
+			charts.Write(w)
+		case "/v1/diagram":
+			diagrams.Write(w)
+		case "/v1/capabilities":
+			apitest.Load(t, "capabilities").Write(w)
+		default:
+			return false
+		}
+		return true
+	})
+	aCacheOfItsOwn(t)
+	r := srv.chartshot("render", "a.json", "b.mmd", "-d", "out")
+	if r.code != 0 || r.stdout != native("out/a.png")+"\n"+native("out/b.png")+"\n" || r.stderr != "" {
+		t.Fatalf("%+v", r)
+	}
+	if got, _ := os.ReadFile(native("out/b.png")); string(got) != string(recordedDiagram(t, "diagram_png").Image) {
+		t.Error("out/b.png is not the diagram the server drew")
+	}
+}
+
+// The examples list the diagrams after the charts; one is found by its
+// name or by a type no chart has, and printed as its source.
+func TestExamplesHaveTheDiagrams(t *testing.T) {
+	aCacheOfItsOwn(t)
+	srv := serveExamples(t, nil)
+	diagrams := examples.Builtin().Diagrams()
+	r := srv.chartshot("examples", "--kind", "diagram")
+	if lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n"); r.code != 0 || r.stderr != "" || len(lines) != len(diagrams) ||
+		strings.Fields(lines[0])[0] != diagrams[0].Slug {
+		t.Errorf("--kind diagram: %+v", r)
+	}
+	if r := srv.chartshot("examples", "--kind", "chart"); strings.Count(r.stdout, "\n") != len(examples.All()) || strings.Contains(r.stdout, "-diagram ") {
+		t.Errorf("--kind chart: %+v", r)
+	}
+	sequence, _ := examples.Find("sequence-diagram")
+	for _, name := range []string{"sequence-diagram", "sequence", "Sequence Diagram"} {
+		if r := srv.chartshot("examples", name); r != (result{0, string(examples.Option(sequence)), ""}) {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+	// A type a chart has too is the chart's.
+	if r := srv.chartshot("examples", "pie"); !strings.HasPrefix(r.stdout, "{") {
+		t.Errorf("pie: %+v", r)
+	}
+	o := parseObject(t, "examples flowchart --json", srv.chartshot("examples", "flowchart", "--json"))
+	var got struct {
+		Examples []examples.Example
+		Source   string
+		Option   json.RawMessage
+	}
+	flow, _ := examples.Find("flowchart-diagram")
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || len(got.Examples) != 1 || got.Examples[0] != flow ||
+		got.Source != string(examples.Option(flow)) || got.Option != nil {
+		t.Errorf("%s: %v", o.raw, err)
+	}
+	// With no server, the built-in diagrams stand in as the charts do.
+	none := &recorded{url: noServer}
+	if r := none.chartshot("examples", "flowchart"); r.code != 0 || r.stdout != string(examples.Option(flow)) ||
+		!strings.Contains(r.stderr, "so these are the ones built into chartshot") {
+		t.Errorf("no server: %+v", r)
+	}
+}
+
+// The MCP tools for diagrams, in the server's own words.
+func TestTheMCPToolsDrawAndCheckADiagram(t *testing.T) {
+	aCacheOfItsOwn(t)
+	source := must(json.Marshal(helloDiagram))
+	broken := must(json.Marshal(brokenDiagram))
+	png := recordedDiagram(t, "diagram_png")
+	w, h := png.Size()
+
+	c := startMCP(t, serveRecorded(t, "diagram_png", "diagram_txt", "diagram_invalid", "validate_diagram_clean", "validate_diagram_error").url)
+	c.ask("initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}`)
+
+	content, isError := c.call("render_diagram", `{"source":`+string(source)+`}`)
+	if isError || len(content) != 2 || content[0]["type"] != "image" || content[0]["mimeType"] != "image/png" ||
+		content[1]["text"] != "drawn at "+itoa(w)+" by "+itoa(h)+" pixels, pixel ratio 1, with nothing to warn about\n" {
+		t.Errorf("png: %v %v", isError, content[len(content)-1])
+	}
+	content, isError = c.call("render_diagram", `{"source":`+string(source)+`,"format":"txt","columns":40}`)
+	if isError || len(content) != 2 || content[0]["text"] != recordedDiagram(t, "diagram_txt").Text ||
+		content[1]["text"] != "drawn as text to fit 40 columns, with nothing to warn about\nshow the drawing as it is, in a code block: its lines meet only in a monospace font\n" {
+		t.Errorf("txt: %v %v", isError, content)
+	}
+	content, isError = c.call("render_diagram", `{"source":`+string(broken)+`}`)
+	if text, _ := content[0]["text"].(string); !isError || len(content) != 2 ||
+		!strings.HasPrefix(text, "chartshot render_diagram: The diagram has an error: line 2, column 13: expected a participant after the arrow (invalid_diagram)\n") ||
+		content[1]["text"] != "error line 2, column 13: expected a participant after the arrow (E0100)\n" {
+		t.Errorf("invalid: %v %v", isError, content)
+	}
+	content, isError = c.call("validate_diagram", `{"source":`+string(source)+`}`)
+	if isError || len(content) != 1 || content[0]["text"] != "ok\n" {
+		t.Errorf("validate: %v %v", isError, content)
+	}
+	content, isError = c.call("validate_diagram", `{"source":`+string(broken)+`}`)
+	if isError || content[0]["text"] != "not ok, 1 error\nthe diagram is not drawn while it has an error; fix each where it points\nerror line 2, column 13: expected a participant after the arrow (E0100)\n" {
+		t.Errorf("validate, an error: %v %v", isError, content)
+	}
+	// What is wrong with the arguments is said here, and nothing is sent.
+	for args, want := range map[string]string{
+		`{}`:                              "source is the diagram in Mermaid, as a string",
+		`{"source":"pie","format":"svg"}`: "A parameter is wrong: format is png or txt: an image here is a PNG",
+		`{"source":"pie","height":100}`:   "the arguments are not the inputSchema's: unknown field \"height\"",
+		`{"source":"pie","width":"wide"}`: "width is a whole number, and was given a string",
+		`{"source":{"type":"pie"}}`:       "source is a string, and was given a object",
+	} {
+		content, isError = c.call("render_diagram", args)
+		if text, _ := content[0]["text"].(string); !isError || !strings.Contains(text, want) {
+			t.Errorf("%s: %v %q, want %q", args, isError, text, want)
+		}
+	}
+	content, isError = c.call("validate_diagram", `{"source":"pie","format":"txt"}`)
+	if text, _ := content[0]["text"].(string); !isError || !strings.Contains(text, "format, columns and ascii are render_diagram's") {
+		t.Errorf("validate_diagram with a format: %v %q", isError, text)
+	}
+
+	// chart_reference lists the diagrams after the charts, and gives one's
+	// source by its name or type.
+	ref := startMCP(t, serveExamples(t, nil).url)
+	ref.ask("initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}`)
+	content, isError = ref.call("chart_reference", `{}`)
+	if text, _ := content[0]["text"].(string); isError ||
+		!strings.Contains(text, "\n\nA diagram in Mermaid of each type, which render_diagram draws; call chart_reference with its name or type for its source.\n\n  pie-diagram ") {
+		t.Errorf("the list: %v %q", isError, text)
+	}
+	sequence, _ := examples.Find("sequence-diagram")
+	content, isError = ref.call("chart_reference", `{"type":"Sequence Diagram"}`)
+	if text, _ := content[0]["text"].(string); isError ||
+		text != "sequence-diagram: "+sequence.About+" render_diagram draws it at its layout's own size. Change its labels, and keep its shape:\n\n"+string(examples.Option(sequence)) {
+		t.Errorf("sequence: %v %q", isError, text)
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// A list is read for the examples of the kind asked for: one holding
+// both kinds gives each its own, an example with no kind is a chart
+// (a server from before there were diagrams), and a list with none of
+// the kind, or an example of no slug, is no list.
+func TestReadIndexKeepsTheKindAskedFor(t *testing.T) {
+	both := []byte(`[{"slug":"bar","type":"bar"},{"slug":"pie","kind":"chart","type":"pie"},{"slug":"pie-diagram","kind":"diagram","type":"pie"}]`)
+	if x, ok := readIndex(both, examples.KindChart); !ok || len(x) != 2 || x[0].Kind != examples.KindChart || x[1].Slug != "pie" {
+		t.Errorf("charts: %+v, %t", x, ok)
+	}
+	if x, ok := readIndex(both, examples.KindDiagram); !ok || len(x) != 1 || x[0].Slug != "pie-diagram" {
+		t.Errorf("diagrams: %+v, %t", x, ok)
+	}
+	for _, raw := range []string{``, `[]`, `{}`, `[{"slug":"bar","type":"bar"}]`, `[{"slug":"","kind":"diagram"}]`} {
+		if x, ok := readIndex([]byte(raw), examples.KindDiagram); ok {
+			t.Errorf("%s: %+v", raw, x)
+		}
+	}
+}

@@ -135,7 +135,7 @@ func TestValidateUsageMistakes(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
 	srv := serveRecorded(t, "validate_clean")
 	for argv, want := range map[string]string{
-		"validate":                        "chartshot validate: needs the option to check: a file, or - for stdin",
+		"validate":                        "chartshot validate: needs the option or the diagram to check: a file, or - for stdin",
 		"validate a.json b.json":          "checks one option a call, and was given 2: a.json b.json",
 		"validate option.json -o out.png": "unknown option `-o`",
 		"validate option.json -h":         "option `-h` needs a value",

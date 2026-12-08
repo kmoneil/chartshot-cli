@@ -6,7 +6,56 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- Diagrams in Mermaid, which the server now draws beside charts: a
+  sequence, a flowchart, classes, states, an ER diagram, a gantt and
+  more, 22 types. `chartshot render flow.mmd` draws a file named `.mmd`
+  or `.mermaid` as a PNG (`--svg`, or `-o flow.svg`, for an SVG), at
+  its layout's own size or scaled to `-w`; `--mermaid` reads any file,
+  or stdin, as one. `--dpr`, `--bg` and `--theme` (default, neutral,
+  dark, forest, base) apply; `-h` and `--check-colors` are a chart's,
+  and a usage error for a diagram. Several inputs may be charts and
+  diagrams together.
+- `chartshot render flow.mmd --txt` draws a diagram as text, in
+  box-drawing characters, to stdout: the picture for a terminal, a
+  commit message or a code block. `-o flow.txt` writes it to a file,
+  `--cols` is the width to fit and `--ascii` keeps to plain ASCII.
+  Sequence and flowchart diagrams draw as text so far (`chartshot
+  capabilities` lists each type's formats); with `--json` the object
+  carries the text as `diagram`.
+- `chartshot validate flow.mmd` says what is wrong with a diagram,
+  nothing drawn. Each error is a line on stderr as a compiler writes
+  one, `flow.mmd:2:13: error: expected a participant after the arrow
+  (E0100)`, which an editor reads and jumps to; under `--json` each
+  warning has its `line`, `column` and `code`. A diagram with an error
+  is not drawn, so `render` prints the same lines and exits 3, with
+  the new code `invalid_diagram`.
+- `chartshot examples` lists a diagram of each type after the charts,
+  and prints one's source by its name (`sequence-diagram`) or by a
+  type no chart has (`flowchart`); `--kind chart` or `--kind diagram`
+  lists the one kind, and `--json` gives each example its `kind`. They
+  are built in too, for when the server cannot be asked.
+- `chartshot mcp` serves two more tools, in the words of the server's
+  own: `render_diagram` (the PNG, or with `format` `txt` the diagram
+  as text) and `validate_diagram`. `chart_reference` lists the
+  diagrams after the charts and gives one's source.
+- `--png` on render, for the format that is drawn when none is asked
+  for. `--svg`, `--png` and `--txt` together, or one against what
+  `-o`'s file is named, is a usage error that names both.
+- `chartshot capabilities` prints the server's diagrams: its types,
+  each with the formats it draws as, its themes and its limits.
+- `chartshot skill diagram`, the guide's part on diagrams: when to
+  draw one and not a chart, the text form, and reading the errors.
+
 ### Changed
+
+- An option that is not JSON and opens as a diagram does (`render
+  notes.txt` holding `sequenceDiagram ...`) says to name the file
+  `.mmd` or give `--mermaid`.
+- `chartshot examples NAME` for a name that is nothing says `no
+  example, chart type or diagram type is called ...`, as
+  `chart_reference` does.
 
 - Five examples, the server's, built in for when it cannot be asked (74
   now): `pie-half` (a half donut, for seats), `scatter-beeswarm` (every

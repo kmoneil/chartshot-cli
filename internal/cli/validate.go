@@ -12,7 +12,7 @@ import (
 
 var validateCommand = Command{
 	Name:    "validate",
-	Summary: "say what is wrong with a chart's option, nothing drawn",
+	Summary: "say what is wrong with a chart's option or a diagram, nothing drawn",
 	Args:    "FILE",
 	Help: "Sends the chart's option, the JSON in FILE, to the server, which says what\n" +
 		"is wrong with it and draws nothing. FILE - reads the option from stdin.\n" +
@@ -31,6 +31,11 @@ var validateCommand = Command{
 		"Exit 0 when there is nothing to say, 4 for warnings, 3 when a warning is\n" +
 		"an error or the file is not JSON, and with --strict 5 for any warning.\n" +
 		"\n" +
+		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
+		"with --mermaid: each thing wrong with it is a line on stderr as a compiler\n" +
+		"writes one, `file:line:column: error: message (code)`. A diagram with an\n" +
+		"error is not drawn, so `not ok` and exit 3 mean render would refuse it.\n" +
+		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help validate`.",
 	Bind: bindValidate,
 }
@@ -38,22 +43,38 @@ var validateCommand = Command{
 func bindValidate(fs *flag.FlagSet) Run {
 	strict := fs.Bool("strict", false, "exit 5 when the server finds any warning")
 	svg := fs.Bool("svg", false, "check as an SVG is drawn, not a PNG")
+	var diagram diagramOptions
+	diagram.bindMermaid(fs)
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		switch len(inv.Args) {
 		case 0:
-			return inv.usagef("needs the option to check: a file, or - for stdin")
+			return inv.usagef("needs the option or the diagram to check: a file, or - for stdin")
 		case 1:
 		default:
 			return inv.usagef("checks one option a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
+		}
+		input := inv.Args[0]
+		isDiagram := diagram.isDiagram(input)
+		if isDiagram {
+			if bad := chartOnlyOptions(input, chart); bad != "" {
+				return inv.usagef("%s", bad)
+			}
 		}
 		c, rep := net.client(inv)
 		if rep != nil {
 			return *rep
 		}
-		option, rep := readOption(ctx, inv, inv.Args[0])
+		if isDiagram {
+			source, rep := readSource(ctx, inv, input)
+			if rep != nil {
+				return *rep
+			}
+			return validateDiagram(ctx, c, diagram.request(chart, source, ""), input, *strict)
+		}
+		option, rep := readOption(ctx, inv, input)
 		if rep != nil {
 			return *rep
 		}

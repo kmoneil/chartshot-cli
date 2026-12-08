@@ -203,12 +203,18 @@ func (r Request) body() []byte {
 	return b.Bytes()
 }
 
-// Warning is one thing the renderer found in the option, at its path in
-// the JSON.
+// Warning is one thing the renderer found: in a chart's option, at its
+// path in the JSON; in a diagram, at its line and column in the source,
+// with the code of its kind.
 type Warning struct {
 	Severity string `json:"severity"`
 	Path     string `json:"path"`
 	Message  string `json:"message"`
+	// Line and Column are a diagram's, from 1; 0 in a chart's warning.
+	Line   int `json:"line"`
+	Column int `json:"column"`
+	// Code is a diagram's: "E0100".
+	Code string `json:"code"`
 }
 
 // Answer is a chart, drawn.
@@ -386,7 +392,11 @@ func (c *Client) once(ctx context.Context, method, path string, body []byte, out
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("Accept", "application/json")
+	if _, ok := out.(*rawText); ok {
+		req.Header.Set("Accept", "text/plain, application/json")
+	} else {
+		req.Header.Set("Accept", "application/json")
+	}
 	req.Header.Set("User-Agent", c.UserAgent)
 	keyFrom := ""
 	if c.Authorize != nil {
@@ -416,6 +426,10 @@ func (c *Client) once(ctx context.Context, method, path string, body []byte, out
 		return nil, c.unreached(ctx, req, err)
 	case len(data) > maxAnswer:
 		return nil, &TransportError{Status: res.StatusCode, Detail: fmt.Sprintf("the server's answer is larger than %d MB, more than any chart is", maxAnswer>>20)}
+	}
+	if text, ok := out.(*rawText); ok {
+		*text = data
+		return res.Header, nil
 	}
 	if err := json.Unmarshal(data, out); err != nil {
 		return nil, &TransportError{Status: res.StatusCode, Detail: "the server answered " + res.Status + ", but not with the JSON of a chartshot answer: " + excerpt(data)}

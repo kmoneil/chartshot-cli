@@ -1,0 +1,5 @@
+HTTP 400
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#invalid_diagram","title":"The diagram has an error","status":400,"detail":"line 2, column 13: expected a participant after the arrow","code":"invalid_diagram","request_id":"recorded0request","warnings":[{"severity":"error","message":"expected a participant after the arrow","code":"E0100","line":2,"column":13}]}
