@@ -528,7 +528,8 @@ example to start from.
 | above or below zero, or a target | bars both ways from the line; a bullet for one value | `bar-diverging`, `bar-bullet` |
 | how a total is reached | a waterfall | `bar-waterfall` |
 | parts of one whole | a pie or donut for up to five parts read at a glance; half a donut for seats; bars to compare the parts | `pie` (a donut), `pie-whole`, `pie-half`, `bar` |
-| parts of several wholes, or of a whole over time | stacked bars, or stacked areas | `stacked-bars`, `line-stacked` |
+| parts of several wholes, or of a whole over time | stacked bars, or stacked areas; a Marimekko when the wholes differ in size | `stacked-bars`, `line-stacked`, `marimekko` |
+| answers on a scale, agree to disagree | bars stacked both ways from the middle | `bar-likert` |
 | how two measures go together | a scatter; bubbles for a third | `scatter`, `scatter-groups`, `scatter-bubbles` |
 | how values spread | a histogram for one set; boxplots or violins to compare sets; a beeswarm to show every point | `bar-histogram`, `boxplot`, `violin`, `scatter-beeswarm` |
 | a value and the range around it | bars with error bars | `bar-error` |
@@ -537,7 +538,7 @@ example to start from.
 | routes between places | lines | `lines` |
 | stages that narrow | a funnel | `funnel` |
 | one number against its scale | a gauge; rings for a few goals side by side | `gauge`, `bar-rings` |
-| where an amount goes | a sankey | `sankey` |
+| where an amount goes | a sankey (`csv --type sankey` from a table) | `sankey` |
 | a tree, or what takes the most room in one | a tree, a treemap, a sunburst | `tree`, `treemap`, `sunburst` |
 | things and the links between them | a graph | `graph`, `graph-force` |
 | several scores to compare as shapes | a radar | `radar` |

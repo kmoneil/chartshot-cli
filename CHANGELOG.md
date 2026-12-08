@@ -100,7 +100,8 @@ notes, and will not publish a version without one (RELEASING.md).
   `chart_reference` does.
 
 - Two more examples built in, the server's (76 charts now):
-  `marimekko`, a new type of chart, and `bar-likert`. `line-annotated`
+  `marimekko`, a new type of chart, and `bar-likert`; the guide's
+  table of which chart to draw names both. `line-annotated`
   is the server's again, its band's label dark enough for the new 3:1
   check.
 - Five examples, the server's, built in for when it cannot be asked (74
