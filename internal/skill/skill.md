@@ -495,7 +495,8 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
 - stderr says what was read and drawn as what, and when series on one
   axis differ in unit (%, $), or one under a tenth of another reads
   flat. `--split` then puts each in its own panel, with its own axis
-  (line or bar, 2 to 4 series), and stderr gives its `-h`.
+  (line or bar, 2 to 4 series), and stderr gives its `-h`;
+  `--same-scale` gives the panels one y scale, to compare their sizes.
 - `--every week` (`day`, `month`, `quarter`, `year`) sums each column
   over each period of the dates, leaving out a part one at either end;
   `--mean` averages. An option past 16 KB is refused without an

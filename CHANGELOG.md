@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --split --same-scale` gives every panel one y scale,
+  for series of one measure (revenue by region): each panel had its
+  own, and North read as large as South. Without it, stderr says so
+  when the panels are all in one unit.
+
 - `csv --type sankey` writes each name with how much flows through it
   and the unit taken off the numbers, `Personal  412,000 €`: the
   bands alone said neither how much nor of what. A file with a decimal

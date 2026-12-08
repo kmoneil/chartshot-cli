@@ -1516,3 +1516,42 @@ func TestHorizontalBarsKeepRoomForTheirLastNumber(t *testing.T) {
 		t.Errorf("small numbers: right %v", got)
 	}
 }
+
+// --split's panels each have their own y scale, which reads series of
+// one measure as alike in size (t123): --same-scale gives them one,
+// from 0 or under the least number to a round number past the largest,
+// and without it a note says so when the panels share a unit.
+func TestSplitPanelsShareAScaleWhenAsked(t *testing.T) {
+	const regions = "m,North,South\nJan,120000 €,240000 €\nFeb,150000 €,251000 €\n"
+	const note = "chartshot csv: each panel has its own y scale, though all are in €: --same-scale gives them one, so their sizes compare\n"
+	r := csvIn(regions, "--split")
+	if _, has := path(t, optionOf(t, r), "yAxis", 0).(map[string]any)["max"]; has || !strings.Contains(r.stderr, note) {
+		t.Errorf("--split alone: %q", r.stderr)
+	}
+	r = csvIn(regions, "--split", "--same-scale")
+	o := optionOf(t, r)
+	for n := range 2 {
+		y := path(t, o, "yAxis", n).(map[string]any)
+		if _, has := y["min"]; has || y["max"] != 300000.0 {
+			t.Errorf("panel %d: %v", n, y)
+		}
+	}
+	if strings.Contains(r.stderr, "its own y scale") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+	o = optionOf(t, csvIn("m,a,b\nJan,-40,7\nFeb,12,0.5\n", "--split", "--same-scale"))
+	if y := path(t, o, "yAxis", 1).(map[string]any); y["min"] != -40.0 || y["max"] != 12.0 {
+		t.Errorf("under 0: %v", y)
+	}
+	if r := csvIn("m,a,b\nJan,1,2\nFeb,3,4\n", "--split"); strings.Contains(r.stderr, "its own y scale") {
+		t.Errorf("no unit, no note: %q", r.stderr)
+	}
+	if r := csvIn(regions, "--same-scale"); r.code != exitUsage || !strings.Contains(r.stderr, "--same-scale gives --split's panels one y scale, and --split was not given") {
+		t.Errorf("%+v", r)
+	}
+	for v, want := range map[float64]float64{251000: 300000, 0.11: 0.12, 1: 1, 9.5: 10, 12: 12, 77: 80, 0: 0} {
+		if got := roundUp(v); got != want {
+			t.Errorf("roundUp(%v) = %v, want %v", v, got, want)
+		}
+	}
+}

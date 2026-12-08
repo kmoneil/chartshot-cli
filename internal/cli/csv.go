@@ -72,7 +72,8 @@ var csvCommand = Command{
 		"circle are refused: a sankey's run one way.\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
-		"would read flat beside another. --every week (or day, month, quarter,\n" +
+		"would read flat beside another; --same-scale gives the panels one y\n" +
+		"scale, for series of one measure (revenue by region). --every week (or day, month, quarter,\n" +
 		"year) sums each column over each period of the dates along x, leaving\n" +
 		"out a part period at either end; --mean averages instead.\n" +
 		"A table of a row a thing (a row an answer, an order, an error) is put\n" +
@@ -91,6 +92,7 @@ var csvCommand = Command{
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months or years; bar otherwise)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
+		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
@@ -129,7 +131,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
+			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -748,8 +750,10 @@ type csvAsk struct {
 	// to is --to, the column a sankey's flows end at.
 	to    string
 	split bool
-	every string
-	mean  bool
+	// sameScale gives --split's panels one y scale.
+	sameScale bool
+	every     string
+	mean      bool
 	// sum and count, and mean without every, put the rows of one name
 	// along x into one: added up, counted, or averaged.
 	sum, count bool
@@ -835,7 +839,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if note := t.repeatNote(xi, xKind, kind); note != "" {
 		rowNotes = append(rowNotes, note)
 	}
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale}
 	names := p.names()
 	if bad := p.shapeProblem(); bad != nil {
 		return *bad
@@ -1167,6 +1171,7 @@ type csvPlot struct {
 	kind, xKind string
 	title       string
 	split       bool
+	sameScale   bool
 }
 
 // names is the columns drawn, by their headers.
@@ -1188,6 +1193,8 @@ func (p csvPlot) timeAxis() bool {
 func (p csvPlot) shapeProblem() *report.Report {
 	names := p.names()
 	switch {
+	case p.sameScale && !p.split:
+		return csvUsage("--same-scale gives --split's panels one y scale, and --split was not given")
 	case p.split && p.kind != "line" && p.kind != "bar":
 		return csvUsage("--split takes --type line or bar, and was given %s: a stack is one whole, and a scatter or a pie one panel", p.kind)
 	case p.split && len(names) < 2:
@@ -1234,7 +1241,11 @@ func (p csvPlot) draw() (option obj, notes []string, bad *report.Report) {
 		return p.axisOption(), notes, nil
 	}
 	option, height := p.splitOption()
-	return option, append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(p.ys), height)), nil
+	notes = append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(p.ys), height))
+	if unit := p.t.unit(p.ys[0]); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return p.t.unit(i) != unit }) {
+		notes = append(notes, fmt.Sprintf("each panel has its own y scale, though all are in %s: --same-scale gives them one, so their sizes compare", unit))
+	}
+	return option, notes, nil
 }
 
 // along is what lies along p's x axis, as the summary says it.
@@ -1620,17 +1631,62 @@ func (p csvPlot) splitOption() (obj, int) {
 	// labels, so a point falls at the same x in each. containLabel would
 	// fit each panel to its own labels, and they would not line up.
 	left := 16 + 10 + 7*(t.labelChars(ys)+t.unitChars(ys))
+	low, high := t.scale(ys)
 	var grids, yAxes, series []any
 	for n, i := range ys {
 		grids = append(grids, layout.grid(n, left, p.rightEdge()))
 		unit, _ := t.axisUnit(i)
-		yAxes = append(yAxes, withUnit(obj{{"type", "value"}, {"gridIndex", n}, {"name", t.header[i]}}, unit))
+		y := obj{{"type", "value"}, {"gridIndex", n}, {"name", t.header[i]}}
+		if p.sameScale {
+			if low < 0 {
+				y = append(y, kv{"min", low})
+			}
+			y = append(y, kv{"max", high})
+		}
+		yAxes = append(yAxes, withUnit(y, unit))
 		s := append(obj{{"name", t.header[i]}}, style(p.kind, len(t.rows), 0, 1)...)
 		s = append(s, kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", t.seriesData(xi, i, p.timeAxis())})
 		series = append(series, s)
 	}
 	o = append(o, kv{"grid", grids}, kv{"xAxis", p.panelAxes()}, kv{"yAxis", yAxes}, kv{"series", series})
 	return o, layout.height
+}
+
+// scale is the one y scale --same-scale gives every panel of the
+// columns ys: from 0, or from a round number at or under the least of
+// their numbers when one is under 0, to a round number at or past the
+// largest.
+func (t *csvTable) scale(ys []int) (low, high float64) {
+	for _, i := range ys {
+		for _, row := range t.rows {
+			if v, gap, _ := t.cell(i, row[i]); !gap {
+				low, high = min(low, v), max(high, v)
+			}
+		}
+	}
+	if high == 0 && low == 0 {
+		return 0, 1
+	}
+	return -roundUp(-low), roundUp(high)
+}
+
+// roundUp is the first of 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8 and 10
+// times a power of ten that is at or past v, which is 0 or more: where
+// an axis ends, with little left empty over its largest number.
+func roundUp(v float64) float64 {
+	if v <= 0 || math.IsInf(v, 0) || math.IsNaN(v) {
+		return 0
+	}
+	exp := int(math.Floor(math.Log10(v)))
+	for _, step := range []float64{1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10} {
+		// Written and read back, so that 1.2 times 0.1 is 0.12 and not
+		// 0.12000000000000001.
+		top, err := strconv.ParseFloat(strconv.FormatFloat(step, 'f', -1, 64)+"e"+strconv.Itoa(exp), 64)
+		if err == nil && top >= v {
+			return top
+		}
+	}
+	return v
 }
 
 // panelAxes is each panel's x axis: all alike, on a time axis from the
