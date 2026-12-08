@@ -1254,7 +1254,9 @@ func TestCSVSaysTheUnitOnItsAxis(t *testing.T) {
 		{"a word after", "m;u\nJan;12 kr\nFeb;9 kr\n", nil, []any{"yAxis"}, "{value} kr"},
 		{"pounds after", "m,u\nJan,12 £\nFeb,9 £\n", nil, []any{"yAxis"}, "{value} £"},
 		{"percent", "m,share\nJan,45%\nFeb,50 %\n", nil, []any{"yAxis"}, "{value}%"},
-		{"euros, by code", "m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", nil, []any{"yAxis"}, "{value} EUR"},
+		{"euros, after as the file has them", "m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", nil, []any{"yAxis"}, "{value} €"},
+		{"zloty", "m;u\nJan;156,16 zł\nFeb;98,00 zł\n", nil, []any{"yAxis"}, "{value} zł"},
+		{"baht, by code", "m,u\nJan,฿15\nFeb,฿98\n", nil, []any{"yAxis"}, "{value} THB"},
 		{"two columns alike", "m,a,b\nJan,$1,$2\nFeb,$3,$4\n", nil, []any{"yAxis"}, "${value}"},
 		{"two units, one axis", "m,a,b\nJan,$1,2%\nFeb,$3,4%\n", nil, []any{"yAxis"}, ""},
 		{"one of two plain", "m,a,b\nJan,$1,2\nFeb,$3,4\n", nil, []any{"yAxis"}, ""},
@@ -1272,11 +1274,11 @@ func TestCSVSaysTheUnitOnItsAxis(t *testing.T) {
 			t.Errorf("%s: %q, want %q; stderr %q", c.name, got, c.want, r.stderr)
 		}
 	}
-	const note = "chartshot csv: the chart says EUR for €, which a PNG's font cannot draw\n"
-	if r := csvIn("m;u;v\nJan;1 €;2 €\nFeb;3 €;4 €\n", "--split"); strings.Count(r.stderr, note) != 1 {
+	const note = "chartshot csv: the chart says THB for ฿, which a PNG's font cannot draw\n"
+	if r := csvIn("m;u;v\nJan;1 ฿;2 ฿\nFeb;3 ฿;4 ฿\n", "--split"); strings.Count(r.stderr, note) != 1 {
 		t.Errorf("the note, once: %q", r.stderr)
 	}
-	if r := csvIn("m,u\nJan,$1\nFeb,$3\n"); strings.Contains(r.stderr, "the chart says") {
+	if r := csvIn("m;u\nJan;1 €\nFeb;3 €\n"); strings.Contains(r.stderr, "the chart says") {
 		t.Errorf("no note for a unit said as written: %q", r.stderr)
 	}
 }
@@ -1446,12 +1448,12 @@ func TestCSVCountsAndAddsUpTheRowsOfAName(t *testing.T) {
 func TestASankeysNamesSayTheirAmounts(t *testing.T) {
 	r := csvIn("Von;Nach;Betrag\nBudget;Personal;412.000,50 €\nBudget;Hosting;88.000,00 €\nPersonal;Support;94.000,00 €\n", "--type", "sankey")
 	o := optionOf(t, r)
-	for n, want := range []string{"Budget  500,000.5 EUR", "Personal  412,000.5 EUR", "Hosting  88,000 EUR", "Support  94,000 EUR"} {
+	for n, want := range []string{"Budget  500,000.5 €", "Personal  412,000.5 €", "Hosting  88,000 €", "Support  94,000 €"} {
 		if got := path(t, o, "series", 0, "data", n, "label", "formatter"); got != want {
 			t.Errorf("name %d: %v, want %s", n, got, want)
 		}
 	}
-	if !strings.Contains(r.stderr, "chartshot csv: the chart says EUR for €, which a PNG's font cannot draw\n") {
+	if strings.Contains(r.stderr, "the chart says") {
 		t.Errorf("stderr %q", r.stderr)
 	}
 	o = optionOf(t, csvIn("a,b,n\nA,B,1234567\nB,C,0.25\n", "--type", "sankey"))

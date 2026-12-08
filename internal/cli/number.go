@@ -657,12 +657,16 @@ func formatNumber(v float64) string {
 	return strconv.FormatFloat(v, 'f', -1, 64)
 }
 
-// fontCodes are the currencies a PNG's font cannot draw, which are all
-// those written outside Latin-1, each with the ISO 4217 code an axis
-// says in its place: a euro sign would be drawn as a box.
-var fontCodes = map[string]string{
-	"€": "EUR", "₹": "INR", "zł": "PLN", "Kč": "CZK", "₩": "KRW", "₽": "RUB", "₺": "TRY", "₴": "UAH",
-	"₪": "ILS", "₫": "VND", "₱": "PHP", "฿": "THB", "₦": "NGN",
+// fontCodes are the currencies a PNG's font cannot draw, each with the
+// ISO 4217 code a chart says in its place: the sign would be drawn as a
+// box. The font draws the euro sign and the rest of the currency signs.
+var fontCodes = map[string]string{"฿": "THB"}
+
+// drawn is whether a PNG's font draws r in a unit: Latin and its
+// extensions (zł, Kč), and the currency signs up to the ruble's and the
+// lira's.
+func drawn(r rune) bool {
+	return r <= 0x24f || (r >= 0x20a0 && r <= 0x20be)
 }
 
 // axisUnit is the template for the labels of a value axis the columns ys
@@ -694,10 +698,8 @@ func (t *csvTable) axisUnit(ys ...int) (template, note string) {
 		note = fmt.Sprintf("the chart says %s for %s, which a PNG's font cannot draw", code, unit)
 		unit, before = code, false
 	}
-	for _, r := range unit {
-		if r > 0xff {
-			return "", ""
-		}
+	if strings.ContainsFunc(unit, func(r rune) bool { return !drawn(r) }) {
+		return "", ""
 	}
 	if !before {
 		return "{value} " + unit, note

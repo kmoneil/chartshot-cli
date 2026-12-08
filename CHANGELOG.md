@@ -9,7 +9,7 @@ notes, and will not publish a version without one (RELEASING.md).
 ### Added
 
 - `csv --type sankey` writes each name with how much flows through it
-  and the unit taken off the numbers, `Personal  412,000 EUR`: the
+  and the unit taken off the numbers, `Personal  412,000 €`: the
   bands alone said neither how much nor of what.
 
 - `chartshot csv --count` draws how many rows each name along x has,
@@ -22,6 +22,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv` writes a euro sign, and zł, Kč, ₹ and the other
+  currency signs, on the axis as the file has them: the server's PNGs
+  draw them now. 0.3.0 wrote the code, `1,200 EUR`. Only ฿ still
+  becomes its code, THB.
 - `chartshot csv` says on stderr when a cell reads as a gap for saying
   so in a word (`NA`, `n.v.`, `null`): the line of the first, and how
   many. An empty cell or a dash is a gap at sight, and still unsaid.

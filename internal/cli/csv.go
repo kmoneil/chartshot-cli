@@ -59,8 +59,8 @@ var csvCommand = Command{
 		"show (1,5 or 3.14); when none shows one (12,500), a comma in a file of\n" +
 		"semicolons and a point otherwise; --decimal comma or point names it.\n" +
 		"stderr says which, and names a currency taken off; the axis says it,\n" +
-		"$1,200 or 1,200 kr as the file does, when its columns share one (EUR\n" +
-		"for €, which a PNG's font cannot draw). An empty cell, NA,\n" +
+		"$1,200 or 1,200 kr as the file does, when its columns share one (THB\n" +
+		"for ฿, which a PNG's font cannot draw). An empty cell, NA,\n" +
 		"null, n.v., - or #N/A is a gap (stderr counts those said in a word),\n" +
 		"and so is a formula that failed (#DIV/0!), which stderr counts too. A column of numbers with a cell that is not one\n" +
 		"(1O for 10) is left out with a warning, and the exit is 4; --gaps keeps\n" +
