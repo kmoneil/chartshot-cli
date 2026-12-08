@@ -355,6 +355,9 @@ type columnNumbers struct {
 	// cell or a dash is one at sight.
 	worded      int
 	firstWorded evidence
+	// asked is the axis template --unit gave the column ({value} ms),
+	// which wins over what its cells were written with.
+	asked string
 }
 
 // see counts the cell s, on line, into what its column's cells show.
@@ -586,6 +589,9 @@ func (t *csvTable) unit(i int) string {
 	if i >= len(t.numbers) {
 		return ""
 	}
+	if asked := t.numbers[i].asked; asked != "" {
+		return asked
+	}
 	units := slices.Clone(t.numbers[i].currencies)
 	if t.numbers[i].percent {
 		units = append(units, "%")
@@ -675,6 +681,9 @@ func drawn(r rune) bool {
 // plain numbers, are in more units than one, or in one no font here
 // draws. A currency stands where the file put it, $1,200 or 1,200 kr.
 func (t *csvTable) axisUnit(ys ...int) (template, note string) {
+	if asked := t.askedUnit(ys); asked != "" {
+		return asked, ""
+	}
 	if len(ys) == 0 || ys[0] >= len(t.numbers) {
 		return "", ""
 	}

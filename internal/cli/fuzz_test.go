@@ -38,23 +38,28 @@ func FuzzCSV(f *testing.F) {
 		"Title\nStand: 1.12.;;\nMonat;Nord;Süd\n2026-01;1;2\n;;\nSumme;1;2\nQuelle: x\n",
 		"Monat;Region;Umsatz\n2026-01;Nord;1,5\n2026-01;Süd;2\n2026-02;Nord;n.v.\n",
 	} {
-		f.Add([]byte(s), uint16(0), "", "", "")
-		f.Add([]byte(s), uint16(0b1_0001_1001), "", "", "A title")
-		f.Add([]byte(s), uint16(0b10_0000_0000_0000), "", "", "")
-		f.Add([]byte(s), uint16(1<<14), "", "", "Region")
+		f.Add([]byte(s), uint32(0), "", "", "")
+		f.Add([]byte(s), uint32(0b1_0001_1001), "", "", "A title")
+		f.Add([]byte(s), uint32(0b10_0000_0000_0000), "", "", "")
+		f.Add([]byte(s), uint32(1<<14), "", "", "Region")
 	}
 	// --by over a name left empty, as bars of labels and as a line of
 	// dates: a later name's value went in among the x labels (t90).
-	f.Add([]byte("quarter,region,sales\nQ1,Nord,1\nQ1,Sud,2\nQ2,,3\nQ2,Ost,4\nQ3,Nord,5\nQ3,Sud,6\n"), uint16(1<<14|2), "", "", "region")
-	f.Add([]byte("month,region,sales\n2026-01,Nord,1\n2026-01,Sud,2\n2026-02,,3\n2026-02,Ost,4\n2026-03,Nord,5\n2026-03,Sud,6\n"), uint16(1<<14), "", "", "region")
+	f.Add([]byte("quarter,region,sales\nQ1,Nord,1\nQ1,Sud,2\nQ2,,3\nQ2,Ost,4\nQ3,Nord,5\nQ3,Sud,6\n"), uint32(1<<14|2), "", "", "region")
+	f.Add([]byte("month,region,sales\n2026-01,Nord,1\n2026-01,Sud,2\n2026-02,,3\n2026-02,Ost,4\n2026-03,Nord,5\n2026-03,Sud,6\n"), uint32(1<<14), "", "", "region")
 	// A title of a control character: text quotes it, --json keeps it, so
 	// the note is compared asked the same way (found by FuzzCSV, t101).
-	f.Add([]byte("\x1c\n0,,0\n,0,"), uint16(99), "0", "0", "0")
+	f.Add([]byte("\x1c\n0,,0\n,0,"), uint32(99), "0", "0", "0")
 	// The quarter of a date in the year 0000 is Q1 0, and its week starts
 	// on -0001-12-27 (found by FuzzCSV, t101).
-	f.Add([]byte("0,,0\n0000-01,0,"), uint16(65), "0", "0", "0")
-	f.Add([]byte("0,0,\n0000-01,0,"), uint16(34), "0", "0", "0")
-	f.Fuzz(func(t *testing.T, data []byte, opts uint16, x, y, title string) {
+	f.Add([]byte("0,,0\n0000-01,0,"), uint32(65), "0", "0", "0")
+	f.Add([]byte("0,0,\n0000-01,0,"), uint32(34), "0", "0", "0")
+	// --labels, --slide, --highlight and --unit (t139), on bars of one
+	// series, on lines, and on a German export.
+	f.Add([]byte(signupsCSV), uint32(1<<16|1<<17|1<<18|1<<10|2), "ms", "Feb", "")
+	f.Add([]byte(signupsCSV), uint32(1<<16|1<<17|1<<18|1<<19|1<<10), "ms", "pro", "")
+	f.Add([]byte("Monat;Ausgaben;Plan\n2026-01;48.200 €;55.000 €\n2026-02;57.300 €;55.000 €\n"), uint32(1<<16|1<<17|1<<11), "", "", "Spend")
+	f.Fuzz(func(t *testing.T, data []byte, opts uint32, x, y, title string) {
 		args := fuzzCSVArgs(opts, map[string]string{"x": x, "y": y, "title": title})
 		asJSON := opts&(1<<8) != 0
 		code, option, notes := fuzzCSVRun(t, data, args, asJSON)
@@ -123,11 +128,17 @@ var fuzzCSVFlags = []struct {
 	{"--by", 14, 1, nil, "title"},
 	{"--decimal", 12, 2, []string{"comma", "point", "dot"}, ""},
 	{"--count", 15, 1, nil, ""},
+	{"--labels", 16, 1, nil, ""},
+	{"--slide", 17, 1, nil, ""},
+	// The -y string, so --highlight may name a series drawn, and the
+	// -x string for a unit.
+	{"--highlight", 18, 1, nil, "y"},
+	{"--unit", 19, 1, nil, "x"},
 }
 
 // fuzzCSVArgs is csv's options as opts picks them, named the fuzzed
 // strings by name.
-func fuzzCSVArgs(opts uint16, named map[string]string) []string {
+func fuzzCSVArgs(opts uint32, named map[string]string) []string {
 	var args []string
 	for _, f := range fuzzCSVFlags {
 		n := int(opts>>f.shift) & (1<<f.width - 1)

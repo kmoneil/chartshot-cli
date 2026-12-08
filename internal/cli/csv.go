@@ -125,6 +125,15 @@ var csvCommand = Command{
 		"99.2 to 99.99) are drawn as points on a scale about them, where bars\n" +
 		"from 0 would all look alike.\n" +
 		"\n" +
+		"Emphasis (--highlight, --labels, --unit, --slide):\n" +
+		"--highlight checkout draws that series in its colour and the rest grey;\n" +
+		"where one series is drawn as bars or a pie, it names bars or slices\n" +
+		"along x. --labels writes each bar's number on it, and a line's last at\n" +
+		"its end, grouped as the file writes them (48,200); with --target or\n" +
+		"--limit, how far each miss is past it (+2,300). --unit ms puts a unit\n" +
+		"on the axis and the labels where the file's numbers have none. --slide\n" +
+		"makes the text a third larger, for a chart drawn -w 800 -h 450.\n" +
+		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
@@ -151,6 +160,10 @@ var csvCommand = Command{
 		ratio := fs.String("ratio", "", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests)")
 		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc")
 		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
+		highlight := fs.String("highlight", "", "draw the series `NAMES` names in colour and the rest grey, comma-separated; with one series drawn, the bars or slices of those names along x")
+		labels := fs.Bool("labels", false, "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it")
+		unit := fs.String("unit", "", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers when not given)")
+		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450)")
 		order := fs.String("order", "", "the `NAMES` along x in this order, comma-separated (Low,Medium,High); those not named follow")
 		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
@@ -191,11 +204,15 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
+			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
+				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide}
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.derivedMistake(); bad != "" {
+				return inv.usagef("%s", bad)
+			}
+			if bad := ask.emphasisMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.groupMistake(); bad != "" {
@@ -842,6 +859,13 @@ type csvAsk struct {
 	// gaps reads a cell that is not a number as a gap, in a column most
 	// of whose cells are numbers.
 	gaps bool
+	// highlight is the series or names along x --highlight picks out;
+	// labels writes the numbers on the bars; unit is --unit's, the
+	// numbers' unit; and slide makes the text larger.
+	highlight []string
+	labels    bool
+	unit      string
+	slide     bool
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -917,7 +941,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	kind := ask.kindFor(xKind)
 	// Said here, of the file's own cells: --every's table of periods keeps
 	// their numbers and not how they were written.
-	if note := t.unitNote(ys, kind, ask.split); note != "" && ratios == nil {
+	if note := t.unitNote(ys, kind, ask.split); note != "" && ratios == nil && ask.unit == "" {
 		readNotes = append(readNotes, note)
 	}
 	readNotes = append(readNotes, t.localeNote(ys, kind)...)
@@ -936,9 +960,10 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	rowNotes = append(rowNotes, more...)
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan}
+	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels}
 	names := p.names()
-	if bad := p.shapeProblem(); bad != nil {
+	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
 	}
 	titled := names
@@ -951,9 +976,10 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if bad != nil {
 		return *bad
 	}
-	if option, bad = subtitled(option, ask.subtitle); bad != nil {
+	if option, bad = dressed(option, ask); bad != nil {
 		return *bad
 	}
+	notes = append(notes, slideNotes(ask.slide, ask.split)...)
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
@@ -1138,19 +1164,6 @@ func (t *csvTable) wordsNote(xi int, ys []int) []string {
 	return notes
 }
 
-// labelled is the series s with its bars' labels, when it has them, in
-// the axis's unit: 0.45% beside an axis in %, where 0.45 reads as a
-// fraction.
-func labelled(s obj, unit string) obj {
-	at := slices.IndexFunc(s, func(e kv) bool { return e.k == "label" })
-	if at < 0 || unit == "" {
-		return s
-	}
-	s = slices.Clone(s)
-	s[at].v = append(slices.Clone(s[at].v.(obj)), kv{"formatter", strings.Replace(unit, "{value}", "{c}", 1)})
-	return s
-}
-
 // leftOutNote is the warning's message for column i, left out of a call
 // with no -y for holding something other than numbers: its first cell
 // that is not a number, or that it holds only gaps. Only a column of
@@ -1319,6 +1332,10 @@ type csvPlot struct {
 	sameScale   bool
 	// target is what the one column drawn is held against, or nil.
 	target *target
+	// labels writes the numbers on the bars, or at the lines' ends
+	// (--labels); lit is what --highlight picks out, or nil.
+	labels bool
+	lit    *lit
 }
 
 // names is the columns drawn, by their headers.
@@ -1378,7 +1395,7 @@ func (p csvPlot) draw() (option obj, notes []string, bad *report.Report) {
 		return p.pieOption()
 	case "scatter":
 		option, notes = p.scatterOption()
-		return option, append(notes, p.t.unitNotes(p.ys, false)...), nil
+		return p.recoloured(option), append(notes, p.t.unitNotes(p.ys, false)...), nil
 	}
 	if p.timeAxis() {
 		notes = p.t.sameDates(p.xi)
@@ -1389,7 +1406,7 @@ func (p csvPlot) draw() (option obj, notes []string, bad *report.Report) {
 		return option, append(notes, more...), bad
 	}
 	if !p.split {
-		return p.axisOption(), notes, nil
+		return p.recoloured(p.axisOption()), notes, nil
 	}
 	option, height := p.splitOption()
 	notes = append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(p.ys), height))
@@ -1680,11 +1697,11 @@ func (p csvPlot) rightEdge() int {
 		// the plot: 3,500,000 was cut.
 		return min(max(24, 4*(p.t.labelChars(p.ys)+p.t.unitChars(p.ys))+4), 80)
 	}
-	if (p.kind != "line" && p.kind != "line-stacked") || p.timeAxis() || len(p.t.rows) == 0 {
-		return 24
+	if !lineKind(p.kind) || p.timeAxis() || len(p.t.rows) == 0 {
+		return max(24, p.endRoom())
 	}
 	last := strings.TrimSpace(p.t.rows[len(p.t.rows)-1][p.xi])
-	return min(max(24, 4*len([]rune(last))+4), 80)
+	return max(min(max(24, 4*len([]rune(last))+4), 80), p.endRoom())
 }
 
 func (p csvPlot) axisOption() obj {
@@ -1714,7 +1731,9 @@ func (p csvPlot) axisOption() obj {
 	for n, i := range ys {
 		data := t.seriesData(xi, i, p.timeAxis())
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
-		series = append(series, append(labelled(s, unit), kv{"data", data}))
+		s, data = p.labelled(s, data, i, unit)
+		s, data = p.litBars(s, data)
+		series = append(series, append(s, kv{"data", data}))
 	}
 	return append(o, kv{"series", series})
 }
@@ -1796,7 +1815,8 @@ func (p csvPlot) splitOption() (obj, int) {
 		}
 		yAxes = append(yAxes, withUnit(y, unit))
 		s := append(obj{{"name", t.header[i]}}, style(p.kind, len(t.rows), 0, 1)...)
-		s = append(s, kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", t.seriesData(xi, i, p.timeAxis())})
+		s, data := p.labelled(s, t.seriesData(xi, i, p.timeAxis()), i, unit)
+		s = append(s, kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", data})
 		series = append(series, s)
 	}
 	o = append(o, kv{"grid", grids}, kv{"xAxis", p.panelAxes()}, kv{"yAxis", yAxes}, kv{"series", series})
@@ -1966,7 +1986,11 @@ func (p csvPlot) scatterOption() (obj, []string) {
 
 func (p csvPlot) pieOption() (obj, []string, *report.Report) {
 	t, xi, yi, title := p.t, p.xi, p.ys[0], p.title
+	unit, _ := t.axisUnit(yi)
+	places := t.places([]int{yi})[0]
 	var data []any
+	// rows is the row of each slice, for --highlight's names along x.
+	var rows []int
 	for r, row := range t.rows {
 		v := t.value(yi, row[yi])
 		if v == nil {
@@ -1976,10 +2000,20 @@ func (p csvPlot) pieOption() (obj, []string, *report.Report) {
 			return nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: %s is %v, and a slice cannot be less than nothing", t.shown, t.lines[r], t.header[yi], v),
 				"for amounts above and below zero, --type bar")
 		}
-		data = append(data, obj{{"name", strings.TrimSpace(row[xi])}, {"value", v}})
+		name := strings.TrimSpace(row[xi])
+		slice := obj{{"name", name}, {"value", v}}
+		if p.labels {
+			// Its number beside its share, written whole: {c} would
+			// print 48200.
+			slice = append(slice, kv{"label", obj{{"formatter", name + "  " + labelText(v.(float64), places, t.mark(yi), unit) + "  {d}%"}}})
+		}
+		data, rows = append(data, slice), append(rows, r)
 	}
 	n := min(len(data), len(palette))
 	o := obj{{"color", anys(palette[:n])}}
+	if p.lit != nil {
+		o = obj{{"color", litColours(len(data), false, func(k int) bool { return p.lit.rows[rows[k]] })}}
+	}
 	center := []any{"50%", "50%"}
 	if title != "" {
 		o = append(o, kv{"title", obj{{"text", title}, {"left", 16}, {"top", 12}}})

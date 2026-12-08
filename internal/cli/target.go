@@ -91,6 +91,13 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 func (p csvPlot) held() (data []any, missed []string, low, high float64) {
 	t, g, vi := p.t, *p.target, p.ys[0]
 	low, high = math.Inf(1), math.Inf(-1)
+	// With --labels, each miss says how far it misses by, to as many
+	// decimals as the numbers and the targets have.
+	unit, _ := t.axisUnit(p.ys...)
+	places := slices.Max(t.places(p.ys))
+	if !g.column {
+		places = max(places, placesOf(g.level))
+	}
 	for _, row := range t.rows {
 		v, gap, _ := t.cell(vi, row[vi])
 		if gap {
@@ -111,7 +118,11 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64) {
 		low, high = min(low, aim), max(high, aim)
 		if (g.atMost && v > aim) || (!g.atMost && v < aim) {
 			missed = append(missed, strings.TrimSpace(row[p.xi]))
-			data = append(data, obj{{"value", v}, {"itemStyle", obj{{"color", missedColour}}}})
+			miss := obj{{"value", v}, {"itemStyle", obj{{"color", missedColour}}}}
+			if p.labels {
+				miss = append(miss, kv{"label", obj{{"show", true}, {"position", p.labelPosition()}, {"formatter", missText(v, aim, places, t.mark(vi), unit)}}})
+			}
+			data = append(data, miss)
 			continue
 		}
 		data = append(data, v)

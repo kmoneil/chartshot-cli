@@ -480,7 +480,12 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   second column); `--sum` adds up each name's rows, `--mean` averages.
   `--order Low,Medium,High` orders the names; a survey's scale orders
   itself.
-- `--name COLUMN=NAME,...` names series; `--subtitle TEXT`.
+- `--name COLUMN=NAME,...` names series; `--subtitle TEXT`; `--unit
+  ms`, the unit where the cells have none.
+- `--highlight NAME` draws a series, or one series' bar, in colour and
+  the rest grey; `--labels` writes numbers on bars and at a line's end
+  (with `--limit`, how far each miss is over); `--slide`, larger text
+  for `-w 800 -h 450`.
 - `--type likert` draws a survey, a row a person and a column a
   question, as bars of shares about the middle answer.
 - `--target COLUMN|NUMBER` holds one column against what it should
@@ -528,8 +533,8 @@ $ chartshot validate signups.json
 ok
 ```
 
-Then add what a table cannot say (a colour to pick out one series, a
-label on the last point) and render it.
+Then add what a table cannot say (a band over an outage, a note on
+one point) and render it.
 
 ## Which chart for the data: chartshot skill choose
 

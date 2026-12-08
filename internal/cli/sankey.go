@@ -69,6 +69,9 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	// what. The server's {c} is empty on a sankey, so the amount is
 	// worked out here and written whole.
 	unit, unitNote := t.axisUnit(vi)
+	if ask.unit != "" {
+		unit, unitNote = unitTemplate(ask.unit), ""
+	}
 	if unit == "" {
 		unit = "{value}"
 	}
@@ -102,14 +105,22 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	for _, f := range flows {
 		links = append(links, obj{{"source", f.from}, {"target", f.to}, {"value", f.value}})
 	}
+	colours, data, links, bad := litSankey(names, ask.highlight, data, links, flows)
+	if bad != nil {
+		return *bad
+	}
+	if colours != nil {
+		o[0].v = colours
+	}
 	o = append(o, kv{"series", []any{obj{
 		{"type", "sankey"}, {"left", 16}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}, {"nodeWidth", 14}, {"nodeGap", 14}, {"nodeAlign", "left"},
 		{"lineStyle", obj{{"color", "gradient"}, {"opacity", 0.35}}}, {"data", data}, {"links", links},
 	}}})
 
-	if o, bad = subtitled(o, ask.subtitle); bad != nil {
+	if o, bad = dressed(o, ask); bad != nil {
 		return *bad
 	}
+	notes = append(notes, slideNotes(ask.slide, false)...)
 	text := format(o)
 	summary := fmt.Sprintf("sankey of %s, each row a flow from its %s to its %s: %d %s between %d names, %d %s",
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
@@ -335,6 +346,12 @@ func grouped3(v float64, places int, mark rune) string {
 	text := strconv.FormatFloat(v, 'f', places, 64)
 	whole, frac, _ := strings.Cut(text, ".")
 	var b strings.Builder
+	// A label's number may be under 0: its sign is not one of the
+	// digits grouped (-,500 for -500).
+	if rest, ok := strings.CutPrefix(whole, "-"); ok {
+		b.WriteByte('-')
+		whole = rest
+	}
 	for i, d := range whole {
 		if i > 0 && (len(whole)-i)%3 == 0 {
 			b.WriteByte(sep)

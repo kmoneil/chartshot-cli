@@ -1,0 +1,634 @@
+package cli
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// --highlight, --labels, --unit and --slide (t139): what fresh agents
+// of every round otherwise did to csv's option by hand, a third to a
+// half of a run, and lost on the next export.
+
+// fadedColour is what --highlight draws the rest in: a grey seen half
+// through, so that it falls back on a white page and on a dark one. A
+// grey of its own was brighter than the blue beside it on a dark page.
+const fadedColour = "rgba(138,147,163,0.55)"
+
+// emphasisMistake is what is wrong with --highlight, --labels and
+// --unit as they were given with the rest, or "".
+func (a csvAsk) emphasisMistake() string {
+	lit := len(a.highlight) > 0
+	switch {
+	case lit && a.split:
+		return "--highlight picks out a series beside the others, and --split puts each in a panel of its own"
+	case lit && (a.target != "" || a.limit != ""):
+		return "--highlight and --target or --limit both colour the bars: give one"
+	case a.labels && a.kind == "sankey":
+		return "--labels writes the numbers on bars and at a line's end, and a sankey's names carry their amounts already"
+	case a.labels && a.kind == "scatter":
+		return "--labels writes the numbers on bars and at a line's end, and a scatter's points have no room for theirs"
+	case a.unit != "" && a.ratio != "":
+		return "--ratio draws percents, which say their unit: leave out --unit"
+	}
+	return ""
+}
+
+// unitTemplate is --unit as a value axis writes it: ms after the number,
+// % right after it, $, £, ¥ and ₹ before it, and a template with
+// {value} in it as it is.
+func unitTemplate(unit string) string {
+	unit = strings.TrimSpace(unit)
+	switch {
+	case unit == "" || strings.Contains(unit, "{value}"):
+		return unit
+	case unit == "%":
+		return "{value}%"
+	case strings.HasSuffix(unit, "$") || unit == "£" || unit == "¥" || unit == "₹":
+		return unit + "{value}"
+	}
+	return "{value} " + unit
+}
+
+// withAskedUnit is t with template, --unit's, as the unit of the columns
+// ys, in place of what their cells were written with.
+func (t *csvTable) withAskedUnit(ys []int, template string) *csvTable {
+	if template == "" {
+		return t
+	}
+	out := *t
+	// A table of periods or of names may keep no numbers of its own.
+	out.numbers = make([]columnNumbers, max(len(t.numbers), len(t.header)))
+	copy(out.numbers, t.numbers)
+	for _, i := range ys {
+		out.numbers[i].asked = template
+	}
+	return &out
+}
+
+// askedUnit is the template --unit gave every one of the columns ys, or
+// "" when it gave none.
+func (t *csvTable) askedUnit(ys []int) string {
+	if len(ys) == 0 || ys[0] >= len(t.numbers) {
+		return ""
+	}
+	asked := t.numbers[ys[0]].asked
+	for _, i := range ys[1:] {
+		if i >= len(t.numbers) || t.numbers[i].asked != asked {
+			return ""
+		}
+	}
+	return asked
+}
+
+// labelText is v as a label writes it: to places decimals, its whole
+// part grouped by threes as the file writes its numbers (mark), and in
+// the axis's template when it has one.
+func labelText(v float64, places int, mark rune, template string) string {
+	text := grouped3(v, places, mark)
+	if template == "" {
+		return text
+	}
+	return strings.Replace(template, "{value}", text, 1)
+}
+
+// rawText is what the server's {c} prints of v in template: the number
+// as the JSON has it, with no mark between its threes.
+func rawText(v float64, template string) string {
+	if template == "" {
+		return formatNumber(v)
+	}
+	return strings.Replace(template, "{value}", formatNumber(v), 1)
+}
+
+// lineKind is whether kind is drawn as lines.
+func lineKind(kind string) bool {
+	return kind == "line" || kind == "line-stacked"
+}
+
+// labelPosition is where a bar's number goes: over it, past its end
+// when it lies along x, or inside its part of a stack.
+func (p csvPlot) labelPosition() string {
+	switch p.kind {
+	case "bar-horizontal":
+		return "right"
+	case "stacked-bars":
+		return "inside"
+	}
+	return "top"
+}
+
+// labelled is the series s of column i, and its data as drawn, with the
+// numbers --labels asks for: on each bar, or at a line's end. Horizontal
+// bars of one series have theirs unasked. A number is written as
+// labelText writes it, the same as on the axis (48,200 where the
+// server's {c} prints 48200): once for the series when {c} would print
+// each so, else on each bar. A chart against a target labels its misses
+// only (held).
+func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact) {
+	asked := p.labels && p.target == nil
+	if lineKind(p.kind) {
+		if asked {
+			s = append(s, kv{"endLabel", obj{{"show", true}, {"formatter", p.lastText(i, unit)}}})
+		}
+		return s, data
+	}
+	label := obj{{"show", true}, {"position", p.labelPosition()}}
+	if at := slices.IndexFunc(s, func(e kv) bool { return e.k == "label" }); at >= 0 {
+		label, s = slices.Clone(s[at].v.(obj)), s.without("label")
+	} else if !asked {
+		return s, data
+	}
+	places, mark := p.t.places([]int{i})[0], p.t.mark(i)
+	texts := make([]string, len(data))
+	same := true
+	for r, v := range data {
+		if f, ok := v.(float64); ok {
+			texts[r] = labelText(f, places, mark, unit)
+			same = same && texts[r] == rawText(f, unit)
+		}
+	}
+	if same {
+		if unit != "" {
+			label = append(label, kv{"formatter", strings.Replace(unit, "{value}", "{c}", 1)})
+		}
+		return append(s, kv{"label", label}), data
+	}
+	out := slices.Clone(data)
+	for r, v := range data {
+		if texts[r] != "" {
+			out[r] = obj{{"value", v}, {"label", obj{{"formatter", texts[r]}}}}
+		}
+	}
+	return append(s, kv{"label", label}), out
+}
+
+// lastText is column i's last number, as its line's end label writes it.
+func (p csvPlot) lastText(i int, unit string) string {
+	t := p.t
+	for r := len(t.rows) - 1; r >= 0; r-- {
+		if v, gap, _ := t.cell(i, t.rows[r][i]); !gap {
+			return labelText(v, t.places([]int{i})[0], t.mark(i), unit)
+		}
+	}
+	return ""
+}
+
+// endRoom is the pixels right of the plot that --labels' numbers at the
+// ends of lines take, 0 when there are none.
+func (p csvPlot) endRoom() int {
+	if !p.labels || p.target != nil || !lineKind(p.kind) {
+		return 0
+	}
+	most := 0
+	for _, i := range p.ys {
+		unit, _ := p.t.axisUnit(i)
+		if !p.split {
+			unit, _ = p.t.axisUnit(p.ys...)
+		}
+		most = max(most, len([]rune(p.lastText(i, unit))))
+	}
+	return 7*most + 12
+}
+
+// missText is how far v misses aim by, as a label over the miss writes
+// it: +2,300 over a limit, -0.69 under a target, +$2,300 with a sign
+// before. A hyphen, as the minus is one character a PNG's font lacks.
+func missText(v, aim float64, places int, mark rune, template string) string {
+	off := roundTo(v-aim, places)
+	sign := "+"
+	if off < 0 {
+		sign = "-"
+	}
+	return sign + labelText(math.Abs(off), places, mark, template)
+}
+
+// lit is what --highlight picks out: series, by their place among those
+// drawn; or the rows of names along x, when one series is drawn as bars
+// or a pie. The rest are drawn in fadedColour.
+type lit struct {
+	series map[int]bool
+	rows   map[int]bool
+}
+
+// matching is the places in list of name: as it is written, or else in
+// any case, and a ratio's a / b as --ratio has it, a/b.
+func matching(list []string, name string) []int {
+	var at []int
+	for n, s := range list {
+		if s == name {
+			at = append(at, n)
+		}
+	}
+	if at != nil {
+		return at
+	}
+	tight := func(s string) string { return strings.ReplaceAll(s, " / ", "/") }
+	for n, s := range list {
+		if strings.EqualFold(tight(s), tight(name)) {
+			at = append(at, n)
+		}
+	}
+	return at
+}
+
+// picksRows is whether --highlight may pick out names along x: the bars
+// or slices of one series.
+func (p csvPlot) picksRows() bool {
+	return len(p.ys) == 1 && (p.kind == "bar" || p.kind == "bar-horizontal" || p.kind == "stacked-bars" || p.kind == "pie")
+}
+
+// drawable is what --highlight's names pick out of p, or the report of
+// what keeps p from being drawn: its shape (shapeProblem), or a name
+// that picks out nothing.
+func (p csvPlot) drawable(names []string) (*lit, *report.Report) {
+	if bad := p.shapeProblem(); bad != nil {
+		return nil, bad
+	}
+	return p.highlit(names)
+}
+
+// highlit is what --highlight's names pick out of p, or the report of a
+// name that picks out nothing it can.
+func (p csvPlot) highlit(names []string) (*lit, *report.Report) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	drawn := p.names()
+	along := []string(nil)
+	for _, l := range p.t.labels(p.xi) {
+		along = append(along, l.(string))
+	}
+	l := &lit{series: map[int]bool{}, rows: map[int]bool{}}
+	for _, name := range names {
+		if at := matching(drawn, name); at != nil && p.kind != "pie" {
+			l.series[at[0]] = true
+			continue
+		}
+		at := matching(along, name)
+		if at == nil || !p.picksRows() {
+			return nil, p.highlightMiss(name, drawn, along, at != nil)
+		}
+		for _, r := range at {
+			l.rows[r] = true
+		}
+	}
+	if len(l.series) == len(drawn) {
+		return nil, csvUsage("--highlight names every series drawn (%s), and greys the rest, of which there are none%s",
+			listed(drawn), map[bool]string{true: ": it names a bar by its name along x", false: ""}[p.picksRows()])
+	}
+	return l, nil
+}
+
+// highlightMiss is the report of --highlight's name that picks out
+// nothing: a name along x where no bar can be picked out (along), or a
+// name of nothing drawn.
+func (p csvPlot) highlightMiss(name string, drawn, names []string, along bool) *report.Report {
+	switch {
+	case along && lineKind(p.kind) || along && p.kind == "scatter":
+		return csvUsage("--highlight names %s along x, and a %s's points are not picked out one by one: it names a series, %s",
+			name, map[bool]string{true: "line", false: "scatter"}[lineKind(p.kind)], listed(drawn))
+	case along:
+		return csvUsage("--highlight names %s along x, which picks out a bar where one series is drawn, and %d are: it names a series, %s",
+			name, len(drawn), listed(drawn))
+	}
+	shown := names
+	if len(shown) > 6 {
+		shown = append(slices.Clone(shown[:6]), fmt.Sprintf("%d more", len(names)-6))
+	}
+	rep := csvUsage("--highlight names `%s`, and no series drawn or name along x is called that%s", name, didYouMean(nearest(name, append(slices.Clone(drawn), names...))))
+	rep.Error.Hint = "the series are " + listed(drawn) + "; the names along x " + listed(shown)
+	return rep
+}
+
+// litColours is the colours of n series, with those picked out in their
+// own and the rest faded; or with own false, of n slices, those picked
+// out in the palette's first, as a bar picked out is.
+func litColours(n int, own bool, picked func(int) bool) []any {
+	out := make([]any, n)
+	for c := range out {
+		switch {
+		case !picked(c):
+			out[c] = fadedColour
+		case own:
+			out[c] = palette[c%len(palette)]
+		default:
+			out[c] = palette[0]
+		}
+	}
+	return out
+}
+
+// recoloured is o with its series' colours as p.lit picks them out: the
+// series lit names in their own, the rest faded.
+func (p csvPlot) recoloured(o obj) obj {
+	if p.lit == nil || len(p.lit.series) == 0 {
+		return o
+	}
+	o = slices.Clone(o)
+	for i, e := range o {
+		if e.k == "color" {
+			o[i].v = litColours(len(p.ys), true, func(c int) bool { return p.lit.series[c] })
+		}
+	}
+	return o
+}
+
+// litBars is the series s of one column, and its data, with the bars of
+// the rows p.lit picks out in the palette's first colour and the rest
+// faded.
+func (p csvPlot) litBars(s obj, data compact) (obj, compact) {
+	if p.lit == nil || len(p.lit.rows) == 0 {
+		return s, data
+	}
+	s = setKey(s, "itemStyle", setKey(objOf(keyOf(s, "itemStyle")), "color", fadedColour))
+	out := slices.Clone(data)
+	for r := range p.lit.rows {
+		out[r] = withKey(out[r], "itemStyle", obj{{"color", palette[0]}})
+	}
+	return s, out
+}
+
+// withKey is a point of a series' data with the key k: a number made an
+// object of its value and k, an object with k added; a gap stays one.
+func withKey(v any, k string, val any) any {
+	switch v := v.(type) {
+	case nil:
+		return nil
+	case obj:
+		return append(v.without(k), kv{k, val})
+	}
+	return obj{{"value", v}, {k, val}}
+}
+
+// litSankey is a sankey's colours, nodes and links with --highlight's
+// names picked out: those names, and the flows into and out of them, in
+// the palette's first colour, and the rest faded.
+func litSankey(names []string, picked []string, data, links []any, flows []flow) (colours, nodes, bands []any, bad *report.Report) {
+	if len(picked) == 0 {
+		return nil, data, links, nil
+	}
+	on := map[string]bool{}
+	for _, name := range picked {
+		at := matching(names, name)
+		if at == nil {
+			rep := csvUsage("--highlight names `%s`, and no name in the flows is called that%s", name, didYouMean(nearest(name, names)))
+			rep.Error.Hint = "its names are " + strings.Join(names, ", ")
+			return nil, nil, nil, rep
+		}
+		on[names[at[0]]] = true
+	}
+	nodes, bands = slices.Clone(data), slices.Clone(links)
+	for n, name := range names {
+		if on[name] {
+			nodes[n] = append(nodes[n].(obj), kv{"itemStyle", obj{{"color", palette[0]}}})
+		}
+	}
+	for n, f := range flows {
+		if on[f.from] || on[f.to] {
+			bands[n] = append(bands[n].(obj), kv{"lineStyle", obj{{"color", palette[0]}}})
+		}
+	}
+	return []any{fadedColour}, nodes, bands, nil
+}
+
+// The sizes of --slide's text, for a chart drawn 800 pixels wide: a
+// third larger than the server's own (a title of 18, the rest 12), as
+// the image is a third wider than the 600 it draws unless told.
+const (
+	slideTitle   = 24
+	slideSubtext = 15
+	slideText    = 16
+	slideLabel   = 15
+)
+
+// slideNotes is what stderr says of --slide, when slide: the size to
+// draw it, with the height of a note before it when the chart is tall
+// (panels, many questions).
+func slideNotes(slide, tall bool) []string {
+	if !slide {
+		return nil
+	}
+	size := "-w 800 -h 450"
+	if tall {
+		size = "-w 800 and the -h above"
+	}
+	return []string{"its text is for a slide: render it " + size + ", and with --dpr 2 for a PNG 1600 pixels wide"}
+}
+
+// dressed is o as --subtitle and --slide leave it: a line under its
+// title, and its text larger.
+func dressed(o obj, ask csvAsk) (obj, *report.Report) {
+	o, bad := subtitled(o, ask.subtitle)
+	if bad != nil || !ask.slide {
+		return o, bad
+	}
+	return forSlide(o), nil
+}
+
+// forSlide is o with --slide's larger text, and room made for it: what
+// is under the title moves down as far as the title and a line under it
+// grow, and the edges that hold labels widen by a third.
+func forSlide(o obj) obj {
+	o = slices.Clone(o)
+	grow, titled := 0, false
+	if at := index(o, "title"); at >= 0 {
+		title := setKey(o[at].v.(obj), "textStyle", obj{{"fontSize", slideTitle}})
+		grow, titled = 8, true
+		if index(title, "subtext") >= 0 {
+			title = setKey(title, "subtextStyle", obj{{"fontSize", slideSubtext}})
+			grow += 4
+		}
+		o[at].v = title
+	}
+	below := 0
+	if at := index(o, "legend"); at >= 0 {
+		legend := setKey(o[at].v.(obj), "textStyle", obj{{"fontSize", slideLabel}})
+		top, atTop := keyOf(legend, "top").(int)
+		switch {
+		case atTop && top > 12:
+			// Beside the line under the title, or under the title (on
+			// the left): down as far as they grow, and under the title
+			// the plot further, for the legend's own larger line.
+			legend = setKey(legend, "top", top+grow)
+			if index(legend, "left") >= 0 {
+				grow += 4
+			}
+		case atTop && !titled:
+			grow += 4
+		case !atTop:
+			below = 4
+		}
+		o[at].v = legend
+	}
+	for i, e := range o {
+		switch e.k {
+		case "grid":
+			o[i].v = eachObj(e.v, func(n int, g obj) obj { return slideGrid(g, n == 0, grow, below) })
+		case "xAxis", "yAxis":
+			o[i].v = eachObj(e.v, func(_ int, a obj) obj { return slideAxis(a) })
+		case "series":
+			o[i].v = eachObj(e.v, func(_ int, s obj) obj { return slideSeries(s, grow) })
+		}
+	}
+	return o
+}
+
+// slideGrid is a grid with room for --slide's text: the top one lower by
+// grow, and higher at the bottom by below for a legend there; an edge
+// that holds labels (one past the 24 pixels kept anyway, and the left
+// where the grid does not fit its labels itself) a third wider.
+func slideGrid(g obj, first bool, grow, below int) obj {
+	fits := index(g, "containLabel") >= 0
+	for i, e := range g {
+		px, ok := e.v.(int)
+		switch {
+		case !ok:
+		case e.k == "top" && first:
+			g[i].v = px + grow
+		case e.k == "bottom" && first:
+			g[i].v = px + below
+		case e.k == "left" && !fits:
+			g[i].v = 16 + (px-16)*4/3
+		case e.k == "right" && px > 24:
+			g[i].v = px * 4 / 3
+		}
+	}
+	return g
+}
+
+// slideAxis is an axis with --slide's text: its labels, unless hidden,
+// and its name.
+func slideAxis(a obj) obj {
+	if at := index(a, "axisLabel"); at < 0 {
+		a = append(a, kv{"axisLabel", obj{{"fontSize", slideText}}})
+	} else if keyOf(a[at].v.(obj), "show") != false {
+		a[at].v = setKey(a[at].v.(obj), "fontSize", slideText)
+	}
+	if index(a, "name") >= 0 {
+		a = setKey(a, "nameTextStyle", obj{{"fontSize", slideLabel}})
+	}
+	return a
+}
+
+// slideSeries is a series with --slide's text and marks: its labels
+// larger, a line a pixel wider, a point larger, bars a third wider, and
+// a sankey lower by grow, with a third more room for its names.
+func slideSeries(s obj, grow int) obj {
+	for i, e := range s {
+		switch v := e.v.(type) {
+		case obj:
+			s[i].v = slideStyle(e.k, v)
+		case compact:
+			s[i].v = slideData(v)
+		case []any:
+			if e.k == "data" {
+				s[i].v = []any(slideData(compact(v)))
+			}
+		case int:
+			s[i].v = slideSize(e.k, v, s, grow)
+		}
+	}
+	if typ := keyOf(s, "type"); typ == "sankey" || typ == "pie" {
+		s = setKey(s, "label", setKey(objOf(keyOf(s, "label")), "fontSize", slideLabel))
+	}
+	return s
+}
+
+// slideStyle is a series' key k, an object, for --slide: a label's text
+// larger, and a line's width a pixel more.
+func slideStyle(k string, v obj) obj {
+	switch k {
+	case "label", "endLabel":
+		return setKey(v, "fontSize", slideLabel)
+	case "lineStyle":
+		if w, ok := keyOf(v, "width").(int); ok && w > 0 {
+			return setKey(v, "width", w+1)
+		}
+	case "markLine":
+		if at := index(v, "label"); at >= 0 {
+			return setKey(v, "label", setKey(v[at].v.(obj), "fontSize", slideLabel))
+		}
+	}
+	return v
+}
+
+// slideSize is a series' key k, a number of pixels, for --slide.
+func slideSize(k string, px int, s obj, grow int) int {
+	switch {
+	case k == "symbolSize":
+		return px + 4
+	case k == "barMaxWidth" || k == "barWidth":
+		return px * 4 / 3
+	case keyOf(s, "type") != "sankey":
+	case k == "top":
+		return px + grow
+	case k == "right":
+		return 24 + (px-24)*4/3
+	}
+	return px
+}
+
+// slideData is a series' data with the label of each point that has its
+// own (a miss's distance, a number grouped by threes) larger, as the
+// series' is.
+func slideData(data compact) compact {
+	out := slices.Clone(data)
+	for n, v := range data {
+		if p, ok := v.(obj); ok && index(p, "label") >= 0 {
+			out[n] = setKey(p, "label", setKey(keyOf(p, "label").(obj), "fontSize", slideLabel))
+		}
+	}
+	return out
+}
+
+// eachObj is v, an object or a list of them, with each object as f
+// makes it, given its place in the list.
+func eachObj(v any, f func(int, obj) obj) any {
+	switch v := v.(type) {
+	case obj:
+		return f(0, slices.Clone(v))
+	case []any:
+		out := slices.Clone(v)
+		for n, e := range v {
+			if o, ok := e.(obj); ok {
+				out[n] = f(n, slices.Clone(o))
+			}
+		}
+		return out
+	}
+	return v
+}
+
+// index is the place of key k in o, or -1.
+func index(o obj, k string) int {
+	return slices.IndexFunc(o, func(e kv) bool { return e.k == k })
+}
+
+// keyOf is the value of key k in o, or nil.
+func keyOf(o obj, k string) any {
+	if at := index(o, k); at >= 0 {
+		return o[at].v
+	}
+	return nil
+}
+
+// objOf is v as an object, or an empty one.
+func objOf(v any) obj {
+	o, _ := v.(obj)
+	return o
+}
+
+// setKey is o with key k set to v: in its place when o has it, else
+// added at the end.
+func setKey(o obj, k string, v any) obj {
+	o = slices.Clone(o)
+	if at := index(o, k); at >= 0 {
+		o[at].v = v
+		return o
+	}
+	return append(o, kv{k, v})
+}

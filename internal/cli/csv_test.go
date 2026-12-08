@@ -1902,3 +1902,191 @@ func TestCSVDrawsASurveyAsALikertChart(t *testing.T) {
 		}
 	}
 }
+
+// --highlight (t139): the series, or the bars and slices of one series,
+// it names in colour, and the rest in a grey seen half through, which
+// falls back on a white page and a dark one.
+func TestCSVHighlightGreysTheRest(t *testing.T) {
+	o := optionOf(t, csvIn(signupsCSV, "--highlight", "pro"))
+	if got := jsonOf(path(t, o, "color")); got != `["rgba(138,147,163,0.55)","#cf7e05","rgba(138,147,163,0.55)"]` {
+		t.Errorf("a series: %s", got)
+	}
+	// Bars of one series: by their names along x, in any case.
+	o = optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--highlight", "feb,MAR"))
+	if path(t, o, "series", 0, "itemStyle", "color") != fadedColour ||
+		jsonOf(path(t, o, "series", 0, "data")) != `[1210,{"itemStyle":{"color":"#075fc9"},"value":1342},{"itemStyle":{"color":"#075fc9"},"value":1503}]` {
+		t.Errorf("bars: %s", jsonOf(path(t, o, "series", 0)))
+	}
+	o = optionOf(t, csvIn("plan,users\nFree,482\nPro,121\nTeam,39\n", "--type", "pie", "--highlight", "Pro"))
+	if got := jsonOf(path(t, o, "color")); got != `["rgba(138,147,163,0.55)","#075fc9","rgba(138,147,163,0.55)"]` {
+		t.Errorf("a pie: %s", got)
+	}
+	// A sankey: the name, and the flows into and out of it.
+	o = optionOf(t, csvIn("from,to,n\nweb,gateway,10\ngateway,checkout,4\ngateway,search,6\ncheckout,billing,3\n", "--type", "sankey", "--highlight", "checkout"))
+	if jsonOf(path(t, o, "color")) != `["rgba(138,147,163,0.55)"]` || jsonOf(path(t, o, "series", 0, "data", 2, "itemStyle")) != `{"color":"#075fc9"}` ||
+		path(t, o, "series", 0, "links", 0, "lineStyle") != nil || jsonOf(path(t, o, "series", 0, "links", 1, "lineStyle")) != `{"color":"#075fc9"}` ||
+		jsonOf(path(t, o, "series", 0, "links", 3, "lineStyle")) != `{"color":"#075fc9"}` {
+		t.Errorf("a sankey: %s", jsonOf(o))
+	}
+
+	for name, c := range map[string]struct {
+		csv  string
+		args []string
+		want string
+	}{
+		"no such name":   {signupsCSV, []string{"--highlight", "prp"}, "--highlight names `prp`, and no series drawn or name along x is called that; did you mean `pro`?"},
+		"several series": {signupsCSV, []string{"--type", "bar", "--highlight", "Feb"}, "--highlight names Feb along x, which picks out a bar where one series is drawn, and 3 are: it names a series, free, pro and team"},
+		"a line's point": {signupsCSV, []string{"-y", "free", "--type", "line", "--highlight", "Feb"}, "a line's points are not picked out one by one"},
+		"every series":   {signupsCSV, []string{"-y", "free", "--type", "bar", "--highlight", "free"}, "--highlight names every series drawn (free), and greys the rest, of which there are none: it names a bar by its name along x"},
+		"--split":        {signupsCSV, []string{"--split", "--highlight", "pro"}, "--split puts each in a panel of its own"},
+		"--target":       {signupsCSV, []string{"-y", "free", "--target", "1300", "--highlight", "Feb"}, "both colour the bars: give one"},
+		"a survey":       {"id,q\n1,Agree\n", []string{"--type", "likert", "--highlight", "q"}, "in its scale's colours"},
+		"a flow":         {"a,b,n\nx,y,1\n", []string{"--type", "sankey", "--highlight", "z"}, "--highlight names `z`, and no name in the flows is called that"},
+	} {
+		if r := csvIn(c.csv, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
+		}
+	}
+}
+
+// --labels (t139): a bar's number on it and a line's last at its end,
+// grouped by threes as the file writes them, where the server's {c}
+// prints 48200; and on a chart against a target, how far each miss is.
+func TestCSVLabelsWriteTheNumbersAsTheFileDoes(t *testing.T) {
+	o := optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--labels"))
+	if jsonOf(path(t, o, "series", 0, "label")) != `{"position":"top","show":true}` ||
+		jsonOf(path(t, o, "series", 0, "data", 0)) != `{"label":{"formatter":"1,210"},"value":1210}` {
+		t.Errorf("grouped: %s", jsonOf(path(t, o, "series", 0)))
+	}
+	// Written as {c} prints them, once for the series, in the unit.
+	o = optionOf(t, csvIn("m,ms\nJan,31\nFeb,48.5\n", "--type", "bar", "--labels", "--unit", "ms"))
+	if jsonOf(path(t, o, "series", 0, "label")) != `{"formatter":"{c} ms","position":"top","show":true}` || jsonOf(path(t, o, "series", 0, "data")) != `[31,48.5]` {
+		t.Errorf("as {c}: %s", jsonOf(path(t, o, "series", 0)))
+	}
+	o = optionOf(t, csvIn("Monat;Umsatz\nJan;1.234,5 €\nFeb;980 €\n", "--type", "bar", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"label":{"formatter":"1.234,5 €"},"value":1234.5},{"label":{"formatter":"980 €"},"value":980}]` {
+		t.Errorf("a decimal comma: %s", got)
+	}
+	if got := path(t, optionOf(t, csvIn(signupsCSV, "--type", "stacked-bars", "--labels")), "series", 1, "label", "position"); got != "inside" {
+		t.Errorf("stacked: %v", got)
+	}
+	// A line's last number, with room for it right of the plot.
+	o = optionOf(t, csvIn(signupsCSV, "--labels"))
+	if jsonOf(path(t, o, "series", 0, "endLabel")) != `{"formatter":"1,503","show":true}` || path(t, o, "grid", "right") != 7.0*5+12 {
+		t.Errorf("a line: %s", jsonOf(o))
+	}
+	o = optionOf(t, csvIn("plan,users\nFree,48200\nPro,12100\n", "--type", "pie", "--labels"))
+	if got := path(t, o, "series", 0, "data", 0, "label", "formatter"); got != "Free  48,200  {d}%" {
+		t.Errorf("a pie: %v", got)
+	}
+
+	// Against a limit, each miss says how far over it is, in its unit
+	// and as the file writes its numbers; the rest say nothing.
+	const spend = "Monat;Ausgaben;Plan\n2026-01;48.200 €;55.000 €\n2026-02;57.300 €;55.000 €\n"
+	o = optionOf(t, csvIn(spend, "--limit", "Plan", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[48200,{"itemStyle":{"color":"#d8312e"},"label":{"formatter":"+2.300 €","position":"top","show":true},"value":57300}]` {
+		t.Errorf("over a limit: %s", got)
+	}
+	o = optionOf(t, csvIn("service,uptime\ngateway,99.99\ncheckout,99.21\n", "--target", "99.9", "--labels", "--type", "bar-horizontal"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"formatter":"-0.69","position":"right","show":true}` {
+		t.Errorf("under a target: %s", got)
+	}
+
+	for name, c := range map[string]struct {
+		csv  string
+		args []string
+		want string
+	}{
+		"a sankey":  {"a,b,n\nx,y,1\n", []string{"--type", "sankey", "--labels"}, "a sankey's names carry their amounts already"},
+		"a scatter": {"a,b\n1,2\n", []string{"--type", "scatter", "--labels"}, "a scatter's points have no room for theirs"},
+		"a survey":  {"id,q\n1,Agree\n", []string{"--type", "likert", "--labels"}, "--type likert counts each question's answers itself"},
+	} {
+		if r := csvIn(c.csv, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
+		}
+	}
+}
+
+func TestGroupedByThreesKeepsItsSignApart(t *testing.T) {
+	for _, c := range []struct {
+		v      float64
+		places int
+		mark   rune
+		want   string
+	}{
+		{-500, 0, '.', "-500"},
+		{-1234.5, 1, ',', "-1.234,5"},
+		{1234567, 0, '.', "1,234,567"},
+		{-0.25, 2, '.', "-0.25"},
+	} {
+		if got := grouped3(c.v, c.places, c.mark); got != c.want {
+			t.Errorf("grouped3(%v, %d, %q) = %q, want %q", c.v, c.places, c.mark, got, c.want)
+		}
+	}
+}
+
+// --unit (t139): the numbers' unit, where the file's cells carry none
+// (p95_ms), on the axis, each panel's, the labels and a sankey's names.
+func TestCSVUnitSaysWhatTheNumbersAreIn(t *testing.T) {
+	for unit, want := range map[string]string{"ms": "{value} ms", "%": "{value}%", "$": "${value}", "US$": "US${value}", "{value}k": "{value}k", "€": "{value} €"} {
+		o := optionOf(t, csvIn("hour,p95_ms\n01:00,83\n02:00,80\n", "--unit", unit))
+		if got := path(t, o, "yAxis", "axisLabel", "formatter"); got != want {
+			t.Errorf("--unit %s: %v, want %s", unit, got, want)
+		}
+	}
+	// It wins over the file's own, and says nothing of units unlike.
+	r := csvIn("m,a,b\nJan,$1,2%\n", "--unit", "pt")
+	if got := path(t, optionOf(t, r), "yAxis", "axisLabel", "formatter"); got != "{value} pt" || strings.Contains(r.stderr, "on one axis") {
+		t.Errorf("over the file's: %v; %q", got, r.stderr)
+	}
+	o := optionOf(t, csvIn(signupsCSV, "--split", "--unit", "users"))
+	if path(t, o, "yAxis", 2, "axisLabel", "formatter") != "{value} users" {
+		t.Errorf("each panel: %s", jsonOf(path(t, o, "yAxis")))
+	}
+	o = optionOf(t, csvIn("from,to,n\nweb,api,2840000\n", "--type", "sankey", "--unit", "req"))
+	if got := path(t, o, "series", 0, "data", 0, "label", "formatter"); got != "web  2,840,000 req" {
+		t.Errorf("a sankey: %v", got)
+	}
+	if r := csvIn("m,a,b\nJan,1,2\n", "--ratio", "a/b", "--unit", "ms"); r.code != exitUsage || !strings.Contains(r.stderr, "--ratio draws percents") {
+		t.Errorf("with --ratio: %+v", r)
+	}
+}
+
+// --slide (t139): the text a third larger, for a chart drawn 800 pixels
+// wide, and what is under the title moved down as far as it grows.
+func TestCSVSlideMakesTheTextLarger(t *testing.T) {
+	r := csvIn(signupsCSV, "--title", "Signups", "--subtitle", "a month", "--slide")
+	o := optionOf(t, r)
+	if jsonOf(path(t, o, "title")) != `{"left":16,"subtext":"a month","subtextStyle":{"fontSize":15},"text":"Signups","textStyle":{"fontSize":24},"top":12}` ||
+		jsonOf(path(t, o, "legend", "textStyle")) != `{"fontSize":15}` || path(t, o, "xAxis", "axisLabel", "fontSize") != 16.0 ||
+		path(t, o, "yAxis", "axisLabel", "fontSize") != 16.0 || path(t, o, "series", 0, "lineStyle", "width") != 4.0 {
+		t.Errorf("larger: %s", jsonOf(o))
+	}
+	// 52 under a title, and 18 for the line under it; 12 more for both.
+	if got := path(t, o, "grid", "top"); got != 52.0+18+12 {
+		t.Errorf("grid top %v", got)
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: its text is for a slide: render it -w 800 -h 450, and with --dpr 2 for a PNG 1600 pixels wide\n") {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	// Panels give their own height, and their left edge holds labels a
+	// third wider.
+	plain := optionOf(t, csvIn(signupsCSV, "--split"))
+	r = csvIn(signupsCSV, "--split", "--slide")
+	if left, was := path(t, optionOf(t, r), "grid", 1, "left").(float64), path(t, plain, "grid", 1, "left").(float64); left != 16+float64(int(was-16)*4/3) ||
+		!strings.Contains(r.stderr, "render it -w 800 and the -h above") {
+		t.Errorf("panels: left %v from %v; %q", left, was, r.stderr)
+	}
+	o = optionOf(t, csvIn("id,q\n1,Agree\n2,Disagree\n", "--type", "likert", "--slide"))
+	if path(t, o, "series", 0, "barWidth") != 40.0 || path(t, o, "yAxis", "axisLabel", "fontSize") != 16.0 || path(t, o, "legend", "textStyle", "fontSize") != 15.0 {
+		t.Errorf("a survey: %s", jsonOf(o))
+	}
+	o = optionOf(t, csvIn("from,to,n\nweb,api,2\n", "--type", "sankey", "--slide"))
+	if path(t, o, "series", 0, "label", "fontSize") != 15.0 {
+		t.Errorf("a sankey: %s", jsonOf(o))
+	}
+	o = optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--labels", "--slide"))
+	if path(t, o, "series", 0, "data", 0, "label", "fontSize") != 15.0 || path(t, o, "series", 0, "barMaxWidth") != 53.0 {
+		t.Errorf("labels: %s", jsonOf(path(t, o, "series", 0)))
+	}
+}

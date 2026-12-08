@@ -6,6 +6,28 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `csv --highlight NAME` draws the series it names in colour and the
+  rest in a grey that falls back on a white page and a dark one; where
+  one series is drawn as bars or a pie, it names bars or slices along
+  x, and in a sankey, a name and the flows into and out of it.
+- `csv --labels` writes each bar's number on it and a line's last at
+  its end, grouped as the file writes its numbers (`48,200`, or
+  `48.200 €` from a German export) where the server's own label printed
+  `48200`. With `--target` or `--limit` it writes on each miss how far
+  it misses by: `+2.300 €`.
+- `csv --unit ms` puts a unit on the axis, each panel's, the labels and
+  a sankey's names, where the file's numbers have none (`p95_ms`).
+- `csv --slide` makes a chart's text a third larger and moves what is
+  under the title to make room, for a chart drawn `-w 800 -h 450` on a
+  slide; stderr gives the size.
+
+### Fixed
+
+- Horizontal bars of one series wrote their numbers as the server
+  prints them, `1234567`: they are grouped, `1,234,567`, as the axis is.
+
 ## [0.3.2] - 2026-12-08
 
 ### Changed

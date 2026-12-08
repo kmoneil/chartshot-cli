@@ -18,8 +18,9 @@ func (a csvAsk) likertMistake() string {
 	case a.kind != "likert":
 	case a.x != "":
 		return "-x names the column along x, and a Likert chart has none: each row is one person's answers, and -y names the questions"
-	case a.split || a.every != "" || a.by != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.target != "" || a.limit != "":
-		return "--type likert counts each question's answers itself, as shares: it takes -y, --order, --sort, --name, --title and --subtitle"
+	case a.split || a.every != "" || a.by != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.target != "" || a.limit != "" ||
+		len(a.highlight) > 0 || a.labels || a.unit != "":
+		return "--type likert counts each question's answers itself, as shares, in its scale's colours: it takes -y, --order, --sort, --name, --title, --subtitle and --slide"
 	}
 	return ""
 }
@@ -401,7 +402,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		kv{"xAxis", obj{{"type", "value"}, {"min", -round(left)}, {"max", round(right)}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
 		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}}, {"axisLine", obj{{"show", false}}}, {"data", names}}},
 		kv{"series", likertSeries(given, shares, small)})
-	if o, bad = subtitled(o, ask.subtitle); bad != nil {
+	if o, bad = dressed(o, ask); bad != nil {
 		return *bad
 	}
 	text := format(o)
@@ -429,9 +430,16 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if longest > most {
 		notes = append(notes, fmt.Sprintf("the longest question is %d characters, and the left of the image has room for %d: --name COLUMN=NAME gives one a shorter name", longest, most))
 	}
-	if height := top + 48 + 46*len(qs); height > 400 {
+	// The height each bar needs, and the height drawn: a slide's bars
+	// and text are a third larger, in an image 450 high.
+	height, drawnHigh := top+48+46*len(qs), 400
+	if ask.slide {
+		height, drawnHigh = height*4/3, 450
+	}
+	if height > drawnHigh {
 		notes = append(notes, fmt.Sprintf("%d questions: render it -h %d or taller, for room for each bar", len(qs), height))
 	}
+	notes = append(notes, slideNotes(ask.slide, height > drawnHigh)...)
 	notes = append(notes, sizeNote(text, "labels", "")...)
 	var aside strings.Builder
 	for _, n := range notes {
