@@ -41,6 +41,8 @@ notes, and will not publish a version without one (RELEASING.md).
 - A chart of one series of rows put into one says how in its title:
   `count by role`, `mean satisfaction by years`, where it was `count`
   and `satisfaction`, which read as scores.
+- The guide's warnings name text past an edge and a series that draws
+  nothing (an `encode` naming no column), which the server now warns of.
 
 ### Fixed
 

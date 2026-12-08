@@ -91,12 +91,13 @@ $ echo $?
 ```
 
 A warning is a part of the option not drawn as asked: a key or value
-left out, text over text, a layout cut short. The chart still draws.
-Overlap depends on the size: validate
-at the `-w` and `-h` to draw. A warning of
-severity `error` means the chart cannot draw as meant (a bar series
-with no axes to stand on): `validate` says `not ok` and exits 3, and
-`render` writes what could be drawn and exits 4.
+left out, text over text or past an edge, a layout cut short, a series
+that draws nothing (an `encode` naming no column). The chart still
+draws. Overlap and edges depend on the size: validate at the `-w` and
+`-h` to draw. A warning of severity `error` means the chart cannot
+draw as meant (a bar series with no axes to stand on): `validate` says
+`not ok` and exits 3, and `render` writes what could be drawn and
+exits 4.
 `--strict`, on render, validate and url, makes any warning a failure
 (exit 5) and writes nothing. Every chart warns of text under 3:1
 on its ground. `--check-colors`, on render and validate, adds text
@@ -234,8 +235,6 @@ $ chartshot render option.json -o - > copy.png
   draw it again `--theme dark --bg "#0d1117"` and write `<picture>
   <source media="(prefers-color-scheme: dark)" srcset="dark.png"><img
   src="light.png" alt="..."></picture>`.
-- Warnings are on stderr and the image is still written: exit 4.
-  `--strict` writes nothing when there is one: exit 5.
 
 The file is written whole or not at all: a failure never leaves half
 an image or replaces a good one. The file is opened before the server
