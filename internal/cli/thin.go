@@ -304,7 +304,7 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 		if size := sentSize(string(option)); size <= freeOption {
 			return string(option), append(left, fmt.Sprintf("the option is %d bytes, within the 16 KB the server takes without an account: nothing cut", size))
 		}
-		if text, _ := o.write(groups, most); sentSize(text) <= freeOption {
+		if text := o.text(o.cut(groups, most)); sentSize(text) <= freeOption {
 			return text, append(left, fmt.Sprintf("nothing cut: written compact, the option is %d bytes, within the 16 KB the server takes without an account", sentSize(text)))
 		}
 		var fits bool
@@ -320,7 +320,8 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 	if !slices.ContainsFunc(groups, func(g *thinGroup) bool { return g.rows > n }) {
 		return string(option), append(left, fmt.Sprintf("no line has more than %d points: nothing cut", n), sizeOf(sentSize(string(option))))
 	}
-	text, notes := o.write(groups, n)
+	c := o.cut(groups, n)
+	text, notes := o.text(c), c.notes(groups)
 	notes = append(notes, left...)
 	if !asked {
 		notes = append(notes, fmt.Sprintf("-n %d, about the most that fit 16 KB", n))
@@ -342,12 +343,12 @@ func sizeOf(size int) string {
 // search finds an n that fits near the edge, not always the last.
 func (o *thinOption) fit(groups []*thinGroup, most int) (int, bool) {
 	lo, hi := minThin, most
-	if text, _ := o.write(groups, lo); sentSize(text) > freeOption {
+	if text := o.text(o.cut(groups, lo)); sentSize(text) > freeOption {
 		return lo, false
 	}
 	for lo < hi {
 		mid := (lo + hi + 1) / 2
-		if text, _ := o.write(groups, mid); sentSize(text) <= freeOption {
+		if text := o.text(o.cut(groups, mid)); sentSize(text) <= freeOption {
 			lo = mid
 		} else {
 			hi = mid - 1
@@ -376,36 +377,45 @@ func (o *thinOption) groups() ([]*thinGroup, []string) {
 			left = append(left, o.leftNote(s))
 		}
 	}
-	axes := slices.Sorted(maps.Keys(onAxis))
-	for _, axis := range axes {
-		members := onAxis[axis]
-		g := &thinGroup{axis: axis}
-		if axis < len(o.axes) {
-			g.rows = len(o.axes[axis].data)
-		}
-		for _, s := range members {
-			g.rows = max(g.rows, len(s.data))
-		}
-		other := slices.IndexFunc(members, func(s *thinSeries) bool { return s.kind != "line" })
-		switch {
-		case axis < len(o.axes) && !o.axes[axis].category:
-			for _, s := range members {
-				left = append(left, o.leftNote(s))
-			}
-		case other >= 0 && slices.ContainsFunc(members, func(s *thinSeries) bool { return s.kind == "line" }) && g.rows > longSeries:
-			left = append(left, fmt.Sprintf("xAxis[%d]'s %d rows are left as they are: %s on it is a %s, and thin cuts only lines",
-				axis, g.rows, members[other].label(), kindName(members[other].kind)))
-		case other >= 0:
-			for _, s := range members {
-				left = append(left, o.leftNote(s))
-			}
-		default:
-			g.lines = members
+	for _, axis := range slices.Sorted(maps.Keys(onAxis)) {
+		g, notes := o.axisGroup(axis, onAxis[axis])
+		if g != nil {
 			groups = append(groups, g)
 		}
+		left = append(left, notes...)
 	}
 	slices.SortStableFunc(left, strings.Compare)
 	return groups, nonEmpty(left)
+}
+
+// axisGroup is the series on x axis axis as one group, its lines cut to
+// the same rows; or nil, with a note on each long series, when they may
+// not be cut: the axis is not a category axis, or a series other than a
+// line stands on it.
+func (o *thinOption) axisGroup(axis int, members []*thinSeries) (*thinGroup, []string) {
+	g := &thinGroup{axis: axis}
+	if axis < len(o.axes) {
+		g.rows = len(o.axes[axis].data)
+	}
+	for _, s := range members {
+		g.rows = max(g.rows, len(s.data))
+	}
+	other := slices.IndexFunc(members, func(s *thinSeries) bool { return s.kind != "line" })
+	switch {
+	case axis < len(o.axes) && !o.axes[axis].category:
+	case other >= 0 && slices.ContainsFunc(members, func(s *thinSeries) bool { return s.kind == "line" }) && g.rows > longSeries:
+		return nil, []string{fmt.Sprintf("xAxis[%d]'s %d rows are left as they are: %s on it is a %s, and thin cuts only lines",
+			axis, g.rows, members[other].label(), kindName(members[other].kind))}
+	case other >= 0:
+	default:
+		g.lines = members
+		return g, nil
+	}
+	var notes []string
+	for _, s := range members {
+		notes = append(notes, o.leftNote(s))
+	}
+	return nil, notes
 }
 
 // alongX is the series other than lines whose plain values stand one to
@@ -445,48 +455,76 @@ func nonEmpty(list []string) []string {
 	return slices.DeleteFunc(list, func(s string) bool { return s == "" })
 }
 
-// write is the option with each group cut to about n points, and a note
-// on each.
-func (o *thinOption) write(groups []*thinGroup, n int) (string, []string) {
-	data := map[*thinSeries][]json.RawMessage{}
-	axisData := map[int][]json.RawMessage{}
-	var notes []string
+// thinCut is groups cut to about n points: each line's data and each x
+// axis's labels at the rows its group keeps, and how many rows each group
+// cut keeps.
+type thinCut struct {
+	n        int
+	data     map[*thinSeries][]json.RawMessage
+	axisData map[int][]json.RawMessage
+	kept     map[*thinGroup]int
+}
+
+// cut is groups cut to about n points; a group of n rows or fewer is
+// left whole.
+func (o *thinOption) cut(groups []*thinGroup, n int) thinCut {
+	c := thinCut{n: n, data: map[*thinSeries][]json.RawMessage{}, axisData: map[int][]json.RawMessage{}, kept: map[*thinGroup]int{}}
 	for _, g := range groups {
 		if g.rows <= n {
 			continue
 		}
 		rows := keepRows(g.lines, g.rows, n)
+		c.kept[g] = len(rows)
 		for _, s := range g.lines {
-			data[s] = pick(s.data, rows)
+			c.data[s] = pick(s.data, rows)
+		}
+		if !g.points && g.axis < len(o.axes) && o.axes[g.axis].data != nil {
+			c.axisData[g.axis] = pick(o.axes[g.axis].data, rows)
+		}
+	}
+	return c
+}
+
+// notes is a note on each group c cut, in the order of groups: what it
+// had, what it keeps, and how.
+func (c thinCut) notes(groups []*thinGroup) []string {
+	var notes []string
+	for _, g := range groups {
+		kept, ok := c.kept[g]
+		if !ok {
+			continue
 		}
 		names := make([]string, len(g.lines))
 		for i, s := range g.lines {
 			names[i] = s.label()
 		}
-		runs := max(1, (n-2)/(2*len(g.lines)))
+		runs := max(1, (c.n-2)/(2*len(g.lines)))
 		if g.points {
-			notes = append(notes, fmt.Sprintf("%s: %d points to %d, the first, the last, and each of %d runs' highest and lowest", names[0], g.rows, len(rows), runs))
+			notes = append(notes, fmt.Sprintf("%s: %d points to %d, the first, the last, and each of %d runs' highest and lowest", names[0], g.rows, kept, runs))
 			continue
 		}
 		what := "its line's"
 		if len(g.lines) > 1 {
 			what = "each line's"
 		}
-		if g.axis < len(o.axes) && o.axes[g.axis].data != nil {
-			axisData[g.axis] = pick(o.axes[g.axis].data, rows)
-		}
 		notes = append(notes, fmt.Sprintf("%s, on xAxis[%d]: %d rows to %d, the first, the last, and in each of %d runs %s highest and lowest",
-			listed(names), g.axis, g.rows, len(rows), runs, what))
+			listed(names), g.axis, g.rows, kept, runs, what))
 	}
+	return notes
+}
+
+// text is the option with c's cuts in it: each top-level key on a line,
+// its value written compact.
+func (o *thinOption) text(c thinCut) string {
 	var b strings.Builder
 	b.WriteString("{\n")
 	for i, f := range o.top {
 		value := f.value
 		switch f.name {
 		case "series":
-			value = o.listOf(o.seriesOne, len(o.series), func(i int) []field { return replaced(o.series[i].fields, "data", data[o.series[i]]) })
+			value = o.listOf(o.seriesOne, len(o.series), func(i int) []field { return replaced(o.series[i].fields, "data", c.data[o.series[i]]) })
 		case "xAxis":
-			value = o.listOf(o.axesOne, len(o.axes), func(i int) []field { return replaced(o.axes[i].fields, "data", axisData[i]) })
+			value = o.listOf(o.axesOne, len(o.axes), func(i int) []field { return replaced(o.axes[i].fields, "data", c.axisData[i]) })
 		}
 		name, _ := json.Marshal(f.name)
 		var flat bytes.Buffer
@@ -500,7 +538,7 @@ func (o *thinOption) write(groups []*thinGroup, n int) (string, []string) {
 		b.WriteString("\n")
 	}
 	b.WriteString("}\n")
-	return b.String(), notes
+	return b.String()
 }
 
 // listOf writes n objects as a list, or one alone when the option had one.

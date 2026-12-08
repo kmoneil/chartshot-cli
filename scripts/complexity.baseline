@@ -3,6 +3,4 @@
 # one is split, not added here. Each is a few points over, and each says
 # what would bring it under.
 
-# Layout arithmetic for --split: each panel's grid, and the bounds of the
-# dates. Either one extracted brings it under.
-internal/cli/csv.go splitOption
+# None now: splitOption, the last, came under with t99.

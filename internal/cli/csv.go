@@ -648,7 +648,7 @@ func (t *csvTable) ticks(xi int) (time.Duration, string) {
 	if len(stamps) == 0 {
 		return step, ""
 	}
-	first, last := slices.MinFunc(stamps, time.Time.Compare), slices.MaxFunc(stamps, time.Time.Compare)
+	first, last := span(stamps)
 	switch {
 	case step == 28*day || step == day && monthStarts(stamps):
 		if first.Year() == last.Year() {
@@ -806,11 +806,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	} else if xKind == "dates" {
 		t, rowNotes = t.inDateOrder(xi)
 	}
-	names := make([]string, len(ys))
-	for c, i := range ys {
-		names[c] = t.header[i]
-	}
-	if bad := shapeProblem(t, xi, xKind, kind, ask.split, names); bad != nil {
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split}
+	names := p.names()
+	if bad := p.shapeProblem(); bad != nil {
 		return *bad
 	}
 	titled := names
@@ -818,13 +816,14 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		// A long table's series are its names, and what they hold is of.
 		titled = []string{of}
 	}
-	option, axis, notes, bad := draw(t, xi, ys, kind, xKind, chartTitle(ask.title, kind, titled, t.header[xi]), ask.split)
+	p.title = chartTitle(ask.title, kind, titled, t.header[xi])
+	option, notes, bad := p.draw()
 	if bad != nil {
 		return *bad
 	}
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
-		kind, strings.Join(names, ", "), t.header[xi], axis, ask.counted(len(t.rows), rows))
+		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
 	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
 	var aside strings.Builder
 	for _, n := range notes {
@@ -1065,23 +1064,49 @@ func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 	return out, notes, nil
 }
 
-// shapeProblem is what keeps the columns names from being drawn as kind:
-// --split's limits, a pie of more than one column, or a scatter along
-// anything but numbers.
-func shapeProblem(t *csvTable, xi int, xKind, kind string, split bool, names []string) *report.Report {
+// csvPlot is a chart csv draws: the table's columns ys beside its x
+// column xi, as kind, along an x that holds xKind, under title; with
+// split, each series in a panel of its own.
+type csvPlot struct {
+	t           *csvTable
+	xi          int
+	ys          []int
+	kind, xKind string
+	title       string
+	split       bool
+}
+
+// names is the columns drawn, by their headers.
+func (p csvPlot) names() []string {
+	names := make([]string, len(p.ys))
+	for c, i := range p.ys {
+		names[c] = p.t.header[i]
+	}
+	return names
+}
+
+// timeAxis is whether x is a time axis: a line along dates.
+func (p csvPlot) timeAxis() bool {
+	return p.xKind == "dates" && (p.kind == "line" || p.kind == "line-stacked")
+}
+
+// shapeProblem is what keeps p from being drawn: --split's limits, a pie
+// of more than one column, or a scatter along anything but numbers.
+func (p csvPlot) shapeProblem() *report.Report {
+	names := p.names()
 	switch {
-	case split && kind != "line" && kind != "bar":
-		return csvUsage("--split takes --type line or bar, and was given %s: a stack is one whole, and a scatter or a pie one panel", kind)
-	case split && len(names) < 2:
+	case p.split && p.kind != "line" && p.kind != "bar":
+		return csvUsage("--split takes --type line or bar, and was given %s: a stack is one whole, and a scatter or a pie one panel", p.kind)
+	case p.split && len(names) < 2:
 		return csvUsage("--split puts each series in its own panel, and there is one to draw, %s", names[0])
-	case split && len(names) > maxPanels:
+	case p.split && len(names) > maxPanels:
 		return csvUsage("--split draws up to %d panels, and %d series are to be drawn (%s): give -y up to %d of them",
 			maxPanels, len(names), strings.Join(names, ", "), maxPanels)
-	case kind == "pie" && len(names) > 1:
+	case p.kind == "pie" && len(names) > 1:
 		return csvUsage("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(names, ", "))
-	case kind == "scatter" && xKind != "numbers":
-		held := map[string]string{"dates": "dates", "time": "months, years or quarters", "labels": "labels"}[xKind]
-		return invalidCSV(fmt.Sprintf("a scatter needs numbers along x, and %s's %s holds %s", t.shown, t.header[xi], held),
+	case p.kind == "scatter" && p.xKind != "numbers":
+		held := map[string]string{"dates": "dates", "time": "months, years or quarters", "labels": "labels"}[p.xKind]
+		return invalidCSV(fmt.Sprintf("a scatter needs numbers along x, and %s's %s holds %s", p.t.shown, p.t.header[p.xi], held),
 			"-x names a column of numbers; for labels or dates, --type line or bar")
 	}
 	return nil
@@ -1099,31 +1124,44 @@ func chartTitle(title, kind string, names []string, x string) string {
 	return names[0]
 }
 
-// draw is the option that draws the columns ys as kind, what lies along
-// its x axis (for the aside), and its notes.
-func draw(t *csvTable, xi int, ys []int, kind, xKind, title string, split bool) (option obj, axis string, notes []string, bad *report.Report) {
-	switch kind {
+// draw is the option that draws p, and its notes.
+func (p csvPlot) draw() (option obj, notes []string, bad *report.Report) {
+	switch p.kind {
 	case "pie":
-		option, notes, bad = pieOption(t, xi, ys[0], title)
-		return option, "slices", notes, bad
+		return p.pieOption()
 	case "scatter":
-		option, notes = scatterOption(t, xi, ys, title)
-		return option, "numbers", notes, nil
+		option, notes = p.scatterOption()
+		return option, notes, nil
 	}
-	timeAxis := xKind == "dates" && (kind == "line" || kind == "line-stacked")
-	axis = "labels"
-	if timeAxis {
+	if p.timeAxis() {
+		notes = p.t.sameDates(p.xi)
+	}
+	if !p.split {
+		return p.axisOption(), notes, nil
+	}
+	option, height := p.splitOption()
+	return option, append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(p.ys), height)), nil
+}
+
+// along is what lies along p's x axis, as the summary says it.
+func (p csvPlot) along() string {
+	switch p.kind {
+	case "pie":
+		return "slices"
+	case "scatter":
+		return "numbers"
+	}
+	axis := "labels"
+	if p.timeAxis() {
 		axis = "dates, on a time axis"
-		if _, labels := t.ticks(xi); labels != "" {
+		if _, labels := p.t.ticks(p.xi); labels != "" {
 			axis += " labelled " + labels
 		}
-		notes = t.sameDates(xi)
 	}
-	if !split {
-		return axisOption(t, xi, ys, kind, title, timeAxis), axis, notes, nil
+	if p.split {
+		axis += "; a panel each"
 	}
-	option, height := splitOption(t, xi, ys, kind, title, timeAxis)
-	return option, axis + "; a panel each", append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(ys), height)), nil
+	return axis
 }
 
 // sameDates says when a date is on two rows or more, which a line on a
@@ -1370,16 +1408,9 @@ func frame(names []string, title string, right int) obj {
 	return o
 }
 
-func axisOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis bool) obj {
-	var names []string
-	for _, i := range ys {
-		names = append(names, t.header[i])
-	}
-	o := frame(names, title, 24)
-	var labels []any
-	for _, row := range t.rows {
-		labels = append(labels, strings.TrimSpace(row[xi]))
-	}
+func (p csvPlot) axisOption() obj {
+	t, xi, ys, kind := p.t, p.xi, p.ys, p.kind
+	o := frame(p.names(), p.title, 24)
 	category := obj{{"type", "category"}}
 	if kind == "line" || kind == "line-stacked" {
 		category = append(category, kv{"boundaryGap", false})
@@ -1388,10 +1419,10 @@ func axisOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis bool
 		// The first row at the top, as the file reads.
 		category = append(category, kv{"inverse", true})
 	}
-	category = append(category, kv{"data", compact(labels)})
+	category = append(category, kv{"data", t.labels(xi)})
 	values := obj{{"type", "value"}}
 	switch {
-	case timeAxis:
+	case p.timeAxis():
 		o = append(o, kv{"xAxis", t.timeAxis(xi)}, kv{"yAxis", values})
 	case kind == "bar-horizontal":
 		o = append(o, kv{"xAxis", values}, kv{"yAxis", category})
@@ -1401,11 +1432,20 @@ func axisOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis bool
 
 	var series []any
 	for n, i := range ys {
-		data := t.seriesData(xi, i, timeAxis)
+		data := t.seriesData(xi, i, p.timeAxis())
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
 		series = append(series, append(s, kv{"data", data}))
 	}
 	return append(o, kv{"series", series})
+}
+
+// labels is column xi's cells as a category axis's data.
+func (t *csvTable) labels(xi int) compact {
+	var labels compact
+	for _, row := range t.rows {
+		labels = append(labels, strings.TrimSpace(row[xi]))
+	}
+	return labels
 }
 
 // style is the keys a series is drawn with after its name: those of the
@@ -1449,93 +1489,116 @@ const maxPanels = 4
 
 // splitOption stacks each series in its own panel, one above the next,
 // each with a y axis named for it, and all on one x axis whose labels the
-// bottom panel alone shows. It is laid out for the height it returns, at
-// which the panels are equal and each has room; drawn at another, the
-// margins keep their pixels and the panels share the rest.
-func splitOption(t *csvTable, xi int, ys []int, kind, title string, timeAxis bool) (obj, int) {
-	count := len(ys)
-	// Above each panel, room for its axis's name; below the last, for the
-	// x labels and the mark drawn there without an account.
-	top, bottom, gap, panel := 44, 44, 48, 160
-	o := obj{{"color", anys(palette[:min(count, len(palette))])}}
-	if title != "" {
-		o = append(o, kv{"title", obj{{"text", title}, {"left", 16}, {"top", 12}}})
-		top = 72
-	}
-	height := max(400, top+bottom+(count-1)*gap+count*panel)
-	height = (height + 49) / 50 * 50
-	panel = (height - top - bottom - (count-1)*gap) / count
-	share := func(px int) string {
-		return strconv.FormatFloat(math.Round(float64(px)*1000/float64(height))/10, 'f', -1, 64) + "%"
+// bottom panel alone shows. It is laid out for the height it returns
+// (layPanels).
+func (p csvPlot) splitOption() (obj, int) {
+	t, xi, ys := p.t, p.xi, p.ys
+	layout := layPanels(len(ys), p.title != "")
+	o := obj{{"color", anys(palette[:min(len(ys), len(palette))])}}
+	if p.title != "" {
+		o = append(o, kv{"title", obj{{"text", p.title}, {"left", 16}, {"top", 12}}})
 	}
 	// One left edge for every panel, wide enough for the widest axis's
 	// labels, so a point falls at the same x in each. containLabel would
 	// fit each panel to its own labels, and they would not line up.
 	left := 16 + 10 + 7*t.labelChars(ys)
-
-	var labels []any
-	var first, last int64
-	for r, row := range t.rows {
-		labels = append(labels, strings.TrimSpace(row[xi]))
-		if ms, ok := when(row[xi]); ok && timeAxis {
-			if r == 0 || ms < first {
-				first = ms
-			}
-			if r == 0 || ms > last {
-				last = ms
-			}
-		}
+	var grids, yAxes, series []any
+	for n, i := range ys {
+		grids = append(grids, layout.grid(n, left))
+		yAxes = append(yAxes, obj{{"type", "value"}, {"gridIndex", n}, {"name", t.header[i]}})
+		s := append(obj{{"name", t.header[i]}}, style(p.kind, len(t.rows), 0, 1)...)
+		s = append(s, kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", t.seriesData(xi, i, p.timeAxis())})
+		series = append(series, s)
 	}
-	var grids, xs, yAxes, series []any
-	for p, i := range ys {
-		upper := top + p*(panel+gap)
-		g := obj{{"left", left}, {"right", 24}}
-		if p == 0 {
-			g = append(g, kv{"top", top})
-		} else {
-			g = append(g, kv{"top", share(upper)})
-		}
-		if p == count-1 {
-			g = append(g, kv{"bottom", bottom})
-		} else {
-			g = append(g, kv{"bottom", share(height - upper - panel)})
-		}
-		grids = append(grids, g)
+	o = append(o, kv{"grid", grids}, kv{"xAxis", p.panelAxes()}, kv{"yAxis", yAxes}, kv{"series", series})
+	return o, layout.height
+}
 
-		x := obj{{"type", "category"}, {"gridIndex", p}}
-		if timeAxis {
+// panelAxes is each panel's x axis: all alike, on a time axis from the
+// first date to the last, but that the bottom one alone shows its labels.
+func (p csvPlot) panelAxes() []any {
+	t, xi, count := p.t, p.xi, len(p.ys)
+	var first, last int64
+	if p.timeAxis() {
+		f, l := span(t.stamps(xi))
+		first, last = f.UnixMilli(), l.UnixMilli()
+	}
+	labels := t.labels(xi)
+	var xs []any
+	for n := range count {
+		x := obj{{"type", "category"}, {"gridIndex", n}}
+		if p.timeAxis() {
 			// Each panel's axis from the first date to the last, so a gap
 			// at one end of a series does not shift it against the rest.
-			x = t.timeAxis(xi, kv{"gridIndex", p}, kv{"min", first}, kv{"max", last})
-		} else if kind == "line" {
+			x = t.timeAxis(xi, kv{"gridIndex", n}, kv{"min", first}, kv{"max", last})
+		} else if p.kind == "line" {
 			x = append(x, kv{"boundaryGap", false})
 		}
-		if p < count-1 {
+		if n < count-1 {
 			// In place of a time axis's template: a key once.
 			x = append(x.without("axisLabel"), kv{"axisLabel", obj{{"show", false}}})
 		}
-		if !timeAxis {
-			x = append(x, kv{"data", compact(labels)})
+		if !p.timeAxis() {
+			x = append(x, kv{"data", labels})
 		}
 		xs = append(xs, x)
-		yAxes = append(yAxes, obj{{"type", "value"}, {"gridIndex", p}, {"name", t.header[i]}})
-
-		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), 0, 1)...)
-		s = append(s, kv{"xAxisIndex", p}, kv{"yAxisIndex", p}, kv{"data", t.seriesData(xi, i, timeAxis)})
-		series = append(series, s)
 	}
-	o = append(o, kv{"grid", grids}, kv{"xAxis", xs}, kv{"yAxis", yAxes}, kv{"series", series})
-	return o, height
+	return xs
+}
+
+// panels is --split's layout of count panels, one above the next: room
+// above each for its axis's name, and below the last for the x labels
+// and the mark drawn there without an account. It is laid out for
+// height, at which the panels are equal and each has room; drawn at
+// another, the margins keep their pixels and the panels share the rest.
+type panels struct {
+	count, top, bottom, gap, panel, height int
+}
+
+// layPanels lays out count panels, with room at the top for a title when
+// titled.
+func layPanels(count int, titled bool) panels {
+	l := panels{count: count, top: 44, bottom: 44, gap: 48, panel: 160}
+	if titled {
+		l.top = 72
+	}
+	l.height = max(400, l.top+l.bottom+(count-1)*l.gap+count*l.panel)
+	l.height = (l.height + 49) / 50 * 50
+	l.panel = (l.height - l.top - l.bottom - (count-1)*l.gap) / count
+	return l
+}
+
+// grid is panel n's grid, its left edge at left: the first's top and the
+// last's bottom in pixels, and the edges between as shares of the height.
+func (l panels) grid(n, left int) obj {
+	upper := l.top + n*(l.panel+l.gap)
+	g := obj{{"left", left}, {"right", 24}}
+	if n == 0 {
+		g = append(g, kv{"top", l.top})
+	} else {
+		g = append(g, kv{"top", l.share(upper)})
+	}
+	if n == l.count-1 {
+		g = append(g, kv{"bottom", l.bottom})
+	} else {
+		g = append(g, kv{"bottom", l.share(l.height - upper - l.panel)})
+	}
+	return g
+}
+
+// share is px as a share of the height, to a tenth of a percent.
+func (l panels) share(px int) string {
+	return strconv.FormatFloat(math.Round(float64(px)*1000/float64(l.height))/10, 'f', -1, 64) + "%"
 }
 
 // seriesData is column i's cells as a series' data: a number or null
 // each, or on a time axis a [milliseconds, number] pair each.
 func (t *csvTable) seriesData(xi, i int, timeAxis bool) compact {
-	var data []any
+	var data compact
 	for _, row := range t.rows {
 		if timeAxis {
 			ms, _ := when(row[xi])
-			data = append(data, []any{ms, t.value(i, row[i])})
+			data = append(data, compact{ms, t.value(i, row[i])})
 		} else {
 			data = append(data, t.value(i, row[i]))
 		}
@@ -1543,14 +1606,11 @@ func (t *csvTable) seriesData(xi, i int, timeAxis bool) compact {
 	return data
 }
 
-func scatterOption(t *csvTable, xi int, ys []int, title string) (obj, []string) {
-	var names []string
-	for _, i := range ys {
-		names = append(names, t.header[i])
-	}
+func (p csvPlot) scatterOption() (obj, []string) {
+	t, xi, ys := p.t, p.xi, p.ys
 	// The axis is named at its end, as the server does not read
 	// nameLocation, so the grid leaves room on the right for the name.
-	o := frame(names, title, 24+len(t.header[xi])*8)
+	o := frame(p.names(), p.title, 24+len(t.header[xi])*8)
 	o = append(o,
 		kv{"xAxis", obj{{"type", "value"}, {"scale", true}, {"name", t.header[xi]}}},
 		kv{"yAxis", obj{{"type", "value"}, {"scale", true}}})
@@ -1576,7 +1636,8 @@ func scatterOption(t *csvTable, xi int, ys []int, title string) (obj, []string) 
 	return append(o, kv{"series", series}), notes
 }
 
-func pieOption(t *csvTable, xi, yi int, title string) (obj, []string, *report.Report) {
+func (p csvPlot) pieOption() (obj, []string, *report.Report) {
+	t, xi, yi, title := p.t, p.xi, p.ys[0], p.title
 	var data []any
 	for r, row := range t.rows {
 		v := t.value(yi, row[yi])
@@ -1702,26 +1763,9 @@ func writeJSON(b *strings.Builder, v any) {
 		}
 		b.WriteString("}")
 	case compact:
-		b.WriteString("[")
-		for i, x := range v {
-			if i > 0 {
-				b.WriteString(",")
-			}
-			if pair, ok := x.([]any); ok {
-				x = compact(pair)
-			}
-			writeJSON(b, x)
-		}
-		b.WriteString("]")
+		writeList(b, v, ",")
 	case []any:
-		b.WriteString("[")
-		for i, x := range v {
-			if i > 0 {
-				b.WriteString(", ")
-			}
-			writeJSON(b, x)
-		}
-		b.WriteString("]")
+		writeList(b, v, ", ")
 	case string:
 		var s bytes.Buffer
 		enc := json.NewEncoder(&s)
@@ -1741,4 +1785,17 @@ func writeJSON(b *strings.Builder, v any) {
 	default:
 		panic(fmt.Sprintf("csv: no JSON for %T", v))
 	}
+}
+
+// writeList writes a list on one line, sep between its items: ", " as
+// the examples space one, "," for compact.
+func writeList(b *strings.Builder, items []any, sep string) {
+	b.WriteString("[")
+	for i, x := range items {
+		if i > 0 {
+			b.WriteString(sep)
+		}
+		writeJSON(b, x)
+	}
+	b.WriteString("]")
 }

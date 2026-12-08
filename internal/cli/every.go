@@ -116,6 +116,12 @@ func (t *csvTable) stamps(xi int) []time.Time {
 	return stamps
 }
 
+// span is the earliest of stamps and the latest, in whatever order they
+// come: the first and the last date.
+func span(stamps []time.Time) (first, last time.Time) {
+	return slices.MinFunc(stamps, time.Time.Compare), slices.MaxFunc(stamps, time.Time.Compare)
+}
+
 // bucketize puts each row into the period that holds its date, with the
 // sums and counts of its columns ys; the periods in time order.
 func (t *csvTable) bucketize(stamps []time.Time, ys []int, period string) []*bucket {
@@ -150,7 +156,7 @@ func (b *bucket) add(t *csvTable, row []string, ys []int) {
 // than two whole periods would be left, it keeps them all, and the note
 // says the sum reads low.
 func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, period string) ([]*bucket, []string) {
-	first, last := slices.MinFunc(stamps, time.Time.Compare), slices.MaxFunc(stamps, time.Time.Compare)
+	first, last := span(stamps)
 	// A period is whole when the dates reach from its start to within a
 	// step of the next one's.
 	partFirst := first.Sub(buckets[0].start) >= step
