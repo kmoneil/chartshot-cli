@@ -95,3 +95,26 @@ func TestADiagramsSize(t *testing.T) {
 		}
 	}
 }
+
+// A diagram's link names its format in its path, carries a width only
+// when one was asked for, and ends with the source, without the blank
+// space after its last line.
+func TestDiagramLink(t *testing.T) {
+	const base = "https://charts.littleguy.dev"
+	const d = "sequenceDiagram%0A%20%20%20%20Alice-%3E%3EBob%3A%20Hello%0A%20%20%20%20Bob--%3E%3EAlice%3A%20Hi"
+	for name, c := range map[string]struct {
+		r    DiagramRequest
+		b64  bool
+		want string
+	}{
+		"plain":    {DiagramRequest{Source: []byte(hello)}, false, base + "/v1/diagram.png?d=" + d},
+		"defaults": {DiagramRequest{Source: []byte(hello), Format: "svg", PixelRatio: floatp(1), Theme: "default", Background: "auto", Columns: intp(40), ASCII: true}, false, base + "/v1/diagram.svg?d=" + d},
+		"all":      {DiagramRequest{Source: []byte(hello), Width: intp(300), PixelRatio: floatp(2), Theme: "dark", Background: "#fff"}, false, base + "/v1/diagram.png?w=300&dpr=2&theme=dark&bg=%23fff&d=" + d},
+		"text":     {DiagramRequest{Source: []byte(hello), Format: "txt", Columns: intp(40), ASCII: true}, false, base + "/v1/diagram.txt?cols=40&ascii=1&d=" + d},
+		"base64":   {DiagramRequest{Source: []byte("pie\n \"a\": 1\n\n")}, true, base + "/v1/diagram.png?d=cGllCiAiYSI6IDE"},
+	} {
+		if got := DiagramLink(base, c.r, c.b64); got != c.want {
+			t.Errorf("%s: %s\nwant %s", name, got, c.want)
+		}
+	}
+}

@@ -143,7 +143,7 @@ func TestURLUsageMistakes(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
 	srv := serveRecorded(t, "validate_clean")
 	for argv, want := range map[string]string{
-		"url":                                 "chartshot url: needs the option to link to",
+		"url":                                 "chartshot url: needs the option or the diagram to link to",
 		"url a.json b.json":                   "links one option a call, and was given 2",
 		"url option.json --markdown --html":   "--markdown and --html are two forms of the link: give one",
 		"url option.json --alt Sales":         "--alt is the text of --markdown's or --html's image",

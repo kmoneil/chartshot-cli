@@ -382,6 +382,7 @@ FILE, stdin too, with `--mermaid`.
 chartshot render FILE.mmd [-o OUT] [--svg | --txt] [-w PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
                           [--cols COLUMNS] [--ascii] [--strict]
 chartshot validate FILE.mmd
+chartshot url FILE.mmd [--markdown | --html] [--alt TEXT] [--svg | --txt]
 ```
 
 ```console
@@ -408,6 +409,8 @@ $ chartshot render start.mmd -o hello.png
 hello.png
 ```
 
+- `chartshot url start.mmd --markdown` prints its link, checked
+  first, as a chart's.
 - `chartshot examples` lists a diagram of each type after the charts
   (`sequence-diagram`, `flowchart-diagram`); its name, or a type no
   chart has (`flowchart`), prints its source. Start from one.

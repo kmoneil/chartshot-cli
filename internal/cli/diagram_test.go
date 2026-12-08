@@ -385,3 +385,63 @@ func TestReadIndexKeepsTheKindAskedFor(t *testing.T) {
 		}
 	}
 }
+
+// url prints a diagram's link once the server has checked it, in each
+// form; one with an error has no link.
+func TestURLLinksADiagram(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram, "broken.mmd": brokenDiagram, "option.json": bars})
+	srv := serveRecorded(t, "validate_diagram_clean")
+	const d = "d=sequenceDiagram%0A%20%20%20%20Alice-%3E%3EBob%3A%20Hello%0A%20%20%20%20Bob--%3E%3EAlice%3A%20Hi"
+	link := srv.url + "/v1/diagram.png?" + d
+	if r := srv.chartshot("url", "hello.mmd"); r != (result{0, link + "\n", ""}) {
+		t.Errorf("%+v", r)
+	}
+	if sent := srv.requests(); len(sent) != 1 || sent[0].path != "/v1/validate" || !strings.HasPrefix(sent[0].body, `{"source":"sequenceDiagram`) {
+		t.Errorf("sent %+v", sent)
+	}
+	for argv, want := range map[string]string{
+		"url hello.mmd --markdown":              "![Diagram](" + link + ")\n",
+		"url hello.mmd --markdown --alt Hello":  "![Hello](" + link + ")\n",
+		"url hello.mmd --html":                  `<img src="` + link + `" alt="Diagram">` + "\n",
+		"url hello.mmd --html -w 300 --dpr 2":   `<img src="` + srv.url + `/v1/diagram.png?w=300&amp;dpr=2&amp;` + d + `" width="300" alt="Diagram">` + "\n",
+		"url hello.mmd --svg --theme forest":    srv.url + "/v1/diagram.svg?theme=forest&" + d + "\n",
+		"url hello.mmd --txt --cols 40 --ascii": srv.url + "/v1/diagram.txt?cols=40&ascii=1&" + d + "\n",
+		"url hello.mmd --no-check":              link + "\n",
+	} {
+		if r := srv.chartshot(strings.Fields(argv)...); r != (result{0, want, ""}) {
+			t.Errorf("%s: %+v\nwant %s", argv, r, want)
+		}
+	}
+	if r := srv.chartshotAt(t.Context(), helloDiagram, "url", "-", "--mermaid", "--no-check"); r != (result{0, link + "\n", ""}) {
+		t.Errorf("stdin: %+v", r)
+	}
+	for argv, want := range map[string]string{
+		"url hello.mmd -h 200":       "-h sets a chart's height, and hello.mmd is a diagram",
+		"url hello.mmd --svg --txt":  "--svg and --txt each name the format, and one link has one: give one",
+		"url hello.mmd --txt --html": "--markdown and --html are an image's, and --txt links to text: give one",
+		"url hello.mmd --cols 40":    "--cols and --ascii are a diagram's as text: give --txt",
+		"url option.json --txt":      "--txt links to a diagram as text, and option.json is read as a chart's option",
+	} {
+		r := srv.chartshot(strings.Fields(argv)...)
+		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)
+		}
+	}
+
+	bad := serveRecorded(t, "validate_diagram_error")
+	if r := bad.chartshot("url", "broken.mmd"); r.code != exitcode.MalformedInput.Int() || r.stdout != "" ||
+		!strings.HasPrefix(r.stderr, "broken.mmd:2:13: error: expected a participant after the arrow (E0100)\nchartshot url: The diagram has an error in it: ") {
+		t.Errorf("an error: %+v", r)
+	}
+
+	// Past what a link may be, in either form: refused, nothing sent.
+	long := "flowchart LR\n" + strings.Repeat("    A --> B\n", 1000)
+	if err := os.WriteFile("long.mmd", []byte(long), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asked := len(srv.requests())
+	if r := srv.chartshot("url", "long.mmd"); r.code != exitcode.Refused.Int() || r.stdout != "" ||
+		!strings.HasPrefix(r.stderr, "chartshot url: The diagram is too large for a link: its link would be ") || len(srv.requests()) != asked {
+		t.Errorf("long: %+v", r)
+	}
+}

@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -209,3 +211,55 @@ func (c *Client) DiagramExample(ctx context.Context, slug string) ([]byte, time.
 // rawText is an answer kept as its bytes, where call's other answers are
 // JSON to decode.
 type rawText []byte
+
+// DiagramLink is the address that draws r with a GET:
+//
+//	https://charts.littleguy.dev/v1/diagram.png?d=sequenceDiagram%0A...
+//
+// The path names the format (.png, .svg or .txt). A diagram is drawn at
+// its layout's own size, so w is there only when a width was asked for,
+// as dpr, theme and bg are when they are not the server's defaults, and
+// cols and ascii for a text. d comes last: the source as written but for
+// the blank space after its last line, so one source gives one link,
+// percent-encoded, or as base64url when asBase64.
+func DiagramLink(base string, r DiagramRequest, asBase64 bool) string {
+	format := r.Format
+	if format == "" {
+		format = "png"
+	}
+	var params []string
+	if r.Width != nil {
+		params = append(params, "w="+strconv.Itoa(*r.Width))
+	}
+	if r.PixelRatio != nil && *r.PixelRatio != 1 {
+		params = append(params, "dpr="+strconv.FormatFloat(*r.PixelRatio, 'g', -1, 64))
+	}
+	if r.Theme != "" && r.Theme != "default" {
+		params = append(params, "theme="+QueryEscape(r.Theme))
+	}
+	if r.Background != "" && r.Background != "auto" {
+		params = append(params, "bg="+QueryEscape(r.Background))
+	}
+	if format == "txt" {
+		if r.Columns != nil {
+			params = append(params, "cols="+strconv.Itoa(*r.Columns))
+		}
+		if r.ASCII {
+			params = append(params, "ascii=1")
+		}
+	}
+	source := LinkSource(r.Source)
+	if asBase64 {
+		params = append(params, "d="+base64.RawURLEncoding.EncodeToString(source))
+	} else {
+		params = append(params, "d="+QueryEscape(string(source)))
+	}
+	return base + "/v1/diagram." + format + "?" + strings.Join(params, "&")
+}
+
+// LinkSource is a diagram's source as a link carries it: without the
+// blank space after its last line, which draws nothing and would make
+// two links of one diagram.
+func LinkSource(source []byte) []byte {
+	return bytes.TrimRight(source, " \t\r\n")
+}

@@ -15,7 +15,7 @@ import (
 
 var urlCommand = Command{
 	Name:    "url",
-	Summary: "print a chart's link, which draws it wherever it is opened",
+	Summary: "print a chart's or a diagram's link, which draws it wherever it is opened",
 	Args:    "FILE",
 	Help: "Prints the link that draws the chart in FILE (or - for stdin), for a\n" +
 		"README, an email, a chat or a page: the image is drawn each time the link\n" +
@@ -35,6 +35,12 @@ var urlCommand = Command{
 		"to 30 days, and it counts nothing. Opened past a limit, its image says\n" +
 		"so, and no cache keeps that: it draws once the limit allows.\n" +
 		"\n" +
+		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
+		"with --mermaid: its link holds its source, and draws it at its layout's\n" +
+		"own size, or at -w's width. --txt links to the diagram as text (--cols,\n" +
+		"--ascii), for a terminal's curl and not for an image. A diagram with an\n" +
+		"error in it prints no link: each error is a line on stderr, and exit 3.\n" +
+		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help url`.",
 	Bind: bindURL,
 }
@@ -45,6 +51,9 @@ func bindURL(fs *flag.FlagSet) Run {
 	fs.BoolVar(&ask.html, "html", false, "print the link as an HTML <img> with its width and height")
 	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's title")
 	fs.BoolVar(&ask.svg, "svg", false, "link to an SVG, not a PNG")
+	fs.BoolVar(&ask.txt, "txt", false, "link to a diagram as text")
+	ask.bindMermaid(fs)
+	ask.bindText(fs)
 	fs.BoolVar(&ask.strict, "strict", false, "print no link, and exit 5, when the server finds a warning")
 	fs.BoolVar(&ask.noCheck, "no-check", false, "print the link without asking the server about the option first")
 	chart := bindChart(fs)
@@ -61,8 +70,10 @@ func bindURL(fs *flag.FlagSet) Run {
 type urlAsk struct {
 	markdown, html  bool
 	alt             string
-	svg             bool
+	svg, txt        bool
 	strict, noCheck bool
+	// diagramOptions are a diagram's: --mermaid, --cols and --ascii.
+	diagramOptions
 }
 
 // mistake is what is wrong with how url was called with args, "" for
@@ -70,7 +81,7 @@ type urlAsk struct {
 func (a urlAsk) mistake(args []string) string {
 	switch {
 	case len(args) == 0:
-		return "needs the option to link to: a file, or - for stdin"
+		return "needs the option or the diagram to link to: a file, or - for stdin"
 	case len(args) > 1:
 		return fmt.Sprintf("links one option a call, and was given %d: %s", len(args), strings.Join(args, " "))
 	case a.markdown && a.html:
@@ -79,6 +90,14 @@ func (a urlAsk) mistake(args []string) string {
 		return "--alt is the text of --markdown's or --html's image: give one of them with it"
 	case a.strict && a.noCheck:
 		return "--strict exits 5 on a warning, and --no-check asks for none: give one"
+	case a.svg && a.txt:
+		return "--svg and --txt each name the format, and one link has one: give one"
+	case a.txt && !a.isDiagram(args[0]):
+		return fmt.Sprintf("--txt links to a diagram as text, and %s is read as a chart's option: a diagram is named .mmd or .mermaid, or given with --mermaid", shownInput(args[0]))
+	case a.txt && (a.markdown || a.html):
+		return "--markdown and --html are an image's, and --txt links to text: give one"
+	case !a.txt && (a.cols.v != nil || a.ascii):
+		return "--cols and --ascii are a diagram's as text: give --txt"
 	}
 	return ""
 }
@@ -86,17 +105,29 @@ func (a urlAsk) mistake(args []string) string {
 // runURL is url's work: the option in inv.Args[0], checked with the
 // server unless ask says not, and its link in the form ask names.
 func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartOptions, ask urlAsk) report.Report {
+	input := inv.Args[0]
+	if ask.isDiagram(input) {
+		if bad := chartOnlyOptions(input, chart); bad != "" {
+			return inv.usagef("%s", bad)
+		}
+	}
 	c, rep := net.client(inv)
 	if rep != nil {
 		return *rep
 	}
-	option, rep := readOption(ctx, inv, inv.Args[0])
+	format := "png"
+	switch {
+	case ask.svg:
+		format = "svg"
+	case ask.txt:
+		format = "txt"
+	}
+	if ask.isDiagram(input) {
+		return diagramURL(ctx, inv, c, chart, ask, format)
+	}
+	option, rep := readOption(ctx, inv, input)
 	if rep != nil {
 		return *rep
-	}
-	format := "png"
-	if ask.svg {
-		format = "svg"
 	}
 	r := chart.request(option, format)
 	link, rep := linkFor(c.BaseURL, r)
@@ -121,6 +152,58 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 		out.Text = out.Markdown + "\n"
 	case ask.html:
 		out.HTML = htmlImage(link, altText(ask.alt, option), r)
+		out.Text = out.HTML + "\n"
+	}
+	return out
+}
+
+// diagramURL is url's work for a diagram: its source in inv.Args[0],
+// checked with the server unless ask says not, and its link in the form
+// ask names. A diagram with an error is not drawn, so it has no link.
+func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, ask urlAsk, format string) report.Report {
+	input := inv.Args[0]
+	source, rep := readSource(ctx, inv, input)
+	if rep != nil {
+		return *rep
+	}
+	r := ask.diagramOptions.request(chart, source, format)
+	link := api.DiagramLink(c.BaseURL, r, false)
+	if len(link) > api.MaxLink {
+		link = api.DiagramLink(c.BaseURL, r, true)
+	}
+	if len(link) > api.MaxLink {
+		return report.Report{Exit: exitcode.Refused, Error: &report.Error{
+			Code:  report.CodeLinkTooLong,
+			Title: "The diagram is too large for a link",
+			Detail: fmt.Sprintf("its link would be %d characters, and one past %d does not reach the server whole",
+				len(link), api.MaxLink),
+			Hint: "draw it with `chartshot render`, which sends the diagram in the request's body",
+		}}
+	}
+	out := report.Report{Exit: exitcode.OK}
+	if !ask.noCheck {
+		if out = validateDiagram(ctx, c, r, input, ask.strict); out.Error != nil {
+			out.Text = ""
+			return out
+		}
+	}
+	alt := ask.alt
+	if alt == "" {
+		alt = "Diagram"
+	}
+	out.URL, out.Text = link, link+"\n"
+	switch {
+	case ask.markdown:
+		out.Markdown = markdownImage(link, alt)
+		out.Text = out.Markdown + "\n"
+	case ask.html:
+		// Its height is its layout's, which only drawing it tells: the
+		// width alone is said, when one was asked for.
+		width := ""
+		if r.Width != nil {
+			width = `" width="` + strconv.Itoa(*r.Width)
+		}
+		out.HTML = `<img src="` + htmlText(link) + width + `" alt="` + htmlText(alt) + `">`
 		out.Text = out.HTML + "\n"
 	}
 	return out

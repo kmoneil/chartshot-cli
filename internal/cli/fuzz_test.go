@@ -482,3 +482,16 @@ func FuzzNearest(f *testing.F) {
 		_ = didYouMean(nearest(given, []string{a, b}))
 	})
 }
+
+// Nothing that is JSON opens as a diagram does, so the hint to name a
+// file .mmd is never given for an option; and any bytes are answered.
+func FuzzLooksLikeMermaid(f *testing.F) {
+	for _, s := range []string{"sequenceDiagram\n", "true", "null ", `{"a":1}`, "---\n", "%%", "-1", "x", "\xff\xfe", "NaN", "flowchart\tLR"} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		if looksLikeMermaid(data) && json.Valid(data) {
+			t.Errorf("%q is JSON, and looks like a diagram", data)
+		}
+	})
+}

@@ -31,6 +31,13 @@ notes, and will not publish a version without one (RELEASING.md).
   warning has its `line`, `column` and `code`. A diagram with an error
   is not drawn, so `render` prints the same lines and exits 3, with
   the new code `invalid_diagram`.
+- `chartshot url flow.mmd` prints a diagram's link, which holds its
+  source and draws it wherever it is opened, with `--markdown`,
+  `--html`, `--svg`, `-w`, `--dpr`, `--theme` and `--bg` as a chart's
+  has; `--txt` links to it as text. It is checked first, so a diagram
+  with an error prints its errors and no link (exit 3), and one too
+  long for a link exits 6. `--html` gives a width only when `-w` did:
+  a diagram's height is its layout's.
 - `chartshot examples` lists a diagram of each type after the charts,
   and prints one's source by its name (`sequence-diagram`) or by a
   type no chart has (`flowchart`); `--kind chart` or `--kind diagram`

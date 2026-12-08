@@ -364,3 +364,19 @@ func TestADiagramsWarningLineIsACompilers(t *testing.T) {
 		t.Errorf("%s lacks %s", b.String(), want)
 	}
 }
+
+// A warning's line is one line whatever the server's words or the file's
+// name hold, with nothing a terminal would obey.
+func FuzzWarningLine(f *testing.F) {
+	f.Add("error", "", "expected a participant", "flow.mmd", "", "E0100", 2, 13)
+	f.Add("warning", "series[0]\n.x", "a\x1b[31m", "", "a\r.json", "", 0, 0)
+	f.Add("", "", "", "\u0085", "", "\x7f", -1, -1)
+	f.Fuzz(func(t *testing.T, severity, path, message, file, input, code string, line, column int) {
+		got := WarningLine(Warning{Severity: severity, Path: path, Message: message, File: file, Input: input, Code: code, Line: line, Column: column})
+		for _, r := range got {
+			if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
+				t.Fatalf("%q holds the control character %U", got, r)
+			}
+		}
+	})
+}

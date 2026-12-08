@@ -195,3 +195,50 @@ func FuzzMaxAge(f *testing.F) {
 		}
 	})
 }
+
+// A diagram's link parses as a URL, may stand in Markdown's ![alt](link),
+// and its d is the source without the blank space at its end, whichever
+// way it is written.
+func FuzzDiagramLink(f *testing.F) {
+	f.Add([]byte("sequenceDiagram\n  Alice->>Bob: Hello (again) [x]\n"), "dark", "#fff", "png", 300, 2.0, 40, true, false)
+	f.Add([]byte("flowchart LR\n  A[\"é <b>\"] --> B\n\n"), "", "auto", "txt", -1, 1.0, 0, false, true)
+	f.Add([]byte(" \n"), "default", "transparent", "", 0, math.Inf(1), -3, true, true)
+	f.Fuzz(func(t *testing.T, source []byte, theme, bg, format string, w int, dpr float64, cols int, ascii, asBase64 bool) {
+		switch format {
+		case "", "png", "svg", "txt":
+		default:
+			return
+		}
+		link := DiagramLink(DefaultBaseURL, DiagramRequest{Source: source, Format: format, Width: &w, PixelRatio: &dpr,
+			Theme: theme, Background: bg, Columns: &cols, ASCII: ascii}, asBase64)
+		if strings.ContainsAny(link, " ()<>\"'\\\n") {
+			t.Fatalf("DiagramLink has a byte Markdown or HTML would break on: %q", link)
+		}
+		u, err := url.Parse(link)
+		if err != nil {
+			t.Fatalf("DiagramLink %q does not parse: %v", link, err)
+		}
+		if want := "/v1/diagram." + map[string]string{"": "png"}[format] + format; u.Path != want {
+			t.Errorf("path %q, want %q", u.Path, want)
+		}
+		q := u.Query()
+		got := []byte(q.Get("d"))
+		if asBase64 {
+			if got, err = base64.RawURLEncoding.DecodeString(q.Get("d")); err != nil {
+				t.Fatalf("d is not base64url: %v", err)
+			}
+		}
+		if want := LinkSource(source); !bytes.Equal(got, want) {
+			t.Errorf("d is %q, want %q", got, want)
+		}
+		if at := strings.LastIndex(u.RawQuery, "&"); !strings.HasPrefix(u.RawQuery[at+1:], "d=") {
+			t.Errorf("d is not last in %q", u.RawQuery)
+		}
+		if (q.Get("cols") != "" || q.Get("ascii") != "") && format != "txt" {
+			t.Errorf("a text's options in a link to %q: %q", format, u.RawQuery)
+		}
+		if theme != "" && theme != "default" && q.Get("theme") != theme {
+			t.Errorf("theme is %q, want %q", q.Get("theme"), theme)
+		}
+	})
+}
