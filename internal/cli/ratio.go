@@ -17,7 +17,7 @@ func (a csvAsk) derivedMistake() string {
 	switch {
 	case a.sort != "" && a.sort != "desc" && a.sort != "asc":
 		return fmt.Sprintf("--sort takes desc, largest first, or asc, and was given `%s`", a.sort)
-	case a.sort != "" && len(a.order) > 0:
+	case a.sort != "" && len(a.order) > 0 && a.kind != "likert":
 		return "--sort orders the rows by their numbers and --order by their names: give one"
 	case a.sort != "" && a.kind == "sankey":
 		return "--sort orders rows along x, and a sankey's rows are flows"

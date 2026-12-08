@@ -1304,7 +1304,7 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 		"chartshot csv: 1 row left out for no size in amount\n" +
 		"chartshot csv: 1 row left out for a name missing\n" +
 		"chartshot csv: 1 row left out for going from a name to itself\n" +
-		"chartshot csv: 1 row added to an earlier row between the same two names\n"
+		"chartshot csv: 1 row added to an earlier row between the same two names (line 5, People to Engineering)\n"
 	if r.code != 0 || r.stderr != want {
 		t.Errorf("exit %d, stderr %q, want %q", r.code, r.stderr, want)
 	}
@@ -1767,7 +1767,7 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 	r := csvIn(uptime, "--target", "99.9")
 	o := optionOf(t, r)
 	if path(t, o, "series", 0, "type") != "scatter" || path(t, o, "yAxis", "scale") != true ||
-		jsonOf(path(t, o, "series", 0, "markLine", "data")) != `[{"yAxis":99.9}]` || path(t, o, "series", 0, "markLine", "label", "formatter") != "target 99.9" {
+		jsonOf(path(t, o, "series", 0, "markLine", "data", 1)) != `{"yAxis":99.9}` || path(t, o, "series", 0, "markLine", "label", "formatter") != "target 99.9" {
 		t.Errorf("close together: %s", jsonOf(o))
 	}
 	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[99.99,{"itemStyle":{"color":"#d8312e"},"value":99.21},99.95,{"itemStyle":{"color":"#d8312e"},"value":99.88}]` {
@@ -1785,8 +1785,10 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 	const spend = "month,spend,plan,note\n2026-01,52,55,\n2026-02,58,55,\n2026-03,49,60,\n"
 	r = csvIn(spend, "--limit", "plan")
 	o = optionOf(t, r)
-	if path(t, o, "series", 0, "type") != "bar" || path(t, o, "series", 1, "type") != "line" || path(t, o, "series", 1, "step") != "middle" ||
-		jsonOf(path(t, o, "series", 1, "data")) != `[55,55,60]` || path(t, o, "series", 1, "name") != "plan" {
+	// The plan is drawn twice: white under, to show on the bars, and dashed.
+	if path(t, o, "series", 0, "type") != "bar" || path(t, o, "series", 2, "type") != "line" || path(t, o, "series", 2, "step") != "middle" ||
+		jsonOf(path(t, o, "series", 2, "data")) != `[55,55,60]` || path(t, o, "series", 2, "name") != "plan" ||
+		jsonOf(path(t, o, "series", 1, "data")) != `[55,55,60]` || path(t, o, "series", 1, "lineStyle", "color") != "#ffffff" {
 		t.Errorf("a column of limits: %s", jsonOf(o))
 	}
 	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[52,{"itemStyle":{"color":"#d8312e"},"value":58},49]` || !strings.Contains(r.stderr, "chartshot csv: 1 of 3 is over plan, drawn in red: 2026-02\n") {
@@ -1797,7 +1799,7 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 	}
 	// Sideways, the line is along x.
 	o = optionOf(t, csvIn(spend, "--limit", "56", "-y", "spend", "--type", "bar-horizontal"))
-	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"xAxis":56}]` {
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"label":{"show":false},"lineStyle":{"color":"#ffffff","type":"solid","width":5},"xAxis":56},{"xAxis":56}]` {
 		t.Errorf("sideways: %s", got)
 	}
 
@@ -1861,6 +1863,18 @@ func TestCSVDrawsASurveyAsALikertChart(t *testing.T) {
 		}
 	}
 
+	// --sort ranks the questions by the share for less the share against:
+	// Setup, 78 for and 11 against, is behind Docs, 80 and 10.
+	o = optionOf(t, csvIn(survey, "--type", "likert", "--sort", "asc"))
+	if got := jsonOf(path(t, o, "yAxis", "data")) + jsonOf(path(t, o, "series", 3, "data")); got != `["Setup","Docs"][78,70]` {
+		t.Errorf("--sort: %s", got)
+	}
+	// A long question leaves the bars less room, and a small share none
+	// for its number.
+	if short, long := smallShare(100, 130), smallShare(304, 110); short != 7 || long != 10 {
+		t.Errorf("room: under %v and %v", short, long)
+	}
+
 	// A scale of one's own: --order's, kept whole and said as typed; an
 	// even number of answers has no middle.
 	o = optionOf(t, csvIn("id,q\n1,no\n2,YES\n3,yes\n", "--type", "likert", "--order", "No,Maybe,Yes,Always"))
@@ -1880,6 +1894,7 @@ func TestCSVDrawsASurveyAsALikertChart(t *testing.T) {
 		"-y unknown":       {survey, []string{"-y", "Dcos"}, exitUsage, "-y names `Dcos`"},
 		"-x":               {survey, []string{"-x", "id"}, exitUsage, "a Likert chart has none"},
 		"--count":          {survey, []string{"--count"}, exitUsage, "--type likert counts each question's answers itself"},
+		"--sort of what":   {survey, []string{"--sort", "up"}, exitUsage, "--sort takes desc"},
 		"--name of none":   {survey, []string{"--name", "team=Team"}, exitUsage, "--name names `team`"},
 	} {
 		if r := csvIn(c.csv, append([]string{"--type", "likert"}, c.args...)...); r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {

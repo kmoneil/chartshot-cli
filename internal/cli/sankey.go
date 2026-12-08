@@ -87,7 +87,10 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		}
 	}
 	top := 20
-	o := obj{{"color", anys(palette[:min(len(names), len(palette))])}}
+	// Without the palette's red, its last: a name drawn red reads as
+	// the one in trouble, and a sankey's colours only tell names apart.
+	calm := palette[:len(palette)-1]
+	o := obj{{"color", anys(calm[:min(len(names), len(calm))])}}
 	if ask.title != "" {
 		o = append(o, kv{"title", obj{{"text", ask.title}, {"left", 16}, {"top", 12}}})
 		top = 52
@@ -100,7 +103,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		links = append(links, obj{{"source", f.from}, {"target", f.to}, {"value", f.value}})
 	}
 	o = append(o, kv{"series", []any{obj{
-		{"type", "sankey"}, {"left", 16}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}, {"nodeWidth", 14}, {"nodeGap", 14},
+		{"type", "sankey"}, {"left", 16}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}, {"nodeWidth", 14}, {"nodeGap", 14}, {"nodeAlign", "left"},
 		{"lineStyle", obj{{"color", "gradient"}, {"opacity", 0.35}}}, {"data", data}, {"links", links},
 	}}})
 
@@ -180,6 +183,7 @@ func (t *csvTable) sankeyColumns(xi int, ask csvAsk) (ti, vi int, leftOut []repo
 func (t *csvTable) flows(xi, ti, vi int) ([]flow, []string, *report.Report) {
 	var flows []flow
 	gaps, nameless, same, joined := 0, 0, 0, 0
+	var joinedAt []string
 	for r, row := range t.rows {
 		from, to := strings.TrimSpace(row[xi]), strings.TrimSpace(row[ti])
 		v, _ := t.value(vi, row[vi]).(float64)
@@ -204,6 +208,7 @@ func (t *csvTable) flows(xi, ti, vi int) ([]flow, []string, *report.Report) {
 					"write the sizes in a larger unit")
 			}
 			joined++
+			joinedAt = append(joinedAt, fmt.Sprintf("line %d, %s to %s", t.lines[r], from, to))
 			continue
 		}
 		flows = append(flows, flow{from, to, v})
@@ -221,7 +226,13 @@ func (t *csvTable) flows(xi, ti, vi int) ([]flow, []string, *report.Report) {
 	say(gaps, "left out for no size in "+t.header[vi])
 	say(nameless, "left out for a name missing")
 	say(same, "left out for going from a name to itself")
-	say(joined, "added to an earlier row between the same two names")
+	if joined > 0 {
+		more := ""
+		if joined > 3 {
+			more = fmt.Sprintf(" and %d more", joined-3)
+		}
+		say(joined, fmt.Sprintf("added to an earlier row between the same two names (%s%s)", strings.Join(joinedAt[:min(joined, 3)], "; "), more))
+	}
 	return flows, notes, nil
 }
 

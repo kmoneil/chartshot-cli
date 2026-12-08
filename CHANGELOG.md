@@ -17,6 +17,10 @@ notes, and will not publish a version without one (RELEASING.md).
 - The summary of a time axis says `labelled by month`, where it showed
   the template, `{MMM}`.
 
+- `csv --type sankey` keeps a name with nothing after it in its own
+  column, where it was moved to the last and its band crossed others;
+  draws no name in red; and says which rows it added together.
+
 ### Fixed
 
 - `csv --count` said `counted from 312 rows` when 13 of them had no
@@ -29,7 +33,8 @@ notes, and will not publish a version without one (RELEASING.md).
   shares of its answers, those against to the left of the middle and
   those for to the right. The questions are the columns on one scale
   (Strongly disagree to Strongly agree, Never to Always and more), or
-  `-y`'s; `--order` names the answers of any other scale.
+  `-y`'s; `--order` names the answers of any other scale, and `--sort
+  desc` puts the best liked question first.
 - `chartshot csv --target` draws one column of numbers against what it
   should reach, a column of targets or a number (`--target 99.9`):
   bars, the target a dashed line, those under it in red and named on

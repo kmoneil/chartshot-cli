@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -17,8 +18,8 @@ func (a csvAsk) likertMistake() string {
 	case a.kind != "likert":
 	case a.x != "":
 		return "-x names the column along x, and a Likert chart has none: each row is one person's answers, and -y names the questions"
-	case a.split || a.every != "" || a.by != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.sort != "" || a.target != "" || a.limit != "":
-		return "--type likert counts each question's answers itself, as shares: it takes -y, --order, --name, --title and --subtitle"
+	case a.split || a.every != "" || a.by != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.target != "" || a.limit != "":
+		return "--type likert counts each question's answers itself, as shares: it takes -y, --order, --sort, --name, --title and --subtitle"
 	}
 	return ""
 }
@@ -38,10 +39,19 @@ var (
 const (
 	neutralColour = "#d3d7de"
 	darkInk       = "#0d1220"
-	// smallShare is the share, in percent, under which a part of a bar
-	// has no room for its number.
-	smallShare = 5
+	// labelRoom is the pixels a part of a bar needs for its number
+	// (38%), and drawnWide the width an image has unless told.
+	labelRoom, drawnWide = 24, 600
 )
+
+// smallShare is the share, in percent, under which a part of a bar has
+// no room for its number, in an image of the usual width: 5 at the
+// least, and more where long questions or a wide reach leave the bars
+// less of it.
+func smallShare(gridLeft int, span float64) float64 {
+	perPoint := float64(drawnWide-gridLeft-24) / span
+	return max(5, math.Ceil(labelRoom/perPoint))
+}
 
 // shade is the colour of the nth of count answers on one side, counted
 // from the strongest, and the ink that reads on it.
@@ -244,7 +254,7 @@ func (t *csvTable) tally(qs []int, answers []reply, of map[string]int, keep bool
 // likertSeries is the bars' series: the middle answer halved to either
 // side of 0, then each side's answers from the mildest outward, as a
 // stack is built; with the reach of the bars to the left and right.
-func likertSeries(given []reply, shares [][]float64) (series []any, left, right float64) {
+func likertSeries(given []reply, shares [][]float64, small float64) (series []any) {
 	var against, for_ []int
 	middle := -1
 	for a, ans := range given {
@@ -278,7 +288,7 @@ func likertSeries(given []reply, shares [][]float64) (series []any, left, right 
 			for q := range shares {
 				s := shares[q][a]
 				switch {
-				case s < smallShare:
+				case s < small:
 					data = append(data, obj{{"value", sign * s}, {"label", obj{{"show", false}}}})
 				case sign < 0:
 					data = append(data, obj{{"value", -s}, {"label", obj{{"formatter", fmt.Sprintf("%g%%", s)}}}})
@@ -296,7 +306,12 @@ func likertSeries(given []reply, shares [][]float64) (series []any, left, right 
 	side(against, -1, againstStrong, againstMild)
 	half(1)
 	side(for_, 1, forStrong, forMild)
+	return series
+}
 
+// reach is how far the bars go to the left and to the right of 0, in
+// percent, and favour each question's share of answers for.
+func reach(given []reply, shares [][]float64) (left, right float64, favour []float64) {
 	for q := range shares {
 		l, r := 0.0, 0.0
 		for a, ans := range given {
@@ -310,8 +325,29 @@ func likertSeries(given []reply, shares [][]float64) (series []any, left, right 
 			}
 		}
 		left, right = max(left, l), max(right, r)
+		favour = append(favour, r-l)
 	}
-	return series, left, right
+	return left, right, favour
+}
+
+// ranked is the questions qs in --sort's order of favour, the share of
+// answers for less the share against: desc, the best liked first.
+func ranked(qs []int, shares [][]float64, asked []int, favour []float64, order string) ([]int, [][]float64, []int) {
+	at := make([]int, len(qs))
+	for i := range at {
+		at[i] = i
+	}
+	slices.SortStableFunc(at, func(a, b int) int {
+		if order == "asc" {
+			a, b = b, a
+		}
+		return cmp.Compare(favour[b], favour[a])
+	})
+	outQ, outS, outA := make([]int, len(qs)), make([][]float64, len(qs)), make([]int, len(qs))
+	for n, i := range at {
+		outQ[n], outS[n], outA[n] = qs[i], shares[i], asked[i]
+	}
+	return outQ, outS, outA
 }
 
 // likert is the option that draws t as a Likert chart: a row is one
@@ -335,7 +371,10 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		}
 	}
 	shares, asked, given, _ := t.tally(qs, answers, of, !known)
-	series, left, right := likertSeries(given, shares)
+	left, right, favour := reach(given, shares)
+	if ask.sort != "" {
+		qs, shares, asked = ranked(qs, shares, asked, favour, ask.sort)
+	}
 
 	var names, legend []any
 	longest := 0
@@ -353,13 +392,15 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		o = append(o, kv{"title", obj{{"text", ask.title}, {"left", 16}, {"top", 12}}})
 		top = 48
 	}
-	reach := func(v float64) float64 { return math.Ceil((v+1)/5) * 5 }
+	round := func(v float64) float64 { return math.Ceil((v+1)/5) * 5 }
+	gridLeft := 24 + 7*min(longest, most)
+	small := smallShare(gridLeft, round(left)+round(right))
 	o = append(o,
 		kv{"legend", obj{{"bottom", 10}, {"left", "center"}, {"data", legend}}},
-		kv{"grid", obj{{"left", 24 + 7*min(longest, most)}, {"right", 24}, {"top", top}, {"bottom", 48}}},
-		kv{"xAxis", obj{{"type", "value"}, {"min", -reach(left)}, {"max", reach(right)}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
+		kv{"grid", obj{{"left", gridLeft}, {"right", 24}, {"top", top}, {"bottom", 48}}},
+		kv{"xAxis", obj{{"type", "value"}, {"min", -round(left)}, {"max", round(right)}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
 		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}}, {"axisLine", obj{{"show", false}}}, {"data", names}}},
-		kv{"series", series})
+		kv{"series", likertSeries(given, shares, small)})
 	if o, bad = subtitled(o, ask.subtitle); bad != nil {
 		return *bad
 	}
@@ -381,9 +422,9 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		}
 	}
 	if slices.ContainsFunc(shares, func(row []float64) bool {
-		return slices.ContainsFunc(row, func(s float64) bool { return s > 0 && s < smallShare })
+		return slices.ContainsFunc(row, func(s float64) bool { return s > 0 && s < small })
 	}) {
-		notes = append(notes, fmt.Sprintf("a share under %d%% is drawn without its number, for want of room", smallShare))
+		notes = append(notes, fmt.Sprintf("a share under %g%% is drawn without its number, for want of room", small))
 	}
 	if longest > most {
 		notes = append(notes, fmt.Sprintf("the longest question is %d characters, and the left of the image has room for %d: --name COLUMN=NAME gives one a shorter name", longest, most))

@@ -33,7 +33,7 @@ func (g target) flag() string {
 // first, those that miss the target its red, and the target grey.
 const (
 	missedColour = "#d8312e"
-	targetColour = "#5b6170"
+	targetColour = "#6b7280"
 )
 
 // askedColumns is what --ratio, --target and --limit ask to be read:
@@ -195,16 +195,25 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 		notes = append(notes, fmt.Sprintf("the numbers lie close together, %s to %s, so they are drawn as points on a scale about them: bars from 0 would all look alike",
 			strconv.FormatFloat(low, 'f', -1, 64), strconv.FormatFloat(high, 'f', -1, 64)))
 	}
+	// The target's line crosses the bars, and a grey one is lost on
+	// them: it is dashed on a white one, which shows on a bar of any
+	// colour, and grey enough to be read on a white page and a dark.
 	line := obj{{"type", "dashed"}, {"width", 2}, {"color", targetColour}}
+	under := obj{{"type", "solid"}, {"width", 5}, {"color", "#ffffff"}}
 	out := []any{values}
 	if g.column {
 		aims := series[1].(obj)
-		out = append(out, obj{{"name", t.header[p.ys[1]]}, {"type", "line"}, {"step", "middle"}, {"symbol", "none"},
-			{"lineStyle", line}, {"itemStyle", obj{{"color", targetColour}}}, aims[len(aims)-1]})
+		data := aims[len(aims)-1]
+		out = append(out,
+			obj{{"type", "line"}, {"step", "middle"}, {"symbol", "none"}, {"lineStyle", under}, data},
+			obj{{"name", t.header[p.ys[1]]}, {"type", "line"}, {"step", "middle"}, {"symbol", "none"},
+				{"lineStyle", line}, {"itemStyle", obj{{"color", targetColour}}}, data})
 	} else {
-		out[0] = append(values, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line},
-			{"label", obj{{"formatter", g.word() + " " + strconv.FormatFloat(g.level, 'f', -1, 64)}, {"position", "insideEndTop"}}},
-			{"data", []any{obj{{valueAxis, g.level}}}}}})
+		label := obj{{"formatter", g.word() + " " + strconv.FormatFloat(g.level, 'f', -1, 64)}, {"position", "insideEndTop"}}
+		out[0] = append(values, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", label},
+			{"data", []any{
+				obj{{valueAxis, g.level}, {"lineStyle", under}, {"label", obj{{"show", false}}}},
+				obj{{valueAxis, g.level}}}}}})
 	}
 	o[len(o)-1].v = out
 	return o, notes, nil

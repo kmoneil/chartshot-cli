@@ -113,7 +113,8 @@ var csvCommand = Command{
 		"columns whose cells are all on one scale (Strongly disagree to Strongly\n" +
 		"agree, Never to Always, Very poor to Excellent and more), or -y's;\n" +
 		"--order names the answers of any other scale, from least to most, and\n" +
-		"--name Q1=\"Docs are clear\" names a question. A blank cell is no answer.\n" +
+		"--name Q1=\"Docs are clear\" names a question, and --sort desc puts the\n" +
+		"best liked first. A blank cell is no answer.\n" +
 		"\n" +
 		"Against a target (--target, --limit):\n" +
 		"--target draws the one column of numbers against what it should reach,\n" +

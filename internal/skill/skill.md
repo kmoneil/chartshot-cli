@@ -471,7 +471,7 @@ no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
   A column of numbers left out for a cell that is not one (`1O`) is a
   warning, and exit 4; `--gaps` draws such cells as gaps.
 - `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
-  `bar-horizontal`, `scatter`, `pie` or `sankey`: `line` when x holds
+  `bar-horizontal`, `scatter`, `pie`, `sankey` or `likert`: `line` when x holds
   dates, months, years, quarters or times of day, and `bar` otherwise. A scatter
   needs numbers along x, and a pie draws one column. A sankey reads a
   row a flow: from, to, value (`-x`, `--to`, `-y`).
