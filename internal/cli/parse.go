@@ -42,7 +42,7 @@ func parse(fs *flag.FlagSet, args []string) (rest []string, help bool, err error
 			continue
 		}
 		if f == nil {
-			return nil, false, fmt.Errorf("unknown option `%s`%s", dashed(name), didYouMean(nearest(name, optionNames(fs))))
+			return nil, false, unknownOption(fs, arg, name, hasValue)
 		}
 		if !hasValue {
 			if value, i, err = valueAfter(f, name, args, i); err != nil {
@@ -92,6 +92,17 @@ func isBool(f *flag.Flag) bool {
 
 // dashed writes an option as the help does: -o for one letter, --theme for
 // a word. Either number of dashes is read for both.
+// unknownOption is the error for arg, whose name no option of fs has. An
+// option and its value quoted as one word ("-w 800") is said as it was
+// typed, with what to type.
+func unknownOption(fs *flag.FlagSet, arg, name string, hasValue bool) error {
+	if word, rest, spaced := strings.Cut(name, " "); spaced && !hasValue && fs.Lookup(word) != nil {
+		return fmt.Errorf("unknown option `%s`: an option and its value are two words, %s %s, or one with =, %s=%s",
+			arg, dashed(word), strings.TrimSpace(rest), dashed(word), strings.TrimSpace(rest))
+	}
+	return fmt.Errorf("unknown option `%s`%s", dashed(name), didYouMean(nearest(name, optionNames(fs))))
+}
+
 func dashed(name string) string {
 	if len(name) == 1 {
 		return "-" + name

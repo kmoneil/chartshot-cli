@@ -1297,7 +1297,7 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 	if got := jsonOf(path(t, o, "series", 0, "type")) + jsonOf(path(t, o, "title", "text")) + jsonOf(path(t, o, "series", 0, "top")); got != `"sankey""Budget"52` {
 		t.Errorf("type, title, top: %s", got)
 	}
-	want := "chartshot csv: sankey of amount from from to to, 3 flows between 4 names, 7 rows\n" +
+	want := "chartshot csv: sankey of amount, each row a flow from its from to its to: 3 flows between 4 names, 7 rows\n" +
 		"chartshot csv: amount is in $, taken off its numbers\n" +
 		"chartshot csv: 1 row left out for no size in amount\n" +
 		"chartshot csv: 1 row left out for a name missing\n" +
@@ -1340,5 +1340,39 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 	}
 	if r := csvIn("a,b,n\nA,B,1\n", "--to", "b"); r.code != exitUsage || !strings.Contains(r.stderr, "--to names where a sankey's flows end, and --type is not sankey") {
 		t.Errorf("--to alone: %+v", r)
+	}
+}
+
+// From the cold runs on 0.3.0 (t116): a cell that says in a word that
+// it holds no value is a gap that stderr counts, where n.v. went
+// unsaid; and a column of labels with one label on several rows says
+// that each row is drawn as its own.
+func TestCSVSaysWordsReadAsGapsAndLabelsThatRepeat(t *testing.T) {
+	r := csvIn("m;a;b\n01.2026;1,5;NA\n02.2026;n.v.;k.A.\n03.2026;2,5;-\n04.2026;;3\n")
+	for _, want := range []string{
+		"chartshot csv: a: line 3's n.v. is no value, drawn as a gap\n",
+		"chartshot csv: b: 2 cells say they hold no value (the first on line 2, NA), drawn as gaps\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr %q lacks %q", r.stderr, want)
+		}
+	}
+	if r := csvIn("m,a\nJan,1\nFeb,\nMar,-\n"); strings.Contains(r.stderr, "no value") {
+		t.Errorf("an empty cell or a dash is a gap at sight: %q", r.stderr)
+	}
+
+	const note = "chartshot csv: role holds 2 names on 4 rows, and each row is drawn as its own: csv does not count or add up rows of one name, so do that first for one of each\n"
+	if r := csvIn("role,score\ndev,7\nops,5\ndev,9\nops,6\n"); r.code != 0 || !strings.Contains(r.stderr, note) {
+		t.Errorf("repeated labels: %+v", r)
+	}
+	for name, c := range map[string][]string{
+		"each once":    {"role,score\ndev,7\nops,5\n"},
+		"dates":        {"day,n\n2026-01-05,1\n2026-01-05,2\n", "--type", "bar"},
+		"a scatter":    {"x,y\n1,2\n1,3\n", "--type", "scatter"},
+		"a long table": {"month,plan,n\nJan,a,1\nJan,b,2\nFeb,a,3\nFeb,b,4\n"},
+	} {
+		if r := csvIn(c[0], c[1:]...); strings.Contains(r.stderr, "each row is drawn as its own") {
+			t.Errorf("%s: %q", name, r.stderr)
+		}
 	}
 }

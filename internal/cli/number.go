@@ -350,6 +350,11 @@ type columnNumbers struct {
 	// from the first.
 	gapped      int
 	firstGapped evidence
+	// worded counts the cells that say in a word that they hold no value
+	// (NA, n.v., null), from the first: gaps, and said, where an empty
+	// cell or a dash is one at sight.
+	worded      int
+	firstWorded evidence
 }
 
 // see counts the cell s, on line, into what its column's cells show.
@@ -363,6 +368,11 @@ func (c *columnNumbers) see(line int, s string) {
 	if formulaError.MatchString(s) {
 		c.errors++
 		first(&c.firstError)
+		return
+	}
+	if noValues[strings.ToLower(s)] && strings.ContainsFunc(s, unicode.IsLetter) {
+		c.worded++
+		first(&c.firstWorded)
 		return
 	}
 	switch mark, ambiguous := markOf(s); {
@@ -551,6 +561,13 @@ func (t *csvTable) numberNotes(ys []int) []string {
 		case c.errors > 1:
 			notes = append(notes, fmt.Sprintf("%s: %d cells are formulas that failed (the first on line %d, %s), drawn as gaps",
 				t.header[i], c.errors, c.firstError.line, c.firstError.text))
+		}
+		switch {
+		case c.worded == 1:
+			notes = append(notes, fmt.Sprintf("%s: line %d's %s is no value, drawn as a gap", t.header[i], c.firstWorded.line, c.firstWorded.text))
+		case c.worded > 1:
+			notes = append(notes, fmt.Sprintf("%s: %d cells say they hold no value (the first on line %d, %s), drawn as gaps",
+				t.header[i], c.worded, c.firstWorded.line, c.firstWorded.text))
 		}
 		switch {
 		case c.gapped == 1:

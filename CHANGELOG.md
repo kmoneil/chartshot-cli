@@ -6,6 +6,23 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- `chartshot csv` says on stderr when a cell reads as a gap for saying
+  so in a word (`NA`, `n.v.`, `null`): the line of the first, and how
+  many. An empty cell or a dash is a gap at sight, and still unsaid.
+- `chartshot csv` says when a column of labels along x has one label
+  on several rows (312 answers, five roles): each row is drawn as its
+  own, since csv does not count or add up rows.
+- `csv --type sankey`'s summary says `each row a flow from its Von to
+  its Nach`, where columns named from and to read `from from to to`.
+
+### Fixed
+
+- An option quoted with its value as one word, `"-w 800"`, was called
+  unknown as `--w 800`, which nobody typed. It is said as typed, with
+  the two ways to write it.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

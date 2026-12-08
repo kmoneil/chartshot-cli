@@ -608,3 +608,15 @@ func TestMain(m *testing.M) {
 	_ = os.RemoveAll(home)
 	os.Exit(code)
 }
+
+// An option quoted with its value as one word is said as it was typed,
+// with the two ways to type it (t116): `--w 800` was never typed.
+func TestAnOptionQuotedWithItsValueIsSaidAsTyped(t *testing.T) {
+	r := chartshot("render", "a.json", "-w 800", "-o", "x.png")
+	if want := "chartshot render: unknown option `-w 800`: an option and its value are two words, -w 800, or one with =, -w=800\n"; r.code != exitUsage || !strings.HasPrefix(r.stderr, want) {
+		t.Errorf("%+v\nwant %s", r, want)
+	}
+	if r := chartshot("render", "a.json", "--nope 1"); !strings.Contains(r.stderr, "unknown option `--nope 1`") {
+		t.Errorf("%+v", r)
+	}
+}

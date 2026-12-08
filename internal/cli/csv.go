@@ -61,8 +61,8 @@ var csvCommand = Command{
 		"stderr says which, and names a currency taken off; the axis says it,\n" +
 		"$1,200 or 1,200 kr as the file does, when its columns share one (EUR\n" +
 		"for €, which a PNG's font cannot draw). An empty cell, NA,\n" +
-		"null, - or #N/A is a gap, and so is a formula that failed (#DIV/0!),\n" +
-		"which stderr counts. A column of numbers with a cell that is not one\n" +
+		"null, n.v., - or #N/A is a gap (stderr counts those said in a word),\n" +
+		"and so is a formula that failed (#DIV/0!), which stderr counts too. A column of numbers with a cell that is not one\n" +
 		"(1O for 10) is left out with a warning, and the exit is 4; --gaps keeps\n" +
 		"it, reading each such cell as a gap, and stderr names them.\n" +
 		"--type sankey reads a row for each flow, from a name to a name: -x is\n" +
@@ -823,6 +823,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	} else if xKind == "dates" {
 		t, rowNotes = t.inDateOrder(xi)
 	}
+	if note := t.repeatNote(xi, xKind, kind); note != "" {
+		rowNotes = append(rowNotes, note)
+	}
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split}
 	names := p.names()
 	if bad := p.shapeProblem(); bad != nil {
@@ -855,6 +858,25 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		rep.Exit = exitcode.Warnings
 	}
 	return rep
+}
+
+// repeatNote says when a column of labels along x holds the same label
+// on several rows: each row is drawn as its own, a bar a row, which for
+// a table of one row a person (312 answers, five roles) is not the
+// chart of the five that was wanted. csv does not count or add up.
+func (t *csvTable) repeatNote(xi int, xKind, kind string) string {
+	if xKind != "labels" || kind == "scatter" {
+		return ""
+	}
+	seen := map[string]bool{}
+	for _, row := range t.rows {
+		seen[strings.TrimSpace(row[xi])] = true
+	}
+	if len(seen) == len(t.rows) {
+		return ""
+	}
+	return fmt.Sprintf("%s holds %d names on %d rows, and each row is drawn as its own: csv does not count or add up rows of one name, so do that first for one of each",
+		t.header[xi], len(seen), len(t.rows))
 }
 
 // xColumn is the x column: -x's, or the first.

@@ -88,7 +88,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	}}})
 
 	text := format(o)
-	summary := fmt.Sprintf("sankey of %s from %s to %s, %d %s between %d names, %d %s",
+	summary := fmt.Sprintf("sankey of %s, each row a flow from its %s to its %s: %d %s between %d names, %d %s",
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
 		len(t.rows), plural(len(t.rows), "row", "rows"))
 	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, sizeNote(text, "labels", ""))
