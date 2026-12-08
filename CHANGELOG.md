@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render --dark` draws each input a second time under the
+  dark theme, into `NAME-dark.png` beside `NAME.png` (`--dark-bg` is
+  its background), and `--html` prints each image's `<img>` with its
+  width and height, or with `--dark` the `<picture>` of the two: the
+  files and the markup for a README shown in two themes, which `url
+  --dark` gave for links only.
+
 - `chartshot csv --ratio errors/requests` draws one column as a
   percent of another, and with `--sum`, `--mean` or `--every` it is
   the ratio of the sums. `--sort desc` puts the rows in the order of

@@ -1,0 +1,73 @@
+package cli
+
+import (
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// pairMistake is what is wrong with --dark, --dark-bg, --html and --alt
+// as they were given with the rest, or "".
+func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
+	stdin := slices.Contains(inputs, "-")
+	switch {
+	case b.darkBg != "" && !b.dark:
+		return "--dark-bg is the background of --dark's image: give --dark with it"
+	case b.alt != "" && !b.html:
+		return "--alt is the text of --html's image: give --html with it"
+	case b.alt != "" && len(inputs) > 1:
+		return "--alt is one image's text, and several are drawn: each has its option's title"
+	case (b.dark || b.html) && b.out == "-":
+		return "--dark and --html are of image files, and `-o -` writes the image to stdout: name a file"
+	case (b.dark || b.html) && b.txt:
+		return "--dark and --html are of images, and --txt draws a diagram as text"
+	case b.dark && stdin:
+		return "--dark draws its input twice, and stdin is read once: save it to a file first"
+	case b.dark && chart.theme != "":
+		return "--dark draws the pair, this theme's image and the dark theme's: leave out --theme"
+	}
+	return ""
+}
+
+// imageTags is an HTML tag for each input drawn, a line each: an <img>
+// with the size it is shown at, and where --dark drew a second, a
+// <picture> that gives a reader whose page is dark that one. An image
+// that was not drawn has no tag.
+func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt string) string {
+	var b strings.Builder
+	for i, j := range jobs {
+		if j.dark || rows[i].Output == "" {
+			continue
+		}
+		size := ""
+		if out := drawn[i].Outputs; len(out) > 0 && out[0].Width > 0 && out[0].Height > 0 {
+			size = `" width="` + strconv.Itoa(out[0].Width) + `" height="` + strconv.Itoa(out[0].Height)
+		}
+		img := `<img src="` + htmlText(rows[i].Output) + size + `" alt="` + htmlText(altOf(j, alt)) + `">`
+		dark := ""
+		if i+1 < len(jobs) && jobs[i+1].dark {
+			dark = rows[i+1].Output
+		}
+		b.WriteString(picture(dark, img) + "\n")
+	}
+	return b.String()
+}
+
+// altOf is an image's alternative text: alt when it was given, a
+// chart's title from its option, and Diagram for a diagram.
+func altOf(j job, alt string) string {
+	switch {
+	case alt != "":
+		return alt
+	case j.dest.diagram:
+		return "Diagram"
+	}
+	option, err := os.ReadFile(j.input)
+	if err != nil {
+		return "Chart"
+	}
+	return altText("", option)
+}

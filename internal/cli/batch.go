@@ -36,6 +36,13 @@ type batch struct {
 	// changed skips an input whose image is newer than it.
 	changed bool
 	strict  bool
+	// dark draws each input a second time under the dark theme, into a
+	// file named -dark beside the first, on darkBg when that is given;
+	// html prints each image's tag, a <picture> of the two with dark.
+	dark   bool
+	darkBg string
+	html   bool
+	alt    string
 	// sheet writes dir's index.html, a page of every image.
 	sheet bool
 }
@@ -44,6 +51,8 @@ type batch struct {
 type job struct {
 	input string
 	dest  destination
+	// dark is --dark's second drawing of the input.
+	dark bool
 }
 
 // planJobs is where each input's image goes, or what is wrong with how
@@ -91,9 +100,30 @@ func planJobs(inputs []string, b batch, chart *chartOptions, asJSON bool) ([]job
 			return nil, fmt.Sprintf("%s and %s would both be drawn to %s: draw them in two runs, or rename one", first, in, d.path)
 		}
 		seen[key] = in
-		jobs = append(jobs, job{in, d})
+		jobs = append(jobs, job{input: in, dest: d})
 	}
 	return jobs, ""
+}
+
+// withDarkTwins is jobs with --dark's second drawing after each: the
+// same input, into a file named -dark beside the first. A twin whose
+// file another input is drawn to is refused before anything is sent.
+func withDarkTwins(jobs []job) ([]job, string) {
+	taken := map[string]string{}
+	for _, j := range jobs {
+		taken[strings.ToLower(filepath.Clean(j.dest.path))] = j.input
+	}
+	out := make([]job, 0, 2*len(jobs))
+	for _, j := range jobs {
+		twin := j.dest
+		ext := filepath.Ext(twin.path)
+		twin.path = strings.TrimSuffix(twin.path, ext) + "-dark" + ext
+		if first, ok := taken[strings.ToLower(filepath.Clean(twin.path))]; ok {
+			return nil, fmt.Sprintf("%s under --dark and %s would both be drawn to %s: rename one", j.input, first, twin.path)
+		}
+		out = append(out, j, job{input: j.input, dest: twin, dark: true})
+	}
+	return out, ""
 }
 
 // renderSeveral is render with several inputs, or one under -d, --changed
@@ -104,6 +134,9 @@ func renderSeveral(ctx context.Context, inv *Invocation, net *netOptions, chart 
 		return inv.usagef("--sheet writes index.html beside the images: give -d DIR")
 	}
 	planned, bad := planJobs(inv.Args, b, chart, inv.JSON)
+	if bad == "" && b.dark {
+		planned, bad = withDarkTwins(planned)
+	}
 	if bad == "" && b.sheet {
 		bad = sheetFree(b.dir)
 	}
@@ -184,6 +217,10 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 			rep.Sheet = sheet
 			rep.Text += sheet + "\n"
 		}
+	}
+	if b.html {
+		rep.HTML = imageTags(jobs, rows, drawn, b.alt)
+		rep.Text = rep.HTML
 	}
 	return rep
 }

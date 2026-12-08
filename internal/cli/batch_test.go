@@ -532,7 +532,7 @@ func TestAStopInThePacesWaitIsHeeded(t *testing.T) {
 		if bad != nil {
 			t.Fatal(bad.Error)
 		}
-		jobs := []job{{"a.json", destination{path: "a.png", format: "png"}}, {"b.json", destination{path: "b.png", format: "png"}}}
+		jobs := []job{{input: "a.json", dest: destination{path: "a.png", format: "png"}}, {input: "b.json", dest: destination{path: "b.png", format: "png"}}}
 		run := &batchRun{ctx: context.Background(), inv: inv, c: client, chart: &chartOptions{}, b: batch{jobs: 2}, jobs: jobs,
 			rows: make([]report.Input, 2), drawn: make([]report.Report, 2)}
 		run.rows[c.stopper] = spent
@@ -548,6 +548,51 @@ func TestAStopInThePacesWaitIsHeeded(t *testing.T) {
 		row := run.rows[c.draw]
 		if sent := len(srv.requests()); sent != c.sent || row.Result != c.result || c.why != "" && (row.Error == nil || row.Error.Detail != c.why) {
 			t.Errorf("%s: %d sent, row %+v %+v", c.name, sent, row, row.Error)
+		}
+	}
+}
+
+// --dark draws each input a second time under the dark theme, into a
+// file named -dark beside the first, and --html prints the tag for
+// them (t130): what url --dark gives for links, for files.
+func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
+	inTempDir(t, map[string]string{"sales.json": bars, "hello.mmd": helloDiagram})
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshot("render", "sales.json", "--dark", "--dark-bg", "#0d1117", "-w", "300", "-h", "200")
+	if r != (result{0, "sales.png\nsales-dark.png\n", ""}) {
+		t.Fatalf("%+v", r)
+	}
+	// The run asks for the server's pace first, then draws the two.
+	sent := slices.DeleteFunc(srv.requests(), func(r sentRequest) bool { return r.path != "/v1/chart" })
+	if len(sent) != 2 || strings.Contains(sent[0].body, `"theme"`) || !strings.HasSuffix(sent[1].body, `"theme":"dark","background":"#0d1117"}`) {
+		t.Errorf("sent %+v", sent)
+	}
+	for _, name := range []string{"sales.png", "sales-dark.png"} {
+		if _, err := os.Stat(name); err != nil {
+			t.Error(err)
+		}
+	}
+
+	r = srv.chartshot("render", "sales.json", "-d", "img", "--dark", "--html", "--alt", "Sales & costs")
+	if !strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="img/sales-dark.png"><img src="img/sales.png" width="`) ||
+		!strings.HasSuffix(r.stdout, `" alt="Sales &amp; costs"></picture>`+"\n") || r.code != 0 {
+		t.Errorf("--html --dark: %+v", r)
+	}
+	if r = srv.chartshot("render", "sales.json", "--html"); !strings.HasPrefix(r.stdout, `<img src="sales.png" width="`) || strings.Contains(r.stdout, "picture") {
+		t.Errorf("--html alone: %+v", r)
+	}
+
+	for argv, want := range map[string]string{
+		"render sales.json --dark-bg #000":           "--dark-bg is the background of --dark's image: give --dark with it",
+		"render sales.json --alt x":                  "--alt is the text of --html's image: give --html with it",
+		"render sales.json --dark -o -":              "--dark and --html are of image files",
+		"render hello.mmd --txt --dark":              "--txt draws a diagram as text",
+		"render - --dark -o a.png":                   "--dark draws its input twice, and stdin is read once",
+		"render sales.json --dark --theme dark":      "leave out --theme",
+		"render sales.json hello.mmd --html --alt x": "--alt is one image's text, and several are drawn",
+	} {
+		if r := srv.chartshot(strings.Fields(argv)...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)
 		}
 	}
 }

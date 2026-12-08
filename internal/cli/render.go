@@ -44,7 +44,11 @@ var renderCommand = Command{
 		"--changed skips an input whose image is newer than it. --sheet also writes\n" +
 		"index.html in -d's directory, its path stdout's last line: every image on\n" +
 		"one page, with its input and its warnings, to look at them as a set (a\n" +
-		"transparent one on a light and a dark ground). Each warning names\n" +
+		"transparent one on a light and a dark ground).\n" +
+		"--dark draws each FILE a second time under the dark theme, into NAME-dark\n" +
+		"beside NAME (--dark-bg is its background, to match the page's), and --html\n" +
+		"prints each image's <img> with its width and height, a <picture> of the\n" +
+		"two with --dark: what a README shown in two themes takes. Each warning names\n" +
 		"its input; the exit is the worst failure, else 4 if any had warnings, so 0\n" +
 		"and 4 still mean every image was written. With --json, inputs has a row for\n" +
 		"each.\n" +
@@ -77,6 +81,10 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.IntVar(&b.jobs, "jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
 	fs.BoolVar(&b.failFast, "fail-fast", false, "of several FILEs, stop at the first that is not drawn")
 	fs.BoolVar(&b.changed, "changed", false, "skip a FILE whose image is newer than it")
+	fs.BoolVar(&b.dark, "dark", false, "draw each FILE under the dark theme too, into NAME-dark beside NAME: a pair for a page with two themes")
+	fs.StringVar(&b.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
+	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
+	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's title")
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
@@ -88,7 +96,10 @@ func bindRender(fs *flag.FlagSet) Run {
 		if b.jobs < 1 || b.jobs > maxJobs {
 			return inv.usagef("--jobs is 1 or %d, and was given %d: the server draws two at once", maxJobs, b.jobs)
 		}
-		if len(inv.Args) > 1 || b.dir != "" || b.changed || b.sheet {
+		if bad := b.pairMistake(inv.Args, chart); bad != "" {
+			return inv.usagef("%s", bad)
+		}
+		if len(inv.Args) > 1 || b.dir != "" || b.changed || b.sheet || b.dark || b.html {
 			return renderSeveral(ctx, inv, net, chart, b)
 		}
 		input := inv.Args[0]
@@ -125,6 +136,11 @@ func (j job) read(ctx context.Context, inv *Invocation) ([]byte, *report.Report)
 // draw asks the server to draw a job's input, as read, to its
 // destination: a chart from its option, or a diagram from its source.
 func (b batch) draw(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, data []byte) report.Report {
+	if j.dark {
+		dark := *chart
+		dark.theme, dark.bg = "dark", b.darkBg
+		chart = &dark
+	}
 	if j.dest.diagram {
 		return renderDiagram(ctx, inv, c, b.diagramOptions.request(chart, data, j.dest.format), j.input, j.dest, b.strict)
 	}
