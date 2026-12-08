@@ -85,7 +85,10 @@ var csvCommand = Command{
 		"by team); --sum adds up the rows of each name, and --mean averages\n" +
 		"them. With --every, --count is how many rows each period has. Names\n" +
 		"that are numbers go in number order, and rows with no name are left\n" +
-		"out.\n" +
+		"out. Names along x are in the file's order: --order Low,Medium,High\n" +
+		"puts them in another, and the answers of a scale csv knows (Strongly\n" +
+		"disagree to Strongly agree, Never to Always, Poor to Excellent) are\n" +
+		"put in the scale's when they are counted.\n" +
 		"\n" +
 		"Periods (--every):\n" +
 		"--every week (or day, month, quarter, year) sums each column over each\n" +
@@ -112,6 +115,7 @@ var csvCommand = Command{
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months or years; bar otherwise)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
+		order := fs.String("order", "", "the `NAMES` along x in this order, comma-separated (Low,Medium,High); those not named follow")
 		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
@@ -151,7 +155,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
+			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -770,6 +774,8 @@ type csvAsk struct {
 	// to is --to, the column a sankey's flows end at.
 	to    string
 	split bool
+	// order is the names along x in the order asked for.
+	order []string
 	// sameScale gives --split's panels one y scale.
 	sameScale bool
 	every     string
@@ -954,7 +960,11 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		t, more = t.inDateOrder(xi)
 		notes = append(notes, more...)
 	}
-	return t, xi, ys, xKind, notes, nil
+	t, more, bad := t.nameOrder(xi, xKind, ask)
+	if bad != nil {
+		return nil, 0, nil, "", nil, bad
+	}
+	return t, xi, ys, xKind, append(notes, more...), nil
 }
 
 // xColumn is the x column: -x's, or the first.

@@ -1555,3 +1555,50 @@ func TestSplitPanelsShareAScaleWhenAsked(t *testing.T) {
 		}
 	}
 }
+
+// Names along x come in the file's order, which for a survey's answers
+// is no order (t124): --order names one, and counted answers of a scale
+// csv knows go in the scale's by themselves, with a note.
+func TestCSVPutsNamesInTheOrderAskedForOrTheirScales(t *testing.T) {
+	const answers = "who,a,team\n1,Agree,x\n2,Strongly disagree,y\n3,Neutral,x\n4,agree,y\n5,Strongly agree,x\n"
+	x := func(r result) string { return jsonOf(path(t, optionOf(t, r), "xAxis", "data")) }
+	r := csvIn(answers, "-x", "a", "--count", "--order", "Agree,agree,Neutral,Strongly agree,Strongly disagree")
+	if got := x(r); got != `["Agree","agree","Neutral","Strongly agree","Strongly disagree"]` || strings.Contains(r.stderr, "--order") {
+		t.Errorf("--order: %s; %q", got, r.stderr)
+	}
+	r = csvIn(answers, "-x", "team", "--count", "--order", "y")
+	if got := x(r); got != `["y","x"]` || !strings.Contains(r.stderr, "chartshot csv: --order names 1 of team's 2 names: the other one follows after them, in the file's order\n") {
+		t.Errorf("part of the names: %s; %q", got, r.stderr)
+	}
+	// With no --count: the rows as they are, in the order named.
+	if got := x(csvIn("size,n\nHigh,3\nLow,1\nMedium,2\n", "--order", "low,medium,high")); got != `["Low","Medium","High"]` {
+		t.Errorf("rows as they are: %s", got)
+	}
+
+	const scale = "who,a\n1,Agree\n2,Strongly disagree\n3,Neutral\n4,Agree\n5,Strongly agree\n"
+	r = csvIn(scale, "-x", "a", "--count")
+	if got := x(r); got != `["Strongly disagree","Neutral","Agree","Strongly agree"]` ||
+		!strings.Contains(r.stderr, "chartshot csv: a's names are put in their scale's order, Strongly disagree to Strongly agree: --order names another\n") {
+		t.Errorf("a scale: %s; %q", got, r.stderr)
+	}
+	// Names of no one scale, and rows not counted, keep the file's order.
+	if got := x(csvIn("who,a\n1,Agree\n2,Never\n3,Agree\n", "-x", "a", "--count")); got != `["Agree","Never"]` {
+		t.Errorf("no scale: %s", got)
+	}
+	if r := csvIn("a,n\nHigh,3\nLow,1\n"); x(r) != `["High","Low"]` || strings.Contains(r.stderr, "scale") {
+		t.Errorf("not counted: %q", r.stderr)
+	}
+
+	for name, c := range map[string]struct {
+		csv  string
+		args []string
+		want string
+	}{
+		"a name the column lacks": {scale, []string{"-x", "a", "--count", "--order", "Agre"}, "--order names `Agre`, and a holds no such name; did you mean `Agree`?; it holds Agree, Strongly disagree, Neutral and Strongly agree"},
+		"dates":                   {"d,n\n2026-01-01,1\n2026-01-02,2\n", []string{"--order", "2026-01-02"}, "--order puts the names along x in order, and d holds dates, which are drawn in date order"},
+	} {
+		if r := csvIn(c.csv, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
+		}
+	}
+}

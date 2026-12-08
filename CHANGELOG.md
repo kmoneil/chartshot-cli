@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --order Low,Medium,High` puts the names along x in
+  that order; those it does not name follow. Counted answers of a
+  scale csv knows (Strongly disagree to Strongly agree, Never to
+  Always, Poor to Excellent and the like) go in the scale's order by
+  themselves, and stderr says so: they came out as the file met them,
+  Agree before Strongly disagree.
+
 - `chartshot csv --split --same-scale` gives every panel one y scale,
   for series of one measure (revenue by region): each panel had its
   own, and North read as large as South. Without it, stderr says so
