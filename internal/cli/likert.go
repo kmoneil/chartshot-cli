@@ -1,0 +1,400 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// likertMistake is what is wrong with the options given beside --type
+// likert; "" for nothing.
+func (a csvAsk) likertMistake() string {
+	switch {
+	case a.kind != "likert":
+	case a.x != "":
+		return "-x names the column along x, and a Likert chart has none: each row is one person's answers, and -y names the questions"
+	case a.split || a.every != "" || a.by != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.sort != "" || a.target != "" || a.limit != "":
+		return "--type likert counts each question's answers itself, as shares: it takes -y, --order, --name, --title and --subtitle"
+	}
+	return ""
+}
+
+// neutrals are the answers of scales that lie in the middle of one,
+// neither for nor against.
+var neutrals = []string{"neutral", "neither agree nor disagree", "neither satisfied nor dissatisfied", "neither", "undecided",
+	"sometimes", "occasionally", "average", "medium", "moderate"}
+
+// The colours of a Likert chart: against, from the strongest answer to
+// the mildest; the middle; and for, likewise.
+var (
+	againstStrong, againstMild = [3]float64{0xb8, 0x54, 0x0a}, [3]float64{0xf2, 0xb5, 0x6b}
+	forStrong, forMild         = [3]float64{0x1f, 0x5f, 0xae}, [3]float64{0x8f, 0xb8, 0xf0}
+)
+
+const (
+	neutralColour = "#d3d7de"
+	darkInk       = "#0d1220"
+	// smallShare is the share, in percent, under which a part of a bar
+	// has no room for its number.
+	smallShare = 5
+)
+
+// shade is the colour of the nth of count answers on one side, counted
+// from the strongest, and the ink that reads on it.
+func shade(strong, mild [3]float64, n, count int) (colour, ink string) {
+	at := 0.3
+	if count > 1 {
+		at = float64(n) / float64(count-1)
+	}
+	var c [3]float64
+	for i := range c {
+		c[i] = math.Round(strong[i] + (mild[i]-strong[i])*at)
+	}
+	ink = "#ffffff"
+	if 0.299*c[0]+0.587*c[1]+0.114*c[2] > 150 {
+		ink = darkInk
+	}
+	return fmt.Sprintf("#%02x%02x%02x", int(c[0]), int(c[1]), int(c[2])), ink
+}
+
+// reply is one of a Likert chart's answers: its name as the chart says
+// it, and its side, -1 against, 0 the middle, 1 for.
+type reply struct {
+	name string
+	side int
+}
+
+// sides is a scale's answers, lower case and from least to most, each
+// with its side: about the scale's neutral answers when it has them
+// (those all one answer, the middle); else, as --order's are, about the
+// middle one of an odd number, or in two halves.
+func sides(scale []string, known bool) (answers []reply, of map[string]int) {
+	first, last := -1, -1
+	for i, name := range scale {
+		if known && slices.Contains(neutrals, name) {
+			if first < 0 {
+				first = i
+			}
+			last = i
+		}
+	}
+	if first < 0 {
+		first, last = len(scale)/2, len(scale)/2-1
+		if len(scale)%2 == 1 {
+			last = first
+		}
+	}
+	of = map[string]int{}
+	for i, name := range scale {
+		side := 0
+		switch {
+		case i < first:
+			side = -1
+		case i > last:
+			side = 1
+		}
+		if side == 0 && i > first {
+			// A second name for the middle is the same answer.
+			of[name] = of[scale[first]]
+			continue
+		}
+		of[name] = len(answers)
+		answers = append(answers, reply{name: name, side: side})
+	}
+	return answers, of
+}
+
+// fits is whether column i holds an answer, and nothing but the answers
+// of scale; and its first cell that is none of them, with its line.
+func (t *csvTable) fits(i int, scale []string) (ok bool, line int, cell string) {
+	some := false
+	for r, row := range t.rows {
+		v := strings.TrimSpace(row[i])
+		if v == "" {
+			continue
+		}
+		if !slices.Contains(scale, strings.ToLower(v)) {
+			return false, t.lines[r], v
+		}
+		some = true
+	}
+	return some, 0, ""
+}
+
+// asked is the columns y names, after commas; or every column, for "".
+func (t *csvTable) asked(y string) ([]int, *report.Report) {
+	var among []int
+	for _, name := range splitNames(y) {
+		i, bad := t.column("-y", name)
+		if bad != nil {
+			return nil, bad
+		}
+		among = append(among, i)
+	}
+	if y != "" {
+		return among, nil
+	}
+	for i := range t.header {
+		among = append(among, i)
+	}
+	return among, nil
+}
+
+// questions is the columns a Likert chart draws and the scale their
+// answers are on, lower case and from least to most: -y's columns or
+// every column of answers, on --order's scale or the one of those csv
+// knows that the most of them are on. known is whether it is one of
+// those.
+func (t *csvTable) questions(ask csvAsk) (qs []int, scale []string, known bool, bad *report.Report) {
+	among, bad := t.asked(ask.y)
+	if bad != nil {
+		return nil, nil, false, bad
+	}
+	on := func(scale []string) (qs []int) {
+		for _, i := range among {
+			if ok, _, _ := t.fits(i, scale); ok {
+				qs = append(qs, i)
+			}
+		}
+		return qs
+	}
+	if len(ask.order) > 0 {
+		for _, name := range ask.order {
+			scale = append(scale, strings.ToLower(name))
+		}
+		qs = on(scale)
+	} else {
+		for _, s := range scales {
+			if fit := on(s); len(fit) > len(qs) {
+				qs, scale, known = fit, s, true
+			}
+		}
+	}
+	const hint = "--order names the answers, from least to most (--order No,Maybe,Yes)"
+	if len(qs) == 0 {
+		rep := invalidCSV(fmt.Sprintf("%s has no column whose cells are all answers on one scale, such as Strongly disagree to Strongly agree, so there is no question to draw", t.shown), hint)
+		if len(ask.order) > 0 {
+			rep = invalidCSV(fmt.Sprintf("%s has no column whose cells are all among --order's answers, %s", t.shown, listed(ask.order)), "-y names the questions, a column each")
+		}
+		return nil, nil, false, rep
+	}
+	// A column -y names that is not on the scale is a mistake to say, not
+	// a column to leave out.
+	for _, i := range among {
+		if ask.y == "" || slices.Contains(qs, i) {
+			continue
+		}
+		_, line, cell := t.fits(i, scale)
+		if cell == "" {
+			return nil, nil, false, invalidCSV(fmt.Sprintf("%s holds no answers, only gaps", t.header[i]), "-y names the questions, a column each")
+		}
+		return nil, nil, false, invalidCSV(fmt.Sprintf("%s's line %d is %q, which is not an answer on the scale %s to %s", t.header[i], line, cell, scale[0], scale[len(scale)-1]), hint)
+	}
+	return qs, scale, known, nil
+}
+
+// tally is the answers given to each question: shares[q][a] is the
+// share, in whole percent, of question q's answers that are answer a;
+// asked[q] is how many rows answered it; and each answer has the name
+// it is first written with. Answers nobody gave are left out, unless
+// keep is set, as it is for --order's, which keep the names typed there.
+func (t *csvTable) tally(qs []int, answers []reply, of map[string]int, keep bool) (shares [][]float64, asked []int, given []reply, kept []int) {
+	counts := make([][]int, len(qs))
+	seen := make([]bool, len(answers))
+	answers = slices.Clone(answers)
+	for q, i := range qs {
+		counts[q] = make([]int, len(answers))
+		for _, row := range t.rows {
+			v := strings.TrimSpace(row[i])
+			if v == "" {
+				continue
+			}
+			a := of[strings.ToLower(v)]
+			if !seen[a] && !keep {
+				// A known scale's answer is said as the file first writes it.
+				answers[a].name = v
+			}
+			seen[a] = true
+			counts[q][a]++
+		}
+	}
+	for a := range answers {
+		if seen[a] || keep {
+			kept = append(kept, a)
+			given = append(given, answers[a])
+		}
+	}
+	shares = make([][]float64, len(qs))
+	asked = make([]int, len(qs))
+	for q := range qs {
+		for _, c := range counts[q] {
+			asked[q] += c
+		}
+		for _, a := range kept {
+			shares[q] = append(shares[q], math.Round(100*float64(counts[q][a])/float64(asked[q])))
+		}
+	}
+	return shares, asked, given, kept
+}
+
+// likertSeries is the bars' series: the middle answer halved to either
+// side of 0, then each side's answers from the mildest outward, as a
+// stack is built; with the reach of the bars to the left and right.
+func likertSeries(given []reply, shares [][]float64) (series []any, left, right float64) {
+	var against, for_ []int
+	middle := -1
+	for a, ans := range given {
+		switch ans.side {
+		case -1:
+			against = append(against, a)
+		case 0:
+			middle = a
+		default:
+			for_ = append(for_, a)
+		}
+	}
+	bar := func(name, colour string) obj {
+		return obj{{"name", name}, {"type", "bar"}, {"stack", "answers"}, {"barWidth", 30}, {"itemStyle", obj{{"color", colour}}}}
+	}
+	half := func(sign float64) {
+		if middle < 0 {
+			return
+		}
+		var data compact
+		for q := range shares {
+			data = append(data, sign*shares[q][middle]/2)
+		}
+		series = append(series, append(bar(given[middle].name, neutralColour), kv{"data", data}))
+	}
+	side := func(list []int, sign float64, strong, mild [3]float64) {
+		for n, a := range list {
+			// Each side is stacked from 0 outward: its strongest is last.
+			colour, ink := shade(strong, mild, len(list)-1-n, len(list))
+			var data compact
+			for q := range shares {
+				s := shares[q][a]
+				switch {
+				case s < smallShare:
+					data = append(data, obj{{"value", sign * s}, {"label", obj{{"show", false}}}})
+				case sign < 0:
+					data = append(data, obj{{"value", -s}, {"label", obj{{"formatter", fmt.Sprintf("%g%%", s)}}}})
+				default:
+					data = append(data, s)
+				}
+			}
+			series = append(series, append(bar(given[a].name, colour),
+				kv{"label", obj{{"show", true}, {"formatter", "{c}%"}, {"color", ink}, {"fontSize", 11}}}, kv{"data", data}))
+		}
+	}
+	half(-1)
+	// Against is stacked from 0 outward: the mildest first.
+	slices.Reverse(against)
+	side(against, -1, againstStrong, againstMild)
+	half(1)
+	side(for_, 1, forStrong, forMild)
+
+	for q := range shares {
+		l, r := 0.0, 0.0
+		for a, ans := range given {
+			switch ans.side {
+			case -1:
+				l += shares[q][a]
+			case 0:
+				l, r = l+shares[q][a]/2, r+shares[q][a]/2
+			default:
+				r += shares[q][a]
+			}
+		}
+		left, right = max(left, l), max(right, r)
+	}
+	return series, left, right
+}
+
+// likert is the option that draws t as a Likert chart: a row is one
+// person's answers, a column a question, and each question a bar of
+// the shares of its answers, those against to the left of the middle
+// and those for to the right, as the bar-likert example is built.
+func (t *csvTable) likert(ask csvAsk) report.Report {
+	qs, scale, known, bad := t.questions(ask)
+	if bad != nil {
+		return *bad
+	}
+	asIs := t
+	if t, bad = t.renamed(qs, ask.name); bad != nil {
+		return *bad
+	}
+	answers, of := sides(scale, known)
+	if !known {
+		// --order's names are said as they were typed.
+		for a := range answers {
+			answers[a].name = ask.order[slices.Index(scale, answers[a].name)]
+		}
+	}
+	shares, asked, given, _ := t.tally(qs, answers, of, !known)
+	series, left, right := likertSeries(given, shares)
+
+	var names, legend []any
+	longest := 0
+	for _, i := range qs {
+		names = append(names, t.header[i])
+		longest = max(longest, len([]rune(t.header[i])))
+	}
+	for _, a := range given {
+		legend = append(legend, a.name)
+	}
+	const most = 40 // the characters of a question that the left of the image has room for
+	top := 16
+	var o obj
+	if ask.title != "" {
+		o = append(o, kv{"title", obj{{"text", ask.title}, {"left", 16}, {"top", 12}}})
+		top = 48
+	}
+	reach := func(v float64) float64 { return math.Ceil((v+1)/5) * 5 }
+	o = append(o,
+		kv{"legend", obj{{"bottom", 10}, {"left", "center"}, {"data", legend}}},
+		kv{"grid", obj{{"left", 24 + 7*min(longest, most)}, {"right", 24}, {"top", top}, {"bottom", 48}}},
+		kv{"xAxis", obj{{"type", "value"}, {"min", -reach(left)}, {"max", reach(right)}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
+		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}}, {"axisLine", obj{{"show", false}}}, {"data", names}}},
+		kv{"series", series})
+	if o, bad = subtitled(o, ask.subtitle); bad != nil {
+		return *bad
+	}
+	text := format(o)
+
+	said := make([]string, len(names))
+	for n, name := range names {
+		said[n] = name.(string)
+	}
+	if len(said) > 4 {
+		said = append(said[:3:3], fmt.Sprintf("%d more", len(said)-3))
+	}
+	notes := []string{fmt.Sprintf("likert of %d %s (%s), each a bar of the shares of its answers, %s to %s, %d %s",
+		len(qs), plural(len(qs), "question", "questions"), listed(said), given[0].name, given[len(given)-1].name, len(t.rows), plural(len(t.rows), "row", "rows"))}
+	notes = append(notes, nonEmpty([]string{asIs.aroundNote()})...)
+	for q, i := range qs {
+		if blank := len(t.rows) - asked[q]; blank > 0 {
+			notes = append(notes, fmt.Sprintf("%s has no answer on %d %s: its shares are of the %d that have one", t.header[i], blank, plural(blank, "row", "rows"), asked[q]))
+		}
+	}
+	if slices.ContainsFunc(shares, func(row []float64) bool {
+		return slices.ContainsFunc(row, func(s float64) bool { return s > 0 && s < smallShare })
+	}) {
+		notes = append(notes, fmt.Sprintf("a share under %d%% is drawn without its number, for want of room", smallShare))
+	}
+	if longest > most {
+		notes = append(notes, fmt.Sprintf("the longest question is %d characters, and the left of the image has room for %d: --name COLUMN=NAME gives one a shorter name", longest, most))
+	}
+	if height := top + 48 + 46*len(qs); height > 400 {
+		notes = append(notes, fmt.Sprintf("%d questions: render it -h %d or taller, for room for each bar", len(qs), height))
+	}
+	notes = append(notes, sizeNote(text, "labels", "")...)
+	var aside strings.Builder
+	for _, n := range notes {
+		aside.WriteString("chartshot csv: " + n + "\n")
+	}
+	return report.Report{Option: json.RawMessage(text), Text: text, Aside: aside.String(), Notes: notes}
+}

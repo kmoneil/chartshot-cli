@@ -106,6 +106,15 @@ var csvCommand = Command{
 		"the ratio of the sums, not the sum of each row's. --sort desc puts\n" +
 		"the rows in the order of the first series drawn, largest first.\n" +
 		"\n" +
+		"A survey (--type likert):\n" +
+		"Each row is one person's answers and each column a question. Every\n" +
+		"question is a bar of the shares of its answers, those against to the\n" +
+		"left of the middle and those for to the right. The questions are the\n" +
+		"columns whose cells are all on one scale (Strongly disagree to Strongly\n" +
+		"agree, Never to Always, Very poor to Excellent and more), or -y's;\n" +
+		"--order names the answers of any other scale, from least to most, and\n" +
+		"--name Q1=\"Docs are clear\" names a question. A blank cell is no answer.\n" +
+		"\n" +
 		"Against a target (--target, --limit):\n" +
 		"--target draws the one column of numbers against what it should reach,\n" +
 		"a column of targets or a number (--target 99.9): bars, the target a\n" +
@@ -182,6 +191,9 @@ var csvCommand = Command{
 				return *bad
 			}
 			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps}
+			if bad := ask.likertMistake(); bad != "" {
+				return inv.usagef("%s", bad)
+			}
 			if bad := ask.derivedMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -262,7 +274,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "sankey"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "sankey", "likert"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers.
@@ -843,6 +855,9 @@ func csvUsage(format string, a ...any) *report.Report {
 // was drawn and the notes on how it will read; or the report of why it
 // cannot be drawn. Each step returns no more than its report.
 func fromCSV(t *csvTable, ask csvAsk) report.Report {
+	if ask.kind == "likert" {
+		return t.likert(ask)
+	}
 	xi, bad := t.xColumn(ask.x)
 	if bad != nil {
 		return *bad

@@ -1818,3 +1818,72 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 		}
 	}
 }
+
+// A survey, a row a person and a column a question, as a Likert chart
+// (t131): the shares of each question's answers about the middle one.
+func TestCSVDrawsASurveyAsALikertChart(t *testing.T) {
+	const survey = "id,team,Docs,Setup\n" +
+		"1,A,Strongly agree,agree\n2,B,Agree,Neutral\n3,A,Neutral,Disagree\n4,B,Disagree,\n5,A,Agree,Agree\n" +
+		"6,A,Agree,Agree\n7,A,Agree,Agree\n8,A,Agree,Agree\n9,A,Agree,Agree\n10,A,Agree,Agree\n"
+	r := csvIn(survey, "--type", "likert", "--title", "T", "--name", "Docs=Docs are clear")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "yAxis", "data")) + jsonOf(path(t, o, "legend", "data")); got != `["Docs are clear","Setup"]["Disagree","Neutral","Agree","Strongly agree"]` {
+		t.Errorf("questions and answers: %s", got)
+	}
+	var names []string
+	for _, s := range path(t, o, "series").([]any) {
+		names = append(names, s.(map[string]any)["name"].(string))
+	}
+	// The middle halved to either side, then each side from 0 outward.
+	if got := strings.Join(names, ","); got != "Neutral,Disagree,Neutral,Agree,Strongly agree" {
+		t.Errorf("series: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "data")) + jsonOf(path(t, o, "series", 2, "data")); got != `[-5,-5.5][5,5.5]` {
+		t.Errorf("the middle: %s", got)
+	}
+	// Docs: 1 of 10 against; Setup: 1 of its 9 answers, 11%.
+	if got := jsonOf(path(t, o, "series", 1, "data")); got != `[{"label":{"formatter":"10%"},"value":-10},{"label":{"formatter":"11%"},"value":-11}]` {
+		t.Errorf("against: %s", got)
+	}
+	// Nobody strongly agreed on Setup: a 0 with no number on it.
+	if got := jsonOf(path(t, o, "series", 4, "data")); got != `[10,{"label":{"show":false},"value":0}]` {
+		t.Errorf("strongly for: %s", got)
+	}
+	if path(t, o, "series", 1, "itemStyle", "color") != "#c97127" || path(t, o, "series", 4, "itemStyle", "color") != "#1f5fae" || path(t, o, "series", 3, "itemStyle", "color") != "#8fb8f0" {
+		t.Errorf("colours: %s", jsonOf(path(t, o, "series")))
+	}
+	for _, want := range []string{
+		"chartshot csv: likert of 2 questions (Docs are clear and Setup), each a bar of the shares of its answers, Disagree to Strongly agree, 10 rows\n",
+		"chartshot csv: Setup has no answer on 1 row: its shares are of the 9 that have one\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr %q\nwant %q", r.stderr, want)
+		}
+	}
+
+	// A scale of one's own: --order's, kept whole and said as typed; an
+	// even number of answers has no middle.
+	o = optionOf(t, csvIn("id,q\n1,no\n2,YES\n3,yes\n", "--type", "likert", "--order", "No,Maybe,Yes,Always"))
+	if got := jsonOf(path(t, o, "legend", "data")) + jsonOf(path(t, o, "series", 0, "name")) + jsonOf(path(t, o, "xAxis", "min")); got != `["No","Maybe","Yes","Always"]"Maybe"-35` {
+		t.Errorf("--order: %s", got)
+	}
+
+	malformed := exitcode.MalformedInput.Int()
+	for name, c := range map[string]struct {
+		csv  string
+		args []string
+		code int
+		want string
+	}{
+		"no scale":         {"a,b\n1,x\n2,y\n", nil, malformed, "has no column whose cells are all answers on one scale"},
+		"-y off the scale": {survey, []string{"-y", "team,Docs"}, malformed, `team's line 2 is "A", which is not an answer on the scale strongly disagree to strongly agree`},
+		"-y unknown":       {survey, []string{"-y", "Dcos"}, exitUsage, "-y names `Dcos`"},
+		"-x":               {survey, []string{"-x", "id"}, exitUsage, "a Likert chart has none"},
+		"--count":          {survey, []string{"--count"}, exitUsage, "--type likert counts each question's answers itself"},
+		"--name of none":   {survey, []string{"--name", "team=Team"}, exitUsage, "--name names `team`"},
+	} {
+		if r := csvIn(c.csv, append([]string{"--type", "likert"}, c.args...)...); r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant %d and stderr holding %q", name, r, c.code, c.want)
+		}
+	}
+}

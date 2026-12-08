@@ -24,6 +24,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --type likert` draws a survey: a row is one person's
+  answers and a column a question, and each question is a bar of the
+  shares of its answers, those against to the left of the middle and
+  those for to the right. The questions are the columns on one scale
+  (Strongly disagree to Strongly agree, Never to Always and more), or
+  `-y`'s; `--order` names the answers of any other scale.
 - `chartshot csv --target` draws one column of numbers against what it
   should reach, a column of targets or a number (`--target 99.9`):
   bars, the target a dashed line, those under it in red and named on
