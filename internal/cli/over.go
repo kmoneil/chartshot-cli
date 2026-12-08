@@ -1,0 +1,302 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// --over (t132): an option of one's own laid over the one csv makes, so
+// that what was typed into it by hand (colours, a band over an outage,
+// a font) is kept when csv draws next month's file. Fresh agents of two
+// rounds wrote a build script for it.
+
+// overlay is --over's file: its option, read in the order it is
+// written, and the file as a note names it.
+type overlay struct {
+	option obj
+	shown  string
+}
+
+// readOver reads --over's file, which is JSON and an object: an option,
+// or the part of one that is one's own. nil for none.
+func readOver(ctx context.Context, inv *Invocation, name, csvFile string) (*overlay, *report.Report) {
+	if name == "" {
+		return nil, nil
+	}
+	if name == "-" && csvFile == "-" {
+		rep := inv.usagef("--over - and the CSV - would both be read from stdin: give one of them as a file")
+		return nil, &rep
+	}
+	data, bad := readOption(ctx, inv, name)
+	if bad != nil {
+		bad.Error.Hint = "--over takes an option, or a part of one, as JSON"
+		return nil, bad
+	}
+	dec := json.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))))
+	dec.UseNumber()
+	v, err := ordered(dec)
+	o, isObj := v.(obj)
+	if err != nil || !isObj {
+		rep := inv.usagef("--over %s is not an object of an option's keys: --over takes an option, or a part of one ({\"color\": [...]})", shownInput(name))
+		return nil, &rep
+	}
+	return &overlay{option: o, shown: shownInput(name)}, nil
+}
+
+// ordered is the next JSON value dec reads, its objects as obj, in the
+// order their keys are written (a key written twice is the last one, as
+// encoding/json reads it), and its numbers as written.
+func ordered(dec *json.Decoder) (any, error) {
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, err
+	}
+	switch tok {
+	case json.Delim('{'):
+		o := obj{}
+		for dec.More() {
+			k, err := dec.Token()
+			if err != nil {
+				return nil, err
+			}
+			v, err := ordered(dec)
+			if err != nil {
+				return nil, err
+			}
+			o = setKey(o, k.(string), v)
+		}
+		_, err = dec.Token()
+		return o, err
+	case json.Delim('['):
+		list := []any{}
+		for dec.More() {
+			v, err := ordered(dec)
+			if err != nil {
+				return nil, err
+			}
+			list = append(list, v)
+		}
+		_, err = dec.Token()
+		return list, err
+	}
+	return tok, nil
+}
+
+// laidOver is o with over's keys laid over it, and the notes that say
+// what was: objects merged key by key, series by name (or by place, for
+// one with none), and anything else the file's in place of csv's. The
+// numbers are csv's: of a series' data (and a sankey's links) and an
+// axis's labels, the file's are left out, so last month's option,
+// edited, can be laid over this month's. The title and the line under
+// it are the file's unless --title or --subtitle gives them.
+func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
+	if over == nil {
+		return o, nil
+	}
+	o = slices.Clone(o)
+	var laid, kept []string
+	var sl seriesLaid
+	for _, e := range over.option {
+		v := e.v
+		switch e.k {
+		case "series":
+			v, sl = laySeries(keyOf(o, "series"), v, &kept)
+			laid = append(laid, sl.laid...)
+		case "title":
+			v = lay(keyOf(o, "title"), withoutAsked(v, ask), e.k, &kept)
+			laid = append(laid, e.k)
+		default:
+			v = lay(keyOf(o, e.k), v, e.k, &kept)
+			laid = append(laid, e.k)
+		}
+		o = setKey(o, e.k, v)
+	}
+	var notes []string
+	if len(laid) > 0 {
+		notes = append(notes, fmt.Sprintf("laid %s over the option: %s", over.shown, listed(laid)))
+	}
+	if sl.numbers > 0 {
+		kept = append(kept, fmt.Sprintf("the data of %d series", sl.numbers))
+	}
+	if len(kept) > 0 {
+		notes = append(notes, fmt.Sprintf("left out %s's %s: csv draws them from the CSV", over.shown, listed(kept)))
+	}
+	for _, name := range sl.added {
+		notes = append(notes, fmt.Sprintf("%s's series %s is no series csv drew, and is added as it is: a line of one's own, or a column gone from the CSV", over.shown, name))
+	}
+	return o, notes
+}
+
+// seriesLaid is what laySeries did: the series laid over, as a note
+// names them; how many had numbers of the file's left out; and those
+// added, named for no series csv drew.
+type seriesLaid struct {
+	laid, added []string
+	numbers     int
+}
+
+// withoutAsked is the file's title less what --title and --subtitle give.
+func withoutAsked(v any, ask csvAsk) any {
+	t, ok := v.(obj)
+	if !ok {
+		return v
+	}
+	if ask.title != "" {
+		t = t.without("text")
+	}
+	if ask.subtitle != "" {
+		t = t.without("subtext")
+	}
+	return t
+}
+
+// lay is over laid over was, a value of the option at path: two objects
+// merged, each key laid over its own; an object over a list of them
+// (panels' axes and grids) laid over each; a list of objects over a list
+// (or over one object, a list of one) by place; and anything else
+// over's. An axis's data, its labels, are csv's, and the file's are
+// named in kept.
+func lay(was, over any, path string, kept *[]string) any {
+	switch o := over.(type) {
+	case obj:
+		return layObj(was, o, path, kept)
+	case []any:
+		return layList(was, o, path, kept)
+	}
+	return over
+}
+
+// layObj is lay of an object: over each of a list of them, or merged
+// into one.
+func layObj(was any, over obj, path string, kept *[]string) any {
+	if list, ok := was.([]any); ok && slices.ContainsFunc(list, isObj) {
+		out := slices.Clone(list)
+		for n, e := range list {
+			out[n] = lay(e, over, fmt.Sprintf("%s[%d]", path, n), kept)
+		}
+		return out
+	}
+	w, ok := was.(obj)
+	if !ok {
+		return over
+	}
+	w = slices.Clone(w)
+	for _, e := range over {
+		if e.k == "data" && axisKey(path) && keyOf(w, "data") != nil {
+			*kept = append(*kept, path+".data")
+			continue
+		}
+		w = setKey(w, e.k, lay(keyOf(w, e.k), e.v, path+"."+e.k, kept))
+	}
+	return w
+}
+
+// layList is lay of a list: of objects, by place over a list or a lone
+// object; else in place of was.
+func layList(was any, over []any, path string, kept *[]string) any {
+	// was may be nothing: a key csv's option does not have.
+	w, _ := was.([]any)
+	lone := false
+	if one, ok := was.(obj); ok {
+		w, lone = []any{one}, true
+	}
+	if w == nil || !slices.ContainsFunc(over, isObj) {
+		return over
+	}
+	out := slices.Clone(w)
+	for n, e := range over {
+		if n < len(out) {
+			out[n] = lay(out[n], e, fmt.Sprintf("%s[%d]", path, n), kept)
+		} else {
+			out = append(out, e)
+		}
+	}
+	if lone && len(out) == 1 {
+		return out[0]
+	}
+	return out
+}
+
+// axisKey is whether path is an axis, whose data is its labels: xAxis,
+// or yAxis[1], and not a key under one.
+func axisKey(path string) bool {
+	return !strings.Contains(path, ".") && (strings.HasPrefix(path, "xAxis") || strings.HasPrefix(path, "yAxis"))
+}
+
+func isObj(v any) bool {
+	_, ok := v.(obj)
+	return ok
+}
+
+// laySeries is the file's series laid over csv's: each by its name, or,
+// with none, by its place among the file's. One named for no series csv
+// drew is added after them, as it is (a line of one's own, or a column
+// gone from the CSV). A series csv drew keeps its data and links.
+func laySeries(was, over any, kept *[]string) (any, seriesLaid) {
+	list, ok := over.([]any)
+	if one, isOne := over.(obj); isOne {
+		list, ok = []any{one}, true
+	}
+	drawn, _ := was.([]any)
+	switch {
+	case !ok:
+		// Not a series, nor a list of them: csv's are kept whole.
+		*kept = append(*kept, "series")
+		return was, seriesLaid{}
+	case drawn == nil:
+		return over, seriesLaid{laid: []string{"series"}}
+	}
+	out := slices.Clone(drawn)
+	var names []string
+	for _, s := range drawn {
+		name, _ := keyOf(objOf(s), "name").(string)
+		names = append(names, name)
+	}
+	var sl seriesLaid
+	for n, e := range list {
+		s, isS := e.(obj)
+		if !isS {
+			// null, or a number: no series at all.
+			continue
+		}
+		name, _ := keyOf(s, "name").(string)
+		at := n
+		if name != "" {
+			at = -1
+			if m := matching(names, name); m != nil {
+				at = m[0]
+			}
+		}
+		if at < 0 || at >= len(out) {
+			out = append(out, e)
+			sl.added = append(sl.added, seriesName(name, n))
+			continue
+		}
+		merged, numbers := objOf(out[at]), false
+		for _, k := range s {
+			if k.k == "data" || k.k == "links" {
+				numbers = true
+				continue
+			}
+			merged = setKey(merged, k.k, lay(keyOf(merged, k.k), k.v, "series."+k.k, kept))
+		}
+		out[at] = merged
+		sl.laid = append(sl.laid, "series "+seriesName(names[at], at))
+		sl.numbers += btoi(numbers)
+	}
+	return out, sl
+}
+
+// seriesName is a series as a note names it: by its name, or its place.
+func seriesName(name string, n int) string {
+	if name != "" {
+		return name
+	}
+	return fmt.Sprintf("[%d]", n)
+}

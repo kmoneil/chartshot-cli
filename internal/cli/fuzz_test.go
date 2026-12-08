@@ -567,3 +567,49 @@ func FuzzSankey(f *testing.F) {
 		}
 	})
 }
+
+// --over (t132): any object laid over an option csv made, a panel's or
+// a sankey's, never panics, and what it writes is one JSON object whose
+// series keep csv's numbers.
+func FuzzOver(f *testing.F) {
+	f.Add([]byte(`{"color":["#111"],"series":[{"name":"PRO","data":[1],"markArea":{"data":[[{"xAxis":"Feb"},{}]]}}]}`), false)
+	f.Add([]byte(`{"xAxis":{"data":[1],"axisLabel":{"fontSize":1e400}},"yAxis":[{},{"name":3}],"series":{"links":[]}}`), true)
+	f.Add([]byte(`{"series":[null,7,{"name":"x"}],"grid":[1,{"top":"9%"}],"title":"t"}`), true)
+	// A list where csv's option has no such key (found by FuzzOver).
+	f.Add([]byte(`{"":[]}`), false)
+	bases := map[bool]obj{}
+	for split, args := range map[bool][]string{false: {"--title", "T"}, true: {"--split"}} {
+		dec := json.NewDecoder(strings.NewReader(csvIn(signupsCSV, args...).stdout))
+		dec.UseNumber()
+		v, err := ordered(dec)
+		if err != nil {
+			f.Fatal(err)
+		}
+		bases[split] = v.(obj)
+	}
+	f.Fuzz(func(t *testing.T, data []byte, split bool) {
+		if !json.Valid(data) {
+			return
+		}
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.UseNumber()
+		v, err := ordered(dec)
+		over, ok := v.(obj)
+		if err != nil || !ok {
+			return
+		}
+		o, _ := laidOver(bases[split], &overlay{option: over, shown: "f"}, csvAsk{})
+		text := format(o)
+		var got struct {
+			Series []struct {
+				Data any `json:"data"`
+			} `json:"series"`
+		}
+		if !json.Valid([]byte(text)) || json.Unmarshal([]byte(text), &got) != nil {
+			t.Fatalf("not one JSON object of series: %s", text)
+		}
+		if len(got.Series) < 3 || jsonOf(got.Series[0].Data) != `[1210,1342,1503]` {
+			t.Errorf("csv's numbers lost: %s", text)
+		}
+	})
+}

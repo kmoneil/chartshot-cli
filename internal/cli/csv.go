@@ -134,6 +134,14 @@ var csvCommand = Command{
 		"on the axis and the labels where the file's numbers have none. --slide\n" +
 		"makes the text a third larger, for a chart drawn -w 800 -h 450.\n" +
 		"\n" +
+		"Edits of one's own (--over):\n" +
+		"--over mine.json lays an option of one's own over csv's: its objects\n" +
+		"merged key by key, its series by name, and anything else in place of\n" +
+		"csv's. The numbers stay csv's (a series' data, an axis's labels), so\n" +
+		"last month's option, edited by hand, can be given whole: csv new.csv\n" +
+		"--over chart.json -o chart.json keeps the edits and draws the new rows.\n" +
+		"--title and --subtitle win over the file's title.\n" +
+		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
@@ -164,6 +172,7 @@ var csvCommand = Command{
 		labels := fs.Bool("labels", false, "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it")
 		unit := fs.String("unit", "", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers when not given)")
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450)")
+		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
 		order := fs.String("order", "", "the `NAMES` along x in this order, comma-separated (Low,Medium,High); those not named follow")
 		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
@@ -204,8 +213,12 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
+			over, bad := readOver(ctx, inv, *overFile, inv.Args[0])
+			if bad != nil {
+				return *bad
+			}
 			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide}
+				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide, over: over}
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -866,6 +879,8 @@ type csvAsk struct {
 	labels    bool
 	unit      string
 	slide     bool
+	// over is --over's option, laid over csv's last, or nil.
+	over *overlay
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -976,10 +991,10 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if bad != nil {
 		return *bad
 	}
-	if option, bad = dressed(option, ask); bad != nil {
+	if option, more, bad = dressed(option, ask); bad != nil {
 		return *bad
 	}
-	notes = append(notes, slideNotes(ask.slide, ask.split)...)
+	notes = slices.Concat(notes, more, slideNotes(ask.slide, ask.split))
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
@@ -2142,6 +2157,9 @@ func writeJSON(b *strings.Builder, v any) {
 		b.WriteString(strconv.FormatInt(v, 10))
 	case bool:
 		b.WriteString(strconv.FormatBool(v))
+	case json.Number:
+		// A number of --over's file, as it wrote it.
+		b.WriteString(string(v))
 	case nil:
 		b.WriteString("null")
 	default:

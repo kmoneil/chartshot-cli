@@ -534,7 +534,9 @@ ok
 ```
 
 Then add what a table cannot say (a band over an outage, a note on
-one point) and render it.
+one point) and render it. `csv new.csv --over chart.json -o
+chart.json` draws new rows and keeps those edits: objects merged,
+series by name, the numbers csv's.
 
 ## Which chart for the data: chartshot skill choose
 

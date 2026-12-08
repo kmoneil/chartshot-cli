@@ -22,6 +22,12 @@ notes, and will not publish a version without one (RELEASING.md).
 - `csv --slide` makes a chart's text a third larger and moves what is
   under the title to make room, for a chart drawn `-w 800 -h 450` on a
   slide; stderr gives the size.
+- `csv --over mine.json` lays an option of one's own over the one csv
+  makes: objects merged key by key, series by name, anything else the
+  file's. The numbers stay csv's, so last month's option, edited by
+  hand, can be given whole, and `csv new.csv --over chart.json -o
+  chart.json` keeps the edits and draws the new rows. stderr says what
+  was laid over and what was left out.
 
 ### Fixed
 

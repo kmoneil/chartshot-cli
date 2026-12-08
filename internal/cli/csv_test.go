@@ -2090,3 +2090,77 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 		t.Errorf("labels: %s", jsonOf(path(t, o, "series", 0)))
 	}
 }
+
+// --over (t132): an option of one's own laid over csv's, so what was
+// typed into it by hand is kept when csv draws next month's file: its
+// keys merged, its series by name, and the numbers csv's.
+func TestCSVLaysAnOptionOfOnesOwnOverItsOwn(t *testing.T) {
+	dir := t.TempDir()
+	mine := filepath.Join(dir, "mine.json")
+	write := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(mine, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`{"color": ["#111111", "#222222", "#333333"], "title": {"text": "March", "textStyle": {"fontSize": 2e1}},
+		"yAxis": {"min": 0}, "xAxis": {"data": ["X"]}, "tooltip": {"trigger": "axis"},
+		"series": [{"name": "PRO", "data": [9, 9, 9], "lineStyle": {"width": 5}, "markArea": {"data": [[{"xAxis": "Feb"}, {"xAxis": "Mar"}]]}},
+			{"name": "gone", "type": "line", "data": [1]}]}`)
+	r := csvIn(signupsCSV, "--over", mine)
+	o := optionOf(t, r)
+	if jsonOf(path(t, o, "color")) != `["#111111","#222222","#333333"]` || path(t, o, "title", "text") != "March" ||
+		path(t, o, "title", "textStyle", "fontSize") != 20.0 || path(t, o, "yAxis", "min") != 0.0 ||
+		path(t, o, "yAxis", "type") != "value" || jsonOf(path(t, o, "xAxis", "data")) != `["Jan","Feb","Mar"]` ||
+		jsonOf(path(t, o, "tooltip")) != `{"trigger":"axis"}` {
+		t.Errorf("laid over: %s", jsonOf(o))
+	}
+	// The series by name, in any case, with csv's numbers; one named for
+	// none csv drew is added as it is.
+	if jsonOf(path(t, o, "series", 1, "data")) != `[184,201,233]` || path(t, o, "series", 1, "lineStyle", "width") != 5.0 ||
+		path(t, o, "series", 1, "markArea") == nil || path(t, o, "series", 3, "name") != "gone" || len(path(t, o, "series").([]any)) != 4 {
+		t.Errorf("series: %s", jsonOf(path(t, o, "series")))
+	}
+	if !strings.Contains(r.stdout, `"fontSize": 2e1`) {
+		t.Errorf("a number not as written: %s", r.stdout)
+	}
+	for _, want := range []string{
+		"chartshot csv: laid " + mine + " over the option: color, title, yAxis, xAxis, tooltip and series pro\n",
+		"chartshot csv: left out " + mine + "'s xAxis.data and the data of 1 series: csv draws them from the CSV\n",
+		"chartshot csv: " + mine + "'s series gone is no series csv drew, and is added as it is: a line of one's own, or a column gone from the CSV\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr %q\nwant %q", r.stderr, want)
+		}
+	}
+	// --title and --subtitle win over the file's.
+	if got := path(t, optionOf(t, csvIn(signupsCSV, "--over", mine, "--title", "April")), "title", "text"); got != "April" {
+		t.Errorf("--title: %v", got)
+	}
+
+	// An axis of one's own over panels' axes is laid over each.
+	write(`{"yAxis": {"axisLabel": {"fontSize": 14}}}`)
+	o = optionOf(t, csvIn(signupsCSV, "--split", "--over", mine))
+	if path(t, o, "yAxis", 2, "axisLabel", "fontSize") != 14.0 || path(t, o, "yAxis", 2, "name") != "team" {
+		t.Errorf("panels: %s", jsonOf(path(t, o, "yAxis")))
+	}
+	// A sankey's flows are csv's.
+	write(`{"series": [{"links": [], "data": [], "nodeGap": 20}]}`)
+	o = optionOf(t, csvIn("from,to,n\nweb,api,2\n", "--type", "sankey", "--over", mine))
+	if path(t, o, "series", 0, "nodeGap") != 20.0 || len(path(t, o, "series", 0, "links").([]any)) != 1 {
+		t.Errorf("a sankey: %s", jsonOf(o))
+	}
+
+	write(`[1, 2]`)
+	if r := csvIn(signupsCSV, "--over", mine); r.code != exitUsage || !strings.Contains(r.stderr, "--over "+mine+" is not an object of an option's keys") {
+		t.Errorf("not an object: %+v", r)
+	}
+	write(`{"color": [}`)
+	if r := csvIn(signupsCSV, "--over", mine); r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, mine+", line 1, column 12") ||
+		!strings.Contains(r.stderr, "--over takes an option, or a part of one, as JSON") {
+		t.Errorf("not JSON: %+v", r)
+	}
+	if r := csvIn(signupsCSV, "--over", "-"); r.code != exitUsage || !strings.Contains(r.stderr, "would both be read from stdin") {
+		t.Errorf("both stdin: %+v", r)
+	}
+}

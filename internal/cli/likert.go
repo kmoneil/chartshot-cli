@@ -402,7 +402,8 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		kv{"xAxis", obj{{"type", "value"}, {"min", -round(left)}, {"max", round(right)}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
 		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}}, {"axisLine", obj{{"show", false}}}, {"data", names}}},
 		kv{"series", likertSeries(given, shares, small)})
-	if o, bad = dressed(o, ask); bad != nil {
+	o, laid, bad := dressed(o, ask)
+	if bad != nil {
 		return *bad
 	}
 	text := format(o)
@@ -439,7 +440,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if height > drawnHigh {
 		notes = append(notes, fmt.Sprintf("%d questions: render it -h %d or taller, for room for each bar", len(qs), height))
 	}
-	notes = append(notes, slideNotes(ask.slide, height > drawnHigh)...)
+	notes = slices.Concat(notes, laid, slideNotes(ask.slide, height > drawnHigh))
 	notes = append(notes, sizeNote(text, "labels", "")...)
 	var aside strings.Builder
 	for _, n := range notes {

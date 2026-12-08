@@ -419,14 +419,19 @@ func slideNotes(slide, tall bool) []string {
 	return []string{"its text is for a slide: render it " + size + ", and with --dpr 2 for a PNG 1600 pixels wide"}
 }
 
-// dressed is o as --subtitle and --slide leave it: a line under its
-// title, and its text larger.
-func dressed(o obj, ask csvAsk) (obj, *report.Report) {
+// dressed is o as --subtitle, --slide and --over leave it: a line under
+// its title, its text larger, and one's own option laid over it last,
+// so that the hand's part wins; with --over's notes.
+func dressed(o obj, ask csvAsk) (obj, []string, *report.Report) {
 	o, bad := subtitled(o, ask.subtitle)
-	if bad != nil || !ask.slide {
-		return o, bad
+	if bad != nil {
+		return nil, nil, bad
 	}
-	return forSlide(o), nil
+	if ask.slide {
+		o = forSlide(o)
+	}
+	o, notes := laidOver(o, ask.over, ask)
+	return o, notes, nil
 }
 
 // forSlide is o with --slide's larger text, and room made for it: what

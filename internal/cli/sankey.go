@@ -117,10 +117,11 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		{"lineStyle", obj{{"color", "gradient"}, {"opacity", 0.35}}}, {"data", data}, {"links", links},
 	}}})
 
-	if o, bad = dressed(o, ask); bad != nil {
+	o, laid, bad := dressed(o, ask)
+	if bad != nil {
 		return *bad
 	}
-	notes = append(notes, slideNotes(ask.slide, false)...)
+	notes = slices.Concat(notes, laid, slideNotes(ask.slide, false))
 	text := format(o)
 	summary := fmt.Sprintf("sankey of %s, each row a flow from its %s to its %s: %d %s between %d names, %d %s",
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
