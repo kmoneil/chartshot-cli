@@ -1,0 +1,13 @@
+{
+  "title": {"text": "Median render time in ms, with the 10th to 90th percentile", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "grid": {"left": 40, "right": 24, "top": 56, "bottom": 40},
+  "xAxis": {"type": "category", "data": ["Bar", "Line", "Pie", "Sankey", "Treemap"]},
+  "yAxis": {"type": "value"},
+  "series": [{
+    "type": "bar",
+    "barWidth": 36,
+    "itemStyle": {"color": "#9dc2f0", "borderRadius": [4, 4, 0, 0]},
+    "data": [4.2, 4.8, 3.6, 7.4, 6.1],
+    "errorBar": {"data": [[3.1, 6.0], [3.5, 7.2], [2.9, 4.9], [5.2, 11.8], [4.4, 8.9]], "capWidth": 14, "lineStyle": {"color": "#0d1220", "width": 1.5}}
+  }]
+}

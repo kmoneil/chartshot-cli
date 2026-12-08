@@ -407,6 +407,17 @@
     "height": 400
   },
   {
+    "slug": "pie-half",
+    "name": "Half donut",
+    "type": "pie",
+    "family": "",
+    "about": "",
+    "of": "pie",
+    "variant": "Half donut",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "funnel-up",
     "name": "Rising funnel",
     "type": "funnel",
@@ -660,6 +671,28 @@
     "height": 400
   },
   {
+    "slug": "bar-rings",
+    "name": "Progress rings",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Rings",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "bar-error",
+    "name": "Error bars",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Error bars",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "heatmap-scale",
     "name": "Heatmap with its scale",
     "type": "heatmap",
@@ -693,6 +726,17 @@
     "height": 400
   },
   {
+    "slug": "heatmap-tiles",
+    "name": "Tile map",
+    "type": "heatmap",
+    "family": "",
+    "about": "",
+    "of": "heatmap",
+    "variant": "Tile map",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "scatter-punch-card",
     "name": "Punch card",
     "type": "scatter",
@@ -700,6 +744,17 @@
     "about": "",
     "of": "scatter",
     "variant": "Punch card",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "scatter-beeswarm",
+    "name": "Beeswarm",
+    "type": "scatter",
+    "family": "",
+    "about": "",
+    "of": "scatter",
+    "variant": "Beeswarm",
     "width": 600,
     "height": 400
   },

@@ -1,0 +1,26 @@
+{
+  "title": {"text": "Signups per 100,000 people, by state", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "grid": {"left": 75, "width": 450, "top": 52, "height": 300},
+  "xAxis": {"type": "category", "show": false, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]},
+  "yAxis": {"type": "category", "show": false, "inverse": true, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
+  "visualMap": {"min": 0, "max": 16, "orient": "horizontal", "left": "center", "bottom": 10,
+                "itemHeight": 160, "text": ["16", "0"], "dimension": 2,
+                "inRange": {"color": ["#eaf2fc", "#9dc2f0", "#3d86de"]}},
+  "series": [{
+    "type": "heatmap", "itemStyle": {"borderColor": "#fff", "borderWidth": 3},
+    "label": {"show": true, "formatter": "{b}", "fontSize": 11, "color": "#0d1220"},
+    "data": [{"name": "AK", "value": [0, 0, 5.2]}, {"name": "ME", "value": [11, 0, 6.1]}, {"name": "VT", "value": [10, 1, 7.4]}, {"name": "NH", "value": [11, 1, 8.3]},
+             {"name": "WA", "value": [1, 2, 13.6]}, {"name": "ID", "value": [2, 2, 5.9]}, {"name": "MT", "value": [3, 2, 4.8]}, {"name": "ND", "value": [4, 2, 3.9]},
+             {"name": "MN", "value": [5, 2, 9.2]}, {"name": "IL", "value": [6, 2, 10.1]}, {"name": "WI", "value": [7, 2, 7.0]}, {"name": "MI", "value": [8, 2, 7.8]},
+             {"name": "NY", "value": [9, 2, 12.4]}, {"name": "RI", "value": [10, 2, 8.9]}, {"name": "MA", "value": [11, 2, 13.9]}, {"name": "OR", "value": [1, 3, 11.2]},
+             {"name": "NV", "value": [2, 3, 7.6]}, {"name": "WY", "value": [3, 3, 3.4]}, {"name": "SD", "value": [4, 3, 3.6]}, {"name": "IA", "value": [5, 3, 5.4]},
+             {"name": "IN", "value": [6, 3, 6.2]}, {"name": "OH", "value": [7, 3, 7.1]}, {"name": "PA", "value": [8, 3, 8.4]}, {"name": "NJ", "value": [9, 3, 10.8]},
+             {"name": "CT", "value": [10, 3, 9.6]}, {"name": "CA", "value": [1, 4, 14.8]}, {"name": "UT", "value": [2, 4, 11.9]}, {"name": "CO", "value": [3, 4, 12.7]},
+             {"name": "NE", "value": [4, 4, 5.0]}, {"name": "MO", "value": [5, 4, 6.4]}, {"name": "KY", "value": [6, 4, 4.7]}, {"name": "WV", "value": [7, 4, 2.9]},
+             {"name": "VA", "value": [8, 4, 10.5]}, {"name": "MD", "value": [9, 4, 10.9]}, {"name": "DE", "value": [10, 4, 8.1]}, {"name": "AZ", "value": [2, 5, 8.8]},
+             {"name": "NM", "value": [3, 5, 5.6]}, {"name": "KS", "value": [4, 5, 5.3]}, {"name": "AR", "value": [5, 5, 3.8]}, {"name": "TN", "value": [6, 5, 7.3]},
+             {"name": "NC", "value": [7, 5, 9.9]}, {"name": "SC", "value": [8, 5, 6.6]}, {"name": "DC", "value": [9, 5, 15.6]}, {"name": "OK", "value": [4, 6, 4.4]},
+             {"name": "LA", "value": [5, 6, 4.1]}, {"name": "MS", "value": [6, 6, 3.1]}, {"name": "AL", "value": [7, 6, 4.0]}, {"name": "GA", "value": [8, 6, 9.4]},
+             {"name": "HI", "value": [0, 7, 6.8]}, {"name": "TX", "value": [4, 7, 10.2]}, {"name": "FL", "value": [9, 7, 8.6]}]
+  }]
+}

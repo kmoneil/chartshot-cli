@@ -1,7 +1,7 @@
 {
   "visualMap": {"min": 0, "max": 10, "show": false,
                 "inRange": {"color": ["rgba(7, 95, 201, 0.07)", "rgba(7, 95, 201, 0.5)", "#075fc9"]}},
-  "calendar": {"range": "2026", "top": 36, "bottom": 16, "left": 40, "right": 16,
+  "calendar": {"range": "2026", "top": 36, "bottom": 24, "left": 40, "right": 16,
                "cellSize": ["auto", "auto"], "yearLabel": {"show": false},
                "itemStyle": {"color": "rgba(0, 0, 0, 0)", "borderColor": "rgba(128, 128, 128, 0.2)", "borderWidth": 1},
                "splitLine": {"lineStyle": {"color": "rgba(128, 128, 128, 0.5)", "width": 1}}},

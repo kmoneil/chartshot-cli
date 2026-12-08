@@ -84,10 +84,12 @@ record() {
 
 # Both are drawn at 160 by 100, where the default grid (60 pixels above
 # and below the plot) leaves the y labels on top of each other, and the
-# server warns of it: the grid gives them room, so that the clean chart is
-# clean and the flawed one has its two warnings only.
-bars='{"grid":{"top":10,"bottom":20},"xAxis":{"type":"category","data":["a","b","c"]},"yAxis":{},"series":[{"type":"bar","data":[3,1,2]}]}'
-flawed='{"grid":{"top":10,"bottom":20},"xAxis":{"type":"category","data":["a","b"]},"yAxis":{},"series":[{"type":"bar","data":[1,2],"itemStyle":{"color":"#zz"}}],"bogus":1}'
+# server warns of it: the grid and splitNumber give them room, so that the
+# clean chart is clean and the flawed one has its two warnings only. The
+# 30 above the plot is the clear corner the mark of a plan without an
+# account wants, which the server warns of too when a chart leaves none.
+bars='{"grid":{"top":30,"bottom":20},"xAxis":{"type":"category","data":["a","b","c"]},"yAxis":{"splitNumber":2},"series":[{"type":"bar","data":[3,1,2]}]}'
+flawed='{"grid":{"top":30,"bottom":20},"xAxis":{"type":"category","data":["a","b"]},"yAxis":{"splitNumber":2},"series":[{"type":"bar","data":[1,2],"itemStyle":{"color":"#zz"}}],"bogus":1}'
 
 record render_clean    /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":100}"
 record render_warnings /v1/chart    "{\"option\":$flawed,\"width\":160,\"height\":100}"

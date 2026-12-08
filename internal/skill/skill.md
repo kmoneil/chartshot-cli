@@ -433,14 +433,16 @@ example to start from.
 | amounts compared | bars, sorted largest first unless the order means something | `bar`, `bar-horizontal` for long names |
 | above or below zero, or a target | bars both ways from the line; a bullet for one value | `bar-diverging`, `bar-bullet` |
 | how a total is reached | a waterfall | `bar-waterfall` |
-| parts of one whole | a pie or donut for up to five parts read at a glance; bars to compare the parts | `pie` (a donut), `pie-whole`, `bar` |
+| parts of one whole | a pie or donut for up to five parts read at a glance; half a donut for seats; bars to compare the parts | `pie` (a donut), `pie-whole`, `pie-half`, `bar` |
 | parts of several wholes, or of a whole over time | stacked bars, or stacked areas | `stacked-bars`, `line-stacked` |
 | how two measures go together | a scatter; bubbles for a third | `scatter`, `scatter-groups`, `scatter-bubbles` |
-| how values spread | a histogram for one set; boxplots or violins to compare sets | `bar-histogram`, `boxplot`, `violin` |
+| how values spread | a histogram for one set; boxplots or violins to compare sets; a beeswarm to show every point | `bar-histogram`, `boxplot`, `violin`, `scatter-beeswarm` |
+| a value and the range around it | bars with error bars | `bar-error` |
 | a value for each cell of a grid, or each day | a heatmap with its scale, or a calendar | `heatmap-scale`, `calendar` |
+| a value for each state, with no map | a tile map, a square a state | `heatmap-tiles` |
 | routes between places | lines | `lines` |
 | stages that narrow | a funnel | `funnel` |
-| one number against its scale | a gauge | `gauge` |
+| one number against its scale | a gauge; rings for a few goals side by side | `gauge`, `bar-rings` |
 | where an amount goes | a sankey | `sankey` |
 | a tree, or what takes the most room in one | a tree, a treemap, a sunburst | `tree`, `treemap`, `sunburst` |
 | things and the links between them | a graph | `graph`, `graph-force` |
@@ -488,15 +490,16 @@ An option is a JSON object. Most charts need only these keys:
 - `grid`: the space around the plot, `{"left": 48, "right": 20, "top":
   52, "bottom": 44}`, when labels are cut off.
 - `color`: the series colours, in order; one series' own is its
-  `itemStyle.color`.
+  `itemStyle.color`, or its own `color` on a line, bar, pie or scatter.
 - `visualMap`: the colour scale of a heatmap or a calendar.
 - A label on one point: write that point's value as an object,
   `{"value": 872, "label": {"show": true}}`, among the plain numbers.
 - A release or an outage, on the series: `"markLine": {"data":
   [{"name": "v1.0", "xAxis": X}]}` a line, `"markArea": {"data":
   [[{"name": "outage", "xAxis": X1}, {"xAxis": X2}]]}` a band. X is a
-  label on a category axis; on a time axis milliseconds since 1970 (a
-  date as text draws no mark yet).
+  label on a category axis, a date (`"2026-01-05"`) on a time axis. A
+  line is labelled with where it stands; `"label": {"formatter":
+  "{b}"}` in the markLine prints its name.
 
 A theme is not a key of the option: it is `--theme NAME` on render,
 validate and url (`dark` among ten; `chartshot capabilities` lists
@@ -510,7 +513,8 @@ with each `--theme`.
 an option (not those inside a series), its themes, and what does not
 draw here, which is current. Among them: what shows
 only on hover, click or drag (tooltips, emphasis, brushing); a formatter that is a
-function (a template string such as `"{b}: {c}"` works); maps; and in a
+function (a template string such as `"{b}: {c}"` works, and in a label
+`{@column}` prints a dataset column by its name); maps; and in a
 PNG, characters the font lacks, CJK and emoji among them: boxes, and a
 warning (an SVG draws them in its viewer's fonts; `validate --svg` checks
 as for one).

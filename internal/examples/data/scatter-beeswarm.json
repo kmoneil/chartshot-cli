@@ -1,0 +1,26 @@
+{
+  "title": {"text": "Render time by chart type, ms", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "grid": {"left": 48, "right": 24, "top": 56, "bottom": 40},
+  "xAxis": {"type": "category", "data": ["Bar", "Line", "Pie", "Sankey", "Treemap"], "jitter": 70, "jitterOverlap": false},
+  "yAxis": {"type": "value", "min": 0},
+  "series": [{
+    "type": "scatter",
+    "symbolSize": 7,
+    "itemStyle": {"color": "#075fc9", "opacity": 0.8},
+    "data": [["Bar", 4.1], ["Bar", 4.0], ["Bar", 3.9], ["Bar", 2.3], ["Bar", 4.4], ["Bar", 5.3], ["Bar", 4.8], ["Bar", 3.8],
+             ["Bar", 2.4], ["Bar", 3.2], ["Bar", 4.7], ["Bar", 3.0], ["Bar", 5.1], ["Bar", 4.6], ["Bar", 3.0], ["Bar", 3.2],
+             ["Bar", 4.2], ["Bar", 5.3], ["Bar", 5.5], ["Bar", 4.5], ["Bar", 3.0], ["Bar", 2.5], ["Bar", 4.8], ["Bar", 5.0],
+             ["Line", 3.2], ["Line", 5.7], ["Line", 3.2], ["Line", 5.3], ["Line", 3.1], ["Line", 5.6], ["Line", 5.8], ["Line", 4.8],
+             ["Line", 3.8], ["Line", 5.4], ["Line", 6.5], ["Line", 5.3], ["Line", 3.5], ["Line", 5.5], ["Line", 6.9], ["Line", 2.6],
+             ["Line", 5.5], ["Line", 7.5], ["Line", 3.7], ["Line", 2.7], ["Line", 5.8], ["Line", 4.3], ["Line", 4.2], ["Line", 4.8],
+             ["Pie", 3.4], ["Pie", 4.9], ["Pie", 2.5], ["Pie", 2.9], ["Pie", 3.3], ["Pie", 4.0], ["Pie", 2.5], ["Pie", 5.0],
+             ["Pie", 2.7], ["Pie", 3.0], ["Pie", 4.5], ["Pie", 4.2], ["Pie", 3.4], ["Pie", 6.6], ["Pie", 4.5], ["Pie", 2.7],
+             ["Pie", 5.8], ["Pie", 4.0], ["Pie", 2.1], ["Pie", 4.3], ["Pie", 4.0], ["Pie", 3.5], ["Pie", 5.6], ["Pie", 4.3],
+             ["Sankey", 6.1], ["Sankey", 8.4], ["Sankey", 4.8], ["Sankey", 7.8], ["Sankey", 7.9], ["Sankey", 8.7], ["Sankey", 6.0], ["Sankey", 8.7],
+             ["Sankey", 8.2], ["Sankey", 7.1], ["Sankey", 7.0], ["Sankey", 9.1], ["Sankey", 5.7], ["Sankey", 6.3], ["Sankey", 6.2], ["Sankey", 7.6],
+             ["Sankey", 12.3], ["Sankey", 9.6], ["Sankey", 12.7], ["Sankey", 7.6], ["Sankey", 6.5], ["Sankey", 9.1], ["Sankey", 6.0], ["Sankey", 7.8],
+             ["Treemap", 6.8], ["Treemap", 4.4], ["Treemap", 7.7], ["Treemap", 4.0], ["Treemap", 2.9], ["Treemap", 7.5], ["Treemap", 6.6], ["Treemap", 11.4],
+             ["Treemap", 8.2], ["Treemap", 10.8], ["Treemap", 4.1], ["Treemap", 6.1], ["Treemap", 9.6], ["Treemap", 6.4], ["Treemap", 4.0], ["Treemap", 10.0],
+             ["Treemap", 3.8], ["Treemap", 5.6], ["Treemap", 3.4], ["Treemap", 5.2], ["Treemap", 8.6], ["Treemap", 9.1], ["Treemap", 9.6], ["Treemap", 5.9]]
+  }]
+}

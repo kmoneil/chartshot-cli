@@ -1,0 +1,25 @@
+{
+  "title": {"text": "Goals this month", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "polar": {"radius": ["30%", "84%"], "center": ["30%", "55%"]},
+  "angleAxis": {"max": 100, "startAngle": 90, "show": false},
+  "radiusAxis": {"type": "category", "data": ["Docs pages read", "New accounts", "Charts drawn"], "show": false},
+  "graphic": [
+    {"type": "circle", "left": 352, "top": 152, "shape": {"r": 7}, "style": {"fill": "#075fc9"}},
+    {"type": "text", "left": 374, "top": 150, "style": {"text": "Charts drawn", "fontSize": 15, "fill": "#3b4456"}},
+    {"type": "text", "left": 520, "top": 148, "style": {"text": "82%", "fontSize": 18, "fontWeight": "bold", "fill": "#0d1220"}},
+    {"type": "circle", "left": 352, "top": 198, "shape": {"r": 7}, "style": {"fill": "#189772"}},
+    {"type": "text", "left": 374, "top": 196, "style": {"text": "New accounts", "fontSize": 15, "fill": "#3b4456"}},
+    {"type": "text", "left": 520, "top": 194, "style": {"text": "64%", "fontSize": 18, "fontWeight": "bold", "fill": "#0d1220"}},
+    {"type": "circle", "left": 352, "top": 244, "shape": {"r": 7}, "style": {"fill": "#cf7e05"}},
+    {"type": "text", "left": 374, "top": 242, "style": {"text": "Docs pages read", "fontSize": 15, "fill": "#3b4456"}},
+    {"type": "text", "left": 520, "top": 240, "style": {"text": "91%", "fontSize": 18, "fontWeight": "bold", "fill": "#0d1220"}}
+  ],
+  "series": [{
+    "type": "bar",
+    "coordinateSystem": "polar",
+    "roundCap": true,
+    "showBackground": true,
+    "barWidth": 20,
+    "data": [{"value": 91, "itemStyle": {"color": "#cf7e05"}}, {"value": 64, "itemStyle": {"color": "#189772"}}, {"value": 82, "itemStyle": {"color": "#075fc9"}}]
+  }]
+}

@@ -8,6 +8,20 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- Five examples, the server's, built in for when it cannot be asked (74
+  now): `pie-half` (a half donut, for seats), `scatter-beeswarm` (every
+  point of a spread), `bar-error` (a value and the range around it),
+  `bar-rings` (progress toward a few goals) and `heatmap-tiles` (a
+  value for each state, a square a state, with no map). `chartshot
+  examples beeswarm`, `rings`, `error bars`, `half donut` and `tile map`
+  each find theirs, and the guide's table of which chart to draw names
+  them.
+- The guide's part on writing an option follows what the server draws
+  now: a series' own `color` on a line, bar, pie or scatter; a date as
+  text (`"2026-01-05"`) for a mark line or band on a time axis, where
+  it said milliseconds; a mark line's name printed by `"label":
+  {"formatter": "{b}"}`; and `{@column}` in a label for a dataset
+  column.
 - `chartshot csv` labels a time axis so that no label is taken for a
   mistake. A year of months reads Jan, Feb, ... where the server wrote
   the year in place of January (2026, Feb, ...), and a week of hours
