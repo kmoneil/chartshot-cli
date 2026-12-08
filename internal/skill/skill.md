@@ -465,7 +465,7 @@ CSV's columns as its series, styled as the example of its type, with
 no network. FILE `-` is stdin. Without `-o` the option goes to stdout;
 `-o` needs no shell redirect, which command checks may stop.
 
-- The first row names the columns. `-x` is the column along the x
+- The header row names the columns. `-x` is the column along the x
   axis, the first when not given. `-y` is the columns drawn,
   comma-separated: when not given, every one but x that holds numbers.
   A column of numbers left out for a cell that is not one (`1O`) is a

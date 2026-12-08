@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -91,17 +92,26 @@ func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []str
 	for _, pair := range ratios {
 		of, per := ys[pair.of], ys[pair.per]
 		zeros := 0
+		// Every percent to the same decimals, three figures of the
+		// largest: 0.45, 0.104 and 0.017, not 0.0169 beside 0.45.
+		percents, largest := make([]*float64, len(t.rows)), 0.0
 		for r, row := range t.rows {
 			a, gapA, _ := t.cell(of, row[of])
 			b, gapB, _ := t.cell(per, row[per])
-			text := ""
 			switch {
 			case gapA || gapB:
 			case b == 0:
 				zeros++
 			default:
 				v := a / b * 100
-				text = strconv.FormatFloat(roundTo(v, max(1, 2-magnitude(v))), 'f', -1, 64) + "%"
+				percents[r], largest = &v, max(largest, math.Abs(v))
+			}
+		}
+		places := min(max(1, 2-magnitude(largest)), 6)
+		for r, v := range percents {
+			text := ""
+			if v != nil {
+				text = strconv.FormatFloat(roundTo(*v, places), 'f', -1, 64) + "%"
 			}
 			out.rows[r] = append(out.rows[r], text)
 		}

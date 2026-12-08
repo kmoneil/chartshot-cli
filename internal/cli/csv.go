@@ -39,7 +39,7 @@ var csvCommand = Command{
 		"    chartshot csv signups.csv -o signups.json\n" +
 		"    chartshot csv signups.csv | chartshot render - -o signups.png\n" +
 		"\n" +
-		"The first row names the columns. -x is the column along the x axis, the\n" +
+		"The header row names the columns. -x is the column along the x axis, the\n" +
 		"first when not given; -y the columns drawn, every one but x that holds\n" +
 		"numbers when not given. --type is line when x holds dates, months or\n" +
 		"years, and bar otherwise. stderr says what was read and drawn as what.\n" +

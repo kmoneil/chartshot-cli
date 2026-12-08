@@ -596,3 +596,18 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 		}
 	}
 }
+
+// A warning of --dark's second drawing says that it is the dark one's:
+// the same words twice read as one warning said twice.
+func TestADarkTwinsWarningsSayTheyAreTheDarkOnes(t *testing.T) {
+	inTempDir(t, map[string]string{"sales.json": bars})
+	srv := serveRecorded(t, "render_warnings")
+	r := srv.chartshot("render", "sales.json", "--dark")
+	if r.code != exitcode.Warnings.Int() || strings.Count(r.stderr, darkSaid) == 0 || strings.Count(r.stderr, "sales.json") < 2 {
+		t.Errorf("%+v", r)
+	}
+	light, _, _ := strings.Cut(r.stderr, darkSaid)
+	if !strings.Contains(light, "warning sales.json") {
+		t.Errorf("the light one's warnings come first, as they are: %q", r.stderr)
+	}
+}

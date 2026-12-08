@@ -1669,7 +1669,7 @@ func TestCSVDrawsAColumnAsAPercentOfAnotherAndSortsRows(t *testing.T) {
 		}
 	}
 	// Row by row, and named for the legend.
-	o = optionOf(t, csvIn("m,a,b\nJan,1,4\nFeb,3,4\n", "--ratio", "a/b", "--name", "a / b=share"))
+	o = optionOf(t, csvIn("m,a,b\nJan,1,4\nFeb,3,4\n", "--ratio", "a/b", "--name", "a/b=share"))
 	if got := jsonOf(path(t, o, "series", 0, "name")) + jsonOf(path(t, o, "series", 0, "data")); got != `"share"[25,75]` {
 		t.Errorf("row by row: %s", got)
 	}
@@ -1697,5 +1697,14 @@ func TestCSVDrawsAColumnAsAPercentOfAnotherAndSortsRows(t *testing.T) {
 	}
 	if r := csvIn("d,n\n2026-01-01,1\n2026-01-02,2\n", "--sort", "desc"); r.code != exitUsage || !strings.Contains(r.stderr, "--sort puts the rows in the order of their numbers, and d holds dates") {
 		t.Errorf("dates: %+v", r)
+	}
+}
+
+// A ratio's percents are all to the decimals that give the largest
+// three figures: 0.45 beside 0.0169 read as numbers of two kinds.
+func TestARatiosPercentsShareTheirDecimals(t *testing.T) {
+	o := optionOf(t, csvIn("s,req,err\na,10000,45\nb,100000,104\nc,100000,16.9\n", "--ratio", "err/req"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[0.45,0.104,0.017]` {
+		t.Errorf("%s", got)
 	}
 }

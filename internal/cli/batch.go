@@ -315,6 +315,11 @@ func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report
 	row := report.Input{Input: j.input, Exit: rep.Exit, Warnings: []report.Warning{}}
 	for _, w := range rep.Warnings {
 		w.Input = j.input
+		if j.dark {
+			// --dark's second drawing of the input: its warnings would
+			// read as the first's said twice.
+			w.Message = darkSaid + w.Message
+		}
 		row.Warnings = append(row.Warnings, w)
 	}
 	if rep.Exit == exitcode.OK || rep.Exit == exitcode.Warnings {

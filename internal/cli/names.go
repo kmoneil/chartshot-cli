@@ -27,9 +27,12 @@ func (t *csvTable) renamed(ys []int, pairs string) (*csvTable, *report.Report) {
 		if !ok || column == "" || name == "" {
 			return nil, csvUsage("--name takes COLUMN=NAME, and was given `%s`", strings.TrimSpace(pair))
 		}
+		// A ratio's series is named a / b, and typed as --ratio has it,
+		// a/b: the spaces about the slash are not asked for.
+		tight := func(s string) string { return strings.ReplaceAll(s, " / ", "/") }
 		at := slices.IndexFunc(ys, func(i int) bool { return t.header[i] == column })
 		if at < 0 {
-			at = slices.IndexFunc(ys, func(i int) bool { return strings.EqualFold(t.header[i], column) })
+			at = slices.IndexFunc(ys, func(i int) bool { return strings.EqualFold(tight(t.header[i]), tight(column)) })
 		}
 		if at < 0 {
 			return nil, csvUsage("--name names `%s`, and no series drawn is of that column%s; they are %s",
