@@ -48,8 +48,8 @@ func TestRenderDrawsADiagramNamedMmd(t *testing.T) {
 		t.Errorf("hello.png is not the image the server drew: %v", err)
 	}
 
-	// --json: the file, and its size worked back from the PNG's pixels
-	// and the ratio asked for.
+	// --json: the file, and its size as the server says it, which the
+	// recording gives at a ratio of 1.
 	o := parseObject(t, "render --json", srv.chartshot("render", "hello.mmd", "--dpr", "2", "--json"))
 	var got struct {
 		Outputs []struct {
@@ -63,7 +63,7 @@ func TestRenderDrawsADiagramNamedMmd(t *testing.T) {
 	}
 	w, h := want.Size()
 	if len(got.Outputs) != 1 || got.Outputs[0].Path != "hello.png" || got.Outputs[0].Format != "png" ||
-		got.Outputs[0].Width != (w+1)/2 || got.Outputs[0].Height != (h+1)/2 || got.Outputs[0].PixelRatio != 2 {
+		got.Outputs[0].Width != w || got.Outputs[0].Height != h || w != 450 || got.Outputs[0].PixelRatio != 1 {
 		t.Errorf("outputs %+v for a PNG of %d by %d", got.Outputs, w, h)
 	}
 }
@@ -443,5 +443,27 @@ func TestURLLinksADiagram(t *testing.T) {
 	if r := srv.chartshot("url", "long.mmd"); r.code != exitcode.Refused.Int() || r.stdout != "" ||
 		!strings.HasPrefix(r.stderr, "chartshot url: The diagram is too large for a link: its link would be ") || len(srv.requests()) != asked {
 		t.Errorf("long: %+v", r)
+	}
+}
+
+// A server that says no size (one from before 2026-12-08) has its PNG's
+// pixels read, and worked back by the ratio asked for; an SVG has none.
+func TestADiagramsSizeIsWorkedBackWhenTheServerSaysNone(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x02\x58\x00\x00\x01\x73rest")
+	two := 2.0
+	for name, c := range map[string]struct {
+		a     api.DiagramAnswer
+		r     api.DiagramRequest
+		w, h  int
+		ratio float64
+	}{
+		"a PNG at 2":   {api.DiagramAnswer{Image: png, MimeType: "image/png"}, api.DiagramRequest{PixelRatio: &two}, 300, 186, 2},
+		"a PNG":        {api.DiagramAnswer{Image: png, MimeType: "image/png"}, api.DiagramRequest{}, 600, 371, 1},
+		"an SVG":       {api.DiagramAnswer{Image: []byte("<svg/>"), MimeType: "image/svg+xml"}, api.DiagramRequest{}, 0, 0, 0},
+		"the server's": {api.DiagramAnswer{Image: png, MimeType: "image/png", Width: 300, Height: 185, PixelRatio: 2}, api.DiagramRequest{}, 300, 185, 2},
+	} {
+		if w, h, ratio := diagramSize(&c.a, c.r); w != c.w || h != c.h || ratio != c.ratio {
+			t.Errorf("%s: %d by %d at %v, want %d by %d at %v", name, w, h, ratio, c.w, c.h, c.ratio)
+		}
 	}
 }

@@ -117,7 +117,7 @@ var chartSchema = json.RawMessage(fmt.Sprintf(`{
 		"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 		"theme": {"type": "string", "description": "The name of one of the server's themes, such as dark; its default when not given."},
 		"background": {"type": "string", "description": "The background: a CSS colour, or transparent."},
-		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given."}
+		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given, when only text under 3:1, close to unreadable, is warned of."}
 	},
 	"required": ["option"],
 	"additionalProperties": false

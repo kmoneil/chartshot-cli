@@ -98,9 +98,10 @@ severity `error` means the chart cannot draw as meant (a bar series
 with no axes to stand on): `validate` says `not ok` and exits 3, and
 `render` writes what could be drawn and exits 4.
 `--strict`, on render, validate and url, makes any warning a failure
-(exit 5) and writes nothing. `--check-colors`, on render and validate,
-also warns of faint text and of series colours that look alike: ask
-it before a chart is shipped.
+(exit 5) and writes nothing. Every chart warns of text under 3:1
+on its ground. `--check-colors`, on render and validate, adds text
+under 4.5:1 and series colours that look alike: ask before
+shipping.
 
 ## Exit status
 

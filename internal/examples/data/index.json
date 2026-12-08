@@ -168,6 +168,18 @@
     "height": 400
   },
   {
+    "slug": "marimekko",
+    "name": "Marimekko",
+    "kind": "chart",
+    "type": "marimekko",
+    "family": "whole",
+    "about": "Columns as wide as their totals, each split by share: two measures in one area.",
+    "of": "",
+    "variant": "",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "gauge",
     "name": "Gauge",
     "kind": "chart",
@@ -392,6 +404,18 @@
     "about": "",
     "of": "bar",
     "variant": "Diverging",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "bar-likert",
+    "name": "Likert scale",
+    "kind": "chart",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Likert",
     "width": 600,
     "height": 400
   },

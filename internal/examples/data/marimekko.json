@@ -1,0 +1,17 @@
+{
+  "title": {"text": "Revenue by region and plan, in $ thousands", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "color": ["#8fb8f0", "#f2c078", "#8fd4b8", "#d3d7de"],
+  "series": [{
+    "type": "marimekko",
+    "name": "Revenue",
+    "left": 48, "right": 20, "top": 52, "bottom": 44, "gap": 3,
+    "label": {"formatter": "{b} {d}%", "color": "#0d1220", "fontSize": 11},
+    "columnLabel": {"formatter": "{b}  {c}"},
+    "data": [
+      {"name": "Americas", "children": [{"name": "Team", "value": 225}, {"name": "Pro", "value": 135}, {"name": "Starter", "value": 63}, {"name": "Other", "value": 27}]},
+      {"name": "Europe", "children": [{"name": "Team", "value": 90}, {"name": "Pro", "value": 120}, {"name": "Starter", "value": 66}, {"name": "Other", "value": 24}]},
+      {"name": "Asia", "children": [{"name": "Team", "value": 40}, {"name": "Pro", "value": 60}, {"name": "Starter", "value": 80}, {"name": "Other", "value": 20}]},
+      {"name": "Rest", "children": [{"name": "Team", "value": 24}, {"name": "Pro", "value": 36}, {"name": "Starter", "value": 72}, {"name": "Other", "value": 18}]}
+    ]
+  }]
+}

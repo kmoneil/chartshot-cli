@@ -1,6 +1,5 @@
 {
   "title": {"text": "Seats on the council", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
-  "color": ["#0072b2", "#d55e00", "#009e73", "#999999"],
   "graphic": [{"type": "text", "left": "center", "top": 262, "style": {"text": "49 seats", "fontSize": 22, "fontWeight": "bold", "fill": "#0d1220"}}],
   "legend": {"bottom": 16, "left": "center"},
   "series": [{
@@ -11,6 +10,11 @@
     "endAngle": 360,
     "padAngle": 1.5,
     "label": {"formatter": "{c}", "fontSize": 14, "fontWeight": "bold", "color": "#0d1220"},
-    "data": [{"name": "Blue", "value": 21}, {"name": "Red", "value": 15}, {"name": "Green", "value": 8}, {"name": "Others", "value": 5}]
+    "data": [
+      {"name": "Blue", "value": 21, "itemStyle": {"color": "#0072b2"}},
+      {"name": "Red", "value": 15, "itemStyle": {"color": "#d55e00"}},
+      {"name": "Green", "value": 8, "itemStyle": {"color": "#009e73"}},
+      {"name": "Others", "value": 5, "itemStyle": {"color": "#999999"}}
+    ]
   }]
 }

@@ -21,10 +21,13 @@ var validateCommand = Command{
 		"and --svg are checked as render would send them. Whether text is drawn\n" +
 		"over other text depends on the size, so give the -w and -h render will\n" +
 		"use, and --svg for an SVG: text the PNG's font lacks (CJK, emoji) warns in\n" +
-		"a PNG, and not in an SVG, whose viewer draws it. --check-colors also warns\n" +
-		"of text that is hard to read on its ground and of series colours that\n" +
-		"look alike, to anyone or to a colour-blind reader: worth asking before a\n" +
-		"chart is shipped.\n" +
+		"a PNG, and not in an SVG, whose viewer draws it.\n" +
+		"\n" +
+		"Every chart is checked for text close to unreadable: a colour that\n" +
+		"contrasts under 3:1 with what it is drawn on is a warning, asked for or\n" +
+		"not. --check-colors also warns of text under WCAG AA's 4.5:1 and of\n" +
+		"series colours that look alike, to anyone or to a colour-blind reader:\n" +
+		"worth asking before a chart is shipped.\n" +
 		"\n" +
 		"Each warning is a line on stderr, `severity path: message`. stdout is\n" +
 		"one line, `ok`, `ok, 2 warnings` or `not ok, 1 error, 2 warnings`.\n" +

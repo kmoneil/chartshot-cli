@@ -57,6 +57,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- The server now warns of text close to unreadable on every chart,
+  asked or not: a colour under 3:1 against what it is drawn on
+  (`warning title[0].text: 'Dark' in #333333 on #100c2a contrasts
+  1.50:1, under 3:1`). A warning is exit 4, so an option that checked
+  clean before may not now. `--check-colors` still adds WCAG AA's
+  4.5:1 and series colours that look alike; its help, `validate`'s,
+  the guide and the MCP tools' `checkColors` say which is which.
+- A drawn diagram's `width`, `height` and `pixelRatio` in `--json` are
+  the server's own now, which says them, an SVG's too.
 - An option that is not JSON and opens as a diagram does (`render
   notes.txt` holding `sequenceDiagram ...`) says to name the file
   `.mmd` or give `--mermaid`.
@@ -64,6 +73,10 @@ notes, and will not publish a version without one (RELEASING.md).
   example, chart type or diagram type is called ...`, as
   `chart_reference` does.
 
+- Two more examples built in, the server's (76 charts now):
+  `marimekko`, a new type of chart, and `bar-likert`. `line-annotated`
+  is the server's again, its band's label dark enough for the new 3:1
+  check.
 - Five examples, the server's, built in for when it cannot be asked (74
   now): `pie-half` (a half donut, for seats), `scatter-beeswarm` (every
   point of a spread), `bar-error` (a value and the range around it),
