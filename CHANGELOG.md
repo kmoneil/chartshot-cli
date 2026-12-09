@@ -90,8 +90,12 @@ notes, and will not publish a version without one (RELEASING.md).
   is drawn as labels: horizontal bars, a pie, `--sort`, `--target` and
   `--limit`. `--highlight` takes a month by its name (`Mar`) or its
   date (`2026-03`), of `--every`'s months and a file's own.
-- The guide's warnings name text past an edge and a series that draws
-  nothing (an `encode` naming no column), which the server now warns of.
+- The guide's warnings name text past an edge, a series that draws
+  nothing (an `encode` naming no column), a pie or a sankey past an
+  edge, and a bar its axis's `min` or `max` cuts short, which the
+  server now warns of. Nothing `csv` writes draws either: its own ends
+  of an axis take in the data, and its pies and sankeys stay inside
+  the image at any size it was tried at, down to 160 by 160.
 - Months that `csv` draws as labels are written by name in the chart's
   language: `--locale de` gives Jan, Feb, Mrz, the names the server
   writes on a time axis, for `--every month`'s months, which were Jan,
