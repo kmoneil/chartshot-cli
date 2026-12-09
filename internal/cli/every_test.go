@@ -163,7 +163,7 @@ func TestCSVPutsEveryMonthOnATimeAxis(t *testing.T) {
 		t.Errorf("a file of months: x axis %s, want %s", got, months)
 	}
 	o := optionOf(t, csvIn(days("2025-12-01", 62), "--every", "month"))
-	if got := jsonOf(path(t, o, "xAxis")); got != `{"minInterval":2419200000,"type":"time"}` {
+	if got := axisTicks(t, o); got != `{"minInterval":2419200000,"type":"time"}` {
 		t.Errorf("months of two years: x axis %s", got)
 	}
 	if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); got != `["2025-12-01","2026-01-01"]` {

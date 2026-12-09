@@ -121,6 +121,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `csv` starts a time axis at its first date's month where the date
+  falls a little past it (a tenth of the axis or less), so that month
+  is labelled: weekly dates from 5 January read Jan, Feb to Jun, where
+  the axis started unlabelled at Feb. Dates in one year that start on
+  1 January read Jan there, where it said 2026, and the axis is named
+  2026 as the other months' axes are. A day's label that would run into
+  a month's is hidden (29 Feb 5 8 read 29 into Feb), as the server's
+  `axisLabel.hideOverlap` does.
 - `csv` draws a line whose numbers lie far from 0 on a y axis about
   them: where they are all on one side of 0, with some rise and fall,
   and the least is a third of the largest or more, so that from 0 a

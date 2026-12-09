@@ -62,13 +62,20 @@ func chartOf(o map[string]any) map[string]any {
 
 // axisTicks is a chart's x axis as its ticks and labels are written,
 // less the year it may be named for, which TestCSVNamesTheYearOfItsDates
-// holds.
+// holds, and the server's labels hiding where they overlap, which
+// TestCSVLabelsTheFirstMonthOfATimeAxis does.
 func axisTicks(t *testing.T, o map[string]any) string {
 	t.Helper()
 	x := map[string]any{}
 	for k, v := range path(t, o, "xAxis").(map[string]any) {
 		if k != "name" && k != "nameGap" && k != "nameLocation" {
 			x[k] = v
+		}
+	}
+	if label, ok := x["axisLabel"].(map[string]any); ok {
+		delete(label, "hideOverlap")
+		if len(label) == 0 {
+			delete(x, "axisLabel")
 		}
 	}
 	return jsonOf(x)
@@ -90,7 +97,7 @@ func TestCSVNamesTheYearOfItsDates(t *testing.T) {
 		"weeks from the 5th":       {"w,n\n2026-01-05,1\n2026-01-12,2\n2026-02-02,3\n", nil, "2026"},
 		"months as names, a limit": {"m,n\n2026-01,1\n2026-02,9\n", []string{"--limit", "5"}, "2026"},
 		"a week of hours":          {"t,n\n2026-03-28 00:00,1\n2026-04-04 00:00,2\n", nil, "2026"},
-		"days from 1 January":      {"d,n\n2026-01-01,1\n2026-01-02,2\n", nil, nil},
+		"days from 1 January":      {"d,n\n2026-01-01,1\n2026-01-02,2\n", nil, "2026"},
 		"months from 1 January":    {months, []string{"--type", "bar"}, "2026"},
 		"two years":                {"m,n\n2025-12,1\n2026-01,2\n", nil, nil},
 		"the title says it":        {months, []string{"--title", "Signups in 2026"}, nil},
@@ -117,6 +124,54 @@ func TestCSVNamesTheYearOfItsDates(t *testing.T) {
 	}
 	if r := csvIn("a,b,c\n2026-01-05,1,2\n2026-01-12,3,4\n", "--split"); strings.Contains(r.stdout, `"name": "2026"`) {
 		t.Errorf("panels: %s", r.stdout)
+	}
+}
+
+// A time axis on the server's labels starts at its first date's month
+// where the date falls a little past it, so that month is labelled:
+// weeks from 5 January read Feb to Jun, January unnamed (t159). The
+// year's first day is written as its month, Jan, beside the axis's name.
+func TestCSVLabelsTheFirstMonthOfATimeAxis(t *testing.T) {
+	weeks := func(from string, n int) string {
+		start, _ := time.Parse("2006-01-02", from)
+		var b strings.Builder
+		b.WriteString("week,n\n")
+		for i := range n {
+			fmt.Fprintf(&b, "%s,%d\n", start.AddDate(0, 0, 7*i).Format("2006-01-02"), i+1)
+		}
+		return b.String()
+	}
+	jan := `"axisLabel":{"formatter":{"year":"{MMM}"}},`
+	for _, c := range []struct {
+		name, csv string
+		args      []string
+		want      string
+	}{
+		{"26 weeks from 5 January", weeks("2026-01-05", 26), nil, `{` + jan + `"min":1767225600000,"minInterval":86400000,"type":"time"}`},
+		{"as bars", weeks("2026-01-05", 26), []string{"--type", "bar"}, `{` + jan + `"min":1767225600000,"minInterval":86400000,"type":"time"}`},
+		{"from 4 March", weeks("2026-03-04", 20), nil, `{"min":1772323200000,"minInterval":86400000,"type":"time"}`},
+		{"over two years", weeks("2025-11-03", 20), nil, `{"min":1761955200000,"minInterval":86400000,"type":"time"}`},
+		// The month's start a fifth of the axis before: the server's own.
+		{"from 20 January", days("2026-01-20", 70), []string{"-y", "visits"}, `{"minInterval":86400000,"type":"time"}`},
+		{"from 1 March", days("2026-03-01", 70), []string{"-y", "visits"}, `{"minInterval":86400000,"type":"time"}`},
+		// Months keep {MMM} from their first, and a slide too.
+		{"months", "m,n\n2026-01,1\n2026-02,2\n", nil, `{"axisLabel":{"formatter":"{MMM}"},"minInterval":2419200000,"type":"time"}`},
+	} {
+		o := optionOf(t, csvIn(c.csv, c.args...))
+		if got := axisTicks(t, o); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	// Up the side too, and the year names the axis. The server's labels
+	// hide where they overlap, a day's under a month's (29 Feb 5 ran 29
+	// into Feb there); csv's own months do not crowd.
+	o := optionOf(t, csvIn(weeks("2026-01-05", 26), "--type", "bar-horizontal"))
+	if path(t, o, "yAxis", "min") != 1767225600000.0 || path(t, o, "yAxis", "name") != "2026" || path(t, o, "yAxis", "axisLabel", "hideOverlap") != true {
+		t.Errorf("horizontal: %s", jsonOf(path(t, o, "yAxis")))
+	}
+	o = optionOf(t, csvIn("m,n\n2026-01,1\n2026-02,2\n"))
+	if got := jsonOf(path(t, o, "xAxis", "axisLabel")); got != `{"formatter":"{MMM}"}` {
+		t.Errorf("months: %s", got)
 	}
 }
 
@@ -340,7 +395,7 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 	const gaps = "y,n\n2020,4\n2021,5\n2025,6\n"
 	r := csvIn(gaps)
 	o := optionOf(t, r)
-	if got := jsonOf(path(t, o, "xAxis")); got != `{"minInterval":31536000000,"type":"time"}` {
+	if got := axisTicks(t, o); got != `{"minInterval":31536000000,"type":"time"}` {
 		t.Errorf("xAxis: %s", got)
 	}
 	if got, want := jsonOf(path(t, o, "series", 0, "data")), jsonOf([]any{
@@ -360,7 +415,7 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 	// --every year writes its periods as years: a line of them is on a
 	// time axis too, where a year with no rows is left as a gap of time.
 	o = optionOf(t, csvIn(days("2024-01-01", 1096), "--every", "year", "-y", "visits"))
-	if got := jsonOf(path(t, o, "xAxis")); got != `{"minInterval":31536000000,"type":"time"}` {
+	if got := axisTicks(t, o); got != `{"minInterval":31536000000,"type":"time"}` {
 		t.Errorf("--every year: %s", got)
 	}
 
@@ -396,7 +451,7 @@ func TestCSVLabelsTimeAsItReads(t *testing.T) {
 		{"months as first days", "d,n\n2026-01-01,1\n2026-02-01,2\n2026-03-01,3\n", months},
 		{"months over two years", "m,n\n2025-11,1\n2026-02,2\n", `{"minInterval":2419200000,"type":"time"}`},
 		{"first days over two years", "d,n\n2025-12-01,1\n2026-01-01,2\n", `{"minInterval":2419200000,"type":"time"}`},
-		{"a first day and a fifth", "d,n\n2026-01-01,1\n2026-01-05,2\n", `{"minInterval":86400000,"type":"time"}`},
+		{"a first day and a fifth", "d,n\n2026-01-01,1\n2026-01-05,2\n", `{"axisLabel":{"formatter":{"year":"{MMM}"}},"minInterval":86400000,"type":"time"}`},
 		{"a week of hours", hours("2026-11-30 00:00", 168), day},
 		{"three days of hours", hours("2026-11-30 00:00", 73), day},
 		{"two days of hours", hours("2026-11-30 00:00", 48), `{"type":"time"}`},
@@ -407,7 +462,7 @@ func TestCSVLabelsTimeAsItReads(t *testing.T) {
 		if got := axisTicks(t, optionOf(t, r)); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
-		if labelled := strings.Contains(c.want, "formatter"); labelled != strings.Contains(r.stderr, "(dates, on a time axis labelled by ") {
+		if labelled := strings.Contains(c.want, `"formatter":"`); labelled != strings.Contains(r.stderr, "(dates, on a time axis labelled by ") {
 			t.Errorf("%s: stderr %q", c.name, r.stderr)
 		}
 	}
@@ -1225,7 +1280,7 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	first, last := float64(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()), float64(time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC).UnixMilli())
 	if got, want := jsonOf(path(t, o, "xAxis")), jsonOf([]any{
 		map[string]any{"type": "time", "gridIndex": 0, "min": first, "max": last, "minInterval": 86400000, "axisLabel": map[string]any{"show": false}},
-		map[string]any{"type": "time", "gridIndex": 1, "min": first, "max": last, "minInterval": 86400000},
+		map[string]any{"type": "time", "gridIndex": 1, "min": first, "max": last, "minInterval": 86400000, "axisLabel": map[string]any{"hideOverlap": true}},
 	}); got != want {
 		t.Errorf("xAxis %s, want %s", got, want)
 	}

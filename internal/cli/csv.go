@@ -827,7 +827,10 @@ func writtenAs(layout, s string) bool {
 
 // timeAxis is an x axis of time along column xi, with keys after its
 // type, its labels no closer than its dates fall, and written as ticks
-// says.
+// says. The server's own labels hide where they overlap, a day's under a
+// month's: its ticks past a 31-day month or a week's fall unevenly (29
+// Feb 5 8, the reference's cadence, chartshot t75), and the 29 ran into
+// Feb.
 func (t *csvTable) timeAxis(xi int, keys ...kv) obj {
 	x := append(obj{{"type", "time"}}, keys...)
 	step, labels := t.ticks(xi)
@@ -836,6 +839,8 @@ func (t *csvTable) timeAxis(xi int, keys ...kv) obj {
 	}
 	if labels != "" {
 		x = append(x, kv{"axisLabel", obj{{"formatter", labels}}})
+	} else {
+		x = append(x, kv{"axisLabel", obj{{"hideOverlap", true}}})
 	}
 	return x
 }
@@ -1949,8 +1954,7 @@ func (t *csvTable) firstNonNumber(i int) (line int, bad string, someNumber bool)
 // not either (t148): a year of months reads Jan to Nov, and weeks from
 // 5 January Feb to Jun, with no 2026 anywhere, and run after run typed
 // the year into a title. "" for dates over more than a year; for the
-// file's own dates as labels, which say theirs; for days from 1 January
-// on the server's labels, which write 2026 there; and for charts with no
+// file's own dates as labels, which say theirs; and for charts with no
 // axis of dates (a pie, a sparkline) or with one under panels (--split),
 // whose labels have no room under them. Horizontal bars' is up the side
 // (t158), named beside its labels.
@@ -1965,13 +1969,44 @@ func (p csvPlot) yearName() string {
 	case first.Year() != last.Year(), strings.Contains(p.title+" "+p.subtitle, year):
 		return ""
 	case p.timeAxis():
-		if _, labels := p.t.ticks(p.xi); labels == "" && first.Equal(time.Date(first.Year(), 1, 1, 0, 0, 0, 0, first.Location())) {
-			return ""
-		}
 	case p.monthNames(p.locale) == nil:
 		return ""
 	}
 	return year
+}
+
+// dateAxis is the time axis of p's dates, with keys after its type:
+// drawn from its first month's start (fromMonth) and named for its year
+// (yearNamed).
+func (p csvPlot) dateAxis(keys ...kv) obj {
+	return p.yearNamed(p.fromMonth(p.t.timeAxis(p.xi, keys...)))
+}
+
+// fromMonth is the time axis x drawn from the start of the month of its
+// first date, where the server writes its own labels (ticks gives none)
+// and the date falls a little past that start, a tenth of the axis or
+// less: weeks from 5 January read Feb to Jun, the server labelling the
+// months that start inside the dates, and January, a third of the plot
+// under it, was named nowhere (t159). And where the dates lie in one
+// year and the axis starts on its first day, that day's label is its
+// month's, Jan, where the server writes the year: '2026, Feb, Mar' was
+// taken for a mistake (t81), and the axis is named for the year
+// (yearName). A day's and a month's labels stay the server's, so {MMM}
+// is not written on days where it ticks by day.
+func (p csvPlot) fromMonth(x obj) obj {
+	stamps := p.t.stamps(p.xi)
+	if _, labels := p.t.ticks(p.xi); labels != "" || len(stamps) == 0 {
+		return x
+	}
+	first, last := span(stamps)
+	start := time.Date(first.Year(), first.Month(), 1, 0, 0, 0, 0, first.Location())
+	if gap := first.Sub(start); gap > 0 && gap*10 <= last.Sub(start) {
+		x, first = append(x, kv{"min", start.UnixMilli()}), start
+	}
+	if first.Year() == last.Year() && first.YearDay() == 1 && first.Equal(first.Truncate(24*time.Hour)) {
+		x = setKey(x, "axisLabel", setKey(objOf(keyOf(x, "axisLabel")), "formatter", obj{{"year", "{MMM}"}}))
+	}
+	return x
 }
 
 // yearNamed is the x axis x named for the year of its dates, centred
@@ -2039,7 +2074,7 @@ func (p csvPlot) rightEdge() int {
 }
 
 func (p csvPlot) axisOption() obj {
-	t, xi, ys, kind := p.t, p.xi, p.ys, p.kind
+	t, ys, kind := p.t, p.ys, p.kind
 	o := frame(p.names(), p.title, p.rightEdge())
 	category := obj{{"type", "category"}}
 	if kind == "line" || kind == "line-stacked" {
@@ -2055,14 +2090,14 @@ func (p csvPlot) axisOption() obj {
 	switch {
 	case p.sideways():
 		// The first date at the top, as the file reads.
-		y := p.yearNamed(append(t.timeAxis(xi), kv{"inverse", true}))
+		y := p.dateAxis(kv{"inverse", true})
 		if gap, ok := keyOf(y, "nameGap").(int); ok {
 			// Room at the left for the year beside the labels.
 			o = setKey(o, "grid", setKey(keyOf(o, "grid").(obj), "left", gap-10))
 		}
 		o = append(o, kv{"xAxis", values}, kv{"yAxis", y})
 	case p.timeAxis():
-		o = append(o, kv{"xAxis", p.yearNamed(t.timeAxis(xi))}, kv{"yAxis", values})
+		o = append(o, kv{"xAxis", p.dateAxis()}, kv{"yAxis", values})
 	case kind == "bar-horizontal":
 		o = append(o, kv{"xAxis", values}, kv{"yAxis", category})
 	default:
