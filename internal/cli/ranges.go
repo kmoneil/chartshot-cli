@@ -26,6 +26,9 @@ func (a csvAsk) rangesMistake() string {
 	switch {
 	case (ranged || a.share) && a.kind == "sankey":
 		return "a sankey's bands are the sums of its flows between names: leave out --ranges and --share"
+	case a.kind == "likert":
+		// likertMistake has said what of --ranges a Likert chart takes.
+		return ""
 	case ranged && !a.count && !a.sum && !a.mean:
 		return "--ranges puts the numbers along x into ranges for their rows to be put into one: give --count to count them, or --sum or --mean of a column"
 	case ranged && a.every != "":

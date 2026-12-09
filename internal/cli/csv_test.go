@@ -2094,6 +2094,55 @@ func TestCSVDrawsASurveyAsALikertChart(t *testing.T) {
 	}
 }
 
+// --by draws one question's answers by group (t156): a bar a group, in
+// the order they are met, each the shares of its own answers and named
+// with how many; the question is the title.
+func TestCSVDrawsAQuestionByGroupAsALikertChart(t *testing.T) {
+	const survey = "id,team,years,Docs,Setup\n" +
+		"1,A,1,Agree,Agree\n2,B,7,Disagree,Agree\n3,A,2,Agree,\n4,B,9,Agree,Agree\n5,,4,Agree,Agree\n" +
+		"6,C,12,Strongly agree,Agree\n7,A,0,,Agree\n8,B,8,Disagree,Agree\n"
+	r := csvIn(survey, "--type", "likert", "-y", "Docs", "--by", "team")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "yAxis", "data")) + jsonOf(path(t, o, "title", "text")); got != `["A (n=2)","B (n=3)","C (n=1)"]"Docs"` {
+		t.Errorf("groups and title: %s", got)
+	}
+	// B: 2 of its 3 against, 67%; A: none, its 0 unlabelled.
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"label":{"show":false},"value":0},{"label":{"formatter":"67%"},"value":-67},{"label":{"show":false},"value":0}]` {
+		t.Errorf("against: %s", got)
+	}
+	for _, want := range []string{
+		"chartshot csv: likert of Docs by team, 3 groups (A (n=2), B (n=3) and C (n=1)), each a bar of the shares of its own answers, Disagree to Strongly agree, 8 rows\n",
+		"chartshot csv: left out 1 row with nothing in team\n",
+		"chartshot csv: Docs has no answer on 1 row: each group's shares are of its rows that have one\n",
+		"chartshot csv: A's bar is of 2 answers, so each is 50% of it\n",
+		"chartshot csv: C's bar is of 1 answer, so each is 100% of it\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr %q\nwant %q", r.stderr, want)
+		}
+	}
+	// --title wins; --ranges puts a column of numbers into ranges, which
+	// come in their order.
+	o = optionOf(t, csvIn(survey, "--type", "likert", "-y", "Docs", "--by", "years", "--ranges", "3,6", "--title", "Docs, by years"))
+	if got := jsonOf(path(t, o, "yAxis", "data")) + jsonOf(path(t, o, "title", "text")); got != `["0–2 (n=2)","3–5 (n=1)","6+ (n=4)"]"Docs, by years"` {
+		t.Errorf("ranges: %s", got)
+	}
+	for name, c := range map[string]struct {
+		args []string
+		want string
+	}{
+		"two questions":     {[]string{"--by", "team"}, "--by draws one question's answers by group, and 2 are to be drawn (Docs and Setup): -y names one"},
+		"by the question":   {[]string{"-y", "Docs", "--by", "Docs"}, "--by names Docs, which is the question"},
+		"by no column":      {[]string{"-y", "Docs", "--by", "tema"}, "--by names `tema`"},
+		"--ranges, no --by": {[]string{"-y", "Docs", "--ranges", "3"}, "--ranges puts the numbers of --by's column into ranges, for a Likert chart's groups: give --by too"},
+		"--ranges of names": {[]string{"-y", "Docs", "--by", "team", "--ranges", "3"}, "--ranges puts numbers into ranges"},
+	} {
+		if r := csvIn(survey, append([]string{"--type", "likert"}, c.args...)...); r.code == exitOK || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
+		}
+	}
+}
+
 // --highlight (t139): the series, or the bars and slices of one series,
 // it names in colour, and the rest in a grey seen half through, which
 // falls back on a white page and a dark one.

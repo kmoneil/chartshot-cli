@@ -493,7 +493,8 @@ needs no shell redirect, which command checks may stop.
 - `--mark 2026-03-02=v1.0` draws a line at a date or name along x,
   `START/END=outage` a band.
 - `--type likert` draws a survey (a row a person, a column a
-  question) as bars of shares about the middle answer.
+  question) as bars of shares about the middle answer; `-y Q --by
+  role`, one question with a bar a role.
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` against what it should stay under: misses in red.
 - A decimal comma's file: `--locale de` (es, fr, pt-br) writes the

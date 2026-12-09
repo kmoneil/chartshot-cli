@@ -18,9 +18,11 @@ func (a csvAsk) likertMistake() string {
 	case a.kind != "likert":
 	case a.x != "":
 		return "-x names the column along x, and a Likert chart has none: each row is one person's answers, and -y names the questions"
-	case a.split || a.every != "" || a.by != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.target != "" || a.limit != "" ||
-		len(a.highlight) > 0 || a.labels || a.unit != "" || a.ranges != "" || a.share:
-		return "--type likert counts each question's answers itself, as shares, in its scale's colours: it takes -y, --order, --sort, --name, --title, --subtitle and --slide"
+	case a.split || a.every != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.target != "" || a.limit != "" ||
+		len(a.highlight) > 0 || a.labels || a.unit != "" || a.share:
+		return "--type likert counts each question's answers itself, as shares, in its scale's colours: it takes -y, --by, --order, --sort, --name, --title, --subtitle and --slide"
+	case a.ranges != "" && a.by == "":
+		return "--ranges puts the numbers of --by's column into ranges, for a Likert chart's groups: give --by too"
 	}
 	return ""
 }
@@ -336,7 +338,7 @@ func likertSeries(given []reply, shares [][]float64, small float64) (series []an
 		}
 		var data compact
 		for q := range shares {
-			data = append(data, sign*shares[q][middle]/2)
+			data = append(data, signed(sign, shares[q][middle]/2))
 		}
 		series = append(series, append(bar(given[middle].name, neutralColour), kv{"data", data}))
 	}
@@ -349,7 +351,7 @@ func likertSeries(given []reply, shares [][]float64, small float64) (series []an
 				s := shares[q][a]
 				switch {
 				case s < small:
-					data = append(data, obj{{"value", sign * s}, {"label", obj{{"show", false}}}})
+					data = append(data, obj{{"value", signed(sign, s)}, {"label", obj{{"show", false}}}})
 				case sign < 0:
 					data = append(data, obj{{"value", -s}, {"label", obj{{"formatter", fmt.Sprintf("%g%%", s)}}}})
 				default:
@@ -367,6 +369,15 @@ func likertSeries(given []reply, shares [][]float64, small float64) (series []an
 	half(1)
 	side(for_, 1, forStrong, forMild)
 	return series
+}
+
+// signed is the share s on the side sign: 0 as itself, where -1 times
+// it is -0, which the option wrote for an answer nobody gave.
+func signed(sign, s float64) float64 {
+	if s == 0 {
+		return 0
+	}
+	return sign * s
 }
 
 // reach is how far the bars go to the left and to the right of 0, in
@@ -423,6 +434,14 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if t, bad = t.renamed(qs, ask.name); bad != nil {
 		return *bad
 	}
+	var by *likertGroups
+	if ask.by != "" {
+		if t, qs, by, bad = t.byGroups(qs, ask); bad != nil {
+			return *bad
+		}
+		// The bars are the groups: the question is the title.
+		ask.title = cmp.Or(ask.title, by.question)
+	}
 	answers, of := sides(scale, known)
 	if !known {
 		// --order's names are said as they were typed.
@@ -438,9 +457,10 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 
 	var names, legend []any
 	longest := 0
-	for _, i := range qs {
-		names = append(names, t.header[i])
-		longest = max(longest, len([]rune(t.header[i])))
+	for q, i := range qs {
+		name := by.barName(t.header[i], asked[q])
+		names = append(names, name)
+		longest = max(longest, len([]rune(name)))
 	}
 	for _, a := range given {
 		legend = append(legend, a.name)
@@ -482,24 +502,17 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if len(said) > 4 {
 		said = append(said[:3:3], fmt.Sprintf("%d more", len(said)-3))
 	}
-	notes := []string{fmt.Sprintf("likert of %d %s (%s), each a bar of the shares of its answers, %s to %s, %d %s",
-		len(qs), plural(len(qs), "question", "questions"), listed(said), given[0].name, given[len(given)-1].name, len(t.rows), plural(len(t.rows), "row", "rows"))}
-	notes = append(notes, nonEmpty([]string{asIs.aroundNote(), asIs.readAs})...)
-	for q, i := range qs {
-		if blank := len(t.rows) - asked[q]; blank > 0 {
-			notes = append(notes, fmt.Sprintf("%s has no answer on %d %s: its shares are of the %d that have one", t.header[i], blank, plural(blank, "row", "rows"), asked[q]))
-		}
-	}
+	notes := likertSaid(t, asIs, by, qs, said, asked, given)
 	if slices.ContainsFunc(shares, func(row []float64) bool {
 		return slices.ContainsFunc(row, func(s float64) bool { return s > 0 && s < small })
 	}) {
 		notes = append(notes, smallNote(small))
 	}
 	if longest > most {
-		notes = append(notes, fmt.Sprintf("the longest question is %d characters, and the left of the image has room for %d: --name COLUMN=NAME gives one a shorter name", longest, most))
+		notes = append(notes, by.longNote(longest, most))
 	}
 	if height > drawnHigh {
-		notes = append(notes, fmt.Sprintf("%d questions: render it -h %d or taller, for room for each bar", len(qs), height))
+		notes = append(notes, fmt.Sprintf("%d %s: render it -h %d or taller, for room for each bar", len(qs), by.bars(len(qs)), height))
 	}
 	notes = slices.Concat(notes, laid, ask.slideNotes(height > drawnHigh))
 	notes = append(notes, sizeNote(text, "labels", "")...)

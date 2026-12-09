@@ -8,6 +8,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `csv --type likert -y QUESTION --by COLUMN` draws one question by
+  group: a bar for each name in the column (a role, a team), in the
+  order they are met, each the shares of that group's own answers and
+  named with how many there are (`Support (n=3)`), the question as the
+  title. `--ranges 3,6,11` puts a column of numbers (years of
+  experience) into ranges for the groups. Several questions with
+  `--by` are refused, and stderr says the groups so small that each
+  answer is a fifth or more of their bar.
+
 - `csv --type number`: a tile of one number of a column, as the
   number-tile example draws one, 200 by 60 with its foot clear for the
   mark: the column's sum, or `--mean`'s, or `--last`'s, its newest (by

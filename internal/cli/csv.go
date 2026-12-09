@@ -125,7 +125,10 @@ var csvCommand = Command{
 		"agree, Never to Always, Very poor to Excellent and more), or -y's;\n" +
 		"--order names the answers of any other scale, from least to most, and\n" +
 		"--name Q1=\"Docs are clear\" names a question, and --sort desc puts the\n" +
-		"best liked first. A blank cell is no answer.\n" +
+		"best liked first. A blank cell is no answer. -y Q --by role draws one\n" +
+		"question by group: a bar a role, each the shares of its own answers,\n" +
+		"named with how many (Support (n=3)); --ranges 3,6,11 puts a column of\n" +
+		"numbers (years) into ranges for groups.\n" +
 		"\n" +
 		"Against a target (--target, --limit):\n" +
 		"--target draws the one column of numbers against what it should reach,\n" +
@@ -236,7 +239,7 @@ var csvCommand = Command{
 		fs.StringVar(&set.locale, "locale", "", "the `language` of its axis numbers and month names, which the file carries likewise: de for 80.000, fr, es, pt-br, ja, zh")
 		bindSecondNames(fs)
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
-		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits)")
+		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits); with --type likert, a bar for each group in it")
 		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
 		return func(ctx context.Context, inv *Invocation) report.Report {
