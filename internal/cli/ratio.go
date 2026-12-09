@@ -11,14 +11,25 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
-// derivedMistake is what is wrong with --ratio and --sort as they were
-// given with the rest, or "".
+// derivedMistake is what is wrong with --ratio, --sort and --order as
+// they were given with the rest, or "".
 func (a csvAsk) derivedMistake() string {
 	switch {
 	case a.sort != "" && a.sort != "desc" && a.sort != "asc":
 		return fmt.Sprintf("--sort takes desc, largest first, or asc, and was given `%s`", a.sort)
 	case a.sort != "" && len(a.order) > 0 && a.kind != "likert":
 		return "--sort orders the rows by their numbers and --order by their names: give one"
+	case len(a.order) > 0 && a.every != "":
+		// It was not read at all with --every, and a name no period has
+		// passed unsaid (t141). Periods have one order, a quarter's too,
+		// which is a label only for want of a date's form; what is wanted
+		// of periods out of it is the largest first, which --sort gives
+		// the two that are not dates on a time axis.
+		ranked := ""
+		if a.every == "month" || a.every == "quarter" {
+			ranked = "; --sort desc puts them largest first"
+		}
+		return "--order puts the names along x in order, and --every's periods are drawn in time order: leave out --order" + ranked
 	case a.sort != "" && a.kind == "sankey":
 		return "--sort orders rows along x, and a sankey's rows are flows"
 	case a.target != "" && a.limit != "":

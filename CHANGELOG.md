@@ -83,6 +83,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 - Horizontal bars of one series wrote their numbers as the server
   prints them, `1234567`: they are grouped, `1,234,567`, as the axis is.
+- `csv --order` with `--every` was not read: the periods were drawn in
+  time order with exit 0, whatever it named, a name no period has too.
+  It is refused, exit 1, as `--order` over dates is: periods are drawn
+  in time order, and `--sort desc` puts months or quarters largest
+  first.
 
 ## [0.3.2] - 2026-12-08
 

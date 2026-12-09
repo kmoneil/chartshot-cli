@@ -264,6 +264,11 @@ func TestCSVEveryMistakes(t *testing.T) {
 		{"month,n\n2026-01,1\n2026-02,2\n2026-03,3\n", []string{"--every", "month"}, exitUsage, "--every month puts the dates into months, and they are 31 days apart already"},
 		{signupsCSV, []string{"--every", "month"}, malformed, "--every puts dates into periods, and stdin's month holds months, years, quarters or times of day (invalid_csv)"},
 		{"team,n\nPayments,1\n", []string{"--every", "week"}, malformed, "stdin's team holds labels"},
+		// --order was not read with --every: a name no period has drew
+		// the periods in time order, exit 0 (t141).
+		{days("2026-01-01", 21), []string{"--every", "week", "--order", "2026-01-12"}, exitUsage, "--order puts the names along x in order, and --every's periods are drawn in time order: leave out --order\n"},
+		{days("2026-01-01", 90), []string{"--every", "month", "--type", "bar", "--order", "Mar,Nope"}, exitUsage, "drawn in time order: leave out --order; --sort desc puts them largest first\n"},
+		{days("2026-01-01", 181), []string{"--every", "quarter", "--order", "Q2 2026"}, exitUsage, "drawn in time order: leave out --order; --sort desc puts them largest first\n"},
 	} {
 		r := csvIn(c.csv, c.args...)
 		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
