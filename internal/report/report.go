@@ -84,6 +84,9 @@ type Report struct {
 
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`
+	// Files are what csv -d is to write in place of Text, a file a
+	// column: each one's name and what it holds.
+	Files []File `json:"-"`
 	// Aside is written to stderr without --json, as it stands, in place of
 	// the error's own lines.
 	Aside string `json:"-"`
@@ -94,6 +97,11 @@ type Report struct {
 }
 
 // Output is one file a command wrote.
+// File is one of several files a command is to write into a directory.
+type File struct {
+	Name, Text string
+}
+
 type Output struct {
 	// Input is the option it was drawn from, in a render of several.
 	Input      string  `json:"input,omitempty"`

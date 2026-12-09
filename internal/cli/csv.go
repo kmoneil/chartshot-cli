@@ -152,6 +152,15 @@ var csvCommand = Command{
 		"--slide writes the 800 by 450 it lays a chart out for. --over a body\n" +
 		"keeps its settings, but for those given.\n" +
 		"\n" +
+		"Sparklines (--type sparkline, -d):\n" +
+		"--type sparkline draws one column as its line alone, a dot on its last\n" +
+		"number: no axis, title or legend, for a table's cell or a line of\n" +
+		"text. Its file carries its size, 240 by 60 (-w and -h give another),\n" +
+		"so render needs neither, and room is kept at its foot for the mark.\n" +
+		"-d DIR writes one for each column into DIR, each named as its column\n" +
+		"(gateway.json), and stdout is their paths: chartshot render\n" +
+		"DIR/*.json -d DIR then draws the row of them.\n" +
+		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
 		"with its own axis: for series whose sizes differ so much that one\n" +
@@ -172,6 +181,7 @@ var csvCommand = Command{
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
+		dir := fs.String("d", "", "with --type sparkline, write one for each column into `DIR` (made if it is not there), each named as its column")
 		name := fs.String("name", "", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95)")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
 		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget): those over it are marked")
@@ -212,6 +222,9 @@ var csvCommand = Command{
 			if rep := csvOutput(inv, inv.Args[0], *out); rep != nil {
 				return *rep
 			}
+			if *dir != "" && *out != "" {
+				return inv.usagef("-o names the one file written, and -d a directory for a file a column: give one of them")
+			}
 			if *every != "" && !slices.Contains(periods, *every) {
 				rep := inv.usagef("--every takes a period, and was given `%s`%s", *every, didYouMean(nearest(*every, periods)))
 				rep.Error.Hint = "the periods are " + strings.Join(periods, ", ")
@@ -235,7 +248,7 @@ var csvCommand = Command{
 				return *bad
 			}
 			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set}
+				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set, dir: *dir}
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -254,8 +267,16 @@ var csvCommand = Command{
 			if bad := ask.sankeyMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
+			if bad := ask.sparklineMistake(); bad != "" {
+				return inv.usagef("%s", bad)
+			}
 			rep := fromCSV(table, ask)
-			if rep.Error != nil || *out == "" || *out == "-" {
+			switch {
+			case rep.Error != nil:
+				return rep
+			case *dir != "":
+				return writeEach(*dir, rep)
+			case *out == "" || *out == "-":
 				return rep
 			}
 			return writeOption(*out, rep)
@@ -325,7 +346,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "sankey", "likert"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "sankey", "likert", "sparkline"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers.
@@ -909,6 +930,9 @@ type csvAsk struct {
 	slide     bool
 	// over is --over's option, laid over csv's last, or nil.
 	over *overlay
+	// dir is -d's directory, where a sparkline for each column is
+	// written, or "" for the one option.
+	dir string
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -1007,6 +1031,10 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
+	}
+	if kind == "sparkline" {
+		read := slices.Concat(nonEmpty([]string{around}), readNotes, rowNotes)
+		return p.sparklines(ask, ask.counted(len(t.rows), rows), read, leftOut)
 	}
 	titled := names
 	if of != "" {
@@ -1412,9 +1440,9 @@ func (p csvPlot) timeAxis() bool {
 }
 
 // onTimeAxis is whether a chart of kind draws dates along x on a time
-// axis: a line, or bars that stand on it.
+// axis: a line, bars that stand on it, or a sparkline's line.
 func onTimeAxis(kind string) bool {
-	return lineKind(kind) || kind == "bar" || kind == "stacked-bars"
+	return lineKind(kind) || kind == "bar" || kind == "stacked-bars" || kind == "sparkline"
 }
 
 // monthNames is the months along x by name, where its dates are a year's
@@ -1512,7 +1540,7 @@ func (p csvPlot) along() string {
 	axis := "labels"
 	if p.timeAxis() {
 		axis = "dates, on a time axis"
-		if _, labels := p.t.ticks(p.xi); labels != "" {
+		if _, labels := p.t.ticks(p.xi); labels != "" && p.kind != "sparkline" {
 			axis += " labelled " + map[string]string{"{MMM}": "by month", "{d} {MMM}": "by day and month"}[labels]
 		}
 	}

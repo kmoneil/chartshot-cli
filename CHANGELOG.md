@@ -35,6 +35,15 @@ notes, and will not publish a version without one (RELEASING.md).
 - `csv --count --share` draws the counts as percents of the rows: with
   `--by`, of each series' rows, and stacked, of each bar's. Those of a
   whole add up to 100 as written.
+- `csv --type sparkline` draws one column as its line alone, a dot on
+  its last number: no axis, title or legend, as the sparkline example
+  does, with dates spaced by time. `-d DIR` writes one for each column
+  into DIR, each named as its column (`gateway.json`), so a status
+  page's row of them is `csv requests.csv --type sparkline -d tiles`
+  and one `render tiles/*.json -d tiles`, where it took a script. Each
+  file carries its size, 240 by 60 (`-w` and `-h` give another), and
+  keeps room at its foot, so the mark is at the bottom right of every
+  one and clear of the line.
 
 - A chart's file may be the server's body, `{"option": {...}, "width":
   960, "height": 540, "locale": "de"}`: render, validate and url draw

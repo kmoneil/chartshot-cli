@@ -473,7 +473,7 @@ needs no shell redirect, which command checks may stop.
   A column of numbers left out for a cell that is not one (`1O`) is a
   warning, and exit 4; `--gaps` draws such cells as gaps.
 - `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
-  `bar-horizontal`, `scatter`, `pie`, `sankey` or `likert`: `line` when x holds
+  `bar-horizontal`, `scatter`, `pie`, `sankey`, `likert` or `sparkline`: `line` when x holds
   dates, months, years, quarters or times of day, and `bar` otherwise. A scatter
   needs numbers along x, and a pie draws one column. A sankey reads a
   row a flow: from, to, value (`-x`, `--to`, `-y`).
@@ -550,7 +550,7 @@ example to start from.
 |---|---|---|
 | how something changed over time | a line; steps for a value that jumps; a bump chart for ranks | `line`, `line-steps`, `line-bump` |
 | two times compared, item by item | a slope, or dumbbells | `line-slope`, `scatter-dumbbell` |
-| a trend in a table cell or a line of text | a sparkline | `sparkline` |
+| a trend in a table cell or a line of text | a sparkline (`csv --type sparkline -d DIR`: one a column) | `sparkline` |
 | amounts compared | bars, sorted largest first unless the order means something | `bar`, `bar-horizontal` for long names |
 | above or below zero, or a target | bars both ways from the line; a bullet for one value | `bar-diverging`, `bar-bullet` |
 | how a total is reached | a waterfall | `bar-waterfall` |

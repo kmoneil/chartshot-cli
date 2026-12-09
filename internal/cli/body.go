@@ -240,6 +240,16 @@ func (a csvAsk) carried(tall bool) settings {
 		w, h := 800, 450
 		s.width, s.height = optInt{&w}, optInt{&h}
 	}
+	if a.kind == "sparkline" {
+		// A sparkline's size, where -w or -h gives no other.
+		w, h := sparkWidth, sparkHeight
+		if s.width.v == nil {
+			s.width = optInt{&w}
+		}
+		if s.height.v == nil {
+			s.height = optInt{&h}
+		}
+	}
 	if a.over != nil {
 		s = s.or(a.over.set)
 	}
