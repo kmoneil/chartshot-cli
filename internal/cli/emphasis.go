@@ -275,9 +275,17 @@ func (p csvPlot) highlit(names []string) (*lit, *report.Report) {
 		}
 		at := matching(along, name)
 		if at == nil {
-			at = matching(p.monthNames(), name)
+			at = matching(p.monthNames(p.locale), name)
+		}
+		if at == nil {
+			// In English too, whatever the chart's language.
+			at = matching(p.monthNames(""), name)
 		}
 		if at == nil || !p.picksRows() {
+			// Months are offered by the names they are drawn with.
+			if months := p.monthNames(p.locale); months != nil {
+				along = months
+			}
 			return nil, p.highlightMiss(name, drawn, along, at != nil)
 		}
 		for _, r := range at {

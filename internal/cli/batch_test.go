@@ -556,7 +556,9 @@ func TestAStopInThePacesWaitIsHeeded(t *testing.T) {
 // file named -dark beside the first, and --html prints the tag for
 // them (t130): what url --dark gives for links, for files.
 func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
-	inTempDir(t, map[string]string{"sales.json": bars, "hello.mmd": helloDiagram})
+	titled := `{"title":{"text":"Sales by quarter"},` + bars[1:]
+	inTempDir(t, map[string]string{"sales.json": bars, "hello.mmd": helloDiagram, "untitled.json": `{"option": ` + bars + `, "width": 300}`,
+		"titled.json": titled, "slide.json": `{"option": ` + titled + `, "locale": "de", "width": 960, "height": 540}`})
 	srv := serveRecorded(t, "render_clean")
 	r := srv.chartshot("render", "sales.json", "--dark", "--dark-bg", "#0d1117", "-w", "300", "-h", "200")
 	if r != (result{0, "sales.png\nsales-dark.png\n", ""}) {
@@ -580,6 +582,14 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 	}
 	if r = srv.chartshot("render", "sales.json", "--html"); !strings.HasPrefix(r.stdout, `<img src="sales.png" width="`) || strings.Contains(r.stdout, "picture") {
 		t.Errorf("--html alone: %+v", r)
+	}
+	// With no --alt the text is the option's title, and a file that
+	// carries its settings has its option a level down (t142): every
+	// one csv wrote with a size or a locale was Chart.
+	if r = srv.chartshot("render", "titled.json", "slide.json", "untitled.json", "-d", "img", "--html"); r.code != 0 ||
+		!strings.Contains(r.stdout, `<img src="img/titled.png" `) || strings.Count(r.stdout, ` alt="Sales by quarter">`) != 2 ||
+		!strings.Contains(r.stdout, ` alt="Chart">`+"\n") {
+		t.Errorf("--html, each its title: %+v", r)
 	}
 
 	for argv, want := range map[string]string{

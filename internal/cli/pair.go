@@ -59,7 +59,10 @@ func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt strin
 }
 
 // altOf is an image's alternative text: alt when it was given, a
-// chart's title from its option, and Diagram for a diagram.
+// chart's title from its option, and Diagram for a diagram. A file that
+// is the server's body has its option, and so its title, a level down:
+// read as an option, every one csv wrote with a size or a locale was
+// Chart.
 func altOf(j job, alt string) string {
 	switch {
 	case alt != "":
@@ -67,9 +70,12 @@ func altOf(j job, alt string) string {
 	case j.dest.diagram:
 		return "Diagram"
 	}
-	option, err := os.ReadFile(j.input)
+	data, err := os.ReadFile(j.input)
 	if err != nil {
 		return "Chart"
 	}
-	return altText("", option)
+	if file, bad := asBody(data, j.input); bad == nil {
+		data = file.option
+	}
+	return altText("", data)
 }

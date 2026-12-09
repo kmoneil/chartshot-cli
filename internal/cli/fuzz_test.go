@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -54,6 +55,13 @@ func FuzzCSV(f *testing.F) {
 	// on -0001-12-27 (found by FuzzCSV, t101).
 	f.Add([]byte("0,,0\n0000-01,0,"), uint32(65), "0", "0", "0")
 	f.Add([]byte("0,0,\n0000-01,0,"), uint32(34), "0", "0", "0")
+	// And its month is Jan 0000, as a date writes the year (found by
+	// FuzzCSV, t142).
+	f.Add([]byte(",0,0\n2026,,\n2026,,\n0000-01,0,"), uint32(53), "0", "", "")
+	// A file's own months under horizontal bars and on a pie, where they
+	// are labels by name (t142).
+	f.Add([]byte("month,n\n2026-01,1\n2026-02,2\n2026-03,3\n"), uint32(5), "", "", "")
+	f.Add([]byte("month,n\n2025-12,1\n2026-01,2\n"), uint32(7), "", "", "")
 	// --labels, --slide, --highlight and --unit (t139), on bars of one
 	// series, on lines, and on a German export.
 	f.Add([]byte(signupsCSV), uint32(1<<16|1<<17|1<<18|1<<10|2), "ms", "Feb", "")
@@ -75,7 +83,8 @@ func FuzzCSV(f *testing.F) {
 			t.Fatalf("csv %q drew a file encoding/csv does not read", args)
 		}
 		// Every x label is one column's cell, as the file has it trimmed,
-		// and every x on a time axis one column's date; under --every, a
+		// or the name of the month of one of its dates (t142), and every
+		// x on a time axis one column's date; under --every, a
 		// label may be a period's, and a time a period's start. --by
 		// once wrote a value in among them (t90).
 		labels, times := xValues(t, option)
@@ -260,6 +269,10 @@ func csvCells(data []byte) (cols []map[string]bool, dates []map[float64]bool, re
 			cols[c][strings.TrimSpace(cell)] = true
 			if ms, ok := when(cell); ok {
 				dates[c][float64(ms)] = true
+				// Its month by name, as a label is written where the
+				// column's dates are months (csvPlot.xNames).
+				at := time.UnixMilli(ms).UTC()
+				cols[c][monthLabel(at, "", false)], cols[c][monthLabel(at, "", true)] = true, true
 			}
 		}
 	}

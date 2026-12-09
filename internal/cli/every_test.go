@@ -186,9 +186,10 @@ func TestCSVPutsEveryMonthOnATimeAxis(t *testing.T) {
 	if r := csvIn(days("2025-12-01", 62), "--every", "month", "--type", "bar", "-y", "visits", "--highlight", "Dec"); r.code != exitUsage {
 		t.Errorf("--highlight Dec over two years: exit %d, want %d", r.code, exitUsage)
 	}
-	// A name that is no month along x is still a miss.
+	// A name that is no month along x is still a miss, and the months
+	// are offered by the names the axis draws.
 	if r := csvIn(days("2026-01-01", 90), "--every", "month", "--type", "bar", "-y", "visits", "--highlight", "Sep"); r.code != exitUsage ||
-		!strings.Contains(r.stderr, "the names along x 2026-01, 2026-02 and 2026-03") {
+		!strings.Contains(r.stderr, "the names along x Jan, Feb and Mar") {
 		t.Errorf("--highlight Sep: exit %d, stderr %q", r.code, r.stderr)
 	}
 }

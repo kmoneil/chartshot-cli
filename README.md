@@ -81,7 +81,11 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
 Data in a CSV, a spreadsheet's or a database's export, needs no JSON
 typed out: `chartshot csv sales.csv -o option.json` writes the option,
 a series for each column of numbers, and the loop goes on from
-`validate`.
+`validate`. A table of a row a thing, a survey's answers or a log of
+orders, needs no script first: `--count`, `--sum` and `--mean` put its
+rows into one a name, `--every month` its dates into months, and
+`--type likert` draws a survey's answers as shares. `chartshot help csv`
+has the rest.
 
 `chartshot examples` lists an example for each type of chart, and for
 forms built on them (waterfall, slope, sparkline). When the
@@ -97,7 +101,7 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 | `chartshot validate` | what the server would warn about, nothing drawn; a diagram's errors by line and column |
 | `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html`, and `--dark` for a light and dark pair |
 | `chartshot examples` | a working option for each type of chart, and a diagram of each type, to start from |
-| `chartshot csv` | an option with a CSV file's columns as its series, ready to check and draw |
+| `chartshot csv` | an option from a CSV file, its columns as series or its rows counted, added up or averaged by name, ready to check and draw |
 | `chartshot thin` | an option with its long lines cut to fewer points, every peak kept, to fit the 16 KB limit |
 | `chartshot capabilities` | what the server draws, what it does not, each plan's limits |
 | `chartshot skill` | the guide for AI agents, built in |

@@ -78,6 +78,18 @@ notes, and will not publish a version without one (RELEASING.md).
   date (`2026-03`), of `--every`'s months and a file's own.
 - The guide's warnings name text past an edge and a series that draws
   nothing (an `encode` naming no column), which the server now warns of.
+- Months that `csv` draws as labels are written by name in the chart's
+  language: `--locale de` gives Jan, Feb, Mrz, the names the server
+  writes on a time axis, for `--every month`'s months, which were Jan,
+  Feb, Mar in any locale, and for a file's own (`2026-03`), which were
+  written as the file has them. With no locale a file's months are
+  Jan, Feb, Mar where they were `2026-01`, `2026-02`, `2026-03`: under
+  horizontal bars, on a pie, against `--target` or `--limit`, and in
+  stderr's list of what misses. `--highlight` takes a month by the
+  name drawn, its English name or its date.
+- The README and `chartshot help` say that `csv` counts and adds up
+  rows by name and draws a survey's answers, where they named only a
+  series for each column of numbers.
 
 ### Fixed
 
@@ -88,6 +100,12 @@ notes, and will not publish a version without one (RELEASING.md).
   It is refused, exit 1, as `--order` over dates is: periods are drawn
   in time order, and `--sort desc` puts months or quarters largest
   first.
+- `render --html` wrote `alt="Chart"` for a file that carries its
+  settings, which every file `csv` writes with `--locale`, `-w`, `-h`
+  or `--slide` is: it is the option's title, as `url --html` had it.
+- `csv --target` and `--limit` drew their line on a white one five
+  wide, to show on the bars, which on a dark page was a white bar with
+  the line lost in it. The white is as wide as the line.
 
 ## [0.3.2] - 2026-12-08
 

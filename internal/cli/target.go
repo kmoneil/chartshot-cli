@@ -30,10 +30,12 @@ func (g target) flag() string {
 }
 
 // The colours of a chart against a target: its bars are the palette's
-// first, those that miss the target its red, and the target grey.
+// first, those that miss the target its red, and the target grey, a
+// line targetWidth wide.
 const (
 	missedColour = "#d8312e"
 	targetColour = "#6b7280"
+	targetWidth  = 2
 )
 
 // askedColumns is what --ratio, --target and --limit ask to be read:
@@ -98,7 +100,8 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64) {
 	if !g.column {
 		places = max(places, placesOf(g.level))
 	}
-	for _, row := range t.rows {
+	names := p.xNames()
+	for r, row := range t.rows {
 		v, gap, _ := t.cell(vi, row[vi])
 		if gap {
 			data = append(data, nil)
@@ -117,7 +120,7 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64) {
 		}
 		low, high = min(low, aim), max(high, aim)
 		if (g.atMost && v > aim) || (!g.atMost && v < aim) {
-			missed = append(missed, strings.TrimSpace(row[p.xi]))
+			missed = append(missed, names[r])
 			miss := obj{{"value", v}, {"itemStyle", obj{{"color", missedColour}}}}
 			if p.labels {
 				miss = append(miss, kv{"label", obj{{"show", true}, {"position", p.labelPosition()}, {"formatter", missText(v, aim, places, t.mark(vi), unit)}}})
@@ -208,9 +211,11 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	}
 	// The target's line crosses the bars, and a grey one is lost on
 	// them: it is dashed on a white one, which shows on a bar of any
-	// colour, and grey enough to be read on a white page and a dark.
-	line := obj{{"type", "dashed"}, {"width", 2}, {"color", targetColour}}
-	under := obj{{"type", "solid"}, {"width", 5}, {"color", "#ffffff"}}
+	// colour, and grey enough to be read on a white page and a dark. The
+	// white one is no wider than the line: wider, it was a white bar
+	// across a dark page, with the line lost inside it.
+	line := obj{{"type", "dashed"}, {"width", targetWidth}, {"color", targetColour}}
+	under := obj{{"type", "solid"}, {"width", targetWidth}, {"color", "#ffffff"}}
 	out := []any{values}
 	if g.column {
 		aims := series[1].(obj)

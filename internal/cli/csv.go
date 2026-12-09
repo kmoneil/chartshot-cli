@@ -30,7 +30,7 @@ const csvName = "csv"
 
 var csvCommand = Command{
 	Name:    csvName,
-	Summary: "an option from a CSV file's columns, to check and draw",
+	Summary: "an option from a CSV file, its columns drawn or its rows counted, to check and draw",
 	Args:    "FILE [-x COLUMN] [-y COLUMNS] [--type TYPE] [--title TITLE] [-o FILE] [options]",
 	Help: "Prints an option on stdout with a CSV file's columns as its series,\n" +
 		"ready for validate and render, so a table of numbers never has to be\n" +
@@ -42,8 +42,11 @@ var csvCommand = Command{
 		"The header row names the columns. -x is the column along the x axis, the\n" +
 		"first when not given; -y the columns drawn, every one but x that holds\n" +
 		"numbers when not given. --type is line when x holds dates, months or\n" +
-		"years, and bar otherwise. stderr says what was read and drawn as what.\n" +
-		"Nothing is sent: it needs no network. More is under the options.",
+		"years, and bar otherwise. A table of a row a thing (an answer, an\n" +
+		"order) is counted or added up by name first, with --count, --sum or\n" +
+		"--mean, and --type likert draws a survey's answers. stderr says what\n" +
+		"was read and drawn as what. Nothing is sent: it needs no network. More\n" +
+		"is under the options.",
 	More: "The file:\n" +
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +
@@ -55,6 +58,8 @@ var csvCommand = Command{
 		"first: 05.01.2026, 01.2026) are drawn in date order, and a line or\n" +
 		"bars put them on a time axis, spaced by time, its months named in\n" +
 		"render's --locale; anything else is a label, in the file's order.\n" +
+		"Months drawn as labels (--type bar-horizontal or pie, --target and\n" +
+		"--limit) are written by name, in --locale's language: Mrz with de.\n" +
 		"\n" +
 		"Numbers:\n" +
 		"Numbers are read as a spreadsheet in any country writes them: 1,234.5\n" +
@@ -1027,7 +1032,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	rowNotes = append(rowNotes, more...)
 	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, locale: ask.locale()}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1110,6 +1115,12 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 			return nil, 0, nil, "", nil, bad
 		}
 		own()
+		if ask.every == "month" && ask.namesMonths().named {
+			// Months by name in any language, where xKind knows the
+			// English ones alone: Mrz and 3月 were labels to it, and a
+			// chart is the same one whatever its language.
+			xKind = "time"
+		}
 		return t, xi, ys, xKind, notes, nil
 	case ask.grouped():
 		if bad := t.nothingToGroup(xi, xKind, ask); bad != nil {
@@ -1393,9 +1404,17 @@ func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 // (Jan, Dec 2025) and not as dates (2026-01): where the chart draws its
 // x as labels, on which a date is written as it stands. That is any
 // chart but a line or bars on a time axis (csvPlot.timeAxis), and rows
-// put in their numbers' order (--sort), which dates refuse.
-func (a csvAsk) namesMonths() bool {
-	return !onTimeAxis(a.kindFor("dates")) || a.target != "" || a.limit != "" || a.sort != ""
+// put in their numbers' order (--sort), which dates refuse. The names
+// are in the language of the locale the file carries.
+func (a csvAsk) namesMonths() monthsAs {
+	named := !onTimeAxis(a.kindFor("dates")) || a.target != "" || a.limit != "" || a.sort != ""
+	return monthsAs{named: named, locale: a.locale()}
+}
+
+// locale is the language the chart is drawn in: --locale's, or the one
+// --over's file carries.
+func (a csvAsk) locale() string {
+	return a.carried(false).locale
 }
 
 // csvPlot is a chart csv draws: the table's columns ys beside its x
@@ -1415,6 +1434,9 @@ type csvPlot struct {
 	// (--labels); lit is what --highlight picks out, or nil.
 	labels bool
 	lit    *lit
+	// locale is the language the chart is drawn in, in which months
+	// along an axis of labels are named.
+	locale string
 }
 
 // names is the columns drawn, by their headers.
@@ -1445,11 +1467,12 @@ func onTimeAxis(kind string) bool {
 	return lineKind(kind) || kind == "bar" || kind == "stacked-bars" || kind == "sparkline"
 }
 
-// monthNames is the months along x by name, where its dates are a year's
-// months or several years': Jan, or Dec 2025 where they span two years,
-// as --every month names them on a chart of labels; nil for any other x.
-// --highlight takes them, so that Mar picks out a bar as 2026-03 does.
-func (p csvPlot) monthNames() []string {
+// monthNames is the months along x by name in locale's language, where
+// its dates are a year's months or several years': Jan, or Dec 2025
+// where they span two years, as --every month names them on a chart of
+// labels; nil for any other x. --highlight takes them, so that Mar picks
+// out a bar as 2026-03 does.
+func (p csvPlot) monthNames(locale string) []string {
 	stamps := p.t.stamps(p.xi)
 	if p.xKind != "dates" || len(stamps) == 0 {
 		return nil
@@ -1460,7 +1483,24 @@ func (p csvPlot) monthNames() []string {
 	first, last := span(stamps)
 	names := make([]string, len(stamps))
 	for r, s := range stamps {
-		names[r] = periodX("month", s, true, first.Year() != last.Year())
+		names[r] = monthLabel(s, locale, first.Year() != last.Year())
+	}
+	return names
+}
+
+// xNames is the names along x as an axis of labels, a pie or a note
+// writes them: the cells as the file has them, but that a year's months
+// written as dates (2026-03) are named as a time axis names them, in the
+// chart's language. An axis of labels is drawn as written in any locale,
+// so 2026-03 stayed 2026-03 beside 80.000 €, and of eleven of them
+// every other one was drawn, where Mrz has room.
+func (p csvPlot) xNames() []string {
+	if names := p.monthNames(p.locale); names != nil {
+		return names
+	}
+	names := make([]string, len(p.t.rows))
+	for r, row := range p.t.rows {
+		names[r] = strings.TrimSpace(row[p.xi])
 	}
 	return names
 }
@@ -1832,7 +1872,7 @@ func (p csvPlot) axisOption() obj {
 		// The first row at the top, as the file reads.
 		category = append(category, kv{"inverse", true})
 	}
-	category = append(category, kv{"data", t.labels(xi)})
+	category = append(category, kv{"data", compact(anys(p.xNames()))})
 	unit, _ := t.axisUnit(ys...)
 	values := withUnit(obj{{"type", "value"}}, unit)
 	switch {
@@ -2102,12 +2142,13 @@ func (p csvPlot) scatterOption() (obj, []string) {
 }
 
 func (p csvPlot) pieOption() (obj, []string, *report.Report) {
-	t, xi, yi, title := p.t, p.xi, p.ys[0], p.title
+	t, yi, title := p.t, p.ys[0], p.title
 	unit, _ := t.axisUnit(yi)
 	places := t.places([]int{yi})[0]
 	var data []any
 	// rows is the row of each slice, for --highlight's names along x.
 	var rows []int
+	names := p.xNames()
 	for r, row := range t.rows {
 		v := t.value(yi, row[yi])
 		if v == nil {
@@ -2117,7 +2158,7 @@ func (p csvPlot) pieOption() (obj, []string, *report.Report) {
 			return nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: %s is %v, and a slice cannot be less than nothing", t.shown, t.lines[r], t.header[yi], v),
 				"for amounts above and below zero, --type bar")
 		}
-		name := strings.TrimSpace(row[xi])
+		name := names[r]
 		slice := obj{{"name", name}, {"value", v}}
 		if p.labels {
 			// Its number beside its share, written whole: {c} would

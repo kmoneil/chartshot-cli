@@ -174,9 +174,9 @@ func TestCSVPutsDatesOnATimeAxis(t *testing.T) {
 	if got := jsonOf(path(t, o, "series", 0, "data", 1)); got != `{"itemStyle":{"color":"#075fc9"},"label":{"formatter":"2,400"},"value":[1769904000000,2400]}` {
 		t.Errorf("labels and highlight: %s", got)
 	}
-	// Horizontal bars keep them as labels: on a time axis up the side the
-	// server draws each bar a pixel thin.
-	if got := jsonOf(path(t, optionOf(t, csvIn("month,n\n2026-01,1\n2026-02,2\n", "--type", "bar-horizontal")), "yAxis", "data")); got != `["2026-01","2026-02"]` {
+	// Horizontal bars keep them as labels, each by its name: on a time
+	// axis up the side the server draws each bar a pixel thin.
+	if got := jsonOf(path(t, optionOf(t, csvIn("month,n\n2026-01,1\n2026-02,2\n", "--type", "bar-horizontal")), "yAxis", "data")); got != `["Jan","Feb"]` {
 		t.Errorf("horizontal: %s", got)
 	}
 }
@@ -1842,13 +1842,18 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 	const spend = "month,spend,plan,note\n2026-01,52,55,\n2026-02,58,55,\n2026-03,49,60,\n"
 	r = csvIn(spend, "--limit", "plan")
 	o = optionOf(t, r)
-	// The plan is drawn twice: white under, to show on the bars, and dashed.
+	// The plan is drawn twice: white under, to show on the bars, and
+	// dashed; the white no wider than the dashes, or it is a white bar
+	// across a dark page (t142).
 	if path(t, o, "series", 0, "type") != "bar" || path(t, o, "series", 2, "type") != "line" || path(t, o, "series", 2, "step") != "middle" ||
 		jsonOf(path(t, o, "series", 2, "data")) != `[55,55,60]` || path(t, o, "series", 2, "name") != "plan" ||
-		jsonOf(path(t, o, "series", 1, "data")) != `[55,55,60]` || path(t, o, "series", 1, "lineStyle", "color") != "#ffffff" {
+		jsonOf(path(t, o, "series", 1, "data")) != `[55,55,60]` ||
+		jsonOf(path(t, o, "series", 1, "lineStyle")) != `{"color":"#ffffff","type":"solid","width":2}` ||
+		jsonOf(path(t, o, "series", 2, "lineStyle")) != `{"color":"#6b7280","type":"dashed","width":2}` {
 		t.Errorf("a column of limits: %s", jsonOf(o))
 	}
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[52,{"itemStyle":{"color":"#d8312e"},"value":58},49]` || !strings.Contains(r.stderr, "chartshot csv: 1 of 3 is over plan, drawn in red: 2026-02\n") {
+	// Its months are labels here, and the miss is named as it is drawn.
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[52,{"itemStyle":{"color":"#d8312e"},"value":58},49]` || !strings.Contains(r.stderr, "chartshot csv: 1 of 3 is over plan, drawn in red: Feb\n") {
 		t.Errorf("data: %s; %q", got, r.stderr)
 	}
 	if r := csvIn(spend, "--target", "40", "-y", "spend"); !strings.Contains(r.stderr, "none of the 3 is under the target of 40") {
@@ -1856,7 +1861,7 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 	}
 	// Sideways, the line is along x.
 	o = optionOf(t, csvIn(spend, "--limit", "56", "-y", "spend", "--type", "bar-horizontal"))
-	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"label":{"show":false},"lineStyle":{"color":"#ffffff","type":"solid","width":5},"xAxis":56},{"xAxis":56}]` {
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"label":{"show":false},"lineStyle":{"color":"#ffffff","type":"solid","width":2},"xAxis":56},{"xAxis":56}]` {
 		t.Errorf("sideways: %s", got)
 	}
 
