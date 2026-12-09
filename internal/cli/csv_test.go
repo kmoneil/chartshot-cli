@@ -925,7 +925,7 @@ func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
 		t.Errorf("stderr: %q", r.stderr)
 	}
 	r = csvIn(long, "-y", "Kosten", "--split")
-	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); r.code != 0 || got != `[{"gridIndex":0,"name":"Nord","type":"value"},{"gridIndex":1,"name":"Süd","type":"value"}]` {
+	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); r.code != 0 || got != `[{"gridIndex":0,"name":"Nord","scale":true,"type":"value"},{"gridIndex":1,"name":"Süd","scale":true,"type":"value"}]` {
 		t.Errorf("--split: %s\n%s", got, r.stderr)
 	}
 
@@ -1224,7 +1224,8 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	}); got != want {
 		t.Errorf("xAxis %s, want %s", got, want)
 	}
-	if got := jsonOf(path(t, o, "yAxis")); got != `[{"gridIndex":0,"name":"visits","type":"value"},{"gridIndex":1,"name":"signups","type":"value"}]` {
+	// Each panel's numbers lie far from 0: its axis is about them (t162).
+	if got := jsonOf(path(t, o, "yAxis")); got != `[{"gridIndex":0,"name":"visits","scale":true,"type":"value"},{"gridIndex":1,"name":"signups","scale":true,"type":"value"}]` {
 		t.Errorf("yAxis: %s", got)
 	}
 	for p, name := range []string{"visits", "signups"} {
@@ -1238,6 +1239,7 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 		t.Errorf("legend: %v", o["legend"])
 	}
 	want := "chartshot csv: line of visits, signups by date (dates, on a time axis; a panel each), 3 rows\n" +
+		"chartshot csv: the y axes of visits and signups run about their numbers, not from 0: --from-zero draws them from 0\n" +
 		"chartshot csv: 2 panels: render it -h 500 or taller, for room in each\n"
 	if r.stderr != want {
 		t.Errorf("stderr %q, want %q", r.stderr, want)
@@ -2091,6 +2093,54 @@ func TestCSVDrawsASurveyAsALikertChart(t *testing.T) {
 		if r := csvIn(c.csv, append([]string{"--type", "likert"}, c.args...)...); r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%s: %+v\nwant %d and stderr holding %q", name, r, c.code, c.want)
 		}
+	}
+}
+
+// A line whose numbers lie far from 0 is drawn on an axis about them
+// (t162): from 0, a third of the plot or more lay empty under it. Bars,
+// stacked areas, a line that reaches toward 0, and --from-zero keep 0.
+func TestCSVDrawsALineFarFromZeroAboutItsNumbers(t *testing.T) {
+	const spend = "m,spend,plan\n2026-01,$48200,$55000\n2026-02,$71400,$55000\n2026-03,$50200,$56000\n"
+	scaled := func(r result) bool {
+		return path(t, chartOf(optionOf(t, r)), "yAxis").(map[string]any)["scale"] == true
+	}
+	r := csvIn(spend)
+	if !scaled(r) || !strings.Contains(r.stderr, "chartshot csv: the y axis runs about the numbers, $48,200 to $71,400, not from 0, where a third of the plot or more lay empty under the line: --from-zero draws it from 0\n") {
+		t.Errorf("a line: %s\n%s", jsonOf(path(t, optionOf(t, r), "yAxis")), r.stderr)
+	}
+	for name, c := range map[string]struct {
+		csv  string
+		args []string
+	}{
+		"--from-zero":         {spend, []string{"--from-zero"}},
+		"bars":                {spend, []string{"--type", "bar"}},
+		"stacked areas":       {spend, []string{"--type", "line-stacked"}},
+		"under a third":       {"m,n\n2026-01,10\n2026-02,31\n", nil},
+		"either side of 0":    {"m,n\n2026-01,-50\n2026-02,60\n", nil},
+		"flat":                {"m,n\n2026-01,50\n2026-02,50\n", nil},
+		"--same-scale panels": {spend, []string{"--split", "--same-scale"}},
+	} {
+		r := csvIn(c.csv, c.args...)
+		y := path(t, chartOf(optionOf(t, r)), "yAxis")
+		if strings.Contains(jsonOf(y), `"scale"`) || strings.Contains(r.stderr, "not from 0") {
+			t.Errorf("%s: %s\n%s", name, jsonOf(y), r.stderr)
+		}
+	}
+	// Under 0 all, as far from it: about them too.
+	if r := csvIn("m,n\n2026-01,-50\n2026-02,-60\n"); !scaled(r) {
+		t.Errorf("under 0: %s", r.stdout)
+	}
+	// --split's panels each by its own numbers.
+	r = csvIn("m,a,b\n2026-01,50,1\n2026-02,60,9\n", "--split")
+	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); got != `[{"gridIndex":0,"name":"a","scale":true,"type":"value"},{"gridIndex":1,"name":"b","type":"value"}]` ||
+		!strings.Contains(r.stderr, "chartshot csv: the y axis of a runs about its numbers, not from 0: --from-zero draws it from 0\n") {
+		t.Errorf("--split: %s\n%s", got, r.stderr)
+	}
+	if r := csvIn(spend, "--type", "bar", "--from-zero"); r.code != exitUsage || !strings.Contains(r.stderr, "--from-zero keeps a line's y axis at 0, and is not --type bar's") {
+		t.Errorf("bars --from-zero: %+v", r)
+	}
+	if r := csvIn(spend, "-y", "spend", "--limit", "plan", "--from-zero"); r.code != exitUsage || !strings.Contains(r.stderr, "--target and --limit draw bars, which start there") {
+		t.Errorf("--limit --from-zero: %+v", r)
 	}
 }
 

@@ -121,6 +121,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `csv` draws a line whose numbers lie far from 0 on a y axis about
+  them: where they are all on one side of 0, with some rise and fall,
+  and the least is a third of the largest or more, so that from 0 a
+  third of the plot or more lay empty under the line. stderr says so,
+  and `--from-zero` keeps 0. Under `--split` each panel goes by its own
+  numbers, and `--same-scale`'s one scale keeps 0; bars and stacked
+  areas start at 0 as before.
 - The alternative text `render --html` and `url --html` or
   `--markdown` give a chart with no title is the name of its one
   series, where it draws one: a sparkline's column, where it was

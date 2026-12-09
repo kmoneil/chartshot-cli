@@ -500,6 +500,7 @@ needs no shell redirect, which command checks may stop.
   role`, one question with a bar a role.
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` against what it should stay under: misses in red.
+- A line far from 0 is drawn about its numbers; `--from-zero` keeps 0.
 - A decimal comma's file: `--locale de` (es, fr, pt-br) writes the
   locale into the file, for 80.000 on the axis; `-w`, `-h`, `--dpr`
   and `--slide`'s size go there too.

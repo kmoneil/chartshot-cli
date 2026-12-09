@@ -71,7 +71,10 @@ var csvCommand = Command{
 		"semicolons and a point otherwise; --decimal comma or point names it.\n" +
 		"stderr says which, and names a currency taken off; the axis says it,\n" +
 		"$1,200 or 1,200 kr as the file does, when its columns share one (THB\n" +
-		"for ฿, which a PNG's font cannot draw).\n" +
+		"for ฿, which a PNG's font cannot draw). A line whose numbers lie far\n" +
+		"from 0, the least a third of the largest or more, is drawn on a y\n" +
+		"axis about them, and stderr says so; --from-zero keeps 0. Bars and\n" +
+		"stacked areas start at 0.\n" +
 		"\n" +
 		"Gaps:\n" +
 		"An empty cell, NA, null, n.v., - or #N/A is a gap (stderr counts those\n" +
@@ -215,6 +218,7 @@ var csvCommand = Command{
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
 		dir := fs.String("d", "", "with --type sparkline or number, write one for each column into `DIR` (made if it is not there), each named as its column")
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
+		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
 		full := fs.Bool("full", false, "with --type number, write the number whole (2,646,517) where past a million it is written short (2.6M)")
 		name := fs.String("name", "", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95)")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
@@ -290,7 +294,7 @@ var csvCommand = Command{
 				return *bad
 			}
 			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(*highlight), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set, dir: *dir, last: *last, full: *full}
+				highlight: splitNames(*highlight), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero}
 			ask.marks, ask.markBad = marksOf(marked)
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
@@ -313,7 +317,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := ask.numberMistake(); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep := fromCSV(table, ask)
@@ -987,6 +991,8 @@ type csvAsk struct {
 	// last is --last, a number tile's number its column's newest, and
 	// full --full, the number written whole past a million.
 	last, full bool
+	// fromZero keeps a line's y axis at 0 (offZero).
+	fromZero bool
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -1086,7 +1092,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	rowNotes = append(rowNotes, more...)
 	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1500,6 +1506,8 @@ type csvPlot struct {
 	marks []mark
 	// subtitle is --subtitle's line, which may say the year (yearName).
 	subtitle string
+	// fromZero is --from-zero: a line's y axis from 0 (offZero).
+	fromZero bool
 }
 
 // names is the columns drawn, by their headers.
@@ -1624,6 +1632,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		notes = p.t.sameDates(p.xi, !lineKind(p.kind))
 	}
 	notes = append(notes, p.t.unitNotes(p.ys, p.split)...)
+	notes = append(notes, p.offZeroNotes()...)
 	if p.target != nil {
 		option, more, bad := p.targetOption()
 		return option, append(notes, more...), bad
@@ -2004,7 +2013,7 @@ func (p csvPlot) axisOption() obj {
 	}
 	category = append(category, kv{"data", compact(anys(p.xNames()))})
 	unit, _ := t.axisUnit(ys...)
-	values := withUnit(obj{{"type", "value"}}, unit)
+	values, _ := p.offZeroed(withUnit(obj{{"type", "value"}}, unit), ys)
 	switch {
 	case p.timeAxis():
 		o = append(o, kv{"xAxis", p.yearNamed(t.timeAxis(xi))}, kv{"yAxis", values})
@@ -2099,6 +2108,8 @@ func (p csvPlot) splitOption() (obj, int) {
 				y = append(y, kv{"min", low})
 			}
 			y = append(y, kv{"max", high})
+		} else {
+			y, _ = p.offZeroed(y, []int{i})
 		}
 		yAxes = append(yAxes, withUnit(y, unit))
 		s := append(obj{{"name", t.header[i]}}, style(p.kind, len(t.rows), 0, 1)...)
