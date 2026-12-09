@@ -736,7 +736,9 @@ func slideSize(k string, px int, s obj, grow int) int {
 	case keyOf(s, "type") != "sankey":
 	case k == "top":
 		return px + grow
-	case k == "right":
+	case k == "right", k == "left" && px > 24:
+		// Room for names, which are a third wider: the first names'
+		// on the left where they are written there (sankeyRoom).
 		return 24 + (px-24)*4/3
 	}
 	return px

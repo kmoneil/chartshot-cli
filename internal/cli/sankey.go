@@ -98,10 +98,10 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		o = append(o, kv{"title", obj{{"text", ask.title}, {"left", 16}, {"top", 12}}})
 		top = 52
 	}
-	var data, links []any
-	for _, n := range names {
-		data = append(data, obj{{"name", n}, {"label", obj{{"formatter", labels[n]}}}})
-	}
+	room := sankeyRoom(flows, names, labels, ends, ask)
+	notes = append(notes, nonEmpty([]string{room.note})...)
+	data := room.nodes(names, labels)
+	var links []any
 	for _, f := range flows {
 		links = append(links, obj{{"source", f.from}, {"target", f.to}, {"value", f.value}})
 	}
@@ -113,7 +113,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		o[0].v = colours
 	}
 	o = append(o, kv{"series", []any{obj{
-		{"type", "sankey"}, {"left", 16}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}, {"nodeWidth", 14}, {"nodeGap", 14}, {"nodeAlign", "left"},
+		{"type", "sankey"}, {"left", max(16, room.left)}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}, {"nodeWidth", sankeyNodeWidth}, {"nodeGap", 14}, {"nodeAlign", "left"},
 		{"lineStyle", obj{{"color", "gradient"}, {"opacity", 0.35}}}, {"data", data}, {"links", links},
 	}}})
 
@@ -285,6 +285,90 @@ func loopIn(flows []flow) []string {
 		}
 	}
 	return nil
+}
+
+// sankeyNodeWidth is the width of a name's bar, and sankeyNodeGap the
+// pixels between it and its name.
+const sankeyNodeWidth, sankeyNodeGap = 14, 5
+
+// sankeySpace is where a sankey's first names are written: firsts, the
+// names nothing flows into; left, the pixels left of the plot for them
+// when they are written left of their bars, or 0; and note, why they
+// are not, or "".
+type sankeySpace struct {
+	firsts []string
+	left   int
+	note   string
+}
+
+// sankeyRoom is where a sankey's first names go (t151). Right of their
+// bars, as the reference writes them, they lie over the bands that
+// leave them: left of them they are clear. That takes their width from
+// the plot, and each column after the first keeps its names right of its
+// bars, so it is done where those names still end before the next
+// column, at the width the file carries or else is drawn at; and else
+// the note says the width at which they would.
+func sankeyRoom(flows []flow, names []string, labels map[string]string, ends int, ask csvAsk) sankeySpace {
+	depth := map[string]int{}
+	for range names {
+		for _, f := range flows {
+			depth[f.to] = max(depth[f.to], depth[f.from]+1)
+		}
+	}
+	var space sankeySpace
+	starts, inner, columns := 0, 0, 0
+	for _, n := range names {
+		columns = max(columns, depth[n]+1)
+		chars := len([]rune(labels[n]))
+		leaves := slices.ContainsFunc(flows, func(f flow) bool { return f.from == n })
+		switch {
+		case depth[n] == 0:
+			space.firsts = append(space.firsts, n)
+			starts = max(starts, chars)
+		case leaves:
+			inner = max(inner, chars)
+		}
+	}
+	left := 24 + 7*starts
+	if columns <= 2 {
+		space.left = left
+		return space
+	}
+	// Each column's bar and the gap to the next: the widest name between
+	// and the space between it and its bar.
+	at := left + 24 + 7*ends + (columns-1)*(7*inner+sankeyNodeGap+sankeyNodeWidth) + sankeyNodeWidth
+	if _, wide := ask.likertWide(false); at <= wide {
+		space.left = left
+		return space
+	}
+	if ask.slide {
+		at = at * 4 / 3
+	}
+	space.note = fmt.Sprintf("the first names, %s, are written over the bands that leave them, for want of room left of them: -w %d or wider has it",
+		listed(firstFew(space.firsts, 3)), (at+99)/100*100)
+	return space
+}
+
+// nodes is a sankey's data: each name, written with its amount, and the
+// first names left of their bars where space has the room for them.
+func (space sankeySpace) nodes(names []string, labels map[string]string) []any {
+	var data []any
+	for _, n := range names {
+		label := obj{{"formatter", labels[n]}}
+		if space.left > 0 && slices.Contains(space.firsts, n) {
+			label = append(label, kv{"position", "left"})
+		}
+		data = append(data, obj{{"name", n}, {"label", label}})
+	}
+	return data
+}
+
+// firstFew is names, the first n and how many more.
+func firstFew(names []string, n int) []string {
+	if len(names) <= n {
+		return names
+	}
+	return append(slices.Clone(names[:n]), fmt.Sprintf("%d more", len(names)-n))
 }
 
 // through is how much flows through the name n: what comes in or what

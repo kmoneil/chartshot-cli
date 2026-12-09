@@ -1364,11 +1364,41 @@ func TestCSVSaysTheUnitOnItsAxis(t *testing.T) {
 // --type sankey reads a row for each flow, from, to, value (t113): the
 // names in the order they are met, rows between the same two added up,
 // and what cannot be a flow left out and counted.
+// A sankey's first names are written left of their bars, clear of the
+// bands that leave them, where the plot that leaves still has room for
+// the names between before the next column (t151); else where they were,
+// and stderr says the width that has it.
+func TestCSVWritesASankeysFirstNamesLeftWhereThereIsRoom(t *testing.T) {
+	const budget = "from;to;n\nBudget 2026;Personal;412.000 €\nBudget 2026;Infrastruktur;138.500 €\n" +
+		"Personal;Entwicklung;268.000 €\nPersonal;Support;144.000 €\nInfrastruktur;Hosting;138.500 €\n"
+	first := func(o map[string]any) string { return jsonOf(path(t, o, "series", 0, "data", 0, "label")) }
+	r := csvIn(budget, "--type", "sankey")
+	if o := optionOf(t, r); first(o) != `{"formatter":"Budget 2026  550.500 €"}` || path(t, o, "series", 0, "left") != 16.0 {
+		t.Errorf("at 600: %s", jsonOf(path(t, o, "series", 0)))
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: the first names, Budget 2026, are written over the bands that leave them, for want of room left of them: -w 800 or wider has it\n") {
+		t.Errorf("at 600: %q", r.stderr)
+	}
+	r = csvIn(budget, "--type", "sankey", "-w", "800")
+	if o := chartOf(optionOf(t, r)); first(o) != `{"formatter":"Budget 2026  550.500 €","position":"left"}` ||
+		path(t, o, "series", 0, "left") != 24.0+7*22 || strings.Contains(r.stderr, "first names") {
+		t.Errorf("at 800: %s\n%s", jsonOf(path(t, o, "series", 0)), r.stderr)
+	}
+	// A slide's text is a third larger, and so is its room.
+	if o := chartOf(optionOf(t, csvIn(budget, "--type", "sankey", "--slide", "-w", "1000"))); path(t, o, "series", 0, "left") != 24.0+7*22*4/3 {
+		t.Errorf("a slide: %s", jsonOf(path(t, o, "series", 0)))
+	}
+	// Two columns have nothing between: the first names go left.
+	if o := optionOf(t, csvIn("a,b,n\nweb,gateway,5\nios,gateway,3\n", "--type", "sankey")); first(o) != `{"formatter":"web  5","position":"left"}` {
+		t.Errorf("two columns: %s", jsonOf(path(t, o, "series", 0)))
+	}
+}
+
 func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 	r := csvIn("from,to,amount\nBudget,People,$60\nBudget,Hosting,25\nPeople,Engineering,44\nPeople,Engineering,6\nHosting,Servers,\n,Servers,3\nTools,Tools,1\n",
 		"--type", "sankey", "--title", "Budget")
 	o := optionOf(t, r)
-	if got, want := jsonOf(path(t, o, "series", 0, "data")), `[{"label":{"formatter":"Budget  $85"},"name":"Budget"},{"label":{"formatter":"People  $60"},"name":"People"},{"label":{"formatter":"Hosting  $25"},"name":"Hosting"},{"label":{"formatter":"Engineering  $50"},"name":"Engineering"}]`; got != want {
+	if got, want := jsonOf(path(t, o, "series", 0, "data")), `[{"label":{"formatter":"Budget  $85","position":"left"},"name":"Budget"},{"label":{"formatter":"People  $60"},"name":"People"},{"label":{"formatter":"Hosting  $25"},"name":"Hosting"},{"label":{"formatter":"Engineering  $50"},"name":"Engineering"}]`; got != want {
 		t.Errorf("names %s, want %s", got, want)
 	}
 	if got, want := jsonOf(path(t, o, "series", 0, "links")), `[{"source":"Budget","target":"People","value":60},{"source":"Budget","target":"Hosting","value":25},{"source":"People","target":"Engineering","value":50}]`; got != want {

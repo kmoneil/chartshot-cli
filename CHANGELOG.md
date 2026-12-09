@@ -85,6 +85,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `csv --type sankey` writes the first column's names left of their
+  bars, clear of the bands that leave them, where they lay over those
+  bands, when the image has the room: the plot that is left must keep
+  each name between before the next column's bars. At the width the
+  file carries, or 600, where it has not, they stay as they were and
+  stderr says the width that has it (`-w 800 or wider`). Names between
+  two columns still lie over bands, which run on both sides of them.
 - `csv`'s note that a column under a tenth of another reads as flat is
   said only where that column's own rise and fall is lost, under 3% of
   the axis: p50 latency of 26 to 59 ms under a p99 that reaches 711 is
