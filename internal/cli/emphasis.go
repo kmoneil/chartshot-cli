@@ -150,7 +150,7 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 	} else if !asked {
 		return s, data
 	}
-	places, mark := p.t.places([]int{i})[0], p.t.mark(i)
+	places := p.labelPlaces(i)
 	texts := make([]string, len(data))
 	// On a time axis a point is [date, number], all of which {c} prints:
 	// each bar's is written on it.
@@ -160,7 +160,7 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 			v = pair[1]
 		}
 		if f, ok := v.(float64); ok {
-			texts[r] = labelText(f, places, mark, unit)
+			texts[r] = p.written(i, f, places, unit)
 			same = same && texts[r] == rawText(f, unit)
 		}
 	}
@@ -179,12 +179,59 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 	return append(s, kv{"label", label}), out
 }
 
+// averagedPlaces is the decimal places the cells of each of the columns
+// ys of t are written with, where --mean is to average them, for their
+// labels to go by (labelPlaces): nil where it is not, or where what is
+// drawn is ratios of them, which have places of their own.
+func (a csvAsk) averagedPlaces(t *csvTable, ys []int, ratios bool) []int {
+	if !a.mean || ratios {
+		return nil
+	}
+	return t.places(ys)
+}
+
+// labelPlaces is how many decimal places a label writes column i's
+// numbers to: as many as the table's have. But an average is kept to
+// four figures, which is the datum and more than a label wants (5.113
+// over a bar of scores from 1 to 10): its label keeps one place more
+// than the cells it is of were written with, and enough for two figures
+// of the least of them, so 5.1 and 0.034, and never more than the
+// average itself keeps.
+func (p csvPlot) labelPlaces(i int) int {
+	places := p.t.places([]int{i})[0]
+	c := slices.Index(p.ys, i)
+	if c < 0 || len(p.averaged) != len(p.ys) {
+		return places
+	}
+	keep := p.averaged[c] + 1
+	for _, row := range p.t.rows {
+		if v, gap, _ := p.t.cell(i, row[i]); !gap && v != 0 {
+			keep = max(keep, 1-magnitude(v))
+		}
+	}
+	return min(places, keep)
+}
+
+// written is column i's number v as a label writes it, to places
+// decimals (labelText); an average to every one of them, 6.0 beside
+// 6.1, where a number of the file's drops the zeros it ends in.
+func (p csvPlot) written(i int, v float64, places int, unit string) string {
+	if c := slices.Index(p.ys, i); c < 0 || len(p.averaged) != len(p.ys) {
+		return labelText(v, places, p.t.mark(i), unit)
+	}
+	text := grouped(v, places, p.t.mark(i), true)
+	if unit == "" {
+		return text
+	}
+	return strings.Replace(unit, "{value}", text, 1)
+}
+
 // lastText is column i's last number, as its line's end label writes it.
 func (p csvPlot) lastText(i int, unit string) string {
 	t := p.t
 	for r := len(t.rows) - 1; r >= 0; r-- {
 		if v, gap, _ := t.cell(i, t.rows[r][i]); !gap {
-			return labelText(v, t.places([]int{i})[0], t.mark(i), unit)
+			return p.written(i, v, p.labelPlaces(i), unit)
 		}
 	}
 	return ""

@@ -194,7 +194,7 @@ var csvCommand = Command{
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
 		y := fs.String("y", "", "the `COLUMNS` to draw, comma-separated (every one but x that holds numbers when not given)")
-		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise)")
+		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise; line-stacked is filled areas, one on another)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
 		dir := fs.String("d", "", "with --type sparkline, write one for each column into `DIR` (made if it is not there), each named as its column")
@@ -1001,11 +1001,13 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	readNotes = append(readNotes, longNotes...)
-	var of string
+	// gapAt is where along x the first gap the notes speak of lies.
+	var of, gapAt string
 	if wide != nil {
 		// How its numbers were read is said of the column drawn, once,
 		// not once for each name.
 		readNotes = append(readNotes, t.numberNotes([]int{mi})...)
+		gapAt = t.gapPlace(xi, []int{mi})
 		of = t.header[mi]
 		t, xi, ask.y = wide, 0, ""
 	}
@@ -1022,9 +1024,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	if wide == nil {
 		readNotes = append(readNotes, t.numberNotes(ys)...)
+		gapAt = t.gapPlace(xi, ys)
 	}
 	xKind := t.xKind(xi)
 	kind := ask.kindFor(xKind)
+	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind)})...)
 	// Said here, of the file's own cells: --every's table of periods keeps
 	// their numbers and not how they were written.
 	if note := t.unitNote(ys, kind, ask.split); note != "" && ratios == nil && ask.unit == "" {
@@ -1034,6 +1038,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	readNotes = append(readNotes, t.wordsNote(xi, ys)...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
+	averaged := ask.averagedPlaces(t, ys, ratios != nil)
 	t, xi, ys, xKind, rowNotes, bad := t.arranged(xi, ys, xKind, ask)
 	if bad != nil {
 		return *bad
@@ -1049,7 +1054,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	rowNotes = append(rowNotes, more...)
 	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, locale: ask.locale(), marks: ask.marks}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, locale: ask.locale(), marks: ask.marks, averaged: averaged}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1451,6 +1456,10 @@ type csvPlot struct {
 	// (--labels); lit is what --highlight picks out, or nil.
 	labels bool
 	lit    *lit
+	// averaged is the decimal places the cells of each column in ys were
+	// written with before --mean averaged them, or nil when it did not:
+	// what a label of an average goes by (labelPlaces).
+	averaged []int
 	// locale is the language the chart is drawn in, in which months
 	// along an axis of labels are named.
 	locale string
@@ -2164,7 +2173,7 @@ func (p csvPlot) scatterOption() (obj, []string) {
 func (p csvPlot) pieOption() (obj, []string, *report.Report) {
 	t, yi, title := p.t, p.ys[0], p.title
 	unit, _ := t.axisUnit(yi)
-	places := t.places([]int{yi})[0]
+	places := p.labelPlaces(yi)
 	var data []any
 	// rows is the row of each slice, for --highlight's names along x.
 	var rows []int
@@ -2183,7 +2192,7 @@ func (p csvPlot) pieOption() (obj, []string, *report.Report) {
 		if p.labels {
 			// Its number beside its share, written whole: {c} would
 			// print 48200.
-			slice = append(slice, kv{"label", obj{{"formatter", name + "  " + labelText(v.(float64), places, t.mark(yi), unit) + "  {d}%"}}})
+			slice = append(slice, kv{"label", obj{{"formatter", name + "  " + p.written(yi, v.(float64), places, unit) + "  {d}%"}}})
 		}
 		data, rows = append(data, slice), append(rows, r)
 	}

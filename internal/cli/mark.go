@@ -85,6 +85,29 @@ func (a csvAsk) markMistake() string {
 	return ""
 }
 
+// gapNote says, of a chart with a gap at the place at along x, how its
+// reason is written on the chart: --mark draws a line there with the
+// words over it. Each gap was said on stderr alone, and why it is one
+// went into a subtitle typed by hand. Nothing where --mark was given,
+// where the chart takes none, where the rows are put into periods or
+// names (the gap is in one of them), or where at is not one place as
+// --mark reads it.
+func (a csvAsk) gapNote(at, kind string) string {
+	switch {
+	case at == "" || len(a.marks) > 0 || a.every != "" || a.grouped():
+		return ""
+	case kind != "line" && kind != "line-stacked" && kind != "bar" && kind != "stacked-bars":
+		return ""
+	case strings.ContainsAny(at, ",=/'\"`$\\"):
+		return ""
+	}
+	value := at + "=WORDS"
+	if strings.ContainsAny(at, " \t") {
+		value = "'" + value + "'"
+	}
+	return fmt.Sprintf("--mark %s draws a line at the gap with WORDS over it, to say on the chart why it is there", value)
+}
+
 // stand is where a mark stands along x: what its xAxis is given, a
 // date's milliseconds or a name, and its order there.
 type stand struct {

@@ -20,7 +20,7 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 	case b.alt != "" && !b.html:
 		return "--alt is the text of --html's image: give --html with it"
 	case b.alt != "" && len(inputs) > 1:
-		return "--alt is one image's text, and several are drawn: each has its option's title"
+		return "--alt is one image's text, and several are drawn: each has its own title"
 	case (b.dark || b.html) && b.out == "-":
 		return "--dark and --html are of image files, and `-o -` writes the image to stdout: name a file"
 	case (b.dark || b.html) && b.txt:
@@ -59,19 +59,19 @@ func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt strin
 }
 
 // altOf is an image's alternative text: alt when it was given, a
-// chart's title from its option, and Diagram for a diagram. A file that
-// is the server's body has its option, and so its title, a level down:
-// read as an option, every one csv wrote with a size or a locale was
-// Chart.
+// chart's title from its option, and a diagram's title or else its kind
+// from its Mermaid (diagramAlt). A file that is the server's body has
+// its option, and so its title, a level down: read as an option, every
+// one csv wrote with a size or a locale was Chart.
 func altOf(j job, alt string) string {
-	switch {
-	case alt != "":
+	if alt != "" {
 		return alt
-	case j.dest.diagram:
-		return "Diagram"
 	}
 	data, err := os.ReadFile(j.input)
-	if err != nil {
+	switch {
+	case j.dest.diagram:
+		return diagramAlt(data)
+	case err != nil:
 		return "Chart"
 	}
 	if file, bad := asBody(data, j.input); bad == nil {

@@ -339,23 +339,52 @@ func sizeOf(size int) string {
 }
 
 // fit is about the most points a line may keep for the option to fit
-// 16 KB, and whether any number does. About: the size does not grow
-// with n alone (a run whose highest is its lowest keeps one row), so the
-// search finds an n that fits near the edge, not always the last.
+// 16 KB, and whether any number does.
 func (o *thinOption) fit(groups []*thinGroup, most int) (int, bool) {
+	return o.fitBy(groups, most, func(text string) bool { return sentSize(text) <= freeOption })
+}
+
+// fitBy is about the most points, up to most, a line may keep for the
+// option cut so to be one that fits says does, and whether any number
+// does. About: the size does not grow with n alone (a run whose highest
+// is its lowest keeps one row), so the search finds an n that fits near
+// the edge, not always the last.
+func (o *thinOption) fitBy(groups []*thinGroup, most int, fits func(text string) bool) (int, bool) {
 	lo, hi := minThin, most
-	if text := o.text(o.cut(groups, lo)); sentSize(text) > freeOption {
+	if !fits(o.text(o.cut(groups, lo))) {
 		return lo, false
 	}
 	for lo < hi {
 		mid := (lo + hi + 1) / 2
-		if text := o.text(o.cut(groups, mid)); sentSize(text) <= freeOption {
+		if fits(o.text(o.cut(groups, mid))) {
 			lo = mid
 		} else {
 			hi = mid - 1
 		}
 	}
 	return lo, true
+}
+
+// linkPoints is about the most points each long line of option may keep
+// for its link to be short enough, as short says of the option cut, and
+// whether cutting them gets it there: what url says of an option too
+// large for a link, where thin alone aims at 16 KB and cuts nothing of
+// one under it. It is fewer than the longest line has: with every point
+// kept the option is the one that was too large.
+func linkPoints(option []byte, short func(option []byte) bool) (int, bool) {
+	o, err := parseThin(option)
+	if err != nil {
+		return 0, false
+	}
+	groups, _ := o.groups()
+	most := 0
+	for _, g := range groups {
+		most = max(most, g.rows)
+	}
+	if most <= minThin {
+		return 0, false
+	}
+	return o.fitBy(groups, most, func(text string) bool { return short([]byte(text)) })
 }
 
 // groups is the lines thin may cut, and a note on each long series it

@@ -338,28 +338,37 @@ func uneven(flows []flow, names []string, places int, mark rune) []string {
 // grouped3 is v to places decimals with a mark between each three
 // digits of its whole part: a comma, or as a file with a decimal comma
 // writes them, a point between the threes and a comma before the
-// decimals (412.000,5).
+// decimals (412.000,5). The zeros its decimals end in are left off.
 func grouped3(v float64, places int, mark rune) string {
+	return grouped(v, places, mark, false)
+}
+
+// grouped is grouped3, and with whole, v to every one of its places:
+// 6.0, as an average is written beside 6.1.
+func grouped(v float64, places int, mark rune, whole bool) string {
 	sep, point := byte(','), "."
 	if mark == ',' {
 		sep, point = '.', ","
 	}
 	text := strconv.FormatFloat(v, 'f', places, 64)
-	whole, frac, _ := strings.Cut(text, ".")
+	digits, frac, _ := strings.Cut(text, ".")
 	var b strings.Builder
 	// A label's number may be under 0: its sign is not one of the
 	// digits grouped (-,500 for -500).
-	if rest, ok := strings.CutPrefix(whole, "-"); ok {
+	if rest, ok := strings.CutPrefix(digits, "-"); ok {
 		b.WriteByte('-')
-		whole = rest
+		digits = rest
 	}
-	for i, d := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
+	for i, d := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
 			b.WriteByte(sep)
 		}
 		b.WriteRune(d)
 	}
-	if frac = strings.TrimRight(frac, "0"); frac != "" {
+	if !whole {
+		frac = strings.TrimRight(frac, "0")
+	}
+	if frac != "" {
 		b.WriteString(point + frac)
 	}
 	return b.String()

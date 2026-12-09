@@ -117,6 +117,26 @@ notes, and will not publish a version without one (RELEASING.md).
 - The README and `chartshot help` say that `csv` counts and adds up
   rows by name and draws a survey's answers, where they named only a
   series for each column of numbers.
+- A diagram's alternative text, from `url --markdown` or `--html` and
+  `render --html` with no `--alt`, is the title its Mermaid gives it
+  (`accTitle:`, front matter's `title:`, or a `title` line in the types
+  that have one), or else what kind of diagram it is: `Sequence
+  diagram`, `Flowchart`. Every diagram's was the word `Diagram`.
+- `csv --mean --labels` writes an average to one decimal place more
+  than the numbers it is of were written with, and to at least two
+  figures: `5.1`, `6.0` and `6.3` over bars of scores from 1 to 10,
+  where it wrote the four figures the bar is drawn to, `5.113`. How far
+  an average misses `--target` or `--limit` keeps every place.
+- `url` of an option too large for a link says how its lines are cut to
+  one that fits, where it said only to render: `chartshot thin FILE -n
+  87 | chartshot url -`, the most points that fit. `thin` with no `-n`
+  aims at 16 KB, and cuts nothing of an option under that. Bars and
+  scatters are not cut, and are told to render as before.
+- Where `csv` says a cell is drawn as a gap (`n.v.`, a formula that
+  failed, a cell `--gaps` read as one), it says how to write the reason
+  on the chart: `--mark 05.2026=WORDS`, the place as the file writes it.
+- `chartshot help csv` says that `--type line-stacked` draws filled
+  areas, one on another.
 
 ### Fixed
 

@@ -86,7 +86,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.dark, "dark", false, "draw each FILE under the dark theme too, into NAME-dark beside NAME: a pair for a page with two themes")
 	fs.StringVar(&b.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
 	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
-	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's title")
+	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's title, or a diagram's title or its kind")
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)

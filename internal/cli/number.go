@@ -583,6 +583,33 @@ func (t *csvTable) numberNotes(ys []int) []string {
 	return notes
 }
 
+// gapPlace is where along column xi the first gap lies that the notes
+// say is one, among the columns ys: the cell of xi on the line of the
+// first formula that failed, word for no value, or cell --gaps read as
+// a gap; "" when there is none. It is what --mark takes, to write over
+// the gap why it is there.
+func (t *csvTable) gapPlace(xi int, ys []int) string {
+	line := 0
+	for _, i := range ys {
+		if i >= len(t.numbers) {
+			continue
+		}
+		c := t.numbers[i]
+		for _, first := range []struct {
+			cells int
+			at    evidence
+		}{{c.errors, c.firstError}, {c.worded, c.firstWorded}, {c.gapped, c.firstGapped}} {
+			if first.cells > 0 && (line == 0 || first.at.line < line) {
+				line = first.at.line
+			}
+		}
+	}
+	if r := slices.Index(t.lines, line); line != 0 && r >= 0 {
+		return strings.TrimSpace(t.rows[r][xi])
+	}
+	return ""
+}
+
 // unit is what column i's numbers are written in: a currency, %, both
 // (each said), or "" for plain numbers.
 func (t *csvTable) unit(i int) string {

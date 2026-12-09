@@ -2401,3 +2401,51 @@ func TestCSVTitleSaysHowRowsWerePutIntoOne(t *testing.T) {
 		}
 	}
 }
+
+// A label of an average keeps one decimal place more than the cells it
+// is of had, to every one of them (6.0 beside 6.1), where the datum
+// keeps four figures: 5.113 over a bar of scores from 1 to 10 was more
+// than a reader wanted, and more than the scores say. How far one misses
+// a limit keeps the datum's places: a miss of 0.029 is not +0.
+func TestCSVLabelsAnAverageToAPlaceMoreThanItsCells(t *testing.T) {
+	const scores = "role,years,score\nweb,1,5\nweb,2,6\nweb,2,6\nweb,3,7\nweb,4,6\nweb,5,6\nweb,6,6\n" +
+		"ops,7,5\nops,8,5\nops,9,7\nops,1,5\nops,2,6\nops,3,6\nops,4,6\nops,5,6\nops,6,6\n" +
+		"data,7,7\ndata,8,6\ndata,9,6\n"
+	r := csvIn(scores, "-x", "role", "-y", "score", "--mean", "--labels")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); r.code != 0 ||
+		got != `[{"label":{"formatter":"6.0"},"value":6},{"label":{"formatter":"5.8"},"value":5.778},{"label":{"formatter":"6.3"},"value":6.333}]` {
+		t.Errorf("bars by name: exit %d, %s", r.code, got)
+	}
+	// A range's, a pie's, a line's last and each of two columns' own.
+	o := optionOf(t, csvIn(scores, "-x", "years", "-y", "score", "--ranges", "4,7", "--mean", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 0, "label")); got != `{"formatter":"5.9"}` {
+		t.Errorf("ranges: %s", jsonOf(path(t, o, "series", 0, "data")))
+	}
+	o = optionOf(t, csvIn(scores, "-x", "role", "-y", "score", "--mean", "--type", "pie", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"formatter":"ops  5.8  {d}%"}` {
+		t.Errorf("pie: %s", got)
+	}
+	const days = "day,ms,rate\n2026-01-05,31,0.021\n2026-01-06,36,0.034\n2026-02-02,30,0.011\n2026-02-03,35,0.022\n2026-02-04,35,0.01\n"
+	o = optionOf(t, csvIn(days, "--every", "month", "--mean", "--labels", "--split"))
+	if ms, rate := jsonOf(path(t, o, "series", 0, "endLabel")), jsonOf(path(t, o, "series", 1, "endLabel")); ms != `{"formatter":"33.3","show":true}` || rate != `{"formatter":"0.0143","show":true}` {
+		t.Errorf("a line's last, each column by its own cells: %s and %s", ms, rate)
+	}
+	// Two figures of the least, where a place more than the cells is none of it.
+	o = optionOf(t, csvIn("team,won\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,1\nb,1\nb,0\n", "--mean", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"label":{"formatter":"0.034"},"value":0.03448},{"label":{"formatter":"0.500"},"value":0.5}]` {
+		t.Errorf("two figures: %s", got)
+	}
+	// A sum is the file's numbers, and is written as they are.
+	o = optionOf(t, csvIn(scores, "-x", "role", "-y", "score", "--sum", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[42,52,19]` {
+		t.Errorf("a sum: %s", got)
+	}
+	o = optionOf(t, csvIn("m,ms\na,1.5\na,2.5\nb,1.25\n", "--sum", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[4,1.25]` {
+		t.Errorf("a sum of decimals: %s", got)
+	}
+	o = optionOf(t, csvIn(scores, "-x", "role", "-y", "score", "--mean", "--limit", "5.75", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label", "formatter")); got != `"+0.028"` {
+		t.Errorf("a miss: %s", jsonOf(path(t, o, "series", 0, "data")))
+	}
+}

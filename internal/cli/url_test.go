@@ -2,9 +2,13 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -131,11 +135,76 @@ func TestURLOfALargeOptionIsBase64ThenRefused(t *testing.T) {
 	r = srv.chartshot("url", "big.json")
 	if r.code != exitcode.Refused.Int() || r.stdout != "" ||
 		!strings.Contains(r.stderr, "chartshot url: The option is too large for a link: its link would be") ||
-		!strings.Contains(r.stderr, "(link_too_long)\ndraw it with `chartshot render`") {
+		!strings.Contains(r.stderr, "(link_too_long)\n") || !strings.HasSuffix(r.stderr, "draw it with `chartshot render`, which sends the option in the request's body\n") {
 		t.Errorf("big: %+v", r)
 	}
 	if n := len(srv.requests()); n != 0 {
 		t.Errorf("%d requests were sent for a link that cannot work", n)
+	}
+}
+
+// An option too large for a link whose lines can be cut to one that is
+// not is told how: thin, and to how many points, since thin alone aims
+// at 16 KB and cuts nothing of an option under it. What it names gives a
+// link. Bars are not cut, and are told to render as before.
+func TestURLOfALongLineSaysHowManyPointsFitALink(t *testing.T) {
+	var points, bars []string
+	for i := range 900 {
+		points = append(points, fmt.Sprintf("[%d,%d]", 1767225600000+int64(i)*3600000, 100+(i*37)%91))
+	}
+	for i := range 3000 {
+		bars = append(bars, strconv.Itoa(100+(i*37)%91))
+	}
+	line := `{"xAxis":{"type":"time"},"yAxis":{},"series":[{"type":"line","data":[` + strings.Join(points, ",") + `]}]}`
+	// A line that never moves is cut to a few points at any -n under its
+	// own count, since a run all at one height keeps one.
+	flat := `{"series":[{"type":"line","data":[` + strings.Repeat("1,", 3500) + `1]}]}`
+	inTempDir(t, map[string]string{"line.json": line, "body.json": `{"option": ` + line + `, "width": 640}`, "flat.json": flat,
+		"bars.json": `{"xAxis":{"type":"category"},"yAxis":{},"series":[{"type":"bar","data":[` + strings.Join(bars, ",") + `]}]}`})
+	// The options given count: a theme and a background are in the link
+	// too, and the points named leave them room.
+	dark := []string{"--theme", "dark", "--bg", "rgba(100,100,100,0.5)"}
+	for _, c := range []struct {
+		name string
+		has  int
+		args []string
+	}{{"line.json", 900, nil}, {"line.json", 900, dark}, {"body.json", 900, nil}, {"flat.json", 3501, nil}} {
+		name, has := c.name, c.has
+		url := func(file string) result {
+			return chartshot(append([]string{"url", "--no-check", file}, c.args...)...)
+		}
+		r := url(name)
+		said := regexp.MustCompile("\nfor a link, cut its lines to fewer points, each peak and dip kept: `chartshot thin " + name +
+			" -n ([0-9]+) \\| chartshot url -` with the same options; or draw it with `chartshot render`, which sends the option in the request's body\n$").FindStringSubmatch(r.stderr)
+		if r.code != exitcode.Refused.Int() || r.stdout != "" || said == nil {
+			t.Fatalf("%s: %+v", name, r)
+		}
+		n, _ := strconv.Atoi(said[1])
+		if n < minThin || n >= has {
+			t.Errorf("%s: told to keep %d points of %d", name, n, has)
+		}
+		if thinned := chartshot("thin", name, "-n", said[1], "-o", "cut.json"); thinned.code != 0 {
+			t.Fatalf("thin -n %s: %+v", said[1], thinned)
+		}
+		link := url("cut.json")
+		if link.code != 0 || len(link.stdout) > api.MaxLink+1 || !strings.HasPrefix(link.stdout, "https://") {
+			t.Errorf("%s: the link of thin -n %s: exit %d, %d characters, %s", name, said[1], link.code, len(link.stdout), link.stderr)
+		}
+		// One point more is too many, or the search stopped short of the most.
+		if more := chartshot("thin", name, "-n", strconv.Itoa(n+1), "-o", "more.json"); more.code != 0 {
+			t.Fatalf("thin -n %d: %+v", n+1, more)
+		} else if over := url("more.json"); over.code != exitcode.Refused.Int() {
+			t.Errorf("%s: -n %d fits a link too, and %d was named: exit %d", name, n+1, n, over.code)
+		}
+	}
+	if r := chartshot("url", "--no-check", "bars.json"); r.code != exitcode.Refused.Int() ||
+		!strings.Contains(r.stderr, "(link_too_long)\ndraw it with `chartshot render`") {
+		t.Errorf("bars: %+v", r)
+	}
+	// --json's hint is the same words.
+	o := parseObject(t, "url --json", chartshot("url", "--no-check", "line.json", "--json"))
+	if o.Error == nil || !strings.HasPrefix(o.Error.Hint, "for a link, cut its lines to fewer points") {
+		t.Errorf("--json: %s", o.raw)
 	}
 }
 
@@ -225,7 +294,7 @@ func TestURLPairsTheLinkWithItsDarkOne(t *testing.T) {
 	dia := serveDiagram(t, "validate_diagram_clean")
 	r = dia.chartshot("url", "hello.mmd", "--html", "--dark")
 	if r.code != 0 || !strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="`+dia.url+`/v1/diagram.png?theme=dark&amp;d=sequenceDiagram`) ||
-		!strings.Contains(r.stdout, `"><img src="`+dia.url+`/v1/diagram.png?d=sequenceDiagram`) || !strings.HasSuffix(r.stdout, `" width="450" height="277" alt="Diagram"></picture>`+"\n") {
+		!strings.Contains(r.stdout, `"><img src="`+dia.url+`/v1/diagram.png?d=sequenceDiagram`) || !strings.HasSuffix(r.stdout, `" width="450" height="277" alt="Sequence diagram"></picture>`+"\n") {
 		t.Errorf("a diagram: %+v", r)
 	}
 

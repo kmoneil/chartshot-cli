@@ -21,7 +21,8 @@ var urlCommand = Command{
 	Help: "Prints the link that draws the chart in FILE (or - for stdin), for a\n" +
 		"README, an email, a chat or a page: the image is drawn each time the link\n" +
 		"is opened, and no account is needed. --markdown and --html print it ready\n" +
-		"to paste, with --alt as its text, or else the option's title.\n" +
+		"to paste, with --alt as its text, or else the option's title, or a\n" +
+		"diagram's title or what kind it is (Sequence diagram).\n" +
 		"\n" +
 		bodyHelp +
 		"\n" +
@@ -57,7 +58,7 @@ func bindURL(fs *flag.FlagSet) Run {
 	var ask urlAsk
 	fs.BoolVar(&ask.markdown, "markdown", false, "print the link as Markdown's ![alt](link)")
 	fs.BoolVar(&ask.html, "html", false, "print the link as an HTML <img> with its width and height")
-	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's title")
+	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's title, or a diagram's title or its kind")
 	fs.BoolVar(&ask.svg, "svg", false, "link to an SVG, not a PNG")
 	fs.BoolVar(&ask.txt, "txt", false, "link to a diagram as text")
 	fs.BoolVar(&ask.dark, "dark", false, "with --html, a <picture> of two links: the dark theme's for a reader whose page is dark, and this one otherwise")
@@ -159,7 +160,7 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	chart.checkColors = false
 	option := f.option
 	r := chart.request(option, format)
-	link, rep := linkFor(c.BaseURL, r)
+	link, rep := linkFor(c.BaseURL, r, input)
 	if rep != nil {
 		return *rep
 	}
@@ -178,7 +179,7 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	if ask.dark {
 		d := r
 		d.Theme, d.Background = "dark", ask.darkBg
-		if dark, rep = linkFor(c.BaseURL, d); rep != nil {
+		if dark, rep = linkFor(c.BaseURL, d, input); rep != nil {
 			return *rep
 		}
 		if !ask.noCheck {
@@ -296,7 +297,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 	}
 	alt := ask.alt
 	if alt == "" {
-		alt = "Diagram"
+		alt = diagramAlt(source)
 	}
 	out.URL, out.Text = link, link+"\n"
 	switch {
@@ -351,7 +352,7 @@ func htmlImage(link, alt string, r api.Request) string {
 // linkFor is the link for r, percent-encoded as the site writes one, or as
 // base64url when that is too long and this is not, or a refusal when
 // neither is short enough for the server to read.
-func linkFor(base string, r api.Request) (string, *report.Report) {
+func linkFor(base string, r api.Request, input string) (string, *report.Report) {
 	link := api.Link(base, r, false)
 	if len(link) <= api.MaxLink {
 		return link, nil
@@ -364,8 +365,28 @@ func linkFor(base string, r api.Request) (string, *report.Report) {
 		Title: "The option is too large for a link",
 		Detail: fmt.Sprintf("its link would be %d characters, and one past %d does not reach the server whole",
 			len(api.Link(base, r, true)), api.MaxLink),
-		Hint: "draw it with `chartshot render`, which sends the option in the request's body",
+		Hint: thinForLink(base, r, input) + "draw it with `chartshot render`, which sends the option in the request's body",
 	}}
+}
+
+// thinForLink is the first half of what to do with an option too large
+// for a link, when its lines can be cut to one that is not: thin, and to
+// how many points, which nothing else says (thin with no -n aims at
+// 16 KB, and cuts nothing of an option under it). "" when no cut gets
+// there: bars and scatters are not cut.
+func thinForLink(base string, r api.Request, input string) string {
+	n, ok := linkPoints(r.Option, func(option []byte) bool {
+		cut := r
+		cut.Option = option
+		return min(len(api.Link(base, cut, false)), len(api.Link(base, cut, true))) <= api.MaxLink
+	})
+	if !ok {
+		return ""
+	}
+	if input == "-" {
+		input = "FILE"
+	}
+	return fmt.Sprintf("for a link, cut its lines to fewer points, each peak and dip kept: `chartshot thin %s -n %d | chartshot url -` with the same options; or ", input, n)
 }
 
 // titleOf is the option's title, for an image's alternative text: its

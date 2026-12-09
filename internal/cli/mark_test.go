@@ -257,3 +257,52 @@ func TestCSVMarkMistakes(t *testing.T) {
 		}
 	}
 }
+
+// A gap the notes speak of is one whose reason --mark writes on the
+// chart, and the note says so with the place as the file writes it,
+// where the reason went into a subtitle typed by hand. Nothing where
+// a mark is given, where the chart takes none, or where the rows go
+// into periods or names.
+func TestCSVSaysAMarkWritesWhyAGapIsThere(t *testing.T) {
+	const wide = "Monat;Umsatz\n01.2026;10\n02.2026;n.v.\n03.2026;12\n"
+	const said = "chartshot csv: Umsatz: line 3's n.v. is no value, drawn as a gap\n" +
+		"chartshot csv: --mark 02.2026=WORDS draws a line at the gap with WORDS over it, to say on the chart why it is there\n"
+	if r := csvIn(wide); r.code != 0 || !strings.Contains(r.stderr, said) {
+		t.Errorf("a line: %+v", r)
+	}
+	// What it names is taken, and draws at the month.
+	r := csvIn(wide, "--mark", "02.2026=no figure")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "markLine", "data", 0, "name")); got != `"no figure"` || strings.Contains(r.stderr, "WORDS") {
+		t.Errorf("--mark 02.2026: %s, %s", got, r.stderr)
+	}
+	// A row for each month and region: the place is the row's month.
+	long := "Monat;Region;Umsatz\n2026-01;Nord;10\n2026-01;West;11\n2026-02;Nord;12\n2026-02;West;#DIV/0!\n"
+	if r := csvIn(long, "--by", "Region", "-y", "Umsatz"); !strings.Contains(r.stderr, "chartshot csv: --mark 2026-02=WORDS draws a line at the gap") {
+		t.Errorf("a long table: %+v", r)
+	}
+	// The first of several, across the columns drawn; a name with a space in quotes.
+	if r := csvIn("q,a,b\nQ1 2026,1,2\nQ2 2026,3,NA\nQ3 2026,NA,4\n", "--type", "bar"); !strings.Contains(r.stderr, "chartshot csv: --mark 'Q2 2026=WORDS' draws a line at the gap") {
+		t.Errorf("two columns: %+v", r)
+	}
+	if r := csvIn("d,a\n2026-01-05,1\n2026-01-06,1O\n2026-01-07,3\n", "--gaps"); !strings.Contains(r.stderr, "chartshot csv: --mark 2026-01-06=WORDS draws") {
+		t.Errorf("--gaps: %+v", r)
+	}
+	for name, args := range map[string][]string{
+		"horizontal bars": {"--type", "bar-horizontal"},
+		"a pie":           {"--type", "pie"},
+		"periods":         {"--every", "year"},
+		"a file with no gap, as its notes have none": nil,
+	} {
+		csv := wide
+		if args == nil {
+			csv = "Monat;Umsatz\n01.2026;10\n02.2026;11\n"
+		}
+		if r := csvIn(csv, args...); r.code != 0 || strings.Contains(r.stderr, "WORDS") {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+	// A place --mark would read as two, or as a band, is not offered.
+	if r := csvIn("d,a\n01/2026,1\n02/2026,NA\n", "--type", "bar"); strings.Contains(r.stderr, "WORDS") {
+		t.Errorf("a slash: %+v", r)
+	}
+}
