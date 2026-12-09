@@ -417,7 +417,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	}
 	notes := []string{fmt.Sprintf("likert of %d %s (%s), each a bar of the shares of its answers, %s to %s, %d %s",
 		len(qs), plural(len(qs), "question", "questions"), listed(said), given[0].name, given[len(given)-1].name, len(t.rows), plural(len(t.rows), "row", "rows"))}
-	notes = append(notes, nonEmpty([]string{asIs.aroundNote()})...)
+	notes = append(notes, nonEmpty([]string{asIs.aroundNote(), asIs.readAs})...)
 	for q, i := range qs {
 		if blank := len(t.rows) - asked[q]; blank > 0 {
 			notes = append(notes, fmt.Sprintf("%s has no answer on %d %s: its shares are of the %d that have one", t.header[i], blank, plural(blank, "row", "rows"), asked[q]))

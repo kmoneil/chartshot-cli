@@ -87,6 +87,19 @@ notes, and will not publish a version without one (RELEASING.md).
   horizontal bars, on a pie, against `--target` or `--limit`, and in
   stderr's list of what misses. `--highlight` takes a month by the
   name drawn, its English name or its date.
+- `csv` reads a file that is not UTF-8 as Windows-1252, which Excel on
+  Windows writes for "CSV (Comma delimited)": a German export with its
+  `€` and `Süd` is drawn as it comes, where it was refused, exit 3,
+  with the `iconv` command to run first. stderr says so and shows the
+  first such cell as it was read (`line 5's "156.733,16 €"`), since a
+  file in another code page would read wrong. A file with a byte
+  Windows-1252 has no character at, or a NUL, is refused as before, and
+  so is one that is UTF-8 but for a stray byte, which is named.
+- `csv` reads UTF-16 under its byte order mark, either way round, where
+  it was refused: Excel's "Unicode Text", and what `>` writes in Windows
+  PowerShell. The mark says what the file is, so nothing is said. One
+  that is not whole (an odd byte, half of a pair, or UTF-32) is refused,
+  exit 3.
 - The README and `chartshot help` say that `csv` counts and adds up
   rows by name and draws a survey's answers, where they named only a
   series for each column of numbers.

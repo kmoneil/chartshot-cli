@@ -970,10 +970,17 @@ func TestCSVMistakes(t *testing.T) {
 		{signupsCSV, []string{"--type", "pie"}, exitUsage, "a pie draws one column, and 3 are to be drawn (free, pro, team): give -y one of them"},
 		{"x,n\nP,-1\n", []string{"--type", "pie"}, malformed, "stdin, line 2: n is -1, and a slice cannot be less than nothing"},
 		{signupsCSV, []string{"--type", "scatter"}, malformed, "a scatter needs numbers along x, and stdin's month holds months, years, quarters or times of day"},
-		{"\xff\xfem\x00", nil, malformed, "stdin is UTF-16 text"},
+		// UTF-16 that is not whole: an odd byte, half a pair, and UTF-32.
+		{"\xff\xfem\x00,", nil, malformed, "stdin is UTF-16 text, and not all of it can be read: a character is cut short, or is none (invalid_csv)\nsave it as UTF-8"},
+		{"\xff\xfem\x00,\x00n\x00\n\x00\x3d\xd8", nil, malformed, "stdin is UTF-16 text, and not all of it can be read"},
+		{"\xfe\xff\x00m\x00,\xdc\x00\x00n", nil, malformed, "stdin is UTF-16 text, and not all of it can be read"},
+		{"\xff\xfe\x00\x00m\x00\x00\x00", nil, malformed, "stdin is UTF-16 text, and not all of it can be read"},
 		// Found by FuzzCSV: a header not in UTF-8 went to stderr as it was.
-		{"\xaf,\n,0", nil, malformed, `stdin, line 1: "\xaf" is not UTF-8 text (invalid_csv)`},
-		{"city,n\nRoma,1\nCitt\xe0,2\n", nil, malformed, `stdin, line 3: "\xe0" is not UTF-8 text`},
+		// Bytes that are no text csv reads are refused at their line: one
+		// Windows-1252 has nothing at, a NUL, and a stray byte in UTF-8.
+		{"\x81,\n,0", nil, malformed, `stdin, line 1: "\x81" is not UTF-8 text (invalid_csv)` + "\nnor is the file Windows-1252"},
+		{"a,b\n\xe9\x00,1\n", nil, malformed, `stdin, line 2: "\xe9" is not UTF-8 text (invalid_csv)` + "\nnor is the file Windows-1252"},
+		{"city,n\nCittà,1\nBogot\xe1,2\n", nil, malformed, `stdin, line 3: "\xe1" is not UTF-8 text (invalid_csv)` + "\nthe rest of the file is UTF-8, so it is not read as Windows-1252: mend that line"},
 	} {
 		r := csvIn(c.csv, c.args...)
 		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {

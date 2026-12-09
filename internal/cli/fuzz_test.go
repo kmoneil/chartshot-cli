@@ -58,6 +58,13 @@ func FuzzCSV(f *testing.F) {
 	// And its month is Jan 0000, as a date writes the year (found by
 	// FuzzCSV, t142).
 	f.Add([]byte(",0,0\n2026,,\n2026,,\n0000-01,0,"), uint32(53), "0", "", "")
+	// A file in Windows-1252, read as that (t143): a name, and a German
+	// export's euro sign.
+	f.Add([]byte("city,n\nRoma,1\nCitt\xe0,2\n"), uint32(0), "", "", "")
+	f.Add([]byte("Monat;Region;Umsatz\n2026-01;S\xfcd;1.234,50 \x80\n2026-02;Nord;2.000,00 \x80\n"), uint32(1<<14), "", "", "Region")
+	// UTF-16 under its mark, either way round.
+	f.Add([]byte("\xff\xfec\x00,\x00n\x00\n\x00\xe0\x00,\x001\x00\n\x00b\x00,\x002\x00\n\x00"), uint32(0), "", "", "")
+	f.Add([]byte("\xfe\xff\x00c\x00,\x00n\x00\n\x00\xe0\x00,\x001\x00\n\x00b\x00,\x002\x00\n"), uint32(0), "", "", "")
 	// Found 2026-12-09: --split's note said a unit that is not UTF-8 as
 	// it was given (t145).
 	f.Add([]byte(",,0,0\n,,,0\n,0,0,"), uint32(984074), "\x90", "", "")
@@ -255,7 +262,11 @@ func fuzzCSVRun(t *testing.T, data []byte, args []string, asJSON bool) (code int
 // and each column's cells, trimmed, as a set, and the dates among them
 // in milliseconds. nil when it does not read.
 func csvCells(data []byte) (cols []map[string]bool, dates []map[float64]bool, records [][]string) {
-	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	// A file that is not UTF-8 is read as UTF-16 by its mark or as
+	// Windows-1252 (t143), and what is drawn is that text's cells.
+	if text, _, bad := csvText(data, "stdin"); bad == nil {
+		data = text
+	}
 	r := csv.NewReader(bytes.NewReader(data))
 	r.Comma, _ = delimiter(data)
 	r.TrimLeadingSpace = true

@@ -51,7 +51,9 @@ var csvCommand = Command{
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +
 		"title, a date) and under the data (a total, a source) are left out,\n" +
-		"and stderr names them.\n" +
+		"and stderr names them. A file that is not UTF-8 is read as\n" +
+		"Windows-1252, as Excel on Windows writes a CSV, and stderr says so with\n" +
+		"a cell to check. UTF-16 is read by its byte order mark.\n" +
 		"\n" +
 		"Dates and labels along x:\n" +
 		"Dates (2026-01-05, 2026-01-05 08:30, 2026-01, 2026, and with dots, day\n" +
@@ -362,6 +364,9 @@ var palette = []string{"#075fc9", "#cf7e05", "#189772", "#8865f3", "#e759a5", "#
 type csvTable struct {
 	// shown is the file as an error names it: its path, or stdin.
 	shown string
+	// readAs is the note of a file that is not UTF-8, read as
+	// Windows-1252, and "" of one that is.
+	readAs string
 	// comma is what the file's cells are divided by: a comma, a semicolon
 	// or a tab.
 	comma  rune
@@ -407,17 +412,13 @@ func readCSV(ctx context.Context, inv *Invocation, name string) (*csvTable, *rep
 	case len(data) > maxOption:
 		return nil, csvUnreadable(fmt.Sprintf("%s is larger than %d MB, far more than a chart can draw", shown, maxOption>>20))
 	}
-	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
-	if bytes.HasPrefix(data, []byte("\xff\xfe")) || bytes.HasPrefix(data, []byte("\xfe\xff")) {
-		return nil, invalidCSV(shown+" is UTF-16 text", "save it as UTF-8")
-	}
 	// Excel's "CSV (Comma delimited)" is in the Windows code page, where a
 	// name such as Città is not UTF-8: read as it is, the chart would say
-	// Citt� and nothing would say why.
-	if at := invalidUTF8(data); at >= 0 {
-		line := 1 + bytes.Count(data[:at], []byte("\n"))
-		return nil, invalidCSV(fmt.Sprintf("%s, line %d: %q is not UTF-8 text", shown, line, data[at:at+1]),
-			`save it as UTF-8 (Excel: "CSV UTF-8"), or convert it: iconv -f windows-1252 -t utf-8`)
+	// Citt� and nothing would say why. It is read as that code page, and
+	// a note says so; UTF-16 is read by its byte order mark (csvText).
+	data, readAs, bad := csvText(data, shown)
+	if bad != nil {
+		return nil, bad
 	}
 
 	r := csv.NewReader(bytes.NewReader(data))
@@ -449,6 +450,7 @@ func readCSV(ctx context.Context, inv *Invocation, name string) (*csvTable, *rep
 	if bad != nil {
 		return nil, bad
 	}
+	t.readAs = readAs
 	switch {
 	case t.header == nil:
 		return nil, invalidCSV(shown+" is empty", "")
@@ -965,7 +967,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Said of the file's own table, before it is put wide, in date order
 	// or into periods, each a table of its own (t92).
 	around := t.aroundNote()
-	readNotes := t.readNumbers(ask.decimal, xi)
+	readNotes := append(nonEmpty([]string{t.readAs}), t.readNumbers(ask.decimal, xi)...)
 	if ask.gaps {
 		t.gapBadCells(xi)
 	}
