@@ -506,7 +506,7 @@ func chartReference(ctx context.Context, src *exampleSource, args json.RawMessag
 				if what == "" {
 					what = e.Name
 				}
-				rows = append(rows, []string{e.Slug, e.Type, what})
+				rows = append(rows, []string{e.Slug, typeColumn(e), what})
 			}
 			return rows
 		}

@@ -43,8 +43,14 @@ func TestEveryExampleIsInTheIndexAndIsJSON(t *testing.T) {
 		if !json.Valid(option) || !strings.HasSuffix(string(option), "}\n") {
 			t.Errorf("%s: the option is not JSON ending in a newline", e.Slug)
 		}
-		if e.Name == "" || e.Type == "" || e.Width <= 0 || e.Height <= 0 {
+		if e.Name == "" || e.Width <= 0 || e.Height <= 0 {
 			t.Errorf("%s: %+v", e.Slug, e)
+		}
+		// Of no type only where no series is drawn (number-tile, a title
+		// alone).
+		var drawn struct{ Series []any }
+		if err := json.Unmarshal(option, &drawn); err != nil || (e.Type == "") != (len(drawn.Series) == 0) {
+			t.Errorf("%s: type %q and %d series", e.Slug, e.Type, len(drawn.Series))
 		}
 		if e.Family != "" && e.About == "" {
 			t.Errorf("%s: a type with nothing about it", e.Slug)

@@ -121,6 +121,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- The built-in examples are the server's of this release, `number-tile`
+  among them, and `chartshot examples` writes `-` for the type of one
+  that has none (`number-tile` is a title alone, of no series), where a
+  blank put its words under the type.
 - `csv` starts a time axis at its first date's month where the date
   falls a little past it (a tenth of the axis or less), so that month
   is labelled: weekly dates from 5 January read Jan, Feb to Jun, where

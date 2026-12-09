@@ -900,6 +900,18 @@
     "height": 160
   },
   {
+    "slug": "number-tile",
+    "name": "Number tile",
+    "kind": "chart",
+    "type": "",
+    "family": "",
+    "about": "One number and nothing else, for a row of status tiles beside a sparkline. The foot is left clear, so the mark sits bottom right on every tile.",
+    "of": "",
+    "variant": "",
+    "width": 200,
+    "height": 60
+  },
+  {
     "slug": "benchmark",
     "name": "Benchmark bars",
     "kind": "chart",

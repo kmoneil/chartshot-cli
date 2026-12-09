@@ -92,7 +92,7 @@ func listExamples(ctx context.Context, src *exampleSource, kind string) *report.
 		if what == "" {
 			what = e.Name
 		}
-		rows = append(rows, []string{e.Slug, e.Type, what})
+		rows = append(rows, []string{e.Slug, typeColumn(e), what})
 	}
 	var b strings.Builder
 	writeColumns(&b, rows)
@@ -141,4 +141,14 @@ func oneExample(ctx context.Context, inv *Invocation, src *exampleSource, name s
 			e.Slug, e.Width, e.Height, e.Width, e.Height)
 	}
 	return rep
+}
+
+// typeColumn is an example's type as the list writes it: - for a chart of
+// no series (number-tile, a title alone), so the columns still split on
+// spaces, where a blank put its words under the type.
+func typeColumn(e examples.Example) string {
+	if e.Type == "" {
+		return "-"
+	}
+	return e.Type
 }

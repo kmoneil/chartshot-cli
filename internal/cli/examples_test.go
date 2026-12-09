@@ -100,9 +100,13 @@ func TestExamplesListsEachOnALine(t *testing.T) {
 	}
 	for i, e := range all {
 		fields := strings.Fields(lines[i])
-		if len(fields) < 3 || fields[0] != e.Slug || fields[1] != e.Type {
-			t.Errorf("line %d is %q, want %s %s first", i, lines[i], e.Slug, e.Type)
+		if len(fields) < 3 || fields[0] != e.Slug || fields[1] != typeColumn(e) {
+			t.Errorf("line %d is %q, want %s %s first", i, lines[i], e.Slug, typeColumn(e))
 		}
+	}
+	// A chart of no series has no type: - holds its column.
+	if !regexp.MustCompile(`(?m)^ *number-tile +- +One number`).MatchString(r.stdout) {
+		t.Errorf("number-tile's line:\n%s", r.stdout)
 	}
 	if !strings.Contains(r.stdout, "  bar  ") || !strings.Contains(r.stdout, "Amounts side by side, to compare at a glance.\n") {
 		t.Errorf("the bar line is not as the site has it:\n%s", r.stdout)

@@ -165,7 +165,13 @@ func check(index examples.Index, options map[string][]byte) error {
 		if err := json.Unmarshal(options[e.Slug], &option); err != nil {
 			return fmt.Errorf("%s: the option is not JSON: %w", e.Slug, err)
 		}
-		if len(option.Series) == 0 || option.Series[0].Type != e.Type {
+		// A chart of no series (number-tile, a title alone) is of no
+		// type, and the list says none.
+		switch {
+		case len(option.Series) == 0 && e.Type == "":
+		case len(option.Series) == 0:
+			return fmt.Errorf("%s: the list says type %q, and the option has no series", e.Slug, e.Type)
+		case option.Series[0].Type != e.Type:
 			return fmt.Errorf("%s: the list says type %q, and the option's first series is not one", e.Slug, e.Type)
 		}
 	}
