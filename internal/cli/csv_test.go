@@ -2108,6 +2108,51 @@ func TestCSVLabelsWriteTheNumbersAsTheFileDoes(t *testing.T) {
 	}
 }
 
+// --labels all (t150): every point's number, a line's too, the first
+// written rightward from its point and the last leftward to it, so
+// neither runs off the plot; against a target, those that hold too, and
+// a miss its number and how far. Past 24 points along a line, refused.
+func TestCSVLabelsAllWritesEveryPoint(t *testing.T) {
+	o := optionOf(t, csvIn(signupsCSV, "-y", "free", "--labels", "all"))
+	s := path(t, o, "series", 0).(map[string]any)
+	if s["endLabel"] != nil || jsonOf(s["label"]) != `{"position":"top","show":true}` || path(t, o, "grid", "right") == 7.0*5+12 {
+		t.Errorf("a line: %s", jsonOf(o))
+	}
+	if got := jsonOf(s["data"]); got != `[{"label":{"align":"left","formatter":"1,210"},"value":1210},{"label":{"formatter":"1,342"},"value":1342},`+
+		`{"label":{"align":"right","formatter":"1,503"},"value":1503}]` {
+		t.Errorf("a line's points: %s", got)
+	}
+	// Written as {c} prints them, the ends alone are objects.
+	if got := jsonOf(path(t, optionOf(t, csvIn("m,n\nA,1\nB,2\nC,3\n", "--type", "line", "--labels=all")), "series", 0, "data")); got != `[{"label":{"align":"left"},"value":1},2,{"label":{"align":"right"},"value":3}]` {
+		t.Errorf("as {c}: %s", got)
+	}
+	// Bars wrote every number already.
+	if a, b := csvIn(signupsCSV, "--type", "bar", "--labels"), csvIn(signupsCSV, "--type", "bar", "--labels", "all"); a.stdout != b.stdout {
+		t.Errorf("bars:\n%s\n%s", a.stdout, b.stdout)
+	}
+	o = optionOf(t, csvIn("service,uptime\ngateway,99.99\ncheckout,99.21\n", "--target", "99.9", "--labels", "all"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"label":{"formatter":"99.99","position":"top","show":true},"value":99.99},`+
+		`{"itemStyle":{"color":"#d8312e"},"label":{"formatter":"99.21 (-0.69)","position":"top","show":true},"value":99.21}]` {
+		t.Errorf("a target: %s", got)
+	}
+
+	var long strings.Builder
+	long.WriteString("hour,ms\n")
+	for h := range 25 {
+		fmt.Fprintf(&long, "2026-11-30T%02d:00,%d\n", h%24, h)
+	}
+	if r := csvIn(strings.Replace(long.String(), "2026-11-30T00:00,24", "2026-12-01T00:00,24", 1), "--labels", "all"); r.code != exitUsage ||
+		!strings.Contains(r.stderr, "--labels all writes a number at every point, and there are 25 along x, past the 24 that have room: --labels alone writes each line's last") {
+		t.Errorf("25 points: %+v", r)
+	}
+	if r := csvIn(signupsCSV, "--labels", "some"); r.code != exitUsage || !strings.Contains(r.stderr, "reads one CSV a call, and was given 2: - some") {
+		t.Errorf("--labels some: %+v", r)
+	}
+	if r := csvIn(signupsCSV, "--labels=some"); r.code != exitUsage || !strings.Contains(r.stderr, "option `--labels` does not take \"some\": want all, or nothing after it") {
+		t.Errorf("--labels=some: %+v", r)
+	}
+}
+
 func TestGroupedByThreesKeepsItsSignApart(t *testing.T) {
 	for _, c := range []struct {
 		v      float64

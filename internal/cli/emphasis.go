@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -18,6 +19,45 @@ import (
 // through, so that it falls back on a white page and on a dark one. A
 // grey of its own was brighter than the blue beside it on a dark page.
 const fadedColour = "rgba(138,147,163,0.55)"
+
+// labelsFlag is --labels: alone, the numbers csv picks (each bar's, a
+// line's last, how far a miss is), and --labels all, every point's
+// number too, a line's and those that hold a target (t150).
+type labelsFlag struct{ on, all bool }
+
+// maxLabelled is the most points along x --labels all writes a number
+// at on a line: past it they run into each other.
+const maxLabelled = 24
+
+func (l *labelsFlag) String() string {
+	switch {
+	case l == nil || !l.on:
+		return "false"
+	case l.all:
+		return "all"
+	}
+	return "true"
+}
+
+func (l *labelsFlag) Set(s string) error {
+	switch s {
+	case "all":
+		l.on, l.all = true, true
+	default:
+		on, err := strconv.ParseBool(s)
+		if err != nil {
+			return errors.New("want all, or nothing after it")
+		}
+		l.on, l.all = on, false
+	}
+	return nil
+}
+
+func (l *labelsFlag) IsBoolFlag() bool { return true }
+
+// takesWord is whether --labels takes s, the argument after it, as its
+// value: all, and nothing else, which is the CSV's name or another's.
+func (l *labelsFlag) takesWord(s string) bool { return s == "all" }
 
 // emphasisMistake is what is wrong with --mark, --highlight, --labels
 // and --unit as they were given with the rest, or "".
@@ -135,11 +175,12 @@ func (p csvPlot) labelPosition() string {
 // bars of one series have theirs unasked. A number is written as
 // labelText writes it, the same as on the axis (48,200 where the
 // server's {c} prints 48200): once for the series when {c} would print
-// each so, else on each bar. A chart against a target labels its misses
-// only (held).
+// each so, else on each bar. --labels all writes a line's at each point,
+// as a bar's are. A chart against a target labels its misses only, or
+// with --labels all every point (held).
 func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact) {
 	asked := p.labels && p.target == nil
-	if lineKind(p.kind) {
+	if lineKind(p.kind) && (!asked || !p.everyPoint) {
 		if asked {
 			s = append(s, kv{"endLabel", obj{{"show", true}, {"formatter", p.lastText(i, unit)}}})
 		}
@@ -169,7 +210,7 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 		if unit != "" {
 			label = append(label, kv{"formatter", strings.Replace(unit, "{value}", "{c}", 1)})
 		}
-		return append(s, kv{"label", label}), data
+		return append(s, kv{"label", label}), p.edged(data)
 	}
 	out := slices.Clone(data)
 	for r, v := range data {
@@ -177,7 +218,38 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 			out[r] = obj{{"value", v}, {"label", obj{{"formatter", texts[r]}}}}
 		}
 	}
-	return append(s, kv{"label", label}), out
+	return append(s, kv{"label", label}), p.edged(out)
+}
+
+// edged is a line's data with --labels all's numbers kept on the plot:
+// the first point's written rightward from it, and the last's leftward
+// to it, where centred over them they ran half out, the first over the
+// axis's labels. data as it is for anything else.
+func (p csvPlot) edged(data compact) compact {
+	if !lineKind(p.kind) || !p.everyPoint {
+		return data
+	}
+	first, last := -1, -1
+	for r, v := range data {
+		if v != nil {
+			last = r
+			if first < 0 {
+				first = r
+			}
+		}
+	}
+	if first == last {
+		return data // no point, or one, which is centred
+	}
+	out := slices.Clone(data)
+	for at, align := range map[int]string{first: "left", last: "right"} {
+		point, ok := out[at].(obj)
+		if !ok {
+			point = obj{{"value", out[at]}}
+		}
+		out[at] = setKey(point, "label", setKey(objOf(keyOf(point, "label")), "align", align))
+	}
+	return out
 }
 
 // averagedPlaces is the decimal places the cells of each of the columns
@@ -239,9 +311,10 @@ func (p csvPlot) lastText(i int, unit string) string {
 }
 
 // endRoom is the pixels right of the plot that --labels' numbers at the
-// ends of lines take, 0 when there are none.
+// ends of lines take, 0 when there are none: --labels all writes the
+// last one leftward to its point (edged).
 func (p csvPlot) endRoom() int {
-	if !p.labels || p.target != nil || !lineKind(p.kind) {
+	if !p.labels || p.everyPoint || p.target != nil || !lineKind(p.kind) {
 		return 0
 	}
 	most := 0

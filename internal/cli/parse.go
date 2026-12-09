@@ -71,10 +71,14 @@ func helpAsked(name, value string, hasValue bool) (bool, error) {
 }
 
 // valueAfter is the value of an option not given one after an equals sign:
-// true for one that stands alone, as --svg does, and the next argument for
-// any other, with i moved onto it.
+// true for one that stands alone, as --svg does, unless the next argument
+// is a word it takes (--labels all); and the next argument for any other,
+// with i moved onto it.
 func valueAfter(f *flag.Flag, name string, args []string, i int) (string, int, error) {
 	if isBool(f) {
+		if w, ok := f.Value.(interface{ takesWord(string) bool }); ok && i+1 < len(args) && w.takesWord(args[i+1]) {
+			return args[i+1], i + 1, nil
+		}
 		return "true", i, nil
 	}
 	if i+1 >= len(args) {

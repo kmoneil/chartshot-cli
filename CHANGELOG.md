@@ -8,6 +8,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `csv --labels all` writes every point's number: on a line, each
+  point's (the first written rightward from it and the last leftward to
+  it, so neither runs off the plot), where `--labels` writes its last
+  alone; against `--target` or `--limit`, those that hold too, and a
+  miss its number and how far it misses (`99.21 (-0.69)`), where
+  `--labels` writes how far each miss is and nothing on the rest. A
+  line of more than 24 points is refused, since their numbers run into
+  each other. Bars and pies wrote every number already.
 - `csv --dpr 2` (or `--pixel-ratio`) writes the pixel ratio into the
   file beside the option, as `-w`, `-h` and `--locale` are, so `render`
   draws it twice as sharp and `url`'s link carries it with no flag.

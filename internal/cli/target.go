@@ -94,11 +94,21 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64) {
 	t, g, vi := p.t, *p.target, p.ys[0]
 	low, high = math.Inf(1), math.Inf(-1)
 	// With --labels, each miss says how far it misses by, to as many
-	// decimals as the numbers and the targets have.
+	// decimals as the numbers and the targets have; with --labels all,
+	// every point says its number, and a miss how far after it (t150).
 	unit, _ := t.axisUnit(p.ys...)
 	places := slices.Max(t.places(p.ys))
 	if !g.column {
 		places = max(places, placesOf(g.level))
+	}
+	label := func(text string) kv {
+		return kv{"label", obj{{"show", true}, {"position", p.labelPosition()}, {"formatter", text}}}
+	}
+	plain := func(v float64) any {
+		if !p.everyPoint {
+			return v
+		}
+		return obj{{"value", v}, label(p.written(vi, v, places, unit))}
 	}
 	names := p.xNames()
 	for r, row := range t.rows {
@@ -115,20 +125,23 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64) {
 			has = !none
 		}
 		if !has {
-			data = append(data, v)
+			data = append(data, plain(v))
 			continue
 		}
 		low, high = min(low, aim), max(high, aim)
 		if (g.atMost && v > aim) || (!g.atMost && v < aim) {
 			missed = append(missed, names[r])
 			miss := obj{{"value", v}, {"itemStyle", obj{{"color", missedColour}}}}
-			if p.labels {
-				miss = append(miss, kv{"label", obj{{"show", true}, {"position", p.labelPosition()}, {"formatter", missText(v, aim, places, t.mark(vi), unit)}}})
+			switch by := missText(v, aim, places, t.mark(vi), unit); {
+			case p.everyPoint:
+				miss = append(miss, label(p.written(vi, v, places, unit)+" ("+by+")"))
+			case p.labels:
+				miss = append(miss, label(by))
 			}
 			data = append(data, miss)
 			continue
 		}
-		data = append(data, v)
+		data = append(data, plain(v))
 	}
 	return data, missed, low, high
 }

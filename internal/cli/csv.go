@@ -150,9 +150,11 @@ var csvCommand = Command{
 		"where one series is drawn as bars or a pie, it names bars or slices\n" +
 		"along x. --labels writes each bar's number on it, and a line's last at\n" +
 		"its end, grouped as the file writes them (48,200); with --target or\n" +
-		"--limit, how far each miss is past it (+2,300). --unit ms puts a unit\n" +
-		"on the axis and the labels where the file's numbers have none. --slide\n" +
-		"makes the text a third larger, for a chart drawn -w 800 -h 450.\n" +
+		"--limit, how far each miss is past it (+2,300). --labels all writes\n" +
+		"every point's number, a line's and those that hold a target too, up to\n" +
+		"24 points along a line. --unit ms puts a unit on the axis and the\n" +
+		"labels where the file's numbers have none. --slide makes the text a\n" +
+		"third larger, for a chart drawn -w 800 -h 450.\n" +
 		"\n" +
 		"Edits of one's own (--over):\n" +
 		"--over mine.json lays an option of one's own over csv's: its objects\n" +
@@ -207,7 +209,8 @@ var csvCommand = Command{
 		highlight := fs.String("highlight", "", "draw the series `NAMES` names in colour and the rest grey, comma-separated; with one series drawn, the bars or slices of those names along x")
 		var marked marks
 		fs.Var(&marked, "mark", "a line at a place along x and a name by it, `WHEN=LABEL`: a date as the file writes one, or a name; START/END=LABEL is a band; more after commas, or --mark again")
-		labels := fs.Bool("labels", false, "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it")
+		var labels labelsFlag
+		fs.Var(&labels, "labels", "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it; --labels all, every point's number too, up to 24 along a line")
 		unit := fs.String("unit", "", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers when not given)")
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450)")
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
@@ -267,7 +270,7 @@ var csvCommand = Command{
 				return *bad
 			}
 			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set, dir: *dir}
+				highlight: splitNames(*highlight), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set, dir: *dir}
 			ask.marks, ask.markBad = marksOf(marked)
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
@@ -949,8 +952,10 @@ type csvAsk struct {
 	marks   []mark
 	markBad string
 	labels  bool
-	unit    string
-	slide   bool
+	// everyPoint is --labels all: a number at every point, a line's too.
+	everyPoint bool
+	unit       string
+	slide      bool
 	// over is --over's option, laid over csv's last, or nil.
 	over *overlay
 	// dir is -d's directory, where a sparkline for each column is
@@ -1055,7 +1060,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	rowNotes = append(rowNotes, more...)
 	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, locale: ask.locale(), marks: ask.marks, averaged: averaged}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1454,9 +1459,10 @@ type csvPlot struct {
 	// target is what the one column drawn is held against, or nil.
 	target *target
 	// labels writes the numbers on the bars, or at the lines' ends
-	// (--labels); lit is what --highlight picks out, or nil.
-	labels bool
-	lit    *lit
+	// (--labels), and everyPoint at every point (--labels all); lit is
+	// what --highlight picks out, or nil.
+	labels, everyPoint bool
+	lit                *lit
 	// averaged is the decimal places the cells of each column in ys were
 	// written with before --mean averaged them, or nil when it did not:
 	// what a label of an average goes by (labelPlaces).
@@ -1548,6 +1554,12 @@ func (p csvPlot) shapeProblem() *report.Report {
 	case p.split && len(names) > maxPanels:
 		return csvUsage("--split draws up to %d panels, and %d series are to be drawn (%s): give -y up to %d of them",
 			maxPanels, len(names), strings.Join(names, ", "), maxPanels)
+	case p.everyPoint && (lineKind(p.kind) || p.target != nil) && len(p.t.rows) > maxLabelled:
+		alone := "each line's last"
+		if p.target != nil {
+			alone = "how far each miss is"
+		}
+		return csvUsage("--labels all writes a number at every point, and there are %d along x, past the %d that have room: --labels alone writes %s", len(p.t.rows), maxLabelled, alone)
 	case p.kind == "pie" && len(names) > 1:
 		return csvUsage("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(names, ", "))
 	case p.kind == "scatter" && p.xKind != "numbers":

@@ -488,8 +488,8 @@ needs no shell redirect, which command checks may stop.
   ms`, the unit where the cells have none.
 - `--highlight NAME` draws a series, or one series' bar, in colour and
   the rest grey; `--labels` writes numbers on bars and at a line's end
-  (with `--limit`, how far each miss is over); `--slide`, larger text
-  for `-w 800 -h 450`.
+  (with `--limit`, how far each miss is over), `--labels all` at every
+  point; `--slide`, larger text for `-w 800 -h 450`.
 - `--mark 2026-03-02=v1.0` draws a line at a date or name along x,
   `START/END=outage` a band.
 - `--type likert` draws a survey (a row a person, a column a
