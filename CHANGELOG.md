@@ -58,6 +58,15 @@ notes, and will not publish a version without one (RELEASING.md).
   as labels: on a time axis up the side the server draws each bar a
   pixel thin. Bars of one date are drawn one over the other, and stderr
   says so, as it says of a line's.
+- `csv --every month` writes its months as dates, so a line or bars of
+  them are on a time axis as a file's own months are, and `render
+  --locale de` names them (Jan, Feb, Mrz): they were the labels Jan,
+  Feb, Mar in any locale, and the same file read Mrz without `--every`
+  and Mar with it. Over two years the axis gives the year at its
+  January, where the labels read `Dec 2025`. Months stay names where x
+  is drawn as labels: horizontal bars, a pie, `--sort`, `--target` and
+  `--limit`. `--highlight` takes a month by its name (`Mar`) or its
+  date (`2026-03`), of `--every`'s months and a file's own.
 - The guide's warnings name text past an edge and a series that draws
   nothing (an `encode` naming no column), which the server now warns of.
 

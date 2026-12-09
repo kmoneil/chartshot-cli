@@ -1354,11 +1354,20 @@ func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		return nil, nil, invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
 			"-x names a column of dates (2026-01-05)")
 	}
-	out, notes, problem := t.every(xi, ys, ask.every, ask.mean)
+	out, notes, problem := t.every(xi, ys, ask.every, ask.mean, ask.namesMonths())
 	if problem != "" {
 		return nil, nil, csvUsage("%s", problem)
 	}
 	return out, notes, nil
+}
+
+// namesMonths is whether --every month's periods are written by name
+// (Jan, Dec 2025) and not as dates (2026-01): where the chart draws its
+// x as labels, on which a date is written as it stands. That is any
+// chart but a line or bars on a time axis (csvPlot.timeAxis), and rows
+// put in their numbers' order (--sort), which dates refuse.
+func (a csvAsk) namesMonths() bool {
+	return !onTimeAxis(a.kindFor("dates")) || a.target != "" || a.limit != "" || a.sort != ""
 }
 
 // csvPlot is a chart csv draws: the table's columns ys beside its x
@@ -1399,7 +1408,33 @@ func (p csvPlot) timeAxis() bool {
 	if p.xKind != "dates" || p.target != nil {
 		return false
 	}
-	return lineKind(p.kind) || p.kind == "bar" || p.kind == "stacked-bars"
+	return onTimeAxis(p.kind)
+}
+
+// onTimeAxis is whether a chart of kind draws dates along x on a time
+// axis: a line, or bars that stand on it.
+func onTimeAxis(kind string) bool {
+	return lineKind(kind) || kind == "bar" || kind == "stacked-bars"
+}
+
+// monthNames is the months along x by name, where its dates are a year's
+// months or several years': Jan, or Dec 2025 where they span two years,
+// as --every month names them on a chart of labels; nil for any other x.
+// --highlight takes them, so that Mar picks out a bar as 2026-03 does.
+func (p csvPlot) monthNames() []string {
+	stamps := p.t.stamps(p.xi)
+	if p.xKind != "dates" || len(stamps) == 0 {
+		return nil
+	}
+	if step, _ := p.t.ticks(p.xi); step != 28*24*time.Hour {
+		return nil
+	}
+	first, last := span(stamps)
+	names := make([]string, len(stamps))
+	for r, s := range stamps {
+		names[r] = periodX("month", s, true, first.Year() != last.Year())
+	}
+	return names
 }
 
 // shapeProblem is what keeps p from being drawn: --split's limits, a pie

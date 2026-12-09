@@ -103,27 +103,93 @@ func TestCSVAveragesWithMeanAndKeepsPartWeeks(t *testing.T) {
 }
 
 func TestCSVLabelsMonthsQuartersAndYears(t *testing.T) {
+	// A quarter is a label, and so is a month wherever x is drawn as
+	// labels: bars lying along it, bars in their numbers' order, and
+	// bars against a target.
 	for _, c := range []struct {
-		csv, period, want string
+		csv, period string
+		args        []string
+		axis, want  string
 	}{
-		{days("2026-01-01", 90), "month", `["Jan","Feb","Mar"]`},
-		{days("2025-12-01", 62), "month", `["Dec 2025","Jan 2026"]`},
-		{days("2026-01-01", 181), "quarter", `["Q1 2026","Q2 2026"]`},
+		{days("2026-01-01", 181), "quarter", []string{"--type", "bar"}, "xAxis", `["Q1 2026","Q2 2026"]`},
+		{days("2026-01-01", 90), "month", []string{"--type", "bar-horizontal"}, "yAxis", `["Jan","Feb","Mar"]`},
+		{days("2025-12-01", 62), "month", []string{"--type", "bar-horizontal"}, "yAxis", `["Dec 2025","Jan 2026"]`},
+		{days("2026-01-01", 90), "month", []string{"--type", "bar", "-y", "visits", "--sort", "desc"}, "xAxis", `["Mar","Feb","Jan"]`},
+		{days("2026-01-01", 90), "month", []string{"-y", "visits", "--target", "1000"}, "xAxis", `["Jan","Feb","Mar"]`},
 	} {
-		r := csvIn(c.csv, "--every", c.period, "--type", "bar")
-		if got := jsonOf(path(t, optionOf(t, r), "xAxis", "data")); got != c.want {
-			t.Errorf("%s: %s, want %s", c.period, got, c.want)
+		r := csvIn(c.csv, append([]string{"--every", c.period}, c.args...)...)
+		if got := jsonOf(path(t, optionOf(t, r), c.axis, "data")); got != c.want {
+			t.Errorf("%s %q: %s, want %s", c.period, c.args, got, c.want)
 		}
 	}
+	// And a pie's slices.
+	o := optionOf(t, csvIn(days("2026-01-01", 59), "--every", "month", "-y", "visits", "--type", "pie"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"name":"Jan","value":496},{"name":"Feb","value":1274}]` {
+		t.Errorf("pie of months: %s", got)
+	}
 	// Years are dates: their bars are on a time axis (t137).
-	o := optionOf(t, csvIn(days("2025-01-01", 730), "--every", "year", "--type", "bar"))
+	o = optionOf(t, csvIn(days("2025-01-01", 730), "--every", "year", "--type", "bar"))
 	if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); path(t, o, "xAxis", "type") != "time" || got != `["2025-01-01","2026-01-01"]` {
 		t.Errorf("year: %s", jsonOf(o))
 	}
-	// A line of months keeps them as labels, as the line example does.
-	o = optionOf(t, csvIn(days("2026-01-01", 59), "--every", "month"))
-	if got := jsonOf(path(t, o, "xAxis")); got != `{"boundaryGap":false,"data":["Jan","Feb"],"type":"category"}` {
-		t.Errorf("line of months: %s", got)
+}
+
+// A month is a date on a line or on bars, as a file's own months are, so
+// that a locale names it: written Jan, a label, it was English in any,
+// and the same file read Mrz without --every and Mar with it (t140). In
+// one year the axis is labelled by month, and over two it keeps the
+// server's labels, which give the year.
+func TestCSVPutsEveryMonthOnATimeAxis(t *testing.T) {
+	const months = `{"axisLabel":{"formatter":"{MMM}"},"minInterval":2419200000,"type":"time"}`
+	for _, kind := range []string{"line", "bar", "stacked-bars"} {
+		r := csvIn(days("2026-01-01", 90), "--every", "month", "--type", kind)
+		o := optionOf(t, r)
+		if got := jsonOf(path(t, o, "xAxis")); got != months {
+			t.Errorf("%s: x axis %s, want %s", kind, got, months)
+		}
+		if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); got != `["2026-01-01","2026-02-01","2026-03-01"]` {
+			t.Errorf("%s: dates %s", kind, got)
+		}
+		if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != `[496,1274,2325]` {
+			t.Errorf("%s: sums %s", kind, got)
+		}
+		if want := kind + " of visits, signups by month (dates, on a time axis labelled by month), 3 months summed from 90 rows\n"; !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: stderr %q, want %q", kind, r.stderr, want)
+		}
+	}
+	// The axis --every month writes is the one the file's own months get.
+	own := optionOf(t, csvIn("m,n\n2026-01,1\n2026-02,2\n2026-03,3\n", "--type", "bar"))
+	if got := jsonOf(path(t, own, "xAxis")); got != months {
+		t.Errorf("a file of months: x axis %s, want %s", got, months)
+	}
+	o := optionOf(t, csvIn(days("2025-12-01", 62), "--every", "month"))
+	if got := jsonOf(path(t, o, "xAxis")); got != `{"minInterval":2419200000,"type":"time"}` {
+		t.Errorf("months of two years: x axis %s", got)
+	}
+	if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); got != `["2025-12-01","2026-01-01"]` {
+		t.Errorf("months of two years: dates %s", got)
+	}
+	// --highlight takes a month by its name as by its date, so the name
+	// that picked out a bar of the label Mar still does.
+	byDate := csvIn(days("2026-01-01", 90), "--every", "month", "--type", "bar", "-y", "visits", "--highlight", "2026-03")
+	for _, name := range []string{"Mar", "mar"} {
+		r := csvIn(days("2026-01-01", 90), "--every", "month", "--type", "bar", "-y", "visits", "--highlight", name)
+		if r.code != exitOK || r.stdout != byDate.stdout || !strings.Contains(r.stdout, `"itemStyle"`) {
+			t.Errorf("--highlight %s: exit %d, %s; want what --highlight 2026-03 draws, %s", name, r.code, r.stdout, byDate.stdout)
+		}
+	}
+	// Over two years a month's name alone is two bars', and it takes the year.
+	r := csvIn(days("2025-12-01", 62), "--every", "month", "--type", "bar", "-y", "visits", "--highlight", "Dec 2025")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data", 0, "itemStyle")); r.code != exitOK || got == "null" {
+		t.Errorf("--highlight Dec 2025: exit %d, first bar %s", r.code, r.stdout)
+	}
+	if r := csvIn(days("2025-12-01", 62), "--every", "month", "--type", "bar", "-y", "visits", "--highlight", "Dec"); r.code != exitUsage {
+		t.Errorf("--highlight Dec over two years: exit %d, want %d", r.code, exitUsage)
+	}
+	// A name that is no month along x is still a miss.
+	if r := csvIn(days("2026-01-01", 90), "--every", "month", "--type", "bar", "-y", "visits", "--highlight", "Sep"); r.code != exitUsage ||
+		!strings.Contains(r.stderr, "the names along x 2026-01, 2026-02 and 2026-03") {
+		t.Errorf("--highlight Sep: exit %d, stderr %q", r.code, r.stderr)
 	}
 }
 
@@ -247,7 +313,7 @@ func TestCSVEveryKeepsTheFiguresOfSmallValues(t *testing.T) {
 // A sum past the largest number is a gap, and not drawn as 0 (t98).
 func TestCSVEveryLeavesASumTooLargeAGap(t *testing.T) {
 	o := optionOf(t, csvIn("date,v\n2026-01-01,1e308\n2026-01-02,1e308\n2026-02-01,5\n2026-02-02,6\n", "--every", "month"))
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != "[null,11]" {
+	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != "[null,11]" {
 		t.Errorf("data: %s, want [null,11]", got)
 	}
 }

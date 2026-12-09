@@ -274,6 +274,9 @@ func (p csvPlot) highlit(names []string) (*lit, *report.Report) {
 			continue
 		}
 		at := matching(along, name)
+		if at == nil {
+			at = matching(p.monthNames(), name)
+		}
 		if at == nil || !p.picksRows() {
 			return nil, p.highlightMiss(name, drawn, along, at != nil)
 		}

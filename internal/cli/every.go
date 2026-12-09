@@ -55,13 +55,20 @@ var shortest = map[string]time.Duration{
 }
 
 // periodX is the x cell a period is written as in the table every makes.
-// A day or a week is its first date and a year its number (2026), each
-// read as a date, which a line puts on a time axis; a month or a quarter
-// is a label, as people write them.
-func periodX(period string, start time.Time, years bool) string {
+// A day or a week is its first date, a month its year and month (2026-03)
+// and a year its number (2026), each read as a date, which a line or bars
+// put on a time axis: there a locale names the months, where as the
+// labels Jan and Feb they were English in any (t140). A quarter is a
+// label, as people write it, a date having no form for one; and so is a
+// month where named says the chart draws its x as labels (namesMonths),
+// with its year when years says the periods span two.
+func periodX(period string, start time.Time, named, years bool) string {
 	switch period {
 	case "month":
-		if years {
+		switch {
+		case !named:
+			return start.Format("2006-01")
+		case years:
 			return start.Format("Jan 2006")
 		}
 		return start.Format("Jan")
@@ -84,12 +91,13 @@ type bucket struct {
 
 // every sums each of the columns ys over each period of the dates in
 // column xi, or averages them with mean, into a table of its own: the
-// period first, then the columns, a row a period in time order. A sum
-// leaves out a part period at either end, since part of a week summed
-// reads as a dip, and notes say so.
+// period first, then the columns, a row a period in time order; named
+// writes a month by its name (periodX). A sum leaves out a part period at
+// either end, since part of a week summed reads as a dip, and notes say
+// so.
 // problem is set, and nothing else, when the dates are already a period
 // or more apart and no period holds two rows.
-func (t *csvTable) every(xi int, ys []int, period string, mean bool) (out *csvTable, notes []string, problem string) {
+func (t *csvTable) every(xi int, ys []int, period string, mean, named bool) (out *csvTable, notes []string, problem string) {
 	stamps := t.stamps(xi)
 	step := spacing(stamps)
 	buckets := t.bucketize(stamps, ys, period)
@@ -103,7 +111,7 @@ func (t *csvTable) every(xi int, ys []int, period string, mean bool) (out *csvTa
 	if !mean && step > 0 && t.dateStep(xi) < shortest[period] {
 		buckets, notes = partPeriods(buckets, stamps, step, period)
 	}
-	return t.periodTable(buckets, ys, period, mean), notes, ""
+	return t.periodTable(buckets, ys, period, mean, named), notes, ""
 }
 
 // stamps is the date of each row, from column xi, in UTC.
@@ -187,7 +195,7 @@ func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, peri
 
 // periodTable is the table every makes of its periods: each period as
 // periodX writes it, then each column's sum or mean.
-func (t *csvTable) periodTable(buckets []*bucket, ys []int, period string, mean bool) *csvTable {
+func (t *csvTable) periodTable(buckets []*bucket, ys []int, period string, mean, named bool) *csvTable {
 	years := buckets[0].start.Year() != buckets[len(buckets)-1].start.Year()
 	out := &csvTable{shown: t.shown, header: []string{period}}
 	for _, i := range ys {
@@ -195,7 +203,7 @@ func (t *csvTable) periodTable(buckets []*bucket, ys []int, period string, mean 
 	}
 	places := t.places(ys)
 	for _, b := range buckets {
-		row := []string{periodX(period, b.start, years)}
+		row := []string{periodX(period, b.start, named, years)}
 		for c := range ys {
 			row = append(row, b.text(c, places[c], mean))
 		}
