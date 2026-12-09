@@ -19,6 +19,8 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 		return "--dark-bg is the background of --dark's image: give --dark with it"
 	case b.alt != "" && !b.html:
 		return "--alt is the text of --html's image: give --html with it"
+	case b.table && !b.html:
+		return "--table lays --html's tags out in a table: give --html with it"
 	case b.alt != "" && len(inputs) > 1:
 		return "--alt is one image's text, and several are drawn: each has its own title"
 	case (b.dark || b.html) && b.out == "-":
@@ -33,12 +35,23 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 	return ""
 }
 
-// imageTags is an HTML tag for each input drawn, a line each: an <img>
-// with the size it is shown at, and where --dark drew a second, a
-// <picture> that gives a reader whose page is dark that one. An image
-// that was not drawn has no tag.
+// imageTags is an HTML tag for each input drawn, a line each (tagsOf).
 func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt string) string {
 	var b strings.Builder
+	for _, tag := range tagsOf(jobs, rows, drawn, alt) {
+		if tag != "" {
+			b.WriteString(tag + "\n")
+		}
+	}
+	return b.String()
+}
+
+// tagsOf is the HTML tag of each job's image, by its index: an <img>
+// with the size it is shown at, and where --dark drew a second, a
+// <picture> that gives a reader whose page is dark that one. --dark's
+// second drawing, and an image that was not drawn, have "".
+func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string) []string {
+	tags := make([]string, len(jobs))
 	for i, j := range jobs {
 		if j.dark || rows[i].Output == "" {
 			continue
@@ -53,9 +66,9 @@ func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt strin
 		if i+1 < len(jobs) && jobs[i+1].dark {
 			dark = filepath.ToSlash(rows[i+1].Output)
 		}
-		b.WriteString(picture(dark, img) + "\n")
+		tags[i] = picture(dark, img)
 	}
-	return b.String()
+	return tags
 }
 
 // altOf is an image's alternative text: alt when it was given, a

@@ -43,6 +43,8 @@ type batch struct {
 	darkBg string
 	html   bool
 	alt    string
+	// table lays --html's tags out in a table, a row a name.
+	table bool
 	// sheet writes dir's index.html, a page of every image.
 	sheet bool
 }
@@ -220,6 +222,9 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	}
 	if b.html {
 		rep.HTML = imageTags(jobs, rows, drawn, b.alt)
+		if b.table {
+			rep.HTML = imageTable(jobs, rows, drawn, b.alt)
+		}
 		rep.Text = rep.HTML
 	}
 	return rep

@@ -8,6 +8,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `render --html --table` prints the images' tags in one HTML
+  `<table>`, a row a name: a column's sparkline and its number tile, as
+  `csv -d` names them (`gateway.json`, `gateway-number.json`), share a
+  row, named as the column; any other file is a row of its own, and a
+  row without one of the kinds the others have has an empty cell. With
+  `--dark` each cell is the `<picture>` of the pair. A page of status
+  tiles no longer needs its table written by hand.
+
 - `csv --type likert -y QUESTION --by COLUMN` draws one question by
   group: a bar for each name in the column (a role, a team), in the
   order they are met, each the shares of that group's own answers and
@@ -104,6 +112,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- The alternative text `render --html` and `url --html` or
+  `--markdown` give a chart with no title is the name of its one
+  series, where it draws one: a sparkline's column, where it was
+  `Chart`.
 - A chart of dates that are all in one year names its x axis with the
   year, under the labels, where nothing else said it: a year of months
   read Jan to Nov, and weeks from 5 January Feb to Jun, with no 2026

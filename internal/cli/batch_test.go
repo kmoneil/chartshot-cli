@@ -607,6 +607,41 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 	}
 }
 
+// --table lays --html's tags out in a table (t160): a row a name, csv
+// -d's sparkline and number tile of a column in one, named as the
+// column; the columns line up where a row lacks one.
+func TestRenderLaysTheTilesOutAsATable(t *testing.T) {
+	spark := `{"series":[{"name":"p95 (ms)","type":"line","data":[1,2]}]}`
+	tile := `{"option":{"title":{"text":"2.6M"}},"width":200,"height":60}`
+	inTempDir(t, map[string]string{"t/p95-ms.json": spark, "t/p95-ms-number.json": tile, "t/auth-number.json": tile, "t/sales.json": bars})
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshot("render", "t/auth-number.json", "t/p95-ms-number.json", "t/p95-ms.json", "t/sales.json", "-d", "t", "--html", "--table")
+	lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
+	if r.code != 0 || len(lines) != 5 || lines[0] != "<table>" || lines[4] != "</table>" {
+		t.Fatalf("%+v", r)
+	}
+	for n, want := range []string{
+		`<tr><th scope="row">auth</th><td></td><td><img src="t/auth-number.png" width="`,
+		`<tr><th scope="row">p95 (ms)</th><td><img src="t/p95-ms.png" width="`,
+		`<tr><th scope="row">sales</th><td><img src="t/sales.png" width="`,
+	} {
+		if !strings.HasPrefix(lines[n+1], want) || !strings.HasSuffix(lines[n+1], "</td></tr>") || strings.Count(lines[n+1], "<td>") != 2 {
+			t.Errorf("row %d: %s\nwant it to start %s", n, lines[n+1], want)
+		}
+	}
+	// The sparkline's text is its column's, with no title to give it.
+	if !strings.Contains(lines[2], `alt="p95 (ms)"></td><td><img src="t/p95-ms-number.png" width="160" height="100" alt="2.6M"></td></tr>`) {
+		t.Errorf("p95's row: %s", lines[2])
+	}
+	r = srv.chartshot("render", "t/p95-ms.json", "t/p95-ms-number.json", "-d", "t", "--dark", "--html", "--table")
+	if r.code != 0 || strings.Count(r.stdout, "<picture>") != 2 || !strings.Contains(r.stdout, `<td><picture><source media="(prefers-color-scheme: dark)" srcset="t/p95-ms-number-dark.png">`) {
+		t.Errorf("--dark: %+v", r)
+	}
+	if r := srv.chartshot("render", "t/sales.json", "--table"); r.code != exitUsage || !strings.Contains(r.stderr, "--table lays --html's tags out in a table: give --html with it") {
+		t.Errorf("no --html: %+v", r)
+	}
+}
+
 // A warning of --dark's second drawing says that it is the dark one's:
 // the same words twice read as one warning said twice.
 func TestADarkTwinsWarningsSayTheyAreTheDarkOnes(t *testing.T) {

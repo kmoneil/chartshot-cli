@@ -266,7 +266,8 @@ charts/visits.png
   its input and warnings, to check them as a set (one palette, one
   title style); a transparent one on light and dark.
 - `--dark` also draws `NAME-dark.png` under the dark theme (`--dark-bg
-  COLOUR`), and `--html` prints the `<img>`, or the `<picture>` of both.
+  COLOUR`), and `--html` prints the `<img>`, or the `<picture>` of both;
+  `--table`, a `<table>` a row a name (csv -d's `NAME`, `NAME-number`).
 - Each warning names its input, `warning sales.json bogus: unknown key
   ignored`, and when not all drew clean the last line on stderr counts
   them: `drew 18 of 20, 1 with warnings; 2 failed: a.json, b.json`.

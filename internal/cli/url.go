@@ -390,7 +390,9 @@ func thinForLink(base string, r api.Request, input string) string {
 }
 
 // titleOf is the option's title, for an image's alternative text: its
-// title.text, or the first title's when title is a list, or "Chart".
+// title.text, or the first title's when title is a list; with none, the
+// name of the one series it draws (a sparkline's column, t160), or
+// "Chart".
 func titleOf(option []byte) string {
 	var o struct {
 		Title json.RawMessage `json:"title"`
@@ -413,6 +415,9 @@ func titleOf(option []byte) string {
 				}
 			}
 		}
+	}
+	if one := soleSeries(option); one != "" {
+		return one
 	}
 	return "Chart"
 }
