@@ -43,6 +43,11 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal 
 	if bad != nil {
 		return *bad
 	}
+	// The rows under the table that are not data (a total, a source) are
+	// left out as a chart along the first column leaves them out.
+	if bad := t.footer(0); bad != nil {
+		return *bad
+	}
 	notes := slices.Concat(nonEmpty([]string{t.readAs}), t.readNumbers(mark, 0), nonEmpty([]string{t.aroundNote()}))
 	if gaps {
 		t.gapBadCells(-1)

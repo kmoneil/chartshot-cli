@@ -36,6 +36,11 @@ func TestCSVColumnsSaysHowEachColumnReads(t *testing.T) {
 	if r := csvIn("d;Umsatz;n\n2026-01-05;1.200,50 €;5\n2026-01-12;900,00 €;7\n", "--columns"); !strings.Contains(r.stdout, "  Umsatz  numbers: 900 € to 1.200,5 €, a decimal comma\n  n       numbers: 5 to 7\n") {
 		t.Errorf("a decimal comma: %s", r.stdout)
 	}
+	// A total under the table is no row of it, as a chart has it.
+	if r := csvIn("m,n\n2026-01,5\n2026-02,7\nSumme,12\n", "--columns"); !strings.Contains(r.stdout, "stdin: 2 columns, 2 rows\n  m  dates: 2026-01 to 2026-02, 2 dates\n") ||
+		!strings.Contains(r.stderr, "chartshot csv: left out below the data, line 4 (Summe, a total)\n") {
+		t.Errorf("a total: %+v", r)
+	}
 	if r := csvIn("who,n\nAnn,1\nBo,2\n", "--columns"); !strings.Contains(r.stdout, "  who  labels: 2 names, each on one row\n") {
 		t.Errorf("each its own: %s", r.stdout)
 	}
