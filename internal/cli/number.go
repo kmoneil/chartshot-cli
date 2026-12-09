@@ -631,7 +631,7 @@ func (t *csvTable) unit(i int) string {
 // the bottom, and the axis's numbers are neither. "" when they share one,
 // or have their own axes (--split), or are a pie's one column.
 func (t *csvTable) unitNote(ys []int, kind string, split bool) string {
-	if split || kind == "pie" || kind == "sparkline" {
+	if split || kind == "pie" || kind == "sparkline" || kind == "number" {
 		return ""
 	}
 	var units []string
@@ -793,7 +793,7 @@ func (t *csvTable) unitChars(ys []int) int {
 // axis's numbers would show it, a thousand or more or with decimals,
 // and not for a pie, which has no axis.
 func (t *csvTable) localeNote(ys []int, kind string, carried bool) []string {
-	if kind == "pie" || kind == "sparkline" || carried {
+	if kind == "pie" || kind == "sparkline" || kind == "number" || carried {
 		return nil
 	}
 	for _, i := range ys {

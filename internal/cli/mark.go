@@ -81,6 +81,8 @@ func (a csvAsk) markMistake() string {
 		return "--mark takes a date or a name along x, and a scatter's x holds numbers"
 	case "sparkline":
 		return "--mark writes a name by its line, and a sparkline is its line alone"
+	case "number":
+		return "--mark draws on an x axis, and a number tile is one number"
 	}
 	return ""
 }

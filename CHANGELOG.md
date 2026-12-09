@@ -8,6 +8,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `csv --type number`: a tile of one number of a column, as the
+  number-tile example draws one, 200 by 60 with its foot clear for the
+  mark: the column's sum, or `--mean`'s, or `--last`'s, its newest (by
+  date where x holds dates). Written as the file writes its numbers,
+  grouped and with its unit, but short past a million (`$2.6M`) unless
+  `--full`; stderr says each number, and each shortened one whole. One
+  column a call, or with `-d DIR` a file a column, named as the column
+  and `-number` (`gateway-number.json`) so it can sit beside the
+  column's sparkline.
+
 - `csv --labels all` writes every point's number: on a line, each
   point's (the first written rightward from it and the last leftward to
   it, so neither runs off the plot), where `--labels` writes its last

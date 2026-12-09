@@ -30,8 +30,8 @@ const sparkFoot = 20
 // are refused before it, for any type but bars' (derivedMistake).
 func (a csvAsk) sparklineMistake() string {
 	if a.kind != "sparkline" {
-		if a.dir != "" {
-			return "-d writes a sparkline for each column into a directory, and --type is not sparkline"
+		if a.dir != "" && a.kind != "number" {
+			return "-d writes a sparkline or a number tile for each column into a directory, and --type is neither sparkline nor number"
 		}
 		return ""
 	}

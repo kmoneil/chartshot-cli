@@ -240,9 +240,13 @@ func (a csvAsk) carried(tall bool) settings {
 		w, h := 800, 450
 		s.width, s.height = optInt{&w}, optInt{&h}
 	}
-	if a.kind == "sparkline" {
-		// A sparkline's size, where -w or -h gives no other.
+	if a.kind == "sparkline" || a.kind == "number" {
+		// A sparkline's size, or a number tile's, where -w or -h gives
+		// no other.
 		w, h := sparkWidth, sparkHeight
+		if a.kind == "number" {
+			w, h = tileWidth, tileHeight
+		}
 		if s.width.v == nil {
 			s.width = optInt{&w}
 		}

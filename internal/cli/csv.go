@@ -170,7 +170,7 @@ var csvCommand = Command{
 		"--slide writes the 800 by 450 it lays a chart out for. --over a body\n" +
 		"keeps its settings, but for those given.\n" +
 		"\n" +
-		"Sparklines (--type sparkline, -d):\n" +
+		"Sparklines and number tiles (--type sparkline or number, -d):\n" +
 		"--type sparkline draws one column as its line alone, a dot on its last\n" +
 		"number: no axis, title or legend, for a table's cell or a line of\n" +
 		"text. Its file carries its size, 240 by 60 (-w and -h give another),\n" +
@@ -178,6 +178,10 @@ var csvCommand = Command{
 		"-d DIR writes one for each column into DIR, each named as its column\n" +
 		"(gateway.json), and stdout is their paths: chartshot render\n" +
 		"DIR/*.json -d DIR then draws the row of them.\n" +
+		"--type number is a tile of one number of a column: its sum, --mean's,\n" +
+		"or --last's, its newest; written as the file writes it ($2,646,517),\n" +
+		"but short past a million ($2.6M) unless --full. It is 200 by 60, and\n" +
+		"-d names each beside its sparkline: gateway-number.json.\n" +
 		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
@@ -199,7 +203,9 @@ var csvCommand = Command{
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise; line-stacked is filled areas, one on another)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
-		dir := fs.String("d", "", "with --type sparkline, write one for each column into `DIR` (made if it is not there), each named as its column")
+		dir := fs.String("d", "", "with --type sparkline or number, write one for each column into `DIR` (made if it is not there), each named as its column")
+		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
+		full := fs.Bool("full", false, "with --type number, write the number whole (2,646,517) where past a million it is written short (2.6M)")
 		name := fs.String("name", "", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95)")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
 		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget): those over it are marked")
@@ -270,7 +276,7 @@ var csvCommand = Command{
 				return *bad
 			}
 			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(*highlight), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set, dir: *dir}
+				highlight: splitNames(*highlight), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set, dir: *dir, last: *last, full: *full}
 			ask.marks, ask.markBad = marksOf(marked)
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
@@ -291,6 +297,9 @@ var csvCommand = Command{
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.sparklineMistake(); bad != "" {
+				return inv.usagef("%s", bad)
+			}
+			if bad := ask.numberMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep := fromCSV(table, ask)
@@ -369,7 +378,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "sankey", "likert", "sparkline"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "sankey", "likert", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers.
@@ -961,6 +970,9 @@ type csvAsk struct {
 	// dir is -d's directory, where a sparkline for each column is
 	// written, or "" for the one option.
 	dir string
+	// last is --last, a number tile's number its column's newest, and
+	// full --full, the number written whole past a million.
+	last, full bool
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -1045,7 +1057,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
 	averaged := ask.averagedPlaces(t, ys, ratios != nil)
-	t, xi, ys, xKind, rowNotes, bad := t.arranged(xi, ys, xKind, ask)
+	t, xi, ys, xKind, rowNotes, bad := t.arranged(xi, ys, xKind, ask.arranging(kind))
 	if bad != nil {
 		return *bad
 	}
@@ -1065,9 +1077,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
 	}
-	if kind == "sparkline" {
+	if kind == "sparkline" || kind == "number" {
 		read := slices.Concat(nonEmpty([]string{around}), readNotes, rowNotes)
-		return p.sparklines(ask, ask.counted(len(t.rows), rows), read, leftOut)
+		return p.eachAlone(ask, ask.arranging(kind).counted(len(t.rows), rows), read, leftOut)
 	}
 	titled := names
 	if of != "" {
@@ -1107,7 +1119,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 // a table of one row a person (312 answers, five roles) is not the
 // chart of the five that was wanted: --count, --sum and --mean are.
 func (t *csvTable) repeatNote(xi int, xKind, kind string) string {
-	if xKind != "labels" || kind == "scatter" {
+	if xKind != "labels" || kind == "scatter" || kind == "number" {
 		return ""
 	}
 	seen := map[string]bool{}

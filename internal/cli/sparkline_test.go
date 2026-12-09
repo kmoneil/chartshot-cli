@@ -134,7 +134,7 @@ func TestCSVSparklineMistakes(t *testing.T) {
 		want string
 	}{
 		{[]string{"--type", "sparkline"}, "a sparkline draws one column, and 3 are to be drawn (free, pro, team): -d DIR writes one for each into DIR, or give -y one of them"},
-		{[]string{"-d", "tiles"}, "-d writes a sparkline for each column into a directory, and --type is not sparkline"},
+		{[]string{"-d", "tiles"}, "-d writes a sparkline or a number tile for each column into a directory, and --type is neither sparkline nor number"},
 		{[]string{"--type", "sparkline", "-d", "tiles", "-o", "x.json"}, "-o names the one file written, and -d a directory for a file a column: give one of them"},
 		{[]string{"--type", "sparkline", "-d", "tiles", "--title", "Signups"}, "--title is not a sparkline's: it is the line alone, with no title, axis, legend or label"},
 		{[]string{"--type", "sparkline", "-y", "pro", "--labels"}, "--labels is not a sparkline's"},

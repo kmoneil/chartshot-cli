@@ -1,0 +1,259 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// tileWidth and tileHeight are the size a number tile is laid out for,
+// the number-tile example's, which its file carries where -w and -h give
+// no other, as a sparkline's does: a row of them beside a row of
+// sparklines is drawn with one render and no size typed.
+const tileWidth, tileHeight = 200, 60
+
+// tileSuffix ends the name of each file -d writes a number tile into:
+// gateway-number.json, beside the sparkline -d writes as gateway.json,
+// so that the two of a column can share a directory.
+const tileSuffix = "-number"
+
+// numberMistake is what is wrong with a call for number tiles, or with
+// --last or --full without one (t149). A tile is one number of a whole
+// column, which what titles, orders, marks or puts its rows into groups
+// has nothing to act on.
+func (a csvAsk) numberMistake() string {
+	if a.kind != "number" {
+		switch {
+		case a.last:
+			return "--last writes a number tile of each column's newest number, and --type is not number"
+		case a.full:
+			return "--full writes a number tile's number whole, and --type is not number"
+		}
+		return ""
+	}
+	for _, f := range []struct {
+		given bool
+		flag  string
+	}{
+		{a.title != "", "--title"}, {a.subtitle != "", "--subtitle"}, {a.split, "--split"}, {a.labels, "--labels"},
+		{len(a.highlight) > 0, "--highlight"}, {a.slide, "--slide"}, {a.sort != "", "--sort"}, {len(a.order) > 0, "--order"},
+		{a.over != nil, "--over"}, {a.every != "", "--every"}, {a.ratio != "", "--ratio"}, {a.count, "--count"},
+		{a.ranges != "", "--ranges"}, {a.share, "--share"},
+	} {
+		if f.given {
+			return f.flag + " is not a number tile's: it is one number of a whole column, its sum, or --mean's or --last's, and nothing else"
+		}
+	}
+	if a.last && (a.mean || a.sum) {
+		return "--last writes each column's newest number, and --mean and --sum are of all its rows: give one"
+	}
+	return ""
+}
+
+// arranging is the ask the rows are arranged by for a chart of kind: a
+// number tile's number is of all its column's rows (tileNumber), which
+// are put in date order and not into one row a name.
+func (a csvAsk) arranging(kind string) csvAsk {
+	if kind == "number" {
+		a.mean, a.sum = false, false
+	}
+	return a
+}
+
+// eachAlone is the report of p's columns each drawn alone, as a
+// sparkline or a number tile, which -d writes a file each.
+func (p csvPlot) eachAlone(ask csvAsk, counted string, read []string, leftOut []report.Warning) report.Report {
+	if p.kind == "number" {
+		return p.numberTiles(ask, counted, read, leftOut)
+	}
+	return p.sparklines(ask, counted, read, leftOut)
+}
+
+// tileNumber is column i's one number, as ask says: its sum, its mean
+// (--mean), or its newest (--last), the last there is in the rows'
+// order, which is date order where x holds dates; with the place along
+// x it is at, for --last's. ok is false where the column holds none.
+func (p csvPlot) tileNumber(i int, ask csvAsk) (v float64, at string, ok bool) {
+	t := p.t
+	var sum float64
+	var n int
+	for _, row := range t.rows {
+		c, gap, _ := t.cell(i, row[i])
+		if gap {
+			continue
+		}
+		sum, n = sum+c, n+1
+		if ask.last {
+			v, at = c, strings.TrimSpace(row[p.xi])
+		}
+	}
+	switch {
+	case n == 0:
+		return 0, "", false
+	case ask.last:
+		return v, at, true
+	case ask.mean:
+		return sum / float64(n), "", true
+	}
+	return roundTo(sum, t.places([]int{i})[0]), "", true
+}
+
+// tileText is column i's number v as its tile writes it: as a label
+// writes it, grouped by threes in the file's own marks and with the
+// file's unit (2,646,517 ms); short past a million (2.6M ms), as the
+// example writes 1.2M, unless full. An average keeps a place more than
+// its cells had, and enough for two figures where it is under one, as
+// an average's label does. short is whether it was written short.
+func (p csvPlot) tileText(i int, v float64, ask csvAsk) (text string, short bool) {
+	t := p.t
+	unit, _ := t.axisUnit(i)
+	places := t.places([]int{i})[0]
+	if ask.mean {
+		places = max(places+1, 1-magnitude(v))
+	}
+	digits := grouped3(v, places, t.mark(i))
+	if s, ok := shortNumber(v, t.mark(i)); ok && !ask.full {
+		digits, short = s, true
+	}
+	if unit == "" {
+		return digits, short
+	}
+	return strings.Replace(unit, "{value}", digits, 1), short
+}
+
+// shortNumber is v short, past a million: 2.6M, 26M, 1.2B, its one
+// decimal kept under ten and written with the file's decimal mark
+// (2,6M); false under a million, which is written whole.
+func shortNumber(v float64, mark rune) (string, bool) {
+	units := []struct {
+		at     float64
+		suffix string
+	}{{1e6, "M"}, {1e9, "B"}, {1e12, "T"}}
+	u := -1
+	for k, unit := range units {
+		if math.Abs(v) >= unit.at {
+			u = k
+		}
+	}
+	if u < 0 {
+		return "", false
+	}
+	x := v / units[u].at
+	if math.Round(math.Abs(x)) >= 1000 && u+1 < len(units) {
+		// 999.96M rounds to a thousand: 1B.
+		u++
+		x = v / units[u].at
+	}
+	places := 1
+	if math.Abs(x) >= 9.95 {
+		places = 0
+	}
+	return grouped3(x, places, mark) + units[u].suffix, true
+}
+
+// tileOption is the number tile of text at width by height: the number
+// alone, centred, as the number-tile example draws it, 30 high at 200
+// by 60, with the foot kept clear for the mark drawn there without an
+// account. Its size goes with the height above that foot, but that a
+// number too long for the width is drawn smaller, to fit it.
+func tileOption(text string, width, height int) obj {
+	room := max(height-sparkFoot, 12)
+	size := min(room*3/4, tileFit(text, width))
+	top := room*3/20 + (room*3/4-size)/2
+	return obj{{"title", obj{{"text", text}, {"left", "center"}, {"top", top}, {"textStyle", obj{{"fontSize", size}}}}}}
+}
+
+// tileFit is the largest font size at which text fits across width,
+// with 8 pixels at each side: a digit is about 0.56 of the size wide,
+// a mark between threes or a space 0.28, and a letter 0.66.
+func tileFit(text string, width int) int {
+	var ems float64
+	for _, r := range text {
+		switch {
+		case r >= '0' && r <= '9':
+			ems += 0.56
+		case r == ',' || r == '.' || r == ' ' || r == '\'':
+			ems += 0.28
+		default:
+			ems += 0.66
+		}
+	}
+	if ems == 0 {
+		return 30
+	}
+	return max(int(float64(width-16)/ems), 10)
+}
+
+// numberTiles is the report of p's columns each as a number tile: the
+// one column's option, or with -d a file a column, each named as its
+// column with tileSuffix, for the command to write. read is the notes
+// on how the file was read, counted its rows as the summary says them,
+// and leftOut the columns left out.
+func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut []report.Warning) report.Report {
+	names := p.names()
+	if len(names) > 1 && ask.dir == "" {
+		return *csvUsage("a number tile is of one column, and %d are to be drawn (%s): -d DIR writes one for each into DIR, or give -y one of them",
+			len(names), strings.Join(names, ", "))
+	}
+	set := ask.carried(false)
+	rest := set.fields()
+	texts := make([]string, len(p.ys))
+	var files []report.File
+	var said, shortened []string
+	for c, stem := range fileNames(names) {
+		i := p.ys[c]
+		v, at, ok := p.tileNumber(i, ask)
+		if !ok {
+			return *csvUsage("%s holds no numbers, and a number tile is of a column's: -y names the columns of numbers", names[c])
+		}
+		text, short := p.tileText(i, v, ask)
+		texts[c] = format(tileOption(text, *set.width.v, *set.height.v))
+		files = append(files, report.File{Name: stem + tileSuffix + ".json", Text: bodyText(texts[c], rest)})
+		one := names[c] + " " + text
+		if at != "" {
+			one += " at " + at
+		}
+		said = append(said, one)
+		if short {
+			whole := ask
+			whole.full = true
+			full, _ := p.tileText(i, v, whole)
+			shortened = append(shortened, text+" of "+full)
+		}
+	}
+	how := "the sum of each column's"
+	switch {
+	case ask.last:
+		how = "the newest number of each column's"
+	case ask.mean:
+		how = "the mean of each column's"
+	}
+	if len(names) == 1 {
+		how = strings.Replace(how, "each column's", "its", 1)
+	}
+	notes := []string{fmt.Sprintf("number of %s, %s %s: %s", strings.Join(names, ", "), how, counted, strings.Join(said, ", "))}
+	notes = append(notes, read...)
+	if len(shortened) > 0 {
+		notes = append(notes, fmt.Sprintf("written short past a million, %s: --full writes %s whole",
+			strings.Join(shortened, ", "), map[bool]string{true: "it", false: "them"}[len(shortened) == 1]))
+	}
+	notes = append(notes, fmt.Sprintf("laid out for %d by %d, which the file carries, so render draws it so with no -w or -h; "+
+		"the %d pixels at its foot are kept clear, for the mark drawn there without an account", *set.width.v, *set.height.v, sparkFoot))
+	var aside strings.Builder
+	for _, n := range notes {
+		aside.WriteString("chartshot csv: " + n + "\n")
+	}
+	rep := report.Report{Option: json.RawMessage(texts[0]), Text: texts[0], Aside: aside.String(), Warnings: leftOut, Notes: notes}
+	if len(leftOut) > 0 {
+		rep.Exit = exitcode.Warnings
+	}
+	rep = inBody(rep, rest)
+	if ask.dir != "" {
+		rep.Option, rep.Text, rep.Files = nil, "", files
+	}
+	return rep
+}
