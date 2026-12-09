@@ -2160,7 +2160,7 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 	if got := path(t, o, "grid", "top"); got != 52.0+18+12 {
 		t.Errorf("grid top %v", got)
 	}
-	if !strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 450: draw it with --dpr 2 for a PNG 1600 pixels wide\n") {
+	if !strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 450: --dpr 2, here or on render, for a PNG 1600 pixels wide\n") {
 		t.Errorf("stderr: %q", r.stderr)
 	}
 	// -w or -h given, the file carries those.
@@ -2186,6 +2186,46 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 	o = chartOf(optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--labels", "--slide")))
 	if path(t, o, "series", 0, "data", 0, "label", "fontSize") != 15.0 || path(t, o, "series", 0, "barMaxWidth") != 53.0 {
 		t.Errorf("labels: %s", jsonOf(path(t, o, "series", 0)))
+	}
+}
+
+// --dpr (t155): the pixel ratio the file carries beside the option, as
+// -w and -h are, so render and url need none of them; --slide's note
+// names it where the file carries none, and says the one it carries.
+func TestCSVCarriesThePixelRatio(t *testing.T) {
+	if body := optionOf(t, csvIn(signupsCSV, "--dpr", "2")); body["pixelRatio"] != 2.0 || len(body) != 2 {
+		t.Errorf("--dpr 2: %s", jsonOf(body))
+	}
+	if body := optionOf(t, csvIn(signupsCSV, "--pixel-ratio", "1.5", "-w", "640")); body["pixelRatio"] != 1.5 || body["width"] != 640.0 {
+		t.Errorf("--pixel-ratio 1.5: %s", jsonOf(body))
+	}
+	r := csvIn(signupsCSV, "--slide", "--dpr", "2")
+	if body := optionOf(t, r); body["width"] != 800.0 || body["height"] != 450.0 || body["pixelRatio"] != 2.0 || len(body) != 4 {
+		t.Errorf("--slide --dpr 2: %s", jsonOf(body))
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 450, at a pixel ratio of 2\n") {
+		t.Errorf("--slide --dpr 2: %q", r.stderr)
+	}
+	if r := csvIn(signupsCSV, "--split", "--slide", "--dpr", "2"); strings.Contains(r.stderr, "--dpr 2") ||
+		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide: render it -w 800 and the -h above\n") {
+		t.Errorf("panels: %q", r.stderr)
+	}
+	if r := csvIn(signupsCSV, "--split", "--slide"); !strings.Contains(r.stderr, "render it -w 800 and the -h above: --dpr 2, here or on render, for a PNG 1600 pixels wide\n") {
+		t.Errorf("panels, no ratio: %q", r.stderr)
+	}
+	if r := csvIn(signupsCSV, "--dpr", "two"); r.code != exitUsage || r.stdout != "" {
+		t.Errorf("--dpr two: %+v", r)
+	}
+	// Last month's file keeps its ratio, but for the one csv is given.
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("march.json", []byte(csvIn(signupsCSV, "--dpr", "3").stdout), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if body := optionOf(t, csvIn(signupsCSV, "--over", "march.json")); body["pixelRatio"] != 3.0 {
+		t.Errorf("--over a body: %s", jsonOf(body))
+	}
+	if body := optionOf(t, csvIn(signupsCSV, "--over", "march.json", "--dpr", "2")); body["pixelRatio"] != 2.0 {
+		t.Errorf("--over a body, --dpr 2: %s", jsonOf(body))
 	}
 }
 

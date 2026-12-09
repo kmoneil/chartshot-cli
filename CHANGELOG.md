@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `csv --dpr 2` (or `--pixel-ratio`) writes the pixel ratio into the
+  file beside the option, as `-w`, `-h` and `--locale` are, so `render`
+  draws it twice as sharp and `url`'s link carries it with no flag.
+  `--slide`'s note names it, `--dpr 2, here or on render`, where it
+  asked for it on `render` alone, and says nothing more once it is
+  given.
 - `csv --mark WHEN=LABEL` draws what happened on a chart of what was
   measured: `--mark 2026-03-02=v1.0` a line at a date with `v1.0` over
   it, `--mark 2026-03-23/2026-04-06=outage` a band between two. A date

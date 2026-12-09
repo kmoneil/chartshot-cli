@@ -497,8 +497,8 @@ needs no shell redirect, which command checks may stop.
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` against what it should stay under: misses in red.
 - A decimal comma's file: `--locale de` (es, fr, pt-br) writes the
-  locale into the file, for 80.000 on the axis; `-w`, `-h` and
-  `--slide`'s size go there too.
+  locale into the file, for 80.000 on the axis; `-w`, `-h`, `--dpr`
+  and `--slide`'s size go there too.
 - `--ratio errors/requests` draws a percent of another column (of the
   sums, with `--sum`); `--sort desc` orders rows by the first series.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots

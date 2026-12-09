@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -479,15 +480,24 @@ const (
 // slideNotes is what stderr says of --slide: that the file carries the
 // size it is laid out for (t136), or with -w or -h given, that it is
 // laid out for that size; and when the chart is tall (panels, many
-// questions), the size to draw it, the height a note's before it.
+// questions), the size to draw it, the height a note's before it. Where
+// the file carries no pixel ratio, --dpr 2 is named, here or on render
+// (t155): a slide's PNG at 800 is soft on a projector.
 func (a csvAsk) slideNotes(tall bool) []string {
+	dpr := a.carried(tall).dpr.v
+	sharp := ""
+	if dpr == nil {
+		sharp = ": --dpr 2, here or on render, for a PNG 1600 pixels wide"
+	}
 	switch {
 	case !a.slide:
 		return nil
+	case a.slideSized(tall) && dpr != nil:
+		return []string{fmt.Sprintf("its text is for a slide, and the file carries the size it is laid out for, 800 by 450, at a pixel ratio of %s", strconv.FormatFloat(*dpr, 'g', -1, 64))}
 	case a.slideSized(tall):
-		return []string{"its text is for a slide, and the file carries the size it is laid out for, 800 by 450: draw it with --dpr 2 for a PNG 1600 pixels wide"}
+		return []string{"its text is for a slide, and the file carries the size it is laid out for, 800 by 450" + sharp}
 	case tall:
-		return []string{"its text is for a slide: render it -w 800 and the -h above, and with --dpr 2 for a PNG 1600 pixels wide"}
+		return []string{"its text is for a slide: render it -w 800 and the -h above" + sharp}
 	}
 	return []string{"its text is for a slide, laid out for 800 by 450"}
 }
