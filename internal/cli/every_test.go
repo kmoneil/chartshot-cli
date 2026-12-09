@@ -144,7 +144,7 @@ func TestCSVPutsEveryMonthOnATimeAxis(t *testing.T) {
 	for _, kind := range []string{"line", "bar", "stacked-bars"} {
 		r := csvIn(days("2026-01-01", 90), "--every", "month", "--type", kind)
 		o := optionOf(t, r)
-		if got := jsonOf(path(t, o, "xAxis")); got != months {
+		if got := axisTicks(t, o); got != months {
 			t.Errorf("%s: x axis %s, want %s", kind, got, months)
 		}
 		if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); got != `["2026-01-01","2026-02-01","2026-03-01"]` {
@@ -159,7 +159,7 @@ func TestCSVPutsEveryMonthOnATimeAxis(t *testing.T) {
 	}
 	// The axis --every month writes is the one the file's own months get.
 	own := optionOf(t, csvIn("m,n\n2026-01,1\n2026-02,2\n2026-03,3\n", "--type", "bar"))
-	if got := jsonOf(path(t, own, "xAxis")); got != months {
+	if got := axisTicks(t, own); got != months {
 		t.Errorf("a file of months: x axis %s, want %s", got, months)
 	}
 	o := optionOf(t, csvIn(days("2025-12-01", 62), "--every", "month"))

@@ -1060,7 +1060,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	rowNotes = append(rowNotes, more...)
 	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1472,6 +1472,8 @@ type csvPlot struct {
 	locale string
 	// marks are --mark's: lines and bands at places along x.
 	marks []mark
+	// subtitle is --subtitle's line, which may say the year (yearName).
+	subtitle string
 }
 
 // names is the columns drawn, by their headers.
@@ -1877,6 +1879,45 @@ func (t *csvTable) firstNonNumber(i int) (line int, bad string, someNumber bool)
 	return line, bad, someNumber && bad != ""
 }
 
+// yearName is the year every date along x is in, for the x axis to be
+// named, where its labels do not say it and the title and subtitle do
+// not either (t148): a year of months reads Jan to Nov, and weeks from
+// 5 January Feb to Jun, with no 2026 anywhere, and run after run typed
+// the year into a title. "" for dates over more than a year; for the
+// file's own dates as labels, which say theirs; for days from 1 January
+// on the server's labels, which write 2026 there; and for charts with no
+// axis of dates under the plot (horizontal bars, a pie, a sparkline) or
+// with one under panels (--split), whose labels have no room under them.
+func (p csvPlot) yearName() string {
+	stamps := p.t.stamps(p.xi)
+	if p.xKind != "dates" || p.split || len(stamps) == 0 || p.kind == "bar-horizontal" || p.kind == "pie" || p.kind == "sparkline" {
+		return ""
+	}
+	first, last := span(stamps)
+	year := strconv.Itoa(first.Year())
+	switch {
+	case first.Year() != last.Year(), strings.Contains(p.title+" "+p.subtitle, year):
+		return ""
+	case p.timeAxis():
+		if _, labels := p.t.ticks(p.xi); labels == "" && first.Equal(time.Date(first.Year(), 1, 1, 0, 0, 0, 0, first.Location())) {
+			return ""
+		}
+	case p.monthNames(p.locale) == nil:
+		return ""
+	}
+	return year
+}
+
+// yearNamed is the x axis x named for the year of its dates, centred
+// under its labels, where yearName gives one.
+func (p csvPlot) yearNamed(x obj) obj {
+	year := p.yearName()
+	if year == "" {
+		return x
+	}
+	return append(x, kv{"name", year}, kv{"nameLocation", "middle"}, kv{"nameGap", 30})
+}
+
 // frame is what every chart on axes shares: the colours, the title and
 // legend at the top, and a grid that holds its labels, with the bottom
 // left free for the mark drawn there without an account.
@@ -1940,11 +1981,11 @@ func (p csvPlot) axisOption() obj {
 	values := withUnit(obj{{"type", "value"}}, unit)
 	switch {
 	case p.timeAxis():
-		o = append(o, kv{"xAxis", t.timeAxis(xi)}, kv{"yAxis", values})
+		o = append(o, kv{"xAxis", p.yearNamed(t.timeAxis(xi))}, kv{"yAxis", values})
 	case kind == "bar-horizontal":
 		o = append(o, kv{"xAxis", values}, kv{"yAxis", category})
 	default:
-		o = append(o, kv{"xAxis", category}, kv{"yAxis", values})
+		o = append(o, kv{"xAxis", p.yearNamed(category)}, kv{"yAxis", values})
 	}
 
 	var series []any

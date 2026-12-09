@@ -60,6 +60,66 @@ func chartOf(o map[string]any) map[string]any {
 	return o
 }
 
+// axisTicks is a chart's x axis as its ticks and labels are written,
+// less the year it may be named for, which TestCSVNamesTheYearOfItsDates
+// holds.
+func axisTicks(t *testing.T, o map[string]any) string {
+	t.Helper()
+	x := map[string]any{}
+	for k, v := range path(t, o, "xAxis").(map[string]any) {
+		if k != "name" && k != "nameGap" && k != "nameLocation" {
+			x[k] = v
+		}
+	}
+	return jsonOf(x)
+}
+
+// The year every date is in names the x axis, under its labels, where
+// they do not say it and the title and subtitle do not (t148).
+func TestCSVNamesTheYearOfItsDates(t *testing.T) {
+	year := func(r result) any { return chartOf(optionOf(t, r))["xAxis"].(map[string]any)["name"] }
+	const months = "m,n\n2026-01,1\n2026-02,2\n2026-03,3\n"
+	if x := path(t, optionOf(t, csvIn(months)), "xAxis"); jsonOf(x) != `{"axisLabel":{"formatter":"{MMM}"},"minInterval":2419200000,"name":"2026","nameGap":30,"nameLocation":"middle","type":"time"}` {
+		t.Errorf("months: %s", jsonOf(x))
+	}
+	for name, c := range map[string]struct {
+		csv  string
+		args []string
+		want any
+	}{
+		"weeks from the 5th":       {"w,n\n2026-01-05,1\n2026-01-12,2\n2026-02-02,3\n", nil, "2026"},
+		"months as names, a limit": {"m,n\n2026-01,1\n2026-02,9\n", []string{"--limit", "5"}, "2026"},
+		"a week of hours":          {"t,n\n2026-03-28 00:00,1\n2026-04-04 00:00,2\n", nil, "2026"},
+		"days from 1 January":      {"d,n\n2026-01-01,1\n2026-01-02,2\n", nil, nil},
+		"months from 1 January":    {months, []string{"--type", "bar"}, "2026"},
+		"two years":                {"m,n\n2025-12,1\n2026-01,2\n", nil, nil},
+		"the title says it":        {months, []string{"--title", "Signups in 2026"}, nil},
+		"the subtitle says it":     {months, []string{"--subtitle", "2026, by month"}, nil},
+		"the file's own dates":     {"d,n\n2026-01-05,1\n2026-01-12,9\n", []string{"--target", "5"}, nil},
+		"labels, not dates":        {"m,n\nJan,1\nFeb,2\n", nil, nil},
+		"horizontal bars":          {months, []string{"--type", "bar-horizontal"}, "?"},
+		"a slide's, a gap a third": {months, []string{"--slide"}, "2026"},
+	} {
+		r := csvIn(c.csv, c.args...)
+		if c.want == "?" {
+			// Its x is the value axis, which has no year.
+			if got := year(r); got != nil {
+				t.Errorf("%s: named %v", name, got)
+			}
+			continue
+		}
+		if got := year(r); got != c.want {
+			t.Errorf("%s: named %v, want %v", name, got, c.want)
+		}
+	}
+	if gap := chartOf(optionOf(t, csvIn(months, "--slide")))["xAxis"].(map[string]any)["nameGap"]; gap != 40.0 {
+		t.Errorf("a slide's gap %v", gap)
+	}
+	if r := csvIn("a,b,c\n2026-01-05,1,2\n2026-01-12,3,4\n", "--split"); strings.Contains(r.stdout, `"name": "2026"`) {
+		t.Errorf("panels: %s", r.stdout)
+	}
+}
+
 // path walks a decoded option: a string is a key, an int an index.
 func path(t *testing.T, v any, steps ...any) any {
 	t.Helper()
@@ -146,7 +206,7 @@ func TestCSVPutsDatesOnATimeAxis(t *testing.T) {
 	}
 	r := csvIn("week,signups\n2026-01-05,84\n2026-01-12 08:30,\n2026-01-19T00:00:00+01:00,101\n")
 	o := optionOf(t, r)
-	if got := jsonOf(path(t, o, "xAxis")); got != `{"type":"time"}` {
+	if got := axisTicks(t, o); got != `{"type":"time"}` {
 		t.Errorf("xAxis: %s", got)
 	}
 	want := jsonOf([]any{
@@ -304,7 +364,7 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 		{"d,n\n2026-01-05,1\n2026-01-06,2\n", `{"minInterval":86400000,"type":"time"}`},
 		{"d,n\n2026-01-05,1\n2026-01-05 08:30,2\n", `{"type":"time"}`},
 	} {
-		if got := jsonOf(path(t, optionOf(t, csvIn(c.csv)), "xAxis")); got != c.want {
+		if got := axisTicks(t, optionOf(t, csvIn(c.csv))); got != c.want {
 			t.Errorf("%q: %s, want %s", c.csv, got, c.want)
 		}
 	}
@@ -339,7 +399,7 @@ func TestCSVLabelsTimeAsItReads(t *testing.T) {
 		{"a week of hours at midnight", "t,n\n2026-03-28 00:00,1\n2026-04-04 00:00,2\n", day},
 	} {
 		r := csvIn(c.csv)
-		if got := jsonOf(path(t, optionOf(t, r), "xAxis")); got != c.want {
+		if got := axisTicks(t, optionOf(t, r)); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 		if labelled := strings.Contains(c.want, "formatter"); labelled != strings.Contains(r.stderr, "(dates, on a time axis labelled by ") {
@@ -382,7 +442,7 @@ func TestCSVReadsDatesWithDots(t *testing.T) {
 	} {
 		r := csvIn(c.csv)
 		o := optionOf(t, r)
-		if got := jsonOf(path(t, o, "xAxis")); got != c.axis {
+		if got := axisTicks(t, o); got != c.axis {
 			t.Errorf("%s: xAxis %s, want %s", c.name, got, c.axis)
 		}
 		if got := jsonOf(path(t, o, "series", 0, "data")); got != c.data {

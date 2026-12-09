@@ -85,6 +85,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- A chart of dates that are all in one year names its x axis with the
+  year, under the labels, where nothing else said it: a year of months
+  read Jan to Nov, and weeks from 5 January Feb to Jun, with no 2026
+  anywhere. Not where the title or subtitle says the year, where the
+  server's labels write it (days from 1 January), where the labels are
+  the file's own dates, nor under `--split`'s panels, horizontal bars,
+  a pie or a sparkline.
 - `csv --type sankey` writes the first column's names left of their
   bars, clear of the bands that leave them, where they lay over those
   bands, when the image has the room: the plot that is left must keep

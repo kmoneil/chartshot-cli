@@ -672,6 +672,11 @@ func slideAxis(a obj) obj {
 	if index(a, "name") >= 0 {
 		a = setKey(a, "nameTextStyle", obj{{"fontSize", slideLabel}})
 	}
+	// A name under the labels, the year's (yearNamed), as far under the
+	// larger labels as it was under the usual.
+	if gap, ok := keyOf(a, "nameGap").(int); ok {
+		a = setKey(a, "nameGap", gap*4/3)
+	}
 	return a
 }
 
