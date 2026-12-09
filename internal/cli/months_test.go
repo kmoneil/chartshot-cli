@@ -24,14 +24,14 @@ func TestCSVNamesMonthsOnLabelsInTheChartsLanguage(t *testing.T) {
 	}{
 		{"a file's months against a plan", monthly, []string{"--limit", "plan", "--locale", "de"}, "xAxis", `["Jan","Feb","Mrz"]`},
 		{"with no locale", monthly, []string{"--limit", "plan"}, "xAxis", `["Jan","Feb","Mar"]`},
-		{"horizontal bars", monthly, []string{"-y", "spend", "--type", "bar-horizontal", "--locale", "fr"}, "yAxis", `["Jan","Fév","Mars"]`},
-		{"a locale written in capitals", monthly, []string{"-y", "spend", "--type", "bar-horizontal", "--locale", "PT-BR"}, "yAxis", `["Jan","Fev","Mar"]`},
-		{"a locale with no names here", monthly, []string{"-y", "spend", "--type", "bar-horizontal", "--locale", "nl"}, "yAxis", `["Jan","Feb","Mar"]`},
-		{"two years", twoYears, []string{"--type", "bar-horizontal", "--locale", "de"}, "yAxis", `["Dez 2025","Jan 2026"]`},
-		{"two years in Japanese", twoYears, []string{"--type", "bar-horizontal", "--locale", "ja"}, "yAxis", `["2025年12月","2026年1月"]`},
+		{"horizontal bars", monthly, []string{"-y", "spend", "--limit", "plan", "--type", "bar-horizontal", "--locale", "fr"}, "yAxis", `["Jan","Fév","Mars"]`},
+		{"a locale written in capitals", monthly, []string{"-y", "spend", "--limit", "plan", "--type", "bar-horizontal", "--locale", "PT-BR"}, "yAxis", `["Jan","Fev","Mar"]`},
+		{"a locale with no names here", monthly, []string{"-y", "spend", "--limit", "plan", "--type", "bar-horizontal", "--locale", "nl"}, "yAxis", `["Jan","Feb","Mar"]`},
+		{"two years", twoYears, []string{"--target", "5", "--type", "bar-horizontal", "--locale", "de"}, "yAxis", `["Dez 2025","Jan 2026"]`},
+		{"two years in Japanese", twoYears, []string{"--target", "5", "--type", "bar-horizontal", "--locale", "ja"}, "yAxis", `["2025年12月","2026年1月"]`},
 		{"--every month against a limit", days("2026-01-01", 90), []string{"--every", "month", "-y", "visits", "--limit", "1000", "--locale", "de"}, "xAxis", `["Jan","Feb","Mrz"]`},
 		{"--every month in its numbers' order", days("2026-01-01", 90), []string{"--every", "month", "--type", "bar", "-y", "visits", "--sort", "desc", "--locale", "es"}, "xAxis", `["mar","feb","ene"]`},
-		{"--every month in Chinese", days("2026-01-01", 90), []string{"--every", "month", "--type", "bar-horizontal", "--locale", "zh"}, "yAxis", `["1月","2月","3月"]`},
+		{"--every month in Chinese", days("2026-01-01", 90), []string{"--every", "month", "-y", "visits", "--limit", "1000", "--type", "bar-horizontal", "--locale", "zh"}, "yAxis", `["1月","2月","3月"]`},
 	} {
 		r := csvIn(c.csv, c.args...)
 		if got := jsonOf(path(t, chartOf(optionOf(t, r)), c.axis, "data")); got != c.want {

@@ -385,13 +385,19 @@ func xValues(t *testing.T, option []byte) (labels []string, times []float64) {
 	if err := json.Unmarshal(option, &o); err != nil {
 		t.Fatalf("%v\n%s", err, option)
 	}
-	timeAxis := false
-	for _, a := range slices.Concat(axesOf(t, o.XAxis), axesOf(t, o.YAxis)) {
+	// dateAt is where a point on a time axis has its date: first, or
+	// second where the time axis is up the side (t158).
+	timeAxis, dateAt := false, 0
+	xs := axesOf(t, o.XAxis)
+	for n, a := range slices.Concat(xs, axesOf(t, o.YAxis)) {
 		switch a.Type {
 		case "category":
 			labels = append(labels, a.Data...)
 		case "time":
 			timeAxis = true
+			if n >= len(xs) {
+				dateAt = 1
+			}
 		}
 	}
 	for _, s := range o.Series {
@@ -404,7 +410,7 @@ func xValues(t *testing.T, option []byte) (labels []string, times []float64) {
 			case s.Type == "pie":
 				t.Fatalf("a pie's slice: %s", item)
 			case timeAxis && json.Unmarshal(item, &point) == nil && len(point) == 2:
-				ms, ok := point[0].(float64)
+				ms, ok := point[dateAt].(float64)
 				if !ok {
 					t.Fatalf("a point on a time axis: %s", item)
 				}

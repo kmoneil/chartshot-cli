@@ -199,7 +199,7 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 	same := !p.timeAxis()
 	for r, v := range data {
 		if pair, ok := v.(compact); ok && len(pair) == 2 {
-			v = pair[1]
+			v = p.pointValue(pair)
 		}
 		if f, ok := v.(float64); ok {
 			texts[r] = p.written(i, f, places, unit)

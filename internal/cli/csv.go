@@ -60,8 +60,8 @@ var csvCommand = Command{
 		"first: 05.01.2026, 01.2026) are drawn in date order, and a line or\n" +
 		"bars put them on a time axis, spaced by time, its months named in\n" +
 		"render's --locale; anything else is a label, in the file's order.\n" +
-		"Months drawn as labels (--type bar-horizontal or pie, --target and\n" +
-		"--limit) are written by name, in --locale's language: Mrz with de.\n" +
+		"Months drawn as labels (--type pie, --target and --limit) are written\n" +
+		"by name, in --locale's language: Mrz with de.\n" +
 		"\n" +
 		"Numbers:\n" +
 		"Numbers are read as a spreadsheet in any country writes them: 1,234.5\n" +
@@ -1519,12 +1519,12 @@ func (p csvPlot) names() []string {
 	return names
 }
 
-// timeAxis is whether x is a time axis: a line along dates, or bars
-// (t137), so that a locale names their months as it does a line's,
-// where a category axis writes the file's 2026-01 in any. Not
-// horizontal bars, whose time axis is the y, on which the server draws
-// each bar a pixel thin; nor bars against a target, whose data are a
-// category axis's.
+// timeAxis is whether the dates along x are on a time axis: a line, or
+// bars (t137), so that a locale names their months as it does a line's,
+// where a category axis writes the file's 2026-01 in any. Horizontal
+// bars' is up the side (t158: the server drew them a pixel thin there
+// until its renderer 4e71943). Not bars against a target, whose data are
+// a category axis's.
 func (p csvPlot) timeAxis() bool {
 	if p.xKind != "dates" || p.target != nil {
 		return false
@@ -1532,10 +1532,40 @@ func (p csvPlot) timeAxis() bool {
 	return onTimeAxis(p.kind)
 }
 
-// onTimeAxis is whether a chart of kind draws dates along x on a time
-// axis: a line, bars that stand on it, or a sparkline's line.
+// onTimeAxis is whether a chart of kind draws its dates on a time axis:
+// a line, bars standing on it or lying along it, or a sparkline's line.
 func onTimeAxis(kind string) bool {
-	return lineKind(kind) || kind == "bar" || kind == "stacked-bars" || kind == "sparkline"
+	return lineKind(kind) || kind == "bar" || kind == "stacked-bars" || kind == "bar-horizontal" || kind == "sparkline"
+}
+
+// sideways is whether p's dates are on a time axis up the side, as
+// horizontal bars' are: each point is [number, date] there, where it is
+// [date, number] along the bottom.
+func (p csvPlot) sideways() bool {
+	return p.kind == "bar-horizontal" && p.timeAxis()
+}
+
+// pointValue is the number of a point of p's data on a time axis, a
+// [date, number] pair, or [number, date] up the side.
+func (p csvPlot) pointValue(pair compact) any {
+	if p.sideways() {
+		return pair[0]
+	}
+	return pair[1]
+}
+
+// dataOf is column i's cells as p's series draws them (seriesData),
+// each pair turned [number, date] where the dates are up the side.
+func (p csvPlot) dataOf(i int) compact {
+	data := p.t.seriesData(p.xi, i, p.timeAxis())
+	if !p.sideways() {
+		return data
+	}
+	for r, v := range data {
+		pair := v.(compact)
+		data[r] = compact{pair[1], pair[0]}
+	}
+	return data
 }
 
 // monthNames is the months along x by name in locale's language, where
@@ -1921,11 +1951,12 @@ func (t *csvTable) firstNonNumber(i int) (line int, bad string, someNumber bool)
 // the year into a title. "" for dates over more than a year; for the
 // file's own dates as labels, which say theirs; for days from 1 January
 // on the server's labels, which write 2026 there; and for charts with no
-// axis of dates under the plot (horizontal bars, a pie, a sparkline) or
-// with one under panels (--split), whose labels have no room under them.
+// axis of dates (a pie, a sparkline) or with one under panels (--split),
+// whose labels have no room under them. Horizontal bars' is up the side
+// (t158), named beside its labels.
 func (p csvPlot) yearName() string {
 	stamps := p.t.stamps(p.xi)
-	if p.xKind != "dates" || p.split || len(stamps) == 0 || p.kind == "bar-horizontal" || p.kind == "pie" || p.kind == "sparkline" {
+	if p.xKind != "dates" || p.split || len(stamps) == 0 || p.kind == "pie" || p.kind == "sparkline" {
 		return ""
 	}
 	first, last := span(stamps)
@@ -1950,7 +1981,14 @@ func (p csvPlot) yearNamed(x obj) obj {
 	if year == "" {
 		return x
 	}
-	return append(x, kv{"name", year}, kv{"nameLocation", "middle"}, kv{"nameGap", 30})
+	gap := 30
+	if p.sideways() {
+		// Beside the labels up the side, past the widest: Jan, 30 Nov,
+		// or the server's own (Feb, 15).
+		_, labels := p.t.ticks(p.xi)
+		gap = 7*cmp.Or(map[string]int{"{MMM}": 3, "{d} {MMM}": 6}[labels], 4) + 16
+	}
+	return append(x, kv{"name", year}, kv{"nameLocation", "middle"}, kv{"nameGap", gap})
 }
 
 // frame is what every chart on axes shares: the colours, the title and
@@ -2015,6 +2053,14 @@ func (p csvPlot) axisOption() obj {
 	unit, _ := t.axisUnit(ys...)
 	values, _ := p.offZeroed(withUnit(obj{{"type", "value"}}, unit), ys)
 	switch {
+	case p.sideways():
+		// The first date at the top, as the file reads.
+		y := p.yearNamed(append(t.timeAxis(xi), kv{"inverse", true}))
+		if gap, ok := keyOf(y, "nameGap").(int); ok {
+			// Room at the left for the year beside the labels.
+			o = setKey(o, "grid", setKey(keyOf(o, "grid").(obj), "left", gap-10))
+		}
+		o = append(o, kv{"xAxis", values}, kv{"yAxis", y})
 	case p.timeAxis():
 		o = append(o, kv{"xAxis", p.yearNamed(t.timeAxis(xi))}, kv{"yAxis", values})
 	case kind == "bar-horizontal":
@@ -2025,7 +2071,7 @@ func (p csvPlot) axisOption() obj {
 
 	var series []any
 	for n, i := range ys {
-		data := t.seriesData(xi, i, p.timeAxis())
+		data := p.dataOf(i)
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
 		s, data = p.labelled(s, data, i, unit)
 		s, data = p.litBars(s, data)

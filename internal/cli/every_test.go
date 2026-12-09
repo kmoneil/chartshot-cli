@@ -104,16 +104,16 @@ func TestCSVAveragesWithMeanAndKeepsPartWeeks(t *testing.T) {
 
 func TestCSVLabelsMonthsQuartersAndYears(t *testing.T) {
 	// A quarter is a label, and so is a month wherever x is drawn as
-	// labels: bars lying along it, bars in their numbers' order, and
-	// bars against a target.
+	// labels: bars in their numbers' order, and bars against a target,
+	// standing or lying along it.
 	for _, c := range []struct {
 		csv, period string
 		args        []string
 		axis, want  string
 	}{
 		{days("2026-01-01", 181), "quarter", []string{"--type", "bar"}, "xAxis", `["Q1 2026","Q2 2026"]`},
-		{days("2026-01-01", 90), "month", []string{"--type", "bar-horizontal"}, "yAxis", `["Jan","Feb","Mar"]`},
-		{days("2025-12-01", 62), "month", []string{"--type", "bar-horizontal"}, "yAxis", `["Dec 2025","Jan 2026"]`},
+		{days("2026-01-01", 90), "month", []string{"--type", "bar-horizontal", "-y", "visits", "--target", "1000"}, "yAxis", `["Jan","Feb","Mar"]`},
+		{days("2025-12-01", 62), "month", []string{"--type", "bar-horizontal", "-y", "visits", "--target", "1000"}, "yAxis", `["Dec 2025","Jan 2026"]`},
 		{days("2026-01-01", 90), "month", []string{"--type", "bar", "-y", "visits", "--sort", "desc"}, "xAxis", `["Mar","Feb","Jan"]`},
 		{days("2026-01-01", 90), "month", []string{"-y", "visits", "--target", "1000"}, "xAxis", `["Jan","Feb","Mar"]`},
 	} {

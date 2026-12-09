@@ -236,10 +236,15 @@ func TestCSVPutsDatesOnATimeAxis(t *testing.T) {
 	if got := jsonOf(path(t, o, "series", 0, "data", 1)); got != `{"itemStyle":{"color":"#075fc9"},"label":{"formatter":"2,400"},"value":[1769904000000,2400]}` {
 		t.Errorf("labels and highlight: %s", got)
 	}
-	// Horizontal bars keep them as labels, each by its name: on a time
-	// axis up the side the server draws each bar a pixel thin.
-	if got := jsonOf(path(t, optionOf(t, csvIn("month,n\n2026-01,1\n2026-02,2\n", "--type", "bar-horizontal")), "yAxis", "data")); got != `["Jan","Feb"]` {
+	// Horizontal bars have theirs up the side, the first at the top, and
+	// each point [number, date] (t158).
+	o = optionOf(t, csvIn("month,n\n2026-01,1\n2026-02,2\n", "--type", "bar-horizontal"))
+	if got := jsonOf(path(t, o, "yAxis")) + jsonOf(path(t, o, "series", 0, "data")); got != `{"axisLabel":{"formatter":"{MMM}"},"inverse":true,"minInterval":2419200000,"name":"2026","nameGap":37,"nameLocation":"middle","type":"time"}`+
+		`[{"label":{"formatter":"1"},"value":[1,1767225600000]},{"label":{"formatter":"2"},"value":[2,1769904000000]}]` {
 		t.Errorf("horizontal: %s", got)
+	}
+	if path(t, o, "grid", "left") != 27.0 || path(t, o, "xAxis", "type") != "value" {
+		t.Errorf("horizontal: %s", jsonOf(o))
 	}
 }
 
