@@ -1071,9 +1071,21 @@ func TestCSVOutputMistakes(t *testing.T) {
 func TestCSVSaysWhenASeriesWouldReadFlat(t *testing.T) {
 	traffic := "date,visits,signups\n2026-01-01,2100,84\n2026-01-02,2300,96\n"
 	want := "chartshot csv: signups is under a tenth of visits, and on one axis reads as flat: run this again with --split, " +
-		"for each in its own panel with its own axis; or with --type stacked-bars, when the columns are parts of one total\n"
+		"for each in its own panel with its own axis\n"
 	if r := csvIn(traffic); !strings.HasSuffix(r.stderr, want) {
 		t.Errorf("stderr: %q", r.stderr)
+	}
+	// p50 latency under a p99 that spikes is low, but its rise and fall
+	// run over 4% of the axis, and read: nothing is said (t154).
+	latency := "hour,p50_ms,p95_ms,p99_ms\n2026-11-30T00:00,31,83,163\n2026-11-30T01:00,26,66,118\n" +
+		"2026-11-30T02:00,59,316,711\n2026-11-30T03:00,33,90,180\n"
+	if r := csvIn(latency); strings.Contains(r.stderr, "flat") {
+		t.Errorf("latency: %q", r.stderr)
+	}
+	// The same p50, steady to within a millisecond, reads as a line along
+	// the bottom.
+	if r := csvIn(strings.ReplaceAll(strings.ReplaceAll(latency, ",26,", ",31,"), ",59,", ",32,")); !strings.Contains(r.stderr, "p50_ms is under a tenth of p99_ms") {
+		t.Errorf("a steady p50: %q", r.stderr)
 	}
 	// A scatter cannot be split: the note says to draw two charts.
 	if r := csvIn("x,a,b\n1,100,2\n2,200,3\n", "--type", "scatter"); !strings.Contains(r.stderr, "draw each on its own chart, with -y a and -y b\n") {

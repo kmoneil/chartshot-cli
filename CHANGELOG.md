@@ -77,6 +77,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `csv`'s note that a column under a tenth of another reads as flat is
+  said only where that column's own rise and fall is lost, under 3% of
+  the axis: p50 latency of 26 to 59 ms under a p99 that reaches 711 is
+  low, as it is drawn to show, and reads, and nothing is said of it.
+  The note no longer offers `--type stacked-bars`, which suits only
+  columns that are parts of one total, as percentiles are not.
 - A chart of one series of rows put into one says how in its title:
   `count by role`, `mean satisfaction by years`, where it was `count`
   and `satisfaction`, which read as scores.

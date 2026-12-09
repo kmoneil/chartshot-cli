@@ -1689,8 +1689,7 @@ func (t *csvTable) advice(ys []int, kind string, split bool) []string {
 		note = fmt.Sprintf("%s are under a tenth of %s, and on one axis read as flat: ", listed(names), t.header[big])
 	}
 	if splits(kind, len(ys)) {
-		note += "run this again with --split, for each in its own panel with its own axis; " +
-			"or with --type stacked-bars, when the columns are parts of one total"
+		note += "run this again with --split, for each in its own panel with its own axis"
 	} else {
 		note += "draw each on its own chart, with " + dashY(append([]int{big}, small...), t.header)
 	}
@@ -1753,10 +1752,19 @@ func (a csvAsk) counted(n, rows int) string {
 	return fmt.Sprintf("%d %s %s from %d rows", n, plural(n, a.every, a.every+"s"), verb, rows)
 }
 
+// flatShare is the share of an axis under which a series' own rise and
+// fall is lost: about 9 pixels of a chart's 300 (t154). p50 latency of 26
+// to 59 ms under a p99 that reaches 711 runs over 4% of its axis, low and
+// steady as it is drawn to show, and plain to read; refunds of 12 to 30
+// beside revenue of 1,410 run over 1%, and read as a line along the
+// bottom.
+const flatShare = 0.03
+
 // flat is the largest series drawn, and each so much smaller than it
 // that, on the one axis they share, it reads as a flat line along the
-// bottom: every one, not only the smallest (t68). Stacked forms are left
-// alone: there the parts make one whole.
+// bottom: under a tenth of it, and its own rise and fall under flatShare
+// of the axis. Every one, not only the smallest (t68). Stacked forms are
+// left alone: there the parts make one whole.
 func (t *csvTable) flat(ys []int) (big int, small []int) {
 	big = ys[0]
 	for _, i := range ys {
@@ -1764,12 +1772,25 @@ func (t *csvTable) flat(ys []int) (big int, small []int) {
 			big = i
 		}
 	}
+	axis := roundUp(t.peak(big))
 	for _, i := range ys {
-		if t.peak(i)*10 < t.peak(big) {
+		if t.peak(i)*10 < t.peak(big) && t.spread(i) < flatShare*axis {
 			small = append(small, i)
 		}
 	}
 	return big, small
+}
+
+// spread is how far column i's numbers run, from the least to the
+// largest: 0 for one number, or none.
+func (t *csvTable) spread(i int) float64 {
+	low, high := math.Inf(1), math.Inf(-1)
+	for _, row := range t.rows {
+		if v, gap, _ := t.cell(i, row[i]); !gap {
+			low, high = min(low, v), max(high, v)
+		}
+	}
+	return max(0, high-low)
 }
 
 // peak is the largest of column i's numbers, by size: how far its axis
