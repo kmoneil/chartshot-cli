@@ -93,6 +93,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `csv --split --unit ms` said of its panels that `all are in {value}
+  ms`, the axis's template: it says `in ms`, as it says `in €` of a
+  file's own unit.
+- What chartshot says on stderr is UTF-8 whatever it was given. An
+  option's value or a file's name with a byte that is not (a `--unit`
+  pasted out of a Windows-1252 file) was written there as it was; the
+  byte is written as U+FFFD, as `--json`'s object had it. Found by
+  fuzzing `csv`.
 - Horizontal bars of one series wrote their numbers as the server
   prints them, `1234567`: they are grouped, `1,234,567`, as the axis is.
 - `csv --order` with `--every` was not read: the periods were drawn in

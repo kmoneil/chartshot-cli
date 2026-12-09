@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 )
@@ -170,6 +171,33 @@ func TestTextOfSeveralSaysTheRunsOwnError(t *testing.T) {
 	r.Error = &Error{Code: CodeInvalidJSON, Title: "Not JSON", Detail: "b.json: line 1"}
 	if _, errb := write(false, r); strings.Count(errb, "Not JSON") != 1 {
 		t.Errorf("stderr %q", errb)
+	}
+}
+
+// What is said on stderr is UTF-8 whatever was given: a byte that is
+// none is U+FFFD there, as in --json's object, and stdout's text is as
+// it is, a path for a script to open (t145).
+func TestTextOnStderrIsUTF8(t *testing.T) {
+	const none = string(utf8.RuneError)
+	r := Report{
+		Command:  "csv",
+		Text:     "caf\xe9.json\n",
+		Aside:    "chartshot csv: all are in \x90\n",
+		Warnings: []Warning{{Severity: "warning", Path: "title.text", Message: "a\xe9b is long"}},
+	}
+	out, errb := write(false, r)
+	if out != "caf\xe9.json\n" || errb != "warning title.text: a"+none+"b is long\nchartshot csv: all are in "+none+"\n" {
+		t.Errorf("stdout %q, stderr %q", out, errb)
+	}
+	r = Report{Command: "csv", Exit: exitcode.Usage, Error: &Error{Code: "usage", Detail: "-y names `\xff\xfe`", Hint: "its columns are \x80"}}
+	if _, errb = write(false, r); !utf8.ValidString(errb) || !strings.Contains(errb, "-y names `"+none+"`") || !strings.Contains(errb, "its columns are "+none) {
+		t.Errorf("an error: %q", errb)
+	}
+	var o struct {
+		Error Error `json:"error"`
+	}
+	if out, _ = write(true, r); json.Unmarshal([]byte(out), &o) != nil || o.Error.Detail != "-y names `"+none+none+"`" {
+		t.Errorf("--json: %q", out)
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -1602,6 +1603,24 @@ func TestSplitPanelsShareAScaleWhenAsked(t *testing.T) {
 	}
 	if r := csvIn("m,a,b\nJan,1,2\nFeb,3,4\n", "--split"); strings.Contains(r.stderr, "its own y scale") {
 		t.Errorf("no unit, no note: %q", r.stderr)
+	}
+	// --unit's is named as the file's is, not as the axis's template
+	// (t145: all are in {value} ms), and a template of the number alone
+	// is no unit.
+	for unit, want := range map[string]string{"ms": "though all are in ms:", "$": "though all are in $:", "{value} per day": "though all are in per day:", "%": "though all are in %:"} {
+		if r := csvIn("m,a,b\nJan,1,2\nFeb,3,4\n", "--split", "--unit", unit); !strings.Contains(r.stderr, want) {
+			t.Errorf("--unit %s: %q", unit, r.stderr)
+		}
+	}
+	if r := csvIn("m,a,b\nJan,1,2\nFeb,3,4\n", "--split", "--unit", "{value}"); strings.Contains(r.stderr, "its own y scale") {
+		t.Errorf("--unit {value}: %q", r.stderr)
+	}
+	// Found by FuzzCSV: a unit that is not UTF-8 was said as it was.
+	if r := csvIn("m,a,b\nJan,1,2\nFeb,3,4\n", "--split", "--unit", "\x90"); !strings.Contains(r.stderr, "though all are in "+string(utf8.RuneError)+":") || !utf8.ValidString(r.stderr) {
+		t.Errorf("a unit that is not text: %q", r.stderr)
+	}
+	if r := csvIn("m,a,b\nJan,1,2\nFeb,3,4\n", "-y", "a\x90b"); r.code != exitUsage || !strings.Contains(r.stderr, "-y names `a"+string(utf8.RuneError)+"b`, and stdin has no column called that") || !utf8.ValidString(r.stderr) {
+		t.Errorf("a name that is not text: %+v", r)
 	}
 	if r := csvIn(regions, "--same-scale"); r.code != exitUsage || !strings.Contains(r.stderr, "--same-scale gives --split's panels one y scale, and --split was not given") {
 		t.Errorf("%+v", r)

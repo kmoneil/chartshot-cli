@@ -1563,7 +1563,7 @@ func (p csvPlot) draw() (option obj, notes []string, bad *report.Report) {
 	}
 	option, height := p.splitOption()
 	notes = append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(p.ys), height))
-	if unit := p.t.unit(p.ys[0]); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return p.t.unit(i) != unit }) {
+	if unit := unitNamed(p.t.unit(p.ys[0])); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return unitNamed(p.t.unit(i)) != unit }) {
 		notes = append(notes, fmt.Sprintf("each panel has its own y scale, though all are in %s: --same-scale gives them one, so their sizes compare", unit))
 	}
 	return option, notes, nil

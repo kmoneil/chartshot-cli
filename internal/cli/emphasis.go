@@ -53,6 +53,12 @@ func unitTemplate(unit string) string {
 	return "{value} " + unit
 }
 
+// unitNamed is a unit as a sentence names it: ms of the template
+// {value} ms, and € as it is.
+func unitNamed(unit string) string {
+	return strings.TrimSpace(strings.Replace(unit, "{value}", "", 1))
+}
+
 // withAskedUnit is t with template, --unit's, as the unit of the columns
 // ys, in place of what their cells were written with.
 func (t *csvTable) withAskedUnit(ys []int, template string) *csvTable {

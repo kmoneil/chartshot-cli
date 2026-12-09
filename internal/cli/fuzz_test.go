@@ -58,6 +58,9 @@ func FuzzCSV(f *testing.F) {
 	// And its month is Jan 0000, as a date writes the year (found by
 	// FuzzCSV, t142).
 	f.Add([]byte(",0,0\n2026,,\n2026,,\n0000-01,0,"), uint32(53), "0", "", "")
+	// Found 2026-12-09: --split's note said a unit that is not UTF-8 as
+	// it was given (t145).
+	f.Add([]byte(",,0,0\n,,,0\n,0,0,"), uint32(984074), "\x90", "", "")
 	// A file's own months under horizontal bars and on a pie, where they
 	// are labels by name (t142).
 	f.Add([]byte("month,n\n2026-01,1\n2026-02,2\n2026-03,3\n"), uint32(5), "", "", "")

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 )
@@ -334,6 +335,7 @@ func writeJSON(w io.Writer, r Report) exitcode.Code {
 }
 
 func writeText(stdout, stderr io.Writer, r Report) {
+	stderr = said{stderr}
 	if r.Text != "" {
 		_, _ = io.WriteString(stdout, r.Text)
 	}
@@ -364,6 +366,23 @@ func writeText(stdout, stderr io.Writer, r Report) {
 		_, _ = io.WriteString(stderr, errorLines(r.Command, r.Error))
 	}
 	_, _ = io.WriteString(stderr, r.Stack)
+}
+
+// said is stderr, with what is written to it made UTF-8: a byte that is
+// none, of an option's value or a file's name as the shell gave it, is
+// written U+FFFD, as --json's object has it. Each write here is whole
+// lines, so no character is cut between two. stdout is left as it is: a
+// path printed there is for a script to open.
+type said struct{ w io.Writer }
+
+func (s said) Write(p []byte) (int, error) {
+	if utf8.Valid(p) {
+		return s.w.Write(p)
+	}
+	if _, err := s.w.Write(bytes.ToValidUTF8(p, []byte(string(utf8.RuneError)))); err != nil {
+		return 0, err
+	}
+	return len(p), nil
 }
 
 // WarningLine is a warning as stderr carries it, in the shape the server's
