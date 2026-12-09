@@ -43,15 +43,74 @@ const (
 	// labelRoom is the pixels a part of a bar needs for its number
 	// (38%), and drawnWide the width an image has unless told.
 	labelRoom, drawnWide = 24, 600
+	// slideWide is the width --slide lays a chart out for.
+	slideWide = 800
 )
 
 // smallShare is the share, in percent, under which a part of a bar has
-// no room for its number, in an image of the usual width: 5 at the
-// least, and more where long questions or a wide reach leave the bars
-// less of it.
-func smallShare(gridLeft int, span float64) float64 {
-	perPoint := float64(drawnWide-gridLeft-24) / span
-	return max(5, math.Ceil(labelRoom/perPoint))
+// no room for its number, in an image wide pixels wide: 5 at the least,
+// and more where long questions, a wide reach or a narrow image leave
+// the bars less of it; 100 where they are left none.
+func smallShare(gridLeft int, span float64, wide int) float64 {
+	room := float64(wide - gridLeft - 24)
+	if room <= 0 {
+		return 100
+	}
+	return min(100, max(5, math.Ceil(labelRoom*span/room)))
+}
+
+// smallNote says that a share under small has no number on it, and,
+// while a wider image would have room for more of them, that it would.
+func smallNote(small float64) string {
+	note := fmt.Sprintf("a share under %g%% is drawn without its number, for want of room", small)
+	if small > 5 {
+		note += ": a wider image (-w) has room for more"
+	}
+	return note
+}
+
+// likertWide is the width a Likert chart is drawn at, as far as csv
+// knows: the one its file carries (-w's, --slide's, --over's file's),
+// or else the one --slide's note asks for, or the one an image has
+// unless told; and usual, that width as text of the usual size has it,
+// a slide's being a third larger.
+func (a csvAsk) likertWide(tall bool) (wide, usual int) {
+	wide = drawnWide
+	if a.slide {
+		wide = slideWide
+	}
+	if w := a.carried(tall).width.v; w != nil {
+		wide = *w
+	}
+	if a.slide {
+		return wide, wide * 3 / 4
+	}
+	return wide, wide
+}
+
+// seamless is o with the right end of its axis a hair further out, so
+// that 0, where the two halves of the middle answer meet, is on a whole
+// pixel of an image wide pixels wide. On a part of a pixel each half
+// covers a part of that column, and the page shows between them: a pale
+// line down the middle answer, at any --dpr. The bars are narrower by
+// under a pixel for it. o as it is where the ends lo and hi, or the
+// grid's edges, are not the numbers csv wrote (--over's file's are its
+// own); and drawn at another width than wide the line may be back.
+func seamless(o obj, wide int, lo, hi float64) obj {
+	grid, axis := objOf(keyOf(o, "grid")), objOf(keyOf(o, "xAxis"))
+	left, okLeft := keyOf(grid, "left").(int)
+	right, okRight := keyOf(grid, "right").(int)
+	if !okLeft || !okRight || keyOf(axis, "min") != any(lo) || keyOf(axis, "max") != any(hi) {
+		return o
+	}
+	plot := float64(wide - left - right)
+	at := math.Floor(plot * -lo / (hi - lo))
+	if at < 1 {
+		return o
+	}
+	// Six places put 0 within a thousandth of a pixel of a whole one.
+	end := math.Round(-lo*(plot-at)/at*1e6) / 1e6
+	return setKey(o, "xAxis", setKey(axis, "max", end))
 }
 
 // shade is the colour of the nth of count answers on one side, counted
@@ -395,18 +454,26 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	}
 	round := func(v float64) float64 { return math.Ceil((v+1)/5) * 5 }
 	gridLeft := 24 + 7*min(longest, most)
-	small := smallShare(gridLeft, round(left)+round(right))
+	// The height each bar needs, and the height drawn: a slide's bars
+	// and text are a third larger, in an image 450 high.
+	height, drawnHigh := top+48+46*len(qs), 400
+	if ask.slide {
+		height, drawnHigh = height*4/3, 450
+	}
+	wide, usual := ask.likertWide(height > drawnHigh)
+	lo, hi := -round(left), round(right)
+	small := smallShare(gridLeft, hi-lo, usual)
 	o = append(o,
 		kv{"legend", obj{{"bottom", 10}, {"left", "center"}, {"data", legend}}},
 		kv{"grid", obj{{"left", gridLeft}, {"right", 24}, {"top", top}, {"bottom", 48}}},
-		kv{"xAxis", obj{{"type", "value"}, {"min", -round(left)}, {"max", round(right)}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
+		kv{"xAxis", obj{{"type", "value"}, {"min", lo}, {"max", hi}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
 		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}}, {"axisLine", obj{{"show", false}}}, {"data", names}}},
 		kv{"series", likertSeries(given, shares, small)})
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
 		return *bad
 	}
-	text := format(o)
+	text := format(seamless(o, wide, lo, hi))
 
 	said := make([]string, len(names))
 	for n, name := range names {
@@ -426,16 +493,10 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if slices.ContainsFunc(shares, func(row []float64) bool {
 		return slices.ContainsFunc(row, func(s float64) bool { return s > 0 && s < small })
 	}) {
-		notes = append(notes, fmt.Sprintf("a share under %g%% is drawn without its number, for want of room", small))
+		notes = append(notes, smallNote(small))
 	}
 	if longest > most {
 		notes = append(notes, fmt.Sprintf("the longest question is %d characters, and the left of the image has room for %d: --name COLUMN=NAME gives one a shorter name", longest, most))
-	}
-	// The height each bar needs, and the height drawn: a slide's bars
-	// and text are a third larger, in an image 450 high.
-	height, drawnHigh := top+48+46*len(qs), 400
-	if ask.slide {
-		height, drawnHigh = height*4/3, 450
 	}
 	if height > drawnHigh {
 		notes = append(notes, fmt.Sprintf("%d questions: render it -h %d or taller, for room for each bar", len(qs), height))

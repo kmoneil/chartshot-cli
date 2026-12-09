@@ -161,6 +161,16 @@ notes, and will not publish a version without one (RELEASING.md).
 - `csv --target` and `--limit` drew their line on a white one five
   wide, to show on the bars, which on a dark page was a white bar with
   the line lost in it. The white is as wide as the line.
+- `csv --type likert` drew a pale line down the middle answer, where
+  its two halves meet: at a part of a pixel each half covers a part of
+  that column, and the page shows between them. `csv` puts 0 on a whole
+  pixel of the width it lays the chart out for (`-w`'s, `--slide`'s 800,
+  else 600), by an axis a hair longer on the right; drawn at another
+  width the line may be back.
+- `csv --type likert -w 1000` left the numbers off the same small shares
+  as an image 600 wide, which has less room for them. The share under
+  which a part of a bar has no number goes by the width, and the note
+  that says which says that a wider image has room for more.
 
 ## [0.3.2] - 2026-12-08
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1959,7 +1960,7 @@ func TestCSVDrawsASurveyAsALikertChart(t *testing.T) {
 	}
 	// A long question leaves the bars less room, and a small share none
 	// for its number.
-	if short, long := smallShare(100, 130), smallShare(304, 110); short != 7 || long != 10 {
+	if short, long := smallShare(100, 130, 600), smallShare(304, 110, 600); short != 7 || long != 10 {
 		t.Errorf("room: under %v and %v", short, long)
 	}
 
@@ -2447,5 +2448,94 @@ func TestCSVLabelsAnAverageToAPlaceMoreThanItsCells(t *testing.T) {
 	o = optionOf(t, csvIn(scores, "-x", "role", "-y", "score", "--mean", "--limit", "5.75", "--labels"))
 	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label", "formatter")); got != `"+0.028"` {
 		t.Errorf("a miss: %s", jsonOf(path(t, o, "series", 0, "data")))
+	}
+}
+
+// The halves of a Likert chart's middle answer meet at 0, which csv puts
+// on a whole pixel of the image it lays the chart out for: on a part of
+// one the page shows between them, a pale line down the middle answer.
+// And a part of a bar has its number where the image has room for it,
+// as wide as -w says: a wider one has room for more.
+func TestCSVLikertMeetsOnAPixelAndLabelsByItsWidth(t *testing.T) {
+	scale := [...]string{"Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"}
+	column := func(counts [5]int) (col []string) {
+		for a, n := range counts {
+			for range n {
+				col = append(col, scale[a])
+			}
+		}
+		return col
+	}
+	// Shares of 5, 10, 25, 40, 20 and of 15, 30, 20, 30, 5: the bars
+	// reach 55 to the left and 72.5 to the right, an axis of -60 to 75.
+	build, setup := column([5]int{1, 2, 5, 8, 4}), column([5]int{3, 6, 4, 6, 1})
+	var b strings.Builder
+	b.WriteString("id,The build is quick to run,Setup\n")
+	for i := range build {
+		fmt.Fprintf(&b, "%d,%s,%s\n", i+1, build[i], setup[i])
+	}
+	survey := b.String()
+	likert := func(args ...string) result {
+		return csvIn(survey, append([]string{"--type", "likert"}, args...)...)
+	}
+
+	for _, c := range []struct {
+		args []string
+		wide float64 // the width drawn where the file carries none
+	}{
+		{nil, 600},
+		{[]string{"--title", "T"}, 600},
+		{[]string{"--name", "Setup=Setting up a machine takes under a day"}, 600},
+		{[]string{"-w", "1000"}, 0},
+		{[]string{"--slide"}, 0},
+		{[]string{"--slide", "-h", "500"}, 800},
+		{[]string{"--slide", "-w", "1200"}, 0},
+	} {
+		body := optionOf(t, likert(c.args...))
+		o, wide := chartOf(body), c.wide
+		if w, ok := body["width"].(float64); ok == (c.wide != 0) {
+			t.Errorf("%v: the file's width is %v", c.args, body["width"])
+		} else if ok {
+			wide = w
+		}
+		left, right := path(t, o, "grid", "left").(float64), path(t, o, "grid", "right").(float64)
+		lo, hi := path(t, o, "xAxis", "min").(float64), path(t, o, "xAxis", "max").(float64)
+		at := left + (wide-left-right)*-lo/(hi-lo)
+		if math.Abs(at-math.Round(at)) > 0.002 {
+			t.Errorf("%v: 0 is at pixel %v of %v, axis %v to %v", c.args, at, wide, lo, hi)
+		}
+		// The bars still fit, and are narrower by under a pixel.
+		if lo != -60 || hi < 75 || hi > 77 {
+			t.Errorf("%v: the axis is %v to %v", c.args, lo, hi)
+		}
+	}
+
+	// An axis of one's own is left as it is.
+	mine := filepath.Join(t.TempDir(), "mine.json")
+	if err := os.WriteFile(mine, []byte(`{"xAxis": {"max": 90}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := path(t, optionOf(t, likert("--over", mine)), "xAxis", "max"); got != 90.0 {
+		t.Errorf("--over's end: %v", got)
+	}
+
+	// 600 wide, a share of 5% has no room for its number; 1200 wide it
+	// has, and nothing is said; a slide's 800 with its larger text is as
+	// the 600.
+	const said = "chartshot csv: a share under 9% is drawn without its number, for want of room: a wider image (-w) has room for more\n"
+	for _, args := range [][]string{nil, {"--slide"}} {
+		r := likert(args...)
+		if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 2, "data", 0, "label", "show")); got != "false" || !strings.Contains(r.stderr, said) {
+			t.Errorf("%v: its label shown is %s, stderr %q", args, got, r.stderr)
+		}
+	}
+	r := likert("-w", "1200")
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 2, "data", 0)); got != `{"label":{"formatter":"5%"},"value":-5}` || strings.Contains(r.stderr, "without its number") {
+		t.Errorf("-w 1200: %s, stderr %q", got, r.stderr)
+	}
+	// No wider image has room for a share under 5%, and none is said to;
+	// an image with no room for the bars has none for a number.
+	if floor, none := smallShare(304, 110, 1200), smallShare(304, 110, 300); floor != 5 || none != 100 || strings.Contains(smallNote(5), "-w") {
+		t.Errorf("room: under %v and %v; %q", floor, none, smallNote(5))
 	}
 }
