@@ -79,7 +79,9 @@ func TestEveryCommandTheREADMEShowsDoesWhatItSays(t *testing.T) {
 func TestTheREADMEsChartIsWhatItSaysPrintedIt(t *testing.T) {
 	text := theREADME(t)
 	img := regexp.MustCompile(`(?m)^<img src="[^"]+"[^>]*>$`).FindString(text)
-	shown := regexp.MustCompile("(?m)^chartshot url .*$").FindString(text)
+	// The command under the chart: the quick start's url, above it, is not.
+	under := text[strings.Index(text, img)+len(img):]
+	shown := regexp.MustCompile("(?m)^chartshot url .*$").FindString(under)
 	if img == "" || shown == "" {
 		t.Fatalf("no chart, or no command: %q, %q", img, shown)
 	}

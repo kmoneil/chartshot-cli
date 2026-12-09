@@ -118,6 +118,9 @@ notes, and will not publish a version without one (RELEASING.md).
   PowerShell. The mark says what the file is, so nothing is said. One
   that is not whole (an odd byte, half of a pair, or UTF-32) is refused,
   exit 3.
+- The README opens with three commands, a CSV to a chart's JSON, a PNG
+  and a link, before its picture, whose one line of 1,180 characters
+  was the first thing a reader in a terminal met.
 - The README and `chartshot help` say that `csv` counts and adds up
   rows by name and draws a survey's answers, where they named only a
   series for each column of numbers.

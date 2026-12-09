@@ -6,6 +6,15 @@ text or a link out. chartshot is the command line for
 which draws the charts with its own charting engine, written from
 scratch in Zig: no browser, no JavaScript.
 
+A CSV to a chart's JSON, the JSON to a PNG, and to a link that draws it
+wherever it is opened:
+
+```sh
+chartshot csv signups.csv -o signups.json
+chartshot render signups.json -o signups.png
+chartshot url signups.json --markdown
+```
+
 <img src="https://charts.littleguy.dev/v1/chart.png?w=640&amp;h=320&amp;dpr=2&amp;c=%7B%22color%22%3A%5B%22%23075fc9%22%2C%22%23cf7e05%22%5D%2C%22title%22%3A%7B%22text%22%3A%22Signups%20this%20week%22%2C%22left%22%3A16%2C%22top%22%3A14%2C%22textStyle%22%3A%7B%22fontSize%22%3A16%7D%7D%2C%22legend%22%3A%7B%22top%22%3A16%2C%22right%22%3A16%7D%2C%22grid%22%3A%7B%22left%22%3A48%2C%22right%22%3A24%2C%22top%22%3A64%2C%22bottom%22%3A44%7D%2C%22xAxis%22%3A%7B%22type%22%3A%22category%22%2C%22data%22%3A%5B%22Mon%22%2C%22Tue%22%2C%22Wed%22%2C%22Thu%22%2C%22Fri%22%2C%22Sat%22%2C%22Sun%22%5D%7D%2C%22yAxis%22%3A%7B%22type%22%3A%22value%22%7D%2C%22series%22%3A%5B%7B%22name%22%3A%22This%20week%22%2C%22type%22%3A%22bar%22%2C%22barMaxWidth%22%3A34%2C%22itemStyle%22%3A%7B%22borderRadius%22%3A%5B4%2C4%2C0%2C0%5D%7D%2C%22data%22%3A%5B120%2C200%2C150%2C80%2C70%2C110%2C130%5D%7D%2C%7B%22name%22%3A%22Last%20week%22%2C%22type%22%3A%22line%22%2C%22smooth%22%3Atrue%2C%22symbolSize%22%3A7%2C%22lineStyle%22%3A%7B%22width%22%3A3%7D%2C%22data%22%3A%5B90%2C140%2C160%2C120%2C95%2C100%2C105%5D%7D%5D%7D" width="640" height="320" alt="Signups this week, bars for this week and a line for last week">
 
 That image is a link with the chart's JSON in it: charts.littleguy.dev
