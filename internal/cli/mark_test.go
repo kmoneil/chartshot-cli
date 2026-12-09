@@ -1,0 +1,259 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+)
+
+// weekly is a file of dates, a week a row, and three columns.
+const weekly = "week,linux,macos,windows\n2026-01-05,570,365,193\n2026-01-12,627,419,213\n2026-01-19,710,459,195\n2026-01-26,700,470,200\n2026-02-02,760,480,210\n"
+
+// monthsOf is a file of names along x.
+const monthsOf = "month,signups\nJan,120\nFeb,150\nMar,170\nApr,160\nMay,210\nJun,230\n"
+
+// msOf is a date as a time axis has it, in milliseconds.
+func msOf(date string) int64 {
+	for _, layout := range []string{"2006-01-02", "2006-01-02T15:04"} {
+		if when, err := time.Parse(layout, date); err == nil {
+			return when.UnixMilli()
+		}
+	}
+	panic(date)
+}
+
+// --mark draws an event on a chart of dates: a line at a date with its
+// name over it, and a band between two, in a grey that is no series'
+// colour, on the first series alone (t144). It took an --over file with
+// the dates in milliseconds.
+func TestCSVMarksADateAndAWindow(t *testing.T) {
+	const style = `"label":{"formatter":"{b}","position":"end"},"lineStyle":{"color":"#8a93a3","type":"solid","width":1},"silent":true,"symbol":"none"}`
+	r := csvIn(weekly, "--mark", "2026-01-12=v1.0", "--mark", "2026-01-19/2026-01-26=outage")
+	o := optionOf(t, r)
+	wantLine := fmt.Sprintf(`{"data":[{"name":"v1.0","xAxis":%d}],`, msOf("2026-01-12")) + style
+	wantBand := fmt.Sprintf(`{"data":[[{"name":"outage","xAxis":%d},{"xAxis":%d}]],"itemStyle":{"color":"rgba(138,147,163,0.18)"},"label":{"position":"insideTop","show":true},"silent":true}`,
+		msOf("2026-01-19"), msOf("2026-01-26"))
+	if got := jsonOf(path(t, o, "series", 0, "markLine")); got != wantLine {
+		t.Errorf("the line:\n got %s\nwant %s", got, wantLine)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "markArea")); got != wantBand {
+		t.Errorf("the band:\n got %s\nwant %s", got, wantBand)
+	}
+	for n := 1; n < 3; n++ {
+		s := path(t, o, "series", n).(map[string]any)
+		if s["markLine"] != nil || s["markArea"] != nil {
+			t.Errorf("series %d is marked too: %s", n, jsonOf(s))
+		}
+	}
+	if r.stderr != "chartshot csv: line of linux, macos, windows by week (dates, on a time axis), 5 rows\n" {
+		t.Errorf("stderr %q", r.stderr)
+	}
+
+	// More after commas, a date written another way than the file's, a
+	// month for its first day, and a line with no name, which says so:
+	// the server writes where such a line stands, in milliseconds.
+	o = optionOf(t, csvIn(weekly, "--mark", "12.01.2026=v1.0, 2026-02 = v1.1 ,2026-01-19="))
+	want := fmt.Sprintf(`[{"name":"v1.0","xAxis":%d},{"name":"v1.1","xAxis":%d},{"label":{"show":false},"xAxis":%d}]`, msOf("2026-01-12"), msOf("2026-02-01"), msOf("2026-01-19"))
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != want {
+		t.Errorf("after commas:\n got %s\nwant %s", got, want)
+	}
+	o = optionOf(t, csvIn(weekly, "--mark", "2026-01-12,2026-01-19"))
+	if got := path(t, o, "series", 0, "markLine", "data").([]any); len(got) != 2 {
+		t.Errorf("two with no names: %s", jsonOf(got))
+	}
+	// A comma in a name is the name's, where the value is one mark.
+	o = optionOf(t, csvIn(weekly, "--mark", "2026-01-12=v1.0, the rewrite", "--mark", "2026-01-19=a=b"))
+	want = fmt.Sprintf(`[{"name":"v1.0, the rewrite","xAxis":%d},{"name":"a=b","xAxis":%d}]`, msOf("2026-01-12"), msOf("2026-01-19"))
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != want {
+		t.Errorf("a comma in a name:\n got %s\nwant %s", got, want)
+	}
+	// Bars over dates are on a time axis too, and hours are dates.
+	o = optionOf(t, csvIn(weekly, "--type", "bar", "-y", "linux", "--mark", "2026-01-12=v1.0"))
+	if got := path(t, o, "series", 0, "markLine", "data", 0, "xAxis"); got != float64(msOf("2026-01-12")) {
+		t.Errorf("bars: %v", got)
+	}
+	o = optionOf(t, csvIn("hour,ms\n2026-11-30T00:00,31\n2026-11-30T01:00,35\n2026-11-30T02:00,90\n2026-11-30T03:00,33\n", "--mark", "2026-11-30T01:00/2026-11-30T02:00=incident"))
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != fmt.Sprintf(`[[{"name":"incident","xAxis":%d},{"xAxis":%d}]]`, msOf("2026-11-30T01:00"), msOf("2026-11-30T02:00")) {
+		t.Errorf("hours: %s", got)
+	}
+}
+
+// Where the axis begins, on dates or under a line, the y axis stands:
+// a name over a line there hung over its top number, and is written
+// beside the line, inside. A band that reaches past the dates is drawn
+// as far as they go, and a note says so.
+func TestCSVMarksAtTheAxisEnds(t *testing.T) {
+	o := optionOf(t, csvIn(weekly, "--mark", "2026-01-05=first,2026-02-02=last"))
+	want := fmt.Sprintf(`[{"label":{"formatter":"{b}","position":"insideEndBottom"},"name":"first","xAxis":%d},{"name":"last","xAxis":%d}]`, msOf("2026-01-05"), msOf("2026-02-02"))
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != want {
+		t.Errorf("dates:\n got %s\nwant %s", got, want)
+	}
+	// Bars over dates stand on the same axis.
+	o = optionOf(t, csvIn(weekly, "--type", "bar", "-y", "linux", "--mark", "2026-01-05=first"))
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data", 0, "label")); got != `{"formatter":"{b}","position":"insideEndBottom"}` {
+		t.Errorf("bars over dates: %s", got)
+	}
+	// Under a line of names too; a bar's first name is half a bar in.
+	for kind, want := range map[string]string{
+		"line": `[{"label":{"formatter":"{b}","position":"insideEndBottom"},"name":"start","xAxis":"Jan"}]`,
+		"bar":  `[{"name":"start","xAxis":"Jan"}]`,
+	} {
+		o = optionOf(t, csvIn(monthsOf, "--type", kind, "--mark", "Jan=start"))
+		if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != want {
+			t.Errorf("%s of names:\n got %s\nwant %s", kind, got, want)
+		}
+	}
+	r := csvIn(weekly, "--mark", "2025-12-20/2026-01-12=freeze", "--mark", "2026-01-26/2026-03-01=launch")
+	o = optionOf(t, r)
+	want = fmt.Sprintf(`[[{"name":"freeze","xAxis":%d},{"xAxis":%d}],[{"name":"launch","xAxis":%d},{"xAxis":%d}]]`, msOf("2026-01-05"), msOf("2026-01-12"), msOf("2026-01-26"), msOf("2026-02-02"))
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != want {
+		t.Errorf("cut to the axis:\n got %s\nwant %s", got, want)
+	}
+	for _, band := range []string{"2025-12-20/2026-01-12", "2026-01-26/2026-03-01"} {
+		if note := "chartshot csv: --mark's band " + band + " reaches past the dates drawn, 2026-01-05 to 2026-02-02, and is drawn as far as they go\n"; !strings.Contains(r.stderr, note) {
+			t.Errorf("no note of %s: %q", band, r.stderr)
+		}
+	}
+}
+
+// On an axis of names a mark is a name, found as --highlight finds one,
+// and a band is two with a slash between them.
+func TestCSVMarksANameAlongX(t *testing.T) {
+	o := optionOf(t, csvIn(monthsOf, "--mark", "Mar=launch", "--mark", "apr/May=freeze"))
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"name":"launch","xAxis":"Mar"}]` {
+		t.Errorf("a name: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != `[[{"name":"freeze","xAxis":"Apr"},{"xAxis":"May"}]]` {
+		t.Errorf("a band of names: %s", got)
+	}
+	// A name with a slash in it is read whole before it is read as two.
+	o = optionOf(t, csvIn("step,n\nbuild,3\ntest/lint,5\nship,2\n", "--mark", "test/lint=slow", "--mark", "build/test/lint"))
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"name":"slow","xAxis":"test/lint"}]` {
+		t.Errorf("a slash in a name: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != `[[{"xAxis":"build"},{"xAxis":"test/lint"}]]` {
+		t.Errorf("a band to a name with a slash: %s", got)
+	}
+	// A place is looked up once however often it is named: the same band
+	// twice is two bands, not a band and then a line where x begins.
+	o = optionOf(t, csvIn(monthsOf, "--mark", "Apr/May=freeze", "--mark", "Apr/May=again", "--mark", "Mar,Mar"))
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != `[[{"name":"freeze","xAxis":"Apr"},{"xAxis":"May"}],[{"name":"again","xAxis":"Apr"},{"xAxis":"May"}]]` {
+		t.Errorf("a band twice: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"label":{"show":false},"xAxis":"Mar"},{"label":{"show":false},"xAxis":"Mar"}]` {
+		t.Errorf("a line twice: %s", got)
+	}
+	// A date that is two names along x is the first of them, as a name
+	// given twice is: a band from it reaches the name between them.
+	o = optionOf(t, csvIn("step,n\nstart,1\n2026-01-05,2\nship,3\n2026-01-05,4\n", "--type", "bar", "--mark", "05.01.2026/ship=built"))
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != `[[{"name":"built","xAxis":"2026-01-05"},{"xAxis":"ship"}]]` {
+		t.Errorf("a date twice: %s", got)
+	}
+	// Months drawn as names (t142) are marked by the name drawn, the
+	// English one, or the date the file has.
+	for _, name := range []string{"Mrz", "Mar", "2026-03", "03.2026"} {
+		o = optionOf(t, csvIn(monthly, "-y", "spend", "--limit", "plan", "--locale", "de", "--mark", name+"=audit"))
+		if got := jsonOf(path(t, chartOf(o), "series", 0, "markLine", "data")); got != `[{"name":"audit","xAxis":"Mrz"}]` {
+			t.Errorf("--mark %s: %s", name, got)
+		}
+	}
+}
+
+// Under --split each panel has the marks, and the first their names,
+// beside the lines: over them is where a panel's own name stands. With
+// --target's line at a number, a mark is beside it in the same
+// markLine, in its own style. --slide's text is larger on each.
+func TestCSVMarksPanelsATargetAndASlide(t *testing.T) {
+	o := optionOf(t, csvIn(weekly, "--split", "--mark", "2026-01-12=v1.0,2026-01-05=first", "--mark", "2026-01-19/2026-01-26=outage"))
+	lines := fmt.Sprintf(`[{"name":"v1.0","xAxis":%d},{"label":%%s,"name":"first","xAxis":%d}]`, msOf("2026-01-12"), msOf("2026-01-05"))
+	for n, want := range []struct{ label, first, band string }{
+		{`{"formatter":"{b}","position":"insideEndTop"}`, `{"formatter":"{b}","position":"insideEndBottom"}`, `{"position":"insideTop","show":true}`},
+		{`{"show":false}`, `{"show":false}`, `{"position":"insideTop","show":false}`},
+		{`{"show":false}`, `{"show":false}`, `{"position":"insideTop","show":false}`},
+	} {
+		if got := jsonOf(path(t, o, "series", n, "markLine", "label")); got != want.label {
+			t.Errorf("panel %d's names: %s", n, got)
+		}
+		if got := jsonOf(path(t, o, "series", n, "markLine", "data")); got != fmt.Sprintf(lines, want.first) {
+			t.Errorf("panel %d's lines: %s", n, got)
+		}
+		if got := jsonOf(path(t, o, "series", n, "markArea", "label")); got != want.band {
+			t.Errorf("panel %d's band: %s", n, got)
+		}
+	}
+
+	o = optionOf(t, csvIn(monthsOf, "--target", "180", "--mark", "Mar=launch", "--mark", "Jun"))
+	want := `[{"label":{"show":false},"lineStyle":{"color":"#ffffff","type":"solid","width":2},"yAxis":180},{"yAxis":180},` +
+		`{"label":{"formatter":"{b}","position":"end"},"lineStyle":{"color":"#8a93a3","type":"solid","width":1},"name":"launch","xAxis":"Mar"},` +
+		`{"label":{"show":false},"lineStyle":{"color":"#8a93a3","type":"solid","width":1},"xAxis":"Jun"}]`
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != want {
+		t.Errorf("beside a target:\n got %s\nwant %s", got, want)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "lineStyle")); got != `{"color":"#6b7280","type":"dashed","width":2}` {
+		t.Errorf("the target's own line: %s", got)
+	}
+
+	o = chartOf(optionOf(t, csvIn(weekly, "--slide", "--mark", "2026-01-05=first,2026-01-12=v1.0", "--mark", "2026-01-19/2026-01-26=outage")))
+	for what, steps := range map[string][]any{
+		"a line's name":       {"series", 0, "markLine", "label", "fontSize"},
+		"the first's name":    {"series", 0, "markLine", "data", 0, "label", "fontSize"},
+		"a band's name":       {"series", 0, "markArea", "label", "fontSize"},
+		"the legend, for one": {"legend", "textStyle", "fontSize"},
+	} {
+		if got := path(t, o, steps...); got != 15.0 {
+			t.Errorf("--slide, %s: %v", what, got)
+		}
+	}
+}
+
+// An --over file of one's own colours keeps csv's marks.
+func TestCSVMarksAreKeptUnderOver(t *testing.T) {
+	inTempDir(t, map[string]string{"weekly.csv": weekly, "mine.json": `{"color": ["#111111", "#222222", "#333333"], "series": [{"name": "linux", "lineStyle": {"width": 5}}]}`})
+	r := chartshot("csv", "weekly.csv", "--over", "mine.json", "--mark", "2026-01-12=v1.0")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != fmt.Sprintf(`[{"name":"v1.0","xAxis":%d}]`, msOf("2026-01-12")) ||
+		path(t, o, "series", 0, "lineStyle", "width") != 5.0 || path(t, o, "color", 0) != "#111111" {
+		t.Errorf("%s\n%s", got, r.stderr)
+	}
+}
+
+func TestCSVMarkMistakes(t *testing.T) {
+	const names = "\nthe names along x are Jan, Feb, Mar, Apr, May and Jun; a band is two of them, Jan/Jun=LABEL\n"
+	const dates = "\na mark on it is a date as the file writes one, 2026-01-05=LABEL, or two for a band, 2026-01-05/2026-02-02=LABEL\n"
+	for _, c := range []struct {
+		csv  string
+		args []string
+		want string
+	}{
+		{weekly, []string{"--mark", "=v1.0"}, "--mark takes WHEN=LABEL, a date or a name along x and what to write by it, or START/END=LABEL for a band, and was given `=v1.0`"},
+		{weekly, []string{"--mark", "2026-01-12=a, =b"}, "and was given ` =b`"},
+		{weekly, []string{"--mark", "release=v1.0"}, "--mark names `release`, which is no date, and x is a time axis" + dates},
+		{weekly, []string{"--mark", "2026-01-12/soon=v1.0"}, "--mark names `soon`, which is no date, and x is a time axis" + dates},
+		{weekly, []string{"--mark", "then/2026-01-12=v1.0"}, "--mark names `then`, which is no date"},
+		{weekly, []string{"--mark", "2027-01-01=v2"}, "--mark's 2027-01-01 is not among the dates drawn, 2026-01-05 to 2026-02-02"},
+		{weekly, []string{"--mark", "2025-01-01=v0"}, "--mark's 2025-01-01 is not among the dates drawn, 2026-01-05 to 2026-02-02"},
+		{weekly, []string{"--mark", "2027-01-01/2027-02-01=later"}, "--mark's band 2027-01-01/2027-02-01 is not among the dates drawn, 2026-01-05 to 2026-02-02"},
+		{weekly, []string{"--mark", "2026-01-19/2026-01-12=back"}, "--mark's band 2026-01-19/2026-01-12 ends at or before its start: it is START/END, and one place alone is a line"},
+		{weekly, []string{"--mark", "2026-01-19/2026-01-19=none"}, "ends at or before its start"},
+		// Found by FuzzCSV: cut to the dates drawn, a band of no width.
+		{weekly, []string{"--mark", "2025-12-01/2026-01-05=before"}, "--mark's band 2025-12-01/2026-01-05 is no wider than a line among the dates drawn, 2026-01-05 to 2026-02-02: a band lies between two of them"},
+		{weekly, []string{"--mark", "2026-02-02/2026-03-01=after"}, "is no wider than a line among the dates drawn"},
+		{"year,n,m\n2026,1,2\n", []string{"--mark", "1000/2027"}, "--mark's band 1000/2027 is no wider than a line among the dates drawn, 2026 to 2026"},
+		{monthsOf, []string{"--mark", "Mat=launch"}, "--mark names `Mat`, and no name along x is called that; did you mean `Mar` or `May`?" + names},
+		{monthsOf, []string{"--mark", "Mar/Juni=launch"}, "--mark names `Juni`, and no name along x is called that; did you mean `Jun`?" + names},
+		{monthsOf, []string{"--mark", "May/Mar=back"}, "--mark's band May/Mar ends at or before its start"},
+		{monthsOf, []string{"--type", "pie", "--mark", "Mar=launch"}, "--mark draws a line or a band at a place along x, and a pie has no x axis"},
+		{monthsOf, []string{"--type", "bar-horizontal", "--mark", "Mar=launch"}, "--mark draws a line or a band at a place along x, and --type bar-horizontal has its names up the side: --highlight picks out a bar"},
+		{"a,b\n1,2\n3,4\n", []string{"--type", "scatter", "--mark", "1=x"}, "--mark takes a date or a name along x, and a scatter's x holds numbers"},
+		{weekly, []string{"--type", "sparkline", "-y", "linux", "--mark", "2026-01-12=v1.0"}, "--mark writes a name by its line, and a sparkline is its line alone"},
+		{"from,to,n\na,b,2\n", []string{"--type", "sankey", "--mark", "a=x"}, "and a sankey has no x axis"},
+		{"q,a\nx,Agree\ny,Disagree\n", []string{"--type", "likert", "--mark", "x=y"}, "and a likert has no x axis"},
+	} {
+		if r := csvIn(c.csv, c.args...); r.code != exitcode.Usage.Int() || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%q: exit %d, stderr %q; want %q", c.args, r.code, r.stderr, c.want)
+		}
+	}
+}

@@ -65,6 +65,16 @@ func FuzzCSV(f *testing.F) {
 	// UTF-16 under its mark, either way round.
 	f.Add([]byte("\xff\xfec\x00,\x00n\x00\n\x00\xe0\x00,\x001\x00\n\x00b\x00,\x002\x00\n\x00"), uint32(0), "", "", "")
 	f.Add([]byte("\xfe\xff\x00c\x00,\x00n\x00\n\x00\xe0\x00,\x001\x00\n\x00b\x00,\x002\x00\n"), uint32(0), "", "", "")
+	// --mark (t144): lines and bands at dates and at names, in panels,
+	// over periods, and beside a target's line.
+	f.Add([]byte("week,a,b\n2026-01-05,1,2\n2026-01-12,3,4\n2026-01-19,5,6\n"), uint32(1<<22), "", "", "2026-01-12=v1.0,2026-01-05/2026-01-19=out")
+	f.Add([]byte("week,a,b\n2026-01-05,1,2\n2026-01-12,3,4\n2026-01-19,5,6\n"), uint32(1<<22|1<<3), "", "", "2025-12-01/2026-01-12=cut,2026-01-19=last")
+	f.Add([]byte("week,a,b\n2026-01-05,1,2\n2026-02-12,3,4\n2026-03-19,5,6\n"), uint32(1<<22|3<<4), "", "", "2026-02=feb")
+	f.Add([]byte("m,n\nJan,1\nFeb,2\nMar,3\n"), uint32(1<<22), "", "", "Feb=x,Jan/Mar=y")
+	f.Add([]byte("m,n\nJan,1\nFeb,2\nJan,3\n"), uint32(1<<22|2), "", "", "jan/Feb")
+	// Found 2026-12-09: a band over a file of one date was cut to no
+	// width, and drawn.
+	f.Add([]byte(",0,0\n2026,0,0"), uint32(4194312), "", "", "1000/2027")
 	// Found 2026-12-09: --split's note said a unit that is not UTF-8 as
 	// it was given (t145).
 	f.Add([]byte(",,0,0\n,,,0\n,0,0,"), uint32(984074), "\x90", "", "")
@@ -98,6 +108,7 @@ func FuzzCSV(f *testing.F) {
 		// label may be a period's, and a time a period's start. --by
 		// once wrote a value in among them (t90).
 		labels, times := xValues(t, option)
+		fuzzMarks(t, args, option, labels, times)
 		if n := int(opts>>4) & 7; n > 0 && n <= len(periods) {
 			labels = slices.DeleteFunc(labels, periodLabel.MatchString)
 			times = nil
@@ -132,6 +143,57 @@ func FuzzCSV(f *testing.F) {
 	})
 }
 
+// fuzzMarks checks --mark's marks in option (t144): each stands at a
+// name its x axis has, or at a time among those of its series, and a
+// band ends past its start. A line with no place along x is --target's,
+// at a number.
+func fuzzMarks(t *testing.T, args []string, option []byte, labels []string, times []float64) {
+	t.Helper()
+	type place struct {
+		XAxis any `json:"xAxis"`
+	}
+	var o struct {
+		Series []struct {
+			MarkLine struct{ Data []place }   `json:"markLine"`
+			MarkArea struct{ Data [][]place } `json:"markArea"`
+		} `json:"series"`
+	}
+	if err := json.Unmarshal(option, &o); err != nil {
+		t.Fatalf("csv %q: its marks: %v\n%s", args, err, option)
+	}
+	first, last := 0.0, -1.0
+	if len(times) > 0 {
+		first, last = slices.Min(times), slices.Max(times)
+	}
+	order := func(x any) (float64, bool) {
+		switch x := x.(type) {
+		case string:
+			at := slices.Index(labels, x)
+			return float64(at), at >= 0
+		case float64:
+			return x, x >= first && x <= last
+		}
+		return 0, false
+	}
+	for _, s := range o.Series {
+		for _, line := range s.MarkLine.Data {
+			if _, ok := order(line.XAxis); line.XAxis != nil && !ok {
+				t.Errorf("csv %q: a line at %v, which is no place along x (%q, %v)", args, line.XAxis, labels, times)
+			}
+		}
+		for _, band := range s.MarkArea.Data {
+			if len(band) != 2 {
+				t.Fatalf("csv %q: a band of %d ends", args, len(band))
+			}
+			from, ok := order(band[0].XAxis)
+			to, also := order(band[1].XAxis)
+			if !ok || !also || to <= from {
+				t.Errorf("csv %q: a band from %v to %v, which are not two places along x in order (%q, %v)", args, band[0].XAxis, band[1].XAxis, labels, times)
+			}
+		}
+	}
+}
+
 // fuzzCSVFlags is how FuzzCSV's opts picks csv's options, in the order
 // they are written: each a field of width bits at shift. A field of
 // choices gives its nth for n; one of one bit, its flag, with the fuzzed
@@ -163,6 +225,8 @@ var fuzzCSVFlags = []struct {
 	// --ranges takes the -x string, which seeds give as numbers (t135).
 	{"--share", 20, 1, nil, ""},
 	{"--ranges", 21, 1, nil, "x"},
+	// --mark takes the title's string, which seeds give as marks (t144).
+	{"--mark", 22, 1, nil, "title"},
 }
 
 // rangeLabel is a label --ranges writes: 0–2, 11+, under 3, 1 to 5, 5

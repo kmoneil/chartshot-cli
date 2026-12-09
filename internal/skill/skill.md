@@ -490,6 +490,8 @@ needs no shell redirect, which command checks may stop.
   the rest grey; `--labels` writes numbers on bars and at a line's end
   (with `--limit`, how far each miss is over); `--slide`, larger text
   for `-w 800 -h 450`.
+- `--mark 2026-03-02=v1.0` draws a line at a date or name along x,
+  `START/END=outage` a band.
 - `--type likert` draws a survey (a row a person, a column a
   question) as bars of shares about the middle answer.
 - `--target COLUMN|NUMBER` holds one column against what it should
@@ -619,12 +621,11 @@ An option is a JSON object. Most charts need only these keys:
 - `visualMap`: the colour scale of a heatmap or a calendar.
 - A label on one point: write that point's value as an object,
   `{"value": 872, "label": {"show": true}}`, among the plain numbers.
-- A release or an outage, on the series: `"markLine": {"data":
-  [{"name": "v1.0", "xAxis": X}]}` a line, `"markArea": {"data":
-  [[{"name": "outage", "xAxis": X1}, {"xAxis": X2}]]}` a band. X is a
-  label on a category axis, a date (`"2026-01-05"`) on a time axis. A
-  line is labelled with where it stands; `"label": {"formatter":
-  "{b}"}` in the markLine prints its name.
+- A release or an outage (`csv --mark`): on the series,
+  `"markLine": {"data": [{"name": "v1.0", "xAxis": X}]}` a line,
+  `"markArea": {"data": [[{"name": "outage", "xAxis": X1}, {"xAxis":
+  X2}]]}` a band. X is a label, or a date on a time axis.
+  `"label": {"formatter": "{b}"}` names a line.
 
 A theme is not a key of the option: it is `--theme NAME` on render,
 validate and url (`dark` among ten; `chartshot capabilities` lists

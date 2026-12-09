@@ -84,8 +84,9 @@ a series for each column of numbers, and the loop goes on from
 `validate`. A table of a row a thing, a survey's answers or a log of
 orders, needs no script first: `--count`, `--sum` and `--mean` put its
 rows into one a name, `--every month` its dates into months, and
-`--type likert` draws a survey's answers as shares. `chartshot help csv`
-has the rest.
+`--type likert` draws a survey's answers as shares. `--mark
+2026-03-02=v1.0` draws a release on it as a line at its date, and
+`--mark START/END=outage` a band. `chartshot help csv` has the rest.
 
 `chartshot examples` lists an example for each type of chart, and for
 forms built on them (waterfall, slope, sparkline). When the

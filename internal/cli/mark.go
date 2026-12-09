@@ -1,0 +1,338 @@
+package cli
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// --mark (t144) draws what happened on a chart of what was measured: a
+// release as a line at its date, an outage as a band over its hours,
+// each with its name. It took an --over file with a markLine in it, the
+// dates worked out in milliseconds by hand, and the line took the first
+// series' colour and read as its data.
+
+// markColour is a mark's line and markBand a band's fill: a grey that
+// reads on a white page and on a dark one, and is no series' colour. A
+// mark's name is left to the theme's own colour for text.
+const (
+	markColour = "#8a93a3"
+	markBand   = "rgba(138,147,163,0.18)"
+)
+
+// marks is --mark as often as it is given, each time one value.
+type marks []string
+
+func (m *marks) String() string { return strings.Join(*m, ",") }
+
+func (m *marks) Set(v string) error {
+	*m = append(*m, v)
+	return nil
+}
+
+// mark is one of --mark's: where it stands along x as it was given, a
+// date or a name, or two with a slash between them for a band, and the
+// name written by it, "" for none.
+type mark struct{ at, label string }
+
+// marksOf is --mark's values as marks, or what is wrong with one. A
+// value is WHEN=LABEL, and more after commas, as --name takes them, when
+// every part has its = or none has. Where some have and some have not,
+// the commas are a label's (v1.0, the rewrite), and the value one mark.
+func marksOf(values []string) ([]mark, string) {
+	var out []mark
+	for _, v := range values {
+		parts := strings.Split(v, ",")
+		named := 0
+		for _, part := range parts {
+			if strings.Contains(part, "=") {
+				named++
+			}
+		}
+		if named != 0 && named != len(parts) {
+			parts = []string{v}
+		}
+		for _, part := range parts {
+			at, label, _ := strings.Cut(part, "=")
+			if at = strings.TrimSpace(at); at == "" {
+				return nil, fmt.Sprintf("--mark takes WHEN=LABEL, a date or a name along x and what to write by it, or START/END=LABEL for a band, and was given `%s`", part)
+			}
+			out = append(out, mark{at: at, label: strings.TrimSpace(label)})
+		}
+	}
+	return out, ""
+}
+
+// markMistake is what is wrong with --mark as it was given, or with the
+// rest, or "": it draws on an x axis along the bottom.
+func (a csvAsk) markMistake() string {
+	if a.markBad != "" || len(a.marks) == 0 {
+		return a.markBad
+	}
+	const draws = "--mark draws a line or a band at a place along x, and "
+	switch a.kind {
+	case "pie", "sankey", "likert":
+		return draws + "a " + a.kind + " has no x axis"
+	case "bar-horizontal":
+		return draws + "--type bar-horizontal has its names up the side: --highlight picks out a bar"
+	case "scatter":
+		return "--mark takes a date or a name along x, and a scatter's x holds numbers"
+	case "sparkline":
+		return "--mark writes a name by its line, and a sparkline is its line alone"
+	}
+	return ""
+}
+
+// stand is where a mark stands along x: what its xAxis is given, a
+// date's milliseconds or a name, and its order there.
+type stand struct {
+	x     any
+	order int64
+}
+
+// markedAxis is an x axis as a mark is placed on it: its first and last
+// places, each as the file writes it, and how a mark's text finds one.
+type markedAxis struct {
+	// dates is whether it is a time axis, and names its names when it
+	// is one of labels.
+	dates       bool
+	names       []string
+	first, last stand
+	low, high   string
+	find        func(string) (stand, bool)
+}
+
+// markAxis is p's x axis for --mark: its dates on a time axis, and on an
+// axis of labels its names, each found as --highlight finds one (as it
+// is drawn, and a month in English too), or as a date, however it is
+// written, where the file's cells are dates: a month drawn by its name.
+func (p csvPlot) markAxis() markedAxis {
+	cells := make([]string, len(p.t.rows))
+	for r, row := range p.t.rows {
+		cells[r] = strings.TrimSpace(row[p.xi])
+	}
+	if p.timeAxis() {
+		return datesAxis(cells)
+	}
+	names := p.xNames()
+	at := func(r int) stand { return stand{names[r], int64(r)} }
+	a := markedAxis{names: names, first: at(0), last: at(len(names) - 1), low: names[0], high: names[len(names)-1]}
+	// A mark's text is looked up once: a thousand marks on a thousand
+	// rows took seconds (found by FuzzCSV).
+	row := rowNamed([][]string{names, p.monthNames("")}, cells)
+	found := map[string]int{}
+	a.find = func(s string) (stand, bool) {
+		r, known := found[s]
+		if !known {
+			r = row(s)
+			found[s] = r
+		}
+		if r < 0 {
+			return stand{}, false
+		}
+		return at(r), true
+	}
+	return a
+}
+
+// datesAxis is a time axis of cells, a column's dates, for --mark: a
+// mark on it is a date, and its ends are the first and last of them.
+func datesAxis(cells []string) markedAxis {
+	a := markedAxis{dates: true, find: func(s string) (stand, bool) {
+		ms, ok := when(s)
+		return stand{ms, ms}, ok
+	}}
+	for r, cell := range cells {
+		ms, _ := when(cell)
+		if r == 0 || ms < a.first.order {
+			a.first, a.low = stand{ms, ms}, cell
+		}
+		if r == 0 || ms > a.last.order {
+			a.last, a.high = stand{ms, ms}, cell
+		}
+	}
+	return a
+}
+
+// rowNamed is how text finds its row on an axis of labels, -1 for none:
+// the first of lists, the row's names one way and another, to have it,
+// and then the first of cells that is its date. Each cell's date is read
+// once, not once a mark.
+func rowNamed(lists [][]string, cells []string) func(string) int {
+	dated := map[int64]int{}
+	for r, cell := range cells {
+		if ms, date := when(cell); date {
+			if _, has := dated[ms]; !has {
+				dated[ms] = r
+			}
+		}
+	}
+	return func(s string) int {
+		for _, list := range lists {
+			if found := matching(list, s); found != nil {
+				return found[0]
+			}
+		}
+		if ms, ok := when(s); ok {
+			if r, has := dated[ms]; has {
+				return r
+			}
+		}
+		return -1
+	}
+}
+
+// placed is a mark on an axis: a line at from, or a band from it to to.
+type placed struct {
+	mark
+	from, to stand
+	band     bool
+}
+
+// place is where m stands on a, and a note of a band cut to the axis; or
+// the report of a mark that names no place on it. A mark is read whole
+// first, since a name along x may have a slash in it, and then as two
+// with a slash between them.
+func (a markedAxis) place(m mark) (placed, string, *report.Report) {
+	if at, ok := a.find(m.at); ok {
+		if at.order < a.first.order || at.order > a.last.order {
+			return placed{}, "", csvUsage("--mark's %s is not among the dates drawn, %s to %s", m.at, a.low, a.high)
+		}
+		return placed{mark: m, from: at}, "", nil
+	}
+	start, end, cut := strings.Cut(m.at, "/")
+	start, end = strings.TrimSpace(start), strings.TrimSpace(end)
+	from, ok := a.find(start)
+	to, also := a.find(end)
+	switch {
+	case !cut:
+		return placed{}, "", a.miss(m.at)
+	case !ok:
+		return placed{}, "", a.miss(start)
+	case !also:
+		return placed{}, "", a.miss(end)
+	case to.order <= from.order:
+		return placed{}, "", csvUsage("--mark's band %s ends at or before its start: it is START/END, and one place alone is a line", m.at)
+	case to.order < a.first.order || from.order > a.last.order:
+		return placed{}, "", csvUsage("--mark's band %s is not among the dates drawn, %s to %s", m.at, a.low, a.high)
+	}
+	note := ""
+	if from.order < a.first.order || to.order > a.last.order {
+		note = fmt.Sprintf("--mark's band %s reaches past the dates drawn, %s to %s, and is drawn as far as they go", m.at, a.low, a.high)
+	}
+	if from.order < a.first.order {
+		from = a.first
+	}
+	if to.order > a.last.order {
+		to = a.last
+	}
+	if to.order <= from.order {
+		// Cut to the axis, it is one date: the axis's only one, or the
+		// first or last, which the band reaches and does not pass.
+		return placed{}, "", csvUsage("--mark's band %s is no wider than a line among the dates drawn, %s to %s: a band lies between two of them", m.at, a.low, a.high)
+	}
+	return placed{mark: m, from: from, to: to, band: true}, note, nil
+}
+
+// miss is the report of text that names no place on a.
+func (a markedAxis) miss(text string) *report.Report {
+	if a.dates {
+		rep := csvUsage("--mark names `%s`, which is no date, and x is a time axis", text)
+		rep.Error.Hint = fmt.Sprintf("a mark on it is a date as the file writes one, %s=LABEL, or two for a band, %s/%s=LABEL", a.low, a.low, a.high)
+		return rep
+	}
+	rep := csvUsage("--mark names `%s`, and no name along x is called that%s", text, didYouMean(nearest(text, a.names)))
+	shown := a.names
+	if len(shown) > 6 {
+		shown = append(slices.Clone(shown[:6]), fmt.Sprintf("%d more", len(a.names)-6))
+	}
+	rep.Error.Hint = fmt.Sprintf("the names along x are %s; a band is two of them, %s/%s=LABEL", listed(shown), a.low, a.high)
+	return rep
+}
+
+// draw is the option that draws p, and its notes, with --mark's marks
+// on it: lines and bands on its first series, and on each panel's under
+// --split, named in the first; and a note of each band cut to the axis.
+func (p csvPlot) draw() (obj, []string, *report.Report) {
+	o, notes, bad := p.unmarked()
+	if bad != nil || len(p.marks) == 0 {
+		return o, notes, bad
+	}
+	axis := p.markAxis()
+	var at []placed
+	for _, m := range p.marks {
+		on, note, bad := axis.place(m)
+		if bad != nil {
+			return nil, nil, bad
+		}
+		at, notes = append(at, on), append(notes, nonEmpty([]string{note})...)
+	}
+	series := slices.Clone(keyOf(o, "series").([]any))
+	for n := range series {
+		if n == 0 || p.split {
+			series[n] = p.withMarks(series[n].(obj), at, axis.first, n == 0)
+		}
+	}
+	return setKey(o, "series", series), notes, nil
+}
+
+// withMarks is the series s with the marks at on it, their names written
+// when named. A line's name is over its top end, above the plot. In a
+// panel of --split's it is beside the line, inside: over it is where
+// the panel's own name is. So it is for a line where the axis begins,
+// first, when the y axis stands there (a line's, or dates'): over it,
+// the name hung over the axis's top number. Beside a line that is there
+// already, --target's at a number, each of these carries its own style.
+func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
+	s = slices.Clone(s)
+	line := obj{{"color", markColour}, {"type", "solid"}, {"width", 1}}
+	name := func(position string) obj {
+		if !named {
+			return obj{{"show", false}}
+		}
+		return obj{{"formatter", "{b}"}, {"position", position}}
+	}
+	over := "end"
+	if p.split {
+		over = "insideEndTop"
+	}
+	was, beside := keyOf(s, "markLine").(obj)
+	var lines, bands []any
+	for _, m := range at {
+		item := obj{{"xAxis", m.from.x}}
+		if m.label != "" {
+			item = append(obj{{"name", m.label}}, item...)
+		}
+		switch {
+		case m.band:
+			bands = append(bands, []any{item, obj{{"xAxis", m.to.x}}})
+			continue
+		case m.label == "":
+			// The server writes where a line with no name stands, a
+			// date in milliseconds.
+			item = append(item, kv{"label", obj{{"show", false}}})
+		case m.from.order == first.order && (p.timeAxis() || lineKind(p.kind)):
+			item = append(item, kv{"label", name("insideEndBottom")})
+		case beside:
+			item = append(item, kv{"label", name(over)})
+		}
+		if beside {
+			item = append(item, kv{"lineStyle", line})
+		}
+		lines = append(lines, item)
+	}
+	switch {
+	case len(lines) == 0:
+	case beside:
+		s = setKey(s, "markLine", setKey(was, "data", slices.Concat(keyOf(was, "data").([]any), lines)))
+	default:
+		s = append(s, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", name(over)}, {"data", lines}}})
+	}
+	if len(bands) > 0 {
+		inside := obj{{"show", named}, {"position", "insideTop"}}
+		s = append(s, kv{"markArea", obj{{"silent", true}, {"itemStyle", obj{{"color", markBand}}}, {"label", inside}, {"data", bands}}})
+	}
+	return s
+}

@@ -8,6 +8,20 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `csv --mark WHEN=LABEL` draws what happened on a chart of what was
+  measured: `--mark 2026-03-02=v1.0` a line at a date with `v1.0` over
+  it, `--mark 2026-03-23/2026-04-06=outage` a band between two. A date
+  is written any way the file's may be, to the minute on a chart of
+  hours; on an axis of names it is a name (`--mark Mar=launch`,
+  `Apr/May=freeze`). More come after commas or with `--mark` again,
+  and `=LABEL` may be left off. The marks are a grey that is no series'
+  colour and reads on a white page and a dark one, where a `markLine`
+  written by hand through `--over`, its dates in milliseconds, took the
+  first series' colour. Under `--split` every panel has them; beside
+  `--target`'s line they keep their own style; a band that reaches past
+  the dates is drawn as far as they go, and stderr says so. Not for
+  `--type bar-horizontal`, `pie`, `scatter`, `sankey`, `likert` or
+  `sparkline`.
 - `csv --highlight NAME` draws the series it names in colour and the
   rest in a grey that falls back on a white page and a dark one; where
   one series is drawn as bars or a pie, it names bars or slices along

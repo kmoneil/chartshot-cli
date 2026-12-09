@@ -136,6 +136,15 @@ var csvCommand = Command{
 		"99.2 to 99.99) are drawn as points on a scale about them, where bars\n" +
 		"from 0 would all look alike.\n" +
 		"\n" +
+		"Events (--mark):\n" +
+		"--mark 2026-03-02=v1.0 draws a grey line at that date and writes v1.0\n" +
+		"over it: a release, a deploy. --mark 2026-03-23/2026-04-06=outage is a\n" +
+		"band between two. A date is written any way the file's may be, to the\n" +
+		"minute on a chart of hours (2026-11-30T14:00/2026-11-30T16:30); on an\n" +
+		"axis of names it is a name (--mark Mar=launch, Apr/May=freeze). Give\n" +
+		"more after commas, or --mark again; =LABEL may be left off. For a line\n" +
+		"or bars that stand, not --type bar-horizontal, pie or scatter.\n" +
+		"\n" +
 		"Emphasis (--highlight, --labels, --unit, --slide):\n" +
 		"--highlight checkout draws that series in its colour and the rest grey;\n" +
 		"where one series is drawn as bars or a pie, it names bars or slices\n" +
@@ -196,6 +205,8 @@ var csvCommand = Command{
 		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc")
 		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
 		highlight := fs.String("highlight", "", "draw the series `NAMES` names in colour and the rest grey, comma-separated; with one series drawn, the bars or slices of those names along x")
+		var marked marks
+		fs.Var(&marked, "mark", "a line at a place along x and a name by it, `WHEN=LABEL`: a date as the file writes one, or a name; START/END=LABEL is a band; more after commas, or --mark again")
 		labels := fs.Bool("labels", false, "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it")
 		unit := fs.String("unit", "", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers when not given)")
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450)")
@@ -256,6 +267,7 @@ var csvCommand = Command{
 			}
 			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(*highlight), labels: *labels, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set, dir: *dir}
+			ask.marks, ask.markBad = marksOf(marked)
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -932,9 +944,12 @@ type csvAsk struct {
 	// labels writes the numbers on the bars; unit is --unit's, the
 	// numbers' unit; and slide makes the text larger.
 	highlight []string
-	labels    bool
-	unit      string
-	slide     bool
+	// marks are --mark's, and markBad what is wrong with one as given.
+	marks   []mark
+	markBad string
+	labels  bool
+	unit    string
+	slide   bool
 	// over is --over's option, laid over csv's last, or nil.
 	over *overlay
 	// dir is -d's directory, where a sparkline for each column is
@@ -1034,7 +1049,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	rowNotes = append(rowNotes, more...)
 	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, locale: ask.locale()}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, locale: ask.locale(), marks: ask.marks}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1439,6 +1454,8 @@ type csvPlot struct {
 	// locale is the language the chart is drawn in, in which months
 	// along an axis of labels are named.
 	locale string
+	// marks are --mark's: lines and bands at places along x.
+	marks []mark
 }
 
 // names is the columns drawn, by their headers.
@@ -1543,8 +1560,9 @@ func chartTitle(title, kind string, names []string, x string) string {
 	return names[0]
 }
 
-// draw is the option that draws p, and its notes.
-func (p csvPlot) draw() (option obj, notes []string, bad *report.Report) {
+// unmarked is the option that draws p, and its notes, before --mark's
+// marks are put on it (draw).
+func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	switch p.kind {
 	case "pie":
 		return p.pieOption()

@@ -18,11 +18,13 @@ import (
 // grey of its own was brighter than the blue beside it on a dark page.
 const fadedColour = "rgba(138,147,163,0.55)"
 
-// emphasisMistake is what is wrong with --highlight, --labels and
-// --unit as they were given with the rest, or "".
+// emphasisMistake is what is wrong with --mark, --highlight, --labels
+// and --unit as they were given with the rest, or "".
 func (a csvAsk) emphasisMistake() string {
 	lit := len(a.highlight) > 0
 	switch {
+	case a.markMistake() != "":
+		return a.markMistake()
 	case lit && a.split:
 		return "--highlight picks out a series beside the others, and --split puts each in a panel of its own"
 	case lit && (a.target != "" || a.limit != ""):
@@ -577,9 +579,18 @@ func slideStyle(k string, v obj) obj {
 		if w, ok := keyOf(v, "width").(int); ok && w > 0 {
 			return setKey(v, "width", w+1)
 		}
-	case "markLine":
+	case "markLine", "markArea":
 		if at := index(v, "label"); at >= 0 {
-			return setKey(v, "label", setKey(v[at].v.(obj), "fontSize", slideLabel))
+			v = setKey(v, "label", setKey(v[at].v.(obj), "fontSize", slideLabel))
+		}
+		// A line's own name, of a mark where the axis begins, as large.
+		if at := index(v, "data"); at >= 0 {
+			v = setKey(v, "data", eachObj(v[at].v, func(_ int, item obj) obj {
+				if label := objOf(keyOf(item, "label")); index(label, "formatter") >= 0 {
+					return setKey(item, "label", setKey(label, "fontSize", slideLabel))
+				}
+				return item
+			}))
 		}
 	}
 	return v
