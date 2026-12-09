@@ -173,6 +173,13 @@ var csvCommand = Command{
 		"--slide writes the 800 by 450 it lays a chart out for. --over a body\n" +
 		"keeps its settings, but for those given.\n" +
 		"\n" +
+		"Columns (--columns):\n" +
+		"--columns draws nothing, and prints each column as csv reads it: dates,\n" +
+		"numbers (their unit, the least and the largest), labels (the most\n" +
+		"common), answers on a scale, and its blank cells; to see what the file\n" +
+		"holds before choosing -x, -y and --by. --decimal and --gaps read it as\n" +
+		"a chart would.\n" +
+		"\n" +
 		"Sparklines and number tiles (--type sparkline or number, -d):\n" +
 		"--type sparkline draws one column as its line alone, a dot on its last\n" +
 		"number: no axis, title or legend, for a table's cell or a line of\n" +
@@ -241,6 +248,7 @@ var csvCommand = Command{
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits); with --type likert, a bar for each group in it")
 		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
+		columns := fs.Bool("columns", false, "print each column as csv reads it, what it holds (dates, numbers and their unit, labels, answers on a scale) and its blanks, and draw nothing")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
@@ -249,6 +257,9 @@ var csvCommand = Command{
 				return inv.usagef("needs the CSV file, or - for stdin")
 			default:
 				return inv.usagef("reads one CSV a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
+			}
+			if *columns {
+				return csvColumns(ctx, inv, fs, *decimal, *gaps)
 			}
 			if rep := csvOutput(inv, inv.Args[0], *out); rep != nil {
 				return *rep

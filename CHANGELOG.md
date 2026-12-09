@@ -8,6 +8,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `csv FILE --columns` draws nothing, and prints each column as csv
+  reads it: dates (first to last), months or times kept as labels,
+  numbers (the least and the largest in the file's unit, and a decimal
+  comma where it shows), answers on a scale, labels (the most common
+  names), a column of numbers with a cell that is not one, or an empty
+  one; and its blank cells. `--decimal` and `--gaps` read it as a chart
+  would, and `--json` adds `columns`, a row each. To see what a file
+  holds before choosing `-x`, `-y` and `--by`.
+
 - `render --html --table` prints the images' tags in one HTML
   `<table>`, a row a name: a column's sparkline and its number tile, as
   `csv -d` names them (`gateway.json`, `gateway-number.json`), share a

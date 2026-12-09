@@ -82,6 +82,8 @@ type Report struct {
 	// Settings are csv's and thin's where what they write is the server's
 	// body: its fields beside the option, which Option holds alone.
 	Settings json.RawMessage `json:"settings,omitempty"`
+	// Columns is csv --columns': each column of the file as csv reads it.
+	Columns []Column `json:"columns,omitempty"`
 
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`
@@ -95,6 +97,19 @@ type Report struct {
 	// report: written to stderr without --json, last, and never in the
 	// object.
 	Stack string `json:"-"`
+}
+
+// Column is one of a CSV's columns as csv reads it (csv --columns).
+type Column struct {
+	Name string `json:"name"`
+	// Reads is what it holds: dates, time (months, years, quarters or
+	// times of day, kept as labels), numbers, answers (on a scale csv
+	// knows), labels, mixed (numbers, and cells that are not), or empty.
+	Reads string `json:"reads"`
+	// Said is the rest of its line: its range, unit, names or scale.
+	Said string `json:"said"`
+	// Blank is its cells with nothing in them.
+	Blank int `json:"blank"`
 }
 
 // Output is one file a command wrote.

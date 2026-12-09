@@ -468,6 +468,8 @@ CSV's columns as its series, styled as the example of its type, with
 no network. FILE `-` is stdin. Without `-o` it goes to stdout; `-o`
 needs no shell redirect, which command checks may stop.
 
+- `--columns` draws nothing: each column as csv reads it (dates,
+  numbers and unit, labels, answers on a scale, blanks), to look first.
 - The header row names the columns. `-x` is the column along the x
   axis, the first when not given. `-y` is the columns drawn,
   comma-separated: when not given, every one but x that holds numbers.
@@ -737,7 +739,7 @@ adds `capabilities`, the server's answer as it came; `skill` adds
 `guide`, the text printed, or with `--install` `installed`, the path;
 `version` adds `build`; `help` adds `commands` and `exits`; `csv`
 adds `notes`, what its stderr says, and its warnings' `path` is a
-column it left out.
+column it left out; `csv --columns` adds `columns`.
 
 A `render` of several adds `inputs`, a row for each in the order given:
 `input`, `result` (`drawn`, `unchanged`, `failed` or `not_asked`),
