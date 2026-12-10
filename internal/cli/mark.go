@@ -32,6 +32,24 @@ func (m *marks) Set(v string) error {
 	return nil
 }
 
+// listFlag is an option of a list after commas that adds up when it is
+// given again, as --mark does: --name a=A --name b=B is --name
+// a=A,b=B. As a plain string, a second one put the first out unsaid: four
+// of five names lost, with exit 0 (t172).
+type listFlag []string
+
+func (l *listFlag) String() string {
+	if l == nil {
+		return ""
+	}
+	return strings.Join(*l, ",")
+}
+
+func (l *listFlag) Set(v string) error {
+	*l = append(*l, v)
+	return nil
+}
+
 // mark is one of --mark's: where it stands along x as it was given, a
 // date or a name, or two with a slash between them for a band, and the
 // name written by it, "" for none.

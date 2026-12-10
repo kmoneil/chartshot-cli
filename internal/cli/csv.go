@@ -212,7 +212,8 @@ var csvCommand = Command{
 		"circle are refused: a sankey's run one way.",
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
-		y := fs.String("y", "", "the `COLUMNS` to draw, comma-separated (every one but x that holds numbers when not given)")
+		var y, name, ratio, highlight, order, ranges listFlag
+		fs.Var(&y, "y", "the `COLUMNS` to draw, comma-separated, or -y again (every one but x that holds numbers when not given)")
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise; line-stacked is filled areas, one on another)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
@@ -220,13 +221,13 @@ var csvCommand = Command{
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
 		full := fs.Bool("full", false, "with --type number, write the number whole (2,646,517) where past a million it is written short (2.6M)")
-		name := fs.String("name", "", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95)")
+		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
 		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget): those over it are marked")
-		ratio := fs.String("ratio", "", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests)")
+		fs.Var(&ratio, "ratio", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests), or --ratio again")
 		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc")
 		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
-		highlight := fs.String("highlight", "", "draw the series `NAMES` names in colour and the rest grey, comma-separated; with one series drawn, the bars or slices of those names along x")
+		fs.Var(&highlight, "highlight", "draw the series `NAMES` names in colour and the rest grey, comma-separated, or --highlight again; with one series drawn, the bars or slices of those names along x")
 		var marked marks
 		fs.Var(&marked, "mark", "a line at a place along x and a name by it, `WHEN=LABEL`: a date as the file writes one, or a name; START/END=LABEL is a band; more after commas, or --mark again")
 		var labels labelsFlag
@@ -234,14 +235,14 @@ var csvCommand = Command{
 		unit := fs.String("unit", "", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers when not given)")
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450)")
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
-		order := fs.String("order", "", "the `NAMES` along x in this order, comma-separated (Low,Medium,High); those not named follow")
+		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow")
 		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
 		sum := fs.Bool("sum", false, "add up the rows of each name along x into one")
 		count := fs.Bool("count", false, "draw how many rows each name along x has (each period, with --every); with --by, a series for each name in that column")
-		ranges := fs.String("ranges", "", "put the numbers along x into ranges that start at `NUMBERS`, comma-separated (3,6,11: 0–2, 3–5, 6–10 and 11+), before --count, --sum or --mean")
+		fs.Var(&ranges, "ranges", "put the numbers along x into ranges that start at `NUMBERS`, comma-separated (3,6,11: 0–2, 3–5, 6–10 and 11+), or --ranges again, before --count, --sum or --mean")
 		share := fs.Bool("share", false, "draw --count's counts as percents of the rows: with --by, of each series' rows, and stacked, of each bar's")
 		var set settings
 		fs.Var(&set.width, "w", "the width in `pixels` it is drawn at, which the file carries beside the option (the server's body), so render and url need no -w")
@@ -293,8 +294,8 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			ask := csvAsk{x: *x, y: *y, by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(*order), name: *name, subtitle: *subtitle, ratio: *ratio, sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(*highlight), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: *ranges, share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero}
+			ask := csvAsk{x: *x, y: y.String(), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(order.String()), name: name.String(), subtitle: *subtitle, ratio: ratio.String(), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
+				highlight: splitNames(highlight.String()), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero}
 			ask.marks, ask.markBad = marksOf(marked)
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)

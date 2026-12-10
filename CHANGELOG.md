@@ -40,6 +40,14 @@ notes, and will not publish a version without one (RELEASING.md).
   so before, without a word; `-w` wider, or `--labels` left off, clears
   them.
 
+### Fixed
+
+- `chartshot csv --name` given twice kept only the last, without a
+  word: `--name a=A --name b=B` named b and left a as it was. Each one
+  now adds to the list, as `--mark` does, and so do `-y`, `--ratio`,
+  `--highlight`, `--order` and `--ranges`. A column given two names is
+  refused, where the second won.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

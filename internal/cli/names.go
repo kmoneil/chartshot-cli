@@ -21,6 +21,7 @@ func (t *csvTable) renamed(ys []int, pairs string) (*csvTable, *report.Report) {
 	for _, i := range ys {
 		drawn = append(drawn, t.header[i])
 	}
+	given := map[int]string{}
 	for _, pair := range strings.Split(pairs, ",") {
 		column, name, ok := strings.Cut(pair, "=")
 		column, name = strings.TrimSpace(column), strings.TrimSpace(name)
@@ -38,6 +39,13 @@ func (t *csvTable) renamed(ys []int, pairs string) (*csvTable, *report.Report) {
 			return nil, csvUsage("--name names `%s`, and no series drawn is of that column%s; they are %s",
 				column, didYouMean(nearest(column, drawn)), listed(drawn))
 		}
+		// Named twice, the second put the first out unsaid; now that a
+		// --name given again adds to the list, a column named again is
+		// more likely a mistake than a change of mind.
+		if was, twice := given[ys[at]]; twice {
+			return nil, csvUsage("--name names `%s` twice, %s and %s: give it one name", t.header[ys[at]], was, name)
+		}
+		given[ys[at]] = name
 		out.header[ys[at]] = name
 	}
 	return &out, nil

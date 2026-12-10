@@ -1934,6 +1934,50 @@ func TestCSVNamesSeriesAndPutsALineUnderTheTitle(t *testing.T) {
 	}
 }
 
+// A list option given again adds to its list, as --mark does (t172): a
+// second --name put the first out unsaid, and a survey run lost four of
+// five names with exit 0. One column named twice is refused.
+func TestCSVListOptionsGivenAgainAddUp(t *testing.T) {
+	const latency = "day,p50_ms,p95_ms,p99_ms\nMon,12,40,90\nTue,14,55,99\nWed,13,50,95\n"
+	names := func(o map[string]any) string {
+		var got []string
+		for i := range path(t, o, "series").([]any) {
+			got = append(got, path(t, o, "series", i, "name").(string))
+		}
+		return strings.Join(got, ",")
+	}
+	if got := names(optionOf(t, csvIn(latency, "--name", "p50_ms=p50", "--name", "p95_ms=p95,p99_ms=p99"))); got != "p50,p95,p99" {
+		t.Errorf("--name again: %s", got)
+	}
+	if got := names(optionOf(t, csvIn(latency, "-y", "p50_ms", "-y", "p99_ms"))); got != "p50_ms,p99_ms" {
+		t.Errorf("-y again: %s", got)
+	}
+	o := optionOf(t, csvIn(latency, "--highlight", "p50_ms", "--highlight", "p99_ms"))
+	if path(t, o, "series", 0, "itemStyle", "color") != nil || path(t, o, "series", 1, "itemStyle", "color") != fadedColour ||
+		path(t, o, "series", 2, "itemStyle", "color") != nil {
+		t.Errorf("--highlight again: %s", jsonOf(o))
+	}
+	if got := jsonOf(path(t, optionOf(t, csvIn("size,n\nHigh,3\nLow,1\nMedium,2\n", "--order", "Low", "--order", "Medium,High")), "xAxis", "data")); got != `["Low","Medium","High"]` {
+		t.Errorf("--order again: %s", got)
+	}
+	if got := names(optionOf(t, csvIn("m,a,b,c\nJan,1,4,2\nFeb,3,4,2\n", "--ratio", "a/b", "--ratio", "c/b"))); got != "a / b,c / b" {
+		t.Errorf("--ratio again: %s", got)
+	}
+	years := "who,years\na,0\nb,4\nc,7\nd,12\n"
+	if got := jsonOf(path(t, optionOf(t, csvIn(years, "-x", "years", "--count", "--ranges", "3,6", "--ranges", "11")), "xAxis", "data")); got != `["0–2","3–5","6–10","11+"]` {
+		t.Errorf("--ranges again: %s", got)
+	}
+	for name, args := range map[string][]string{
+		"given again": {"--name", "p50_ms=p50", "--name", "p50_ms=median"},
+		"in one list": {"--name", "p50_ms=p50,p50_ms=median"},
+	} {
+		r := csvIn(latency, args...)
+		if want := "--name names `p50_ms` twice, p50 and median: give it one name"; r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {
+			t.Errorf("named twice, %s: %+v\nwant stderr holding %q", name, r, want)
+		}
+	}
+}
+
 // Errors by service mean something only as a rate (t129): --ratio
 // draws a column as a percent of another, of the sums when rows are
 // put into one, and --sort orders the rows by the first series.
