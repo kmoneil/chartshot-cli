@@ -22,6 +22,12 @@ notes, and will not publish a version without one (RELEASING.md).
   given, the panels stack as before, and stderr names the `-w` and `-h`
   that lay them side by side. `--slide` with panels now carries 800 by
   450 in place of a taller size.
+- `chartshot csv` leaves off the numbers it writes unasked on one series
+  of horizontal bars where they would run into each other at the height
+  it lays the chart out for, and writes `--labels`' numbers on bars where
+  they fit (`labelLayout.hideOverlap`); stderr says so, and the size that
+  has room for each. 26 rows at 400 high, or 26 bars at 400 wide, ran
+  their numbers together, and render warned of each pair.
 - `chartshot csv --mark` shades the place of the bar or point it marks,
   and names it over it, where `--labels` writes each bar's number or
   `--labels all` each point's: its line ran through the numbers there,

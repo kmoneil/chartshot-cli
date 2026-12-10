@@ -1,8 +1,5 @@
 # make warncheck: what the server says of each shape csv writes (scripts/warncheck/cases)
 renderer f8e75a1
-weekly-hbar carried: warning series[0].label: '1,800' overlaps '1,877' (25 pairs in all); labelLayout.hideOverlap hides the ones beneath
-weekly-hbar -w 400 -h 300: warning series[0].label: '1,800' overlaps '1,877' (25 pairs in all); labelLayout.hideOverlap hides the ones beneath
-weekly-hbar --slide: warning series[0].label: '1,800' overlaps '1,877' (25 pairs in all); labelLayout.hideOverlap hides the ones beneath
 weekly-split carried: warning yAxis[2].name: 'android' overlaps yAxis[1].axisLabel '1,200'; increase grid[2].top
 weekly-split -w 400 -h 300: warning yAxis[0].axisLabel: '2,000' overlaps '2,200' (4 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 weekly-split -w 400 -h 300: warning yAxis[1].axisLabel: '1,300' overlaps '1,400' (5 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
@@ -13,9 +10,6 @@ weekly-split-same -w 400 -h 300: warning yAxis[0].axisLabel: '9,000' overlaps '1
 weekly-split-same -w 400 -h 300: warning yAxis[2].name: 'android' overlaps yAxis[1].axisLabel '0'; increase grid[2].top
 weekly-split-same -w 400 -h 300: warning yAxis[2].axisLabel: '9,000' overlaps '12,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 services-scatter -w 400 -h 300: warning xAxis[0].axisLabel: '800,000' overlaps '1,000,000'; splitNumber, axisLabel.rotate or a wider grid spaces them, or axisLabel.hideOverlap hides the crowded ones
-weekly-bar-mark carried: warning series[0].label: '1,800' overlaps '1,877' (25 pairs in all); labelLayout.hideOverlap hides the ones beneath
-weekly-bar-mark -w 400 -h 300: warning series[0].label: '1,800' overlaps '1,877' (49 pairs in all); labelLayout.hideOverlap hides the ones beneath
-weekly-bar-mark --slide: warning series[0].label: '1,800' overlaps '1,877' (25 pairs in all); labelLayout.hideOverlap hides the ones beneath
 daily-split carried: warning yAxis[1].name: 'web' overlaps yAxis[0].axisLabel '0'; increase grid[1].top
 daily-split carried: warning yAxis[2].name: 'jobs' overlaps yAxis[1].axisLabel '0'; increase grid[2].top
 daily-split carried: warning yAxis[3].name: 'cron' overlaps yAxis[2].axisLabel '0'; increase grid[3].top
@@ -31,16 +25,6 @@ services-split -w 400 -h 300: warning yAxis[0].axisLabel: '200,000' overlaps '40
 services-split -w 400 -h 300: warning yAxis[1].name: 'client_errors' overlaps yAxis[0].axisLabel '200,000'; increase grid[1].top
 services-split -w 400 -h 300: warning yAxis[2].name: 'server_errors' overlaps yAxis[1].axisLabel '0'; increase grid[2].top
 services-split -w 400 -h 300: warning yAxis[2].axisLabel: '200,000' overlaps '400,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
-bills-bar carried: warning series[0].label: '9.460,34 €' overlaps '9.690,51 €' (3 pairs in all); labelLayout.hideOverlap hides the ones beneath
-bills-bar carried: warning series[1].label: '2.311,31 €' overlaps '2.522,62 €' (11 pairs in all); labelLayout.hideOverlap hides the ones beneath
-bills-bar -w 400 -h 300: warning series[0].label: '9.460,34 €' overlaps '9.690,51 €' (3 pairs in all); labelLayout.hideOverlap hides the ones beneath
-bills-bar -w 400 -h 300: warning series[1].label: '2.311,31 €' overlaps '2.522,62 €' (21 pairs in all); labelLayout.hideOverlap hides the ones beneath
-bills-bar --slide: warning series[0].label: '9.460,34 €' overlaps '9.690,51 €' (3 pairs in all); labelLayout.hideOverlap hides the ones beneath
-bills-bar --slide: warning series[1].label: '2.311,31 €' overlaps '2.522,62 €' (11 pairs in all); labelLayout.hideOverlap hides the ones beneath
-neg-bar carried: warning series[2].label: '-60' overlaps series[1].label '-1,200'
-neg-bar -w 400 -h 300: warning series[1].label: '300' overlaps series[0].label '90'
-neg-bar -w 400 -h 300: warning series[2].label: '-40' overlaps series[1].label '-300' (4 pairs in all)
-neg-bar --slide: warning series[2].label: '-60' overlaps series[1].label '-1,200'
 neg-split-same carried: warning yAxis[1].name: 'cash' overlaps yAxis[0].axisLabel '-2,000'; increase grid[1].top
 neg-split-same carried: warning yAxis[2].name: 'returns' overlaps yAxis[1].axisLabel '-2,000'; increase grid[2].top
 neg-split-same -w 400 -h 300: warning yAxis[0].axisLabel: '-1,000' overlaps '0' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones

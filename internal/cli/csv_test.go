@@ -1150,6 +1150,136 @@ func TestCSVDrawsALongTablesMeasuresInAPanelForEachName(t *testing.T) {
 	}
 }
 
+// Bars' numbers that would run into each other at the size csv lays the
+// chart out for (t163): those it writes unasked, on one series of
+// horizontal bars, are left off, and --labels' are written where they
+// fit, the server leaving out one of each two that would meet; each
+// said, with the size that has room. 26 rows rising steadily ran theirs
+// together at 400 high, and render warned of 25 pairs.
+func TestCSVThinsNumbersThatRunTogether(t *testing.T) {
+	rising := func(rows int) string {
+		var b strings.Builder
+		b.WriteString("name,v\n")
+		for i := range rows {
+			fmt.Fprintf(&b, "item%02d,%d\n", i, 600+25*i)
+		}
+		return b.String()
+	}
+	shown := func(o map[string]any) string {
+		s := path(t, o, "series", 0).(map[string]any)
+		return jsonOf(s["label"]) + " " + jsonOf(s["labelLayout"])
+	}
+	const on, thinned, off = `{"position":"right","show":true} null`, `{"position":"right","show":true} {"hideOverlap":true}`, `{"position":"right","show":false} null`
+	for _, c := range []struct {
+		rows int
+		args []string
+		want string
+		note string
+	}{
+		{26, nil, off, "chartshot csv: the bars' numbers are left off: 26 rows at 400 high run them into each other: -h 450 gives each room, or --labels writes those that fit\n"},
+		{25, nil, on, ""},
+		{26, []string{"-h", "410"}, on, ""},
+		{24, []string{"-h", "380"}, off, "-h 400 gives each room"},
+		{26, []string{"--labels"}, thinned, "chartshot csv: --labels' numbers run into each other at 400 high, and the server writes one of each two that would (labelLayout.hideOverlap): -h 450 gives each room\n"},
+		{26, []string{"--labels", "-h", "450"}, on, ""},
+	} {
+		r := csvIn(rising(c.rows), append([]string{"--type", "bar-horizontal"}, c.args...)...)
+		if got := shown(chartOf(optionOf(t, r))); got != c.want || c.note == "" && strings.Contains(r.stderr, "into each other") || !strings.Contains(r.stderr, c.note) {
+			t.Errorf("%d rows %v: %s\n%s", c.rows, c.args, got, r.stderr)
+		}
+	}
+	// Weeks up the side are placed by their dates, 20 rows of 14 px at
+	// 400 high, not by their numbers, in two bunches.
+	var weeks strings.Builder
+	weeks.WriteString("week,v\n")
+	for i := range 20 {
+		fmt.Fprintf(&weeks, "%s,%d\n", time.Date(2026, 1, 5+7*i, 0, 0, 0, 0, time.UTC).Format("2006-01-02"), 1000+i+1000*(i/10))
+	}
+	if r := csvIn(weeks.String(), "--type", "bar-horizontal"); shown(chartOf(optionOf(t, r))) != on {
+		t.Errorf("weeks: %s\n%s", shown(chartOf(optionOf(t, r))), r.stderr)
+	}
+	// Bars that stand, along x: a number is wider than a bar's place.
+	r := csvIn(rising(26), "--type", "bar", "--labels")
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 0, "labelLayout")); got != `{"hideOverlap":true}` ||
+		!strings.Contains(r.stderr, "chartshot csv: --labels' numbers run into each other at 600 wide, and the server writes one of each two that would (labelLayout.hideOverlap): -w ") {
+		t.Errorf("standing: %s\n%s", got, r.stderr)
+	}
+	// Apart where they have room, or are at heights apart: three series
+	// of six months, and the parts of a stack, which are t190's.
+	for _, args := range [][]string{
+		{"--type", "bar", "--labels", "-w", "1000", "-h", "500"},
+		{"--type", "bar", "--labels", "-w", "400", "-h", "300"},
+		{"--type", "stacked-bars", "--labels", "-w", "400", "-h", "300"},
+	} {
+		file := rising(26)
+		if args[1] == "bar" && args[4] == "400" || args[1] == "stacked-bars" {
+			file = "month,a,b,c\nJan,7572,5058,2546\nFeb,8264,5466,2752\nMar,11230,7380,3750\nApr,9686,6384,3178\nMay,10378,6792,3384\nJun,13805,9090,4515\n"
+		}
+		r := csvIn(file, args...)
+		if got := path(t, chartOf(optionOf(t, r)), "series", 0).(map[string]any)["labelLayout"]; got != nil || strings.Contains(r.stderr, "into each other") {
+			t.Errorf("%v: %s\n%s", args, jsonOf(got), r.stderr)
+		}
+	}
+	// A bar under 0 has its number over its top, at the axis's line,
+	// where those beside it in its month have theirs: -60 ran into
+	// -1,200 at 600 wide, and not at 700.
+	const neg = "month,profit,cash,returns\n2026-01,1200,-300,-40\n2026-02,-850,420,-12\n2026-03,640,-90,-75\n2026-04,-1530,810,-5\n2026-05,2210,-1200,-60\n2026-06,90,300,-22\n"
+	for width, want := range map[string]string{"600": `{"hideOverlap":true}`, "700": "null"} {
+		r := csvIn(neg, "--type", "bar", "--labels", "-w", width)
+		if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 1, "labelLayout")); got != want || want != "null" && !strings.Contains(r.stderr, "-w 700 gives each room\n") {
+			t.Errorf("under 0 at %s: %s\n%s", width, got, r.stderr)
+		}
+	}
+	// Two bars of a group beside each other at one height; numbers a bar
+	// wide, at heights 60 apart on an axis to 1,200 (14 px at 400 high),
+	// beside each other; and the parts of a stack too short for theirs,
+	// which run into each other and are t190's.
+	var alternate strings.Builder
+	alternate.WriteString("name,v\n")
+	for i := range 26 {
+		fmt.Fprintf(&alternate, "item%02d,%d\n", i, 1000+60*(i%2))
+	}
+	for _, c := range []struct {
+		file string
+		args []string
+	}{
+		{"name,a,b\nx,100,100\ny,200,200\nz,300,300\n", []string{"--type", "bar", "--labels", "-w", "1000"}},
+		{alternate.String(), []string{"--type", "bar", "--labels"}},
+		{"name,a,b\nx,6000,5000\ny,95,12\nz,5000,4000\n", []string{"--type", "stacked-bars", "--labels"}},
+	} {
+		r := csvIn(c.file, c.args...)
+		if got := path(t, chartOf(optionOf(t, r)), "series", 0).(map[string]any)["labelLayout"]; got != nil || strings.Contains(r.stderr, "into each other") {
+			t.Errorf("%v: %s\n%s", c.args, jsonOf(got), r.stderr)
+		}
+	}
+}
+
+// On a time axis the server makes each bar's band the least gap between
+// two dates wide, February's 28 days among months, half a band in from
+// each end, and places each at its date: March's number is nearer
+// February's than an even twelfth of the axis. On names, an even share.
+func TestBandsAreTheLeastGapWide(t *testing.T) {
+	day := float64(24 * time.Hour / time.Millisecond)
+	var months []float64
+	for m := time.January; m <= time.December; m++ {
+		months = append(months, float64(time.Date(2026, m, 1, 0, 0, 0, 0, time.UTC).UnixMilli()))
+	}
+	band, place := bands(months, 1000)
+	if want := 1000 * 28 / (334 + 28.0); math.Abs(band-want) > 1e-9 {
+		t.Errorf("band %v, want %v", band, want)
+	}
+	if got, want := place(2)-place(1), 28*day/(334*day)*(1000-band); math.Abs(got-want) > 1e-9 || math.Abs(place(0)-band/2) > 1e-9 || math.Abs(place(11)-(1000-band/2)) > 1e-9 {
+		t.Errorf("February to March %v, want %v; ends %v, %v", got, want, place(0), place(11))
+	}
+	band, place = bands([]float64{0, 1, 2, 3, 4}, 500)
+	if band != 100 || place(0) != 50 || place(4) != 450 {
+		t.Errorf("names: %v, %v, %v", band, place(0), place(4))
+	}
+	if band, place = bands([]float64{0}, 300); band != 300 || place(0) != 150 {
+		t.Errorf("one: %v, %v", band, place(0))
+	}
+}
+
 // Names along x under bars that do not fit flat at the width csv lays
 // the chart out for are turned, each drawn (t167): the server left out
 // every other one of eight services at 400 wide, and warned. It shows
