@@ -119,6 +119,12 @@ notes, and will not publish a version without one (RELEASING.md).
   `--name` names x's column too. Its refusal of a name for no column
   drawn now lists x, and says "did you mean" last.
 
+- `chartshot csv --type sankey` wrote a name that gives out more than
+  reaches it (checkout: in 420,000, out 605,000) with the larger alone,
+  which read as what reached it, and runs edited the label by hand after
+  each csv. Its label now says both, in the flow's direction:
+  `checkout  420,000 → 605,000`.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

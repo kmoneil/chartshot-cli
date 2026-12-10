@@ -76,9 +76,18 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		unit = "{value}"
 	}
 	places := t.places([]int{vi})[0]
+	amount := func(v float64) string { return strings.Replace(unit, "{value}", grouped3(v, places, t.mark(vi)), 1) }
 	labels := map[string]string{}
 	for _, n := range names {
-		labels[n] = n + "  " + strings.Replace(unit, "{value}", grouped3(through(flows, n), places, t.mark(vi)), 1)
+		labels[n] = n + "  " + amount(through(flows, n))
+		// One that gives out more than reaches it is written with both,
+		// in the flow's direction: checkout  420,000 → 605,000. Written
+		// with the larger alone, it read as what reached it, and runs
+		// edited the label by hand after each csv (t178). An arrow, not
+		// words: the chart has the file's words and none of csv's own.
+		if in, out := inOut(flows, n); in > 0 && out > in && amount(in) != amount(out) {
+			labels[n] = n + "  " + amount(in) + " → " + amount(out)
+		}
 	}
 	notes = append(notes, uneven(flows, names, places, t.mark(vi))...)
 	// Room on the right for the names of where the flows end, which are
@@ -374,7 +383,12 @@ func firstFew(names []string, n int) []string {
 // through is how much flows through the name n: what comes in or what
 // goes out, whichever is more, which is the height its bar is drawn.
 func through(flows []flow, n string) float64 {
-	in, out := 0.0, 0.0
+	in, out := inOut(flows, n)
+	return max(in, out)
+}
+
+// inOut is what flows into the name n, and what flows out of it.
+func inOut(flows []flow, n string) (in, out float64) {
 	for _, f := range flows {
 		if f.to == n {
 			in += f.value
@@ -383,26 +397,18 @@ func through(flows []flow, n string) float64 {
 			out += f.value
 		}
 	}
-	return max(in, out)
+	return in, out
 }
 
 // uneven is a note of the names in the middle that give out more than
-// they take in: each is written with what it gives out, which is how
-// tall it is drawn, and a reader takes it for what reached it. One
-// that gives out less is written with what reached it, and is not said.
+// they take in: each is drawn as tall as what it gives out, and its
+// label says both, what reaches it and then what leaves. One that gives
+// out less is drawn as tall as what reached it, and is not said.
 func uneven(flows []flow, names []string, places int, mark rune) []string {
 	var first string
 	count := 0
 	for _, n := range names {
-		in, out := 0.0, 0.0
-		for _, f := range flows {
-			if f.to == n {
-				in += f.value
-			}
-			if f.from == n {
-				out += f.value
-			}
-		}
+		in, out := inOut(flows, n)
 		if in == 0 || out <= in || grouped3(in, places, mark) == grouped3(out, places, mark) {
 			continue
 		}
@@ -414,9 +420,9 @@ func uneven(flows []flow, names []string, places int, mark rune) []string {
 	case 0:
 		return nil
 	case 1:
-		return []string{first + ": its label says the larger"}
+		return []string{first + ": its label says both, in then out, and its bar is as tall as the larger"}
 	}
-	return []string{fmt.Sprintf("%s: its label says the larger, as do those of %d more names that give out more than they take in", first, count-1)}
+	return []string{fmt.Sprintf("%s: its label says both, in then out, as do those of %d more names that give out more than they take in", first, count-1)}
 }
 
 // grouped3 is v to places decimals with a mark between each three

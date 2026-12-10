@@ -1795,8 +1795,18 @@ func TestCSVGroupsInNumberOrderAndSaysWhatItLeftOut(t *testing.T) {
 	}
 
 	r = csvIn("from,to,n\nweb,checkout,420\ncheckout,db,605\nweb,search,100\nsearch,db,100\n", "--type", "sankey")
-	if want := "chartshot csv: checkout gives out 605 and takes in only 420: its label says the larger\n"; !strings.Contains(r.stderr, want) || strings.Contains(r.stderr, "search gives") {
+	if want := "chartshot csv: checkout gives out 605 and takes in only 420: its label says both, in then out, and its bar is as tall as the larger\n"; !strings.Contains(r.stderr, want) || strings.Contains(r.stderr, "search gives") {
 		t.Errorf("stderr %q", r.stderr)
+	}
+	// Its label says both, in the flow's direction, where it said the
+	// larger alone, which read as what reached it (t178); one that gives
+	// out what reaches it says the one.
+	labels := map[string]string{}
+	for _, d := range path(t, optionOf(t, r), "series", 0, "data").([]any) {
+		labels[d.(map[string]any)["name"].(string)] = jsonOf(d.(map[string]any)["label"].(map[string]any)["formatter"])
+	}
+	if labels["checkout"] != `"checkout  420 → 605"` || labels["search"] != `"search  100"` || labels["web"] != `"web  520"` {
+		t.Errorf("labels: %v", labels)
 	}
 	if got := grouped3(1234567.5, 2, ','); got != "1.234.567,5" {
 		t.Errorf("a decimal comma's file: %s", got)
