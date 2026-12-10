@@ -2080,6 +2080,13 @@ func TestCSVReadsTimesOfDayAndSaysWhatAChartLeavesOut(t *testing.T) {
 	if r := csvIn("Monat,Umsatz,Region\nJan,1,N\nFeb,2,S\nMar,3,N\n", "-y", "Umsatz"); strings.Contains(r.stderr, "has words") {
 		t.Errorf("names: %q", r.stderr)
 	}
+	// A long table's comments are said too: the table it is turned into,
+	// a column a region, has none (t184).
+	long := "Monat,Region,Umsatz,Kommentar\nJan,N,1,\nJan,S,2,\nFeb,N,3,Messe\nFeb,S,4,\nMar,N,5,\nMar,S,6,Nachbuchung\n"
+	if r := csvIn(long); r.code != 0 || !strings.Contains(r.stderr, "a series for each Region") ||
+		!strings.Contains(r.stderr, "chartshot csv: Kommentar has words on 2 rows (lines 4 and 7), which a chart of the numbers does not show\n") {
+		t.Errorf("a long table's comments: %+v", r)
+	}
 
 	o := optionOf(t, csvIn("s,req,err\na,1000,5\nb,1000,1\n", "--ratio", "err/req", "--type", "bar-horizontal"))
 	if got := path(t, o, "series", 0, "label", "formatter"); got != "{c}%" {

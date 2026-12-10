@@ -73,6 +73,11 @@ notes, and will not publish a version without one (RELEASING.md).
   but the page on a dark one, a pale grey on a white one, and still a
   break in a bar.
 
+- `chartshot csv` says a column of comments it leaves out (`Kommentar
+  has words on 2 rows`) in a long table too, a row for each month and
+  region, as a spreadsheet's export often is. It was said only of a
+  wide one.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

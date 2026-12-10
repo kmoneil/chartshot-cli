@@ -1053,6 +1053,10 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	readNotes = append(readNotes, longNotes...)
 	// gapAt is where along x the first gap the notes speak of lies.
 	var of, gapAt string
+	// A column of comments left out is said of the table as read: a long
+	// one turned wide keeps x and a column a name, and its comments went
+	// unsaid (t184).
+	asRead, asReadX := t, xi
 	if wide != nil {
 		// How its numbers were read is said of the column drawn, once,
 		// not once for each name.
@@ -1085,7 +1089,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		readNotes = append(readNotes, note)
 	}
 	readNotes = append(readNotes, t.localeNote(ys, kind, ask.carried(0).locale != "")...)
-	readNotes = append(readNotes, t.wordsNote(xi, ys)...)
+	readNotes = append(readNotes, asRead.wordsNote(asReadX, asReadColumns(wide != nil, mi, ys))...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
 	averaged := ask.averagedPlaces(t, ys, ratios != nil)
@@ -1290,6 +1294,15 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []report.Warning, ba
 		detail += " (" + strings.Join(said, "; ") + ")"
 	}
 	return nil, nil, invalidCSV(detail, "-y names the columns to draw, and -x the one along the x axis")
+}
+
+// asReadColumns is the columns drawn, in the table as it was read: a
+// long table's column of numbers, or ys.
+func asReadColumns(long bool, mi int, ys []int) []int {
+	if long {
+		return []int{mi}
+	}
+	return ys
 }
 
 // wordsNote says of each column that holds words on a few of its rows,
