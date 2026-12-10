@@ -2562,13 +2562,40 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 	if body := optionOf(t, csvIn(signupsCSV, "--slide", "-w", "960")); body["width"] != 960.0 || body["height"] != nil {
 		t.Errorf("-w: %s", jsonOf(body))
 	}
-	// Panels give their own height, and their left edge holds labels a
-	// third wider.
+	// Panels give their own height, which the file carries (t174), and
+	// their left edge holds labels a third wider.
 	plain := optionOf(t, csvIn(signupsCSV, "--split"))
 	r = csvIn(signupsCSV, "--split", "--slide")
-	if left, was := path(t, optionOf(t, r), "grid", 1, "left").(float64), path(t, plain, "grid", 1, "left").(float64); left != 16+float64(int(was-16)*4/3) ||
-		!strings.Contains(r.stderr, "render it -w 800 and the -h above") {
-		t.Errorf("panels: left %v from %v; %q", left, was, r.stderr)
+	body = optionOf(t, r)
+	if left, was := path(t, chartOf(body), "grid", 1, "left").(float64), path(t, plain, "grid", 1, "left").(float64); left != 16+float64(int(was-16)*4/3) ||
+		body["width"] != 800.0 || body["height"] != 700.0 ||
+		!strings.Contains(r.stderr, "chartshot csv: 3 panels: laid out 700 high, for room in each\n") ||
+		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 700: --dpr") {
+		t.Errorf("panels: left %v from %v; %s; %q", left, was, jsonOf(body), r.stderr)
+	}
+	// -h given, the file carries it, and the notes say what is still to
+	// give: -h short of the panels' 700 is said to crowd them (t174).
+	r = csvIn(signupsCSV, "--split", "--slide", "-h", "900")
+	if body := optionOf(t, r); body["height"] != 900.0 || body["width"] != nil || strings.Contains(r.stderr, "3 panels") ||
+		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide: render it -w 800: --dpr") {
+		t.Errorf("panels, -h 900: %s; %q", jsonOf(body), r.stderr)
+	}
+	r = csvIn(signupsCSV, "--split", "--slide", "-w", "800", "-h", "450")
+	if body := optionOf(t, r); body["height"] != 450.0 || body["width"] != 800.0 ||
+		!strings.Contains(r.stderr, "chartshot csv: 3 panels: -h 450 is short of the 700 they need, and their labels crowd: -h 700 or taller gives room in each\n") ||
+		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide, laid out for 800 by 700\n") {
+		t.Errorf("panels, 800 by 450: %s; %q", jsonOf(body), r.stderr)
+	}
+	if r := csvIn(signupsCSV, "--split", "-h", "700"); strings.Contains(r.stderr, "3 panels") {
+		t.Errorf("panels, -h 700: %q", r.stderr)
+	}
+	// Questions more than a slide's 450 has room for: their height too.
+	many := "id,q1,q2,q3,q4,q5,q6,q7\n1,Agree,Agree,Agree,Agree,Agree,Agree,Agree\n2,Disagree,Disagree,Disagree,Disagree,Disagree,Disagree,Disagree\n"
+	r = csvIn(many, "--type", "likert", "--slide")
+	if body := optionOf(t, r); body["width"] != 800.0 || body["height"] != 514.0 ||
+		!strings.Contains(r.stderr, "chartshot csv: 7 questions: laid out 514 high, for room for each bar\n") ||
+		!strings.Contains(r.stderr, "800 by 514") {
+		t.Errorf("seven questions: %s; %q", jsonOf(body), r.stderr)
 	}
 	o = chartOf(optionOf(t, csvIn("id,q\n1,Agree\n2,Disagree\n", "--type", "likert", "--slide")))
 	if path(t, o, "series", 0, "barWidth") != 40.0 || path(t, o, "yAxis", "axisLabel", "fontSize") != 16.0 || path(t, o, "legend", "textStyle", "fontSize") != 15.0 {
@@ -2602,11 +2629,11 @@ func TestCSVCarriesThePixelRatio(t *testing.T) {
 		t.Errorf("--slide --dpr 2: %q", r.stderr)
 	}
 	if r := csvIn(signupsCSV, "--split", "--slide", "--dpr", "2"); strings.Contains(r.stderr, "--dpr 2") ||
-		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide: render it -w 800 and the -h above\n") {
+		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 700, at a pixel ratio of 2\n") {
 		t.Errorf("panels: %q", r.stderr)
 	}
-	if r := csvIn(signupsCSV, "--split", "--slide"); !strings.Contains(r.stderr, "render it -w 800 and the -h above: --dpr 2, here or on render, for a PNG 1600 pixels wide\n") {
-		t.Errorf("panels, no ratio: %q", r.stderr)
+	if r := csvIn(signupsCSV, "--split", "--slide", "-h", "700"); !strings.Contains(r.stderr, "chartshot csv: its text is for a slide: render it -w 800: --dpr 2, here or on render, for a PNG 1600 pixels wide\n") {
+		t.Errorf("panels, -h, no ratio: %q", r.stderr)
 	}
 	if r := csvIn(signupsCSV, "--dpr", "two"); r.code != exitUsage || r.stdout != "" {
 		t.Errorf("--dpr two: %+v", r)

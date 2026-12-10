@@ -226,18 +226,56 @@ func inBody(rep report.Report, rest obj) report.Report {
 }
 
 // slideSized is whether --slide writes the size it lays a chart out for
-// into the file: when -w and -h are not given, and the chart is not
-// tall, whose height a note gives.
-func (a csvAsk) slideSized(tall bool) bool {
-	return a.slide && !tall && a.set.width.v == nil && a.set.height.v == nil
+// into the file: when -w and -h are not given.
+func (a csvAsk) slideSized() bool {
+	return a.slide && a.set.width.v == nil && a.set.height.v == nil
+}
+
+// givenHeight is -h's height, or 0 where it is not given.
+func (a csvAsk) givenHeight() int {
+	if a.set.height.v == nil {
+		return 0
+	}
+	return *a.set.height.v
+}
+
+// tallNote is what stderr says of a chart of what (3 panels, 7
+// questions) that needs height pixels for room for each part: the height
+// it is laid out for where the file carries it, else the -h to draw it
+// at, and where -h gives less, that it does and the labels crowd (a run
+// drew three panels at 450 and found them piled up, t174). Nothing where
+// -h gives enough.
+func tallNote(what, each string, height int, carried bool, given int) string {
+	switch {
+	case carried:
+		return fmt.Sprintf("%s: laid out %d high, for room %s", what, height, each)
+	case given >= height:
+		return ""
+	case given > 0:
+		return fmt.Sprintf("%s: -h %d is short of the %d they need, and their labels crowd: -h %d or taller gives room %s", what, given, height, height, each)
+	}
+	return fmt.Sprintf("%s: render it -h %d or taller, for room %s", what, height, each)
+}
+
+// slideBox is the size --slide lays a chart out for: 800 by 450, or by
+// tall, the height a chart of panels or many bars asks for (0 for one
+// that is not tall). Such a chart's file carried no size, and help said
+// --slide's does: drawn as it was, it came out 600 by 400, its slide-sized
+// text piled up (t174).
+func slideBox(tall int) (width, height int) {
+	if tall > 0 {
+		return 800, tall
+	}
+	return 800, 450
 }
 
 // carried is the settings csv's file carries: --locale, -w and -h as
 // given, --slide's size, and where neither gives one, --over's file's.
-func (a csvAsk) carried(tall bool) settings {
+// tall is the height a chart of panels or many bars asks for, or 0.
+func (a csvAsk) carried(tall int) settings {
 	s := a.set
-	if a.slideSized(tall) {
-		w, h := 800, 450
+	if a.slideSized() {
+		w, h := slideBox(tall)
 		s.width, s.height = optInt{&w}, optInt{&h}
 	}
 	if a.kind == "sparkline" || a.kind == "number" {
@@ -262,6 +300,6 @@ func (a csvAsk) carried(tall bool) settings {
 
 // carry is csv's rep as it writes it: the server's body where its file
 // carries settings, and the option as it stands where it carries none.
-func (a csvAsk) carry(rep report.Report, tall bool) report.Report {
+func (a csvAsk) carry(rep report.Report, tall int) report.Report {
 	return inBody(rep, a.carried(tall).fields())
 }

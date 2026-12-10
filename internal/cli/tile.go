@@ -199,7 +199,7 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 		return *csvUsage("a number tile is of one column, and %d are to be drawn (%s): -d DIR writes one for each into DIR, or give -y one of them",
 			len(names), strings.Join(names, ", "))
 	}
-	set := ask.carried(false)
+	set := ask.carried(0)
 	rest := set.fields()
 	texts := make([]string, len(p.ys))
 	var files []report.File

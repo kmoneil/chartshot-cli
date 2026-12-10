@@ -545,28 +545,33 @@ const (
 )
 
 // slideNotes is what stderr says of --slide: that the file carries the
-// size it is laid out for (t136), or with -w or -h given, that it is
-// laid out for that size; and when the chart is tall (panels, many
-// questions), the size to draw it, the height a note's before it. Where
-// the file carries no pixel ratio, --dpr 2 is named, here or on render
-// (t155): a slide's PNG at 800 is soft on a projector.
-func (a csvAsk) slideNotes(tall bool) []string {
+// size it is laid out for (t136), a tall chart's (panels, many
+// questions) its own height (t174), or with -w or -h given, that it is
+// laid out for that size, and for a tall one, the size to draw it, the
+// height a note's before it. Where the file carries no pixel ratio,
+// --dpr 2 is named, here or on render (t155): a slide's PNG at 800 is
+// soft on a projector.
+func (a csvAsk) slideNotes(tall int) []string {
 	dpr := a.carried(tall).dpr.v
 	sharp := ""
 	if dpr == nil {
 		sharp = ": --dpr 2, here or on render, for a PNG 1600 pixels wide"
 	}
+	w, h := slideBox(tall)
 	switch {
 	case !a.slide:
 		return nil
-	case a.slideSized(tall) && dpr != nil:
-		return []string{fmt.Sprintf("its text is for a slide, and the file carries the size it is laid out for, 800 by 450, at a pixel ratio of %s", strconv.FormatFloat(*dpr, 'g', -1, 64))}
-	case a.slideSized(tall):
-		return []string{"its text is for a slide, and the file carries the size it is laid out for, 800 by 450" + sharp}
-	case tall:
-		return []string{"its text is for a slide: render it -w 800 and the -h above" + sharp}
+	case a.slideSized() && dpr != nil:
+		return []string{fmt.Sprintf("its text is for a slide, and the file carries the size it is laid out for, %d by %d, at a pixel ratio of %s", w, h, strconv.FormatFloat(*dpr, 'g', -1, 64))}
+	case a.slideSized():
+		return []string{fmt.Sprintf("its text is for a slide, and the file carries the size it is laid out for, %d by %d", w, h) + sharp}
 	}
-	return []string{"its text is for a slide, laid out for 800 by 450"}
+	// -h given and not -w: a tall chart's width is still to give, and its
+	// height, where -h is short of it, the note before this one says.
+	if tall > 0 && a.set.width.v == nil {
+		return []string{"its text is for a slide: render it -w 800" + sharp}
+	}
+	return []string{fmt.Sprintf("its text is for a slide, laid out for %d by %d", w, h)}
 }
 
 // dressed is o as --subtitle, --slide and --over leave it: a line under

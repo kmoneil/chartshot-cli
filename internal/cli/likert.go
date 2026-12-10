@@ -76,7 +76,7 @@ func smallNote(small float64) string {
 // or else the one --slide's note asks for, or the one an image has
 // unless told; and usual, that width as text of the usual size has it,
 // a slide's being a third larger.
-func (a csvAsk) likertWide(tall bool) (wide, usual int) {
+func (a csvAsk) likertWide(tall int) (wide, usual int) {
 	wide = drawnWide
 	if a.slide {
 		wide = slideWide
@@ -480,7 +480,13 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if ask.slide {
 		height, drawnHigh = height*4/3, 450
 	}
-	wide, usual := ask.likertWide(height > drawnHigh)
+	// tall is the height the bars ask for where the image's would crowd
+	// them, which a slide's file carries (t174), else 0.
+	tall := 0
+	if height > drawnHigh {
+		tall = height
+	}
+	wide, usual := ask.likertWide(tall)
 	lo, hi := -round(left), round(right)
 	small := smallShare(gridLeft, hi-lo, usual)
 	o = append(o,
@@ -511,14 +517,16 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if longest > most {
 		notes = append(notes, by.longNote(longest, most))
 	}
-	if height > drawnHigh {
-		notes = append(notes, fmt.Sprintf("%d %s: render it -h %d or taller, for room for each bar", len(qs), by.bars(len(qs)), height))
+	if tall > 0 {
+		if note := tallNote(fmt.Sprintf("%d %s", len(qs), by.bars(len(qs))), "for each bar", tall, ask.slideSized(), ask.givenHeight()); note != "" {
+			notes = append(notes, note)
+		}
 	}
-	notes = slices.Concat(notes, laid, ask.slideNotes(height > drawnHigh))
+	notes = slices.Concat(notes, laid, ask.slideNotes(tall))
 	notes = append(notes, sizeNote(text, "labels", "")...)
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")
 	}
-	return ask.carry(report.Report{Option: json.RawMessage(text), Text: text, Aside: aside.String(), Notes: notes}, height > drawnHigh)
+	return ask.carry(report.Report{Option: json.RawMessage(text), Text: text, Aside: aside.String(), Notes: notes}, tall)
 }

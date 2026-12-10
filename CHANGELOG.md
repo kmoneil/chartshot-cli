@@ -48,6 +48,15 @@ notes, and will not publish a version without one (RELEASING.md).
   `--highlight`, `--order` and `--ranges`. A column given two names is
   refused, where the second won.
 
+- `chartshot csv --slide --split` wrote no size into the file, though
+  `--slide` says it writes the size it lays a chart out for: drawn with
+  no flag, three panels came out 600 by 400, their slide-sized labels
+  piled up. Panels, and a Likert chart of more questions than 450 pixels
+  hold, now carry 800 by the height they need (700 for three panels).
+  Where `-h` is given and is short of it, csv says so, and that the
+  labels will crowd. `make warncheck`'s sixteen warnings of slide panels
+  are gone.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

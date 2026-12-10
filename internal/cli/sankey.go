@@ -121,7 +121,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	if bad != nil {
 		return *bad
 	}
-	notes = slices.Concat(notes, laid, ask.slideNotes(false))
+	notes = slices.Concat(notes, laid, ask.slideNotes(0))
 	text := format(o)
 	summary := fmt.Sprintf("sankey of %s, each row a flow from its %s to its %s: %d %s between %d names, %d %s",
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
@@ -135,7 +135,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	if len(leftOut) > 0 {
 		rep.Exit = exitcode.Warnings
 	}
-	return ask.carry(rep, false)
+	return ask.carry(rep, 0)
 }
 
 // sankeyColumns are the column of the names the flows end at and the
@@ -337,7 +337,7 @@ func sankeyRoom(flows []flow, names []string, labels map[string]string, ends int
 	// Each column's bar and the gap to the next: the widest name between
 	// and the space between it and its bar.
 	at := left + 24 + 7*ends + (columns-1)*(7*inner+sankeyNodeGap+sankeyNodeWidth) + sankeyNodeWidth
-	if _, wide := ask.likertWide(false); at <= wide {
+	if _, wide := ask.likertWide(0); at <= wide {
 		space.left = left
 		return space
 	}

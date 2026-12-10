@@ -160,7 +160,8 @@ var csvCommand = Command{
 		"every point's number, a line's and those that hold a target too, up to\n" +
 		"24 points along a line. --unit ms puts a unit on the axis and the\n" +
 		"labels where the file's numbers have none. --slide makes the text a\n" +
-		"third larger, for a chart drawn -w 800 -h 450.\n" +
+		"third larger, for a chart drawn -w 800 -h 450, or taller where it is\n" +
+		"in panels or has many bars.\n" +
 		"\n" +
 		"Edits of one's own (--over):\n" +
 		"--over mine.json lays an option of one's own over csv's: its objects\n" +
@@ -173,8 +174,9 @@ var csvCommand = Command{
 		"Settings the file carries (--locale, -w, -h):\n" +
 		"--locale de, -w and -h are written into the file beside the option, as\n" +
 		"the server's body, so render, validate and url draw it so with no flag;\n" +
-		"--slide writes the 800 by 450 it lays a chart out for. --over a body\n" +
-		"keeps its settings, but for those given.\n" +
+		"--slide writes the 800 by 450 it lays a chart out for, or by the\n" +
+		"height panels or many bars ask for. --over a body keeps its settings,\n" +
+		"but for those given.\n" +
 		"\n" +
 		"Columns (--columns):\n" +
 		"--columns draws nothing, and prints each column as csv reads it: dates,\n" +
@@ -233,7 +235,7 @@ var csvCommand = Command{
 		var labels labelsFlag
 		fs.Var(&labels, "labels", "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it; --labels all, every point's number too, up to 24 along a line")
 		unit := fs.String("unit", "", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers when not given)")
-		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450)")
+		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450, or taller for panels)")
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
 		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow")
 		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
@@ -1082,7 +1084,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if note := t.unitNote(ys, kind, ask.split); note != "" && ratios == nil && ask.unit == "" {
 		readNotes = append(readNotes, note)
 	}
-	readNotes = append(readNotes, t.localeNote(ys, kind, ask.carried(ask.split).locale != "")...)
+	readNotes = append(readNotes, t.localeNote(ys, kind, ask.carried(0).locale != "")...)
 	readNotes = append(readNotes, t.wordsNote(xi, ys)...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
@@ -1102,7 +1104,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	rowNotes = append(rowNotes, more...)
 	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, sized: ask.slideSized(), given: ask.givenHeight()}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1124,7 +1126,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if option, more, bad = dressed(option, ask); bad != nil {
 		return *bad
 	}
-	notes = slices.Concat(notes, more, ask.slideNotes(ask.split))
+	notes = slices.Concat(notes, more, ask.slideNotes(p.tall()))
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
@@ -1141,7 +1143,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if len(leftOut) > 0 {
 		rep.Exit = exitcode.Warnings
 	}
-	return ask.carry(rep, ask.split)
+	return ask.carry(rep, p.tall())
 }
 
 // repeatNote says when a column of labels along x holds the same label
@@ -1484,7 +1486,7 @@ func (a csvAsk) namesMonths() monthsAs {
 // locale is the language the chart is drawn in: --locale's, or the one
 // --over's file carries.
 func (a csvAsk) locale() string {
-	return a.carried(false).locale
+	return a.carried(0).locale
 }
 
 // csvPlot is a chart csv draws: the table's columns ys beside its x
@@ -1518,6 +1520,21 @@ type csvPlot struct {
 	subtitle string
 	// fromZero is --from-zero: a line's y axis from 0 (offZero).
 	fromZero bool
+	// sized is whether the file carries the size csv lays the chart out
+	// for, --slide's: a tall one's note then says its height, which the
+	// file carries, where it said to render at it (t174). given is -h's
+	// height, or 0.
+	sized bool
+	given int
+}
+
+// tall is the height panels ask for (layPanels), or 0 where the chart
+// is not in panels.
+func (p csvPlot) tall() int {
+	if !p.split {
+		return 0
+	}
+	return layPanels(len(p.ys), p.title != "").height
 }
 
 // names is the columns drawn, by their headers.
@@ -1681,7 +1698,9 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		return p.recoloured(p.axisOption()), notes, nil
 	}
 	option, height := p.splitOption()
-	notes = append(notes, fmt.Sprintf("%d panels: render it -h %d or taller, for room in each", len(p.ys), height))
+	if note := tallNote(fmt.Sprintf("%d panels", len(p.ys)), "in each", height, p.sized, p.given); note != "" {
+		notes = append(notes, note)
+	}
 	if unit := unitNamed(p.t.unit(p.ys[0])); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return unitNamed(p.t.unit(i)) != unit }) {
 		notes = append(notes, fmt.Sprintf("each panel has its own y scale, though all are in %s: --same-scale gives them one, so their sizes compare", unit))
 	}
