@@ -75,12 +75,80 @@ func (p csvPlot) sparkOption() obj {
 			{"label", obj{{"show", false}}}, {"data", []any{obj{{"coord", at}}}}}})
 		break
 	}
-	return obj{
+	option := obj{
 		{"grid", obj{{"left", 4}, {"right", 8}, {"top", 6}, {"bottom", sparkFoot}}},
 		{"xAxis", x},
 		{"yAxis", obj{{"type", "value"}, {"show", false}, {"scale", true}}},
 		{"series", []any{line}},
 	}
+	if said := p.sparkSaid(); said != "" {
+		option = append(option, described(said))
+	}
+	return option
+}
+
+// sparkSaid is what p's sparkline shows, for its alternative text
+// (described): its column by x from the first row to the last, its least
+// and greatest number, and its last, the dot (t206); "" where it holds
+// none.
+func (p csvPlot) sparkSaid() string {
+	t, xi, i := p.t, p.xi, p.ys[0]
+	var lo, hi, last float64
+	n := 0
+	for _, row := range t.rows {
+		v, gap, ok := t.cell(i, row[i])
+		switch {
+		case gap || !ok:
+			continue
+		case n == 0:
+			lo, hi = v, v
+		}
+		lo, hi, last, n = min(lo, v), max(hi, v), v, n+1
+	}
+	if n == 0 {
+		return ""
+	}
+	say := func(v float64) string {
+		text, _ := p.tileText(i, v, csvAsk{full: true}, shortFrom)
+		return text
+	}
+	span := "between " + say(lo) + " and " + say(hi)
+	if lo == hi {
+		span = "each " + say(lo)
+	}
+	return fmt.Sprintf("%s by %s, %s to %s: %s, the last %s", t.header[i], t.header[xi],
+		strings.TrimSpace(t.rows[0][xi]), strings.TrimSpace(t.rows[len(t.rows)-1][xi]), span, say(last))
+}
+
+// orderFile is the file csv -d writes beside its sparklines and tiles:
+// their columns' file names in the CSV's order, a line each, which
+// render --table's rows keep (inOrderFiles), as DIR/*.json is in the
+// alphabet's (t206).
+const orderFile = "order.txt"
+
+// columnsOrder is orderFile's text for files: each one's name less
+// .json, and a tile's less tileSuffix too, once.
+func columnsOrder(files []report.File) string {
+	var b strings.Builder
+	seen := map[string]bool{}
+	for _, f := range files {
+		stem := strings.TrimSuffix(strings.TrimSuffix(f.Name, ".json"), tileSuffix)
+		if !seen[stem] {
+			seen[stem] = true
+			b.WriteString(stem + "\n")
+		}
+	}
+	return b.String()
+}
+
+// writeText writes text to path, whole or not at all.
+func writeText(path string, text []byte) error {
+	file, err := create(path)
+	if err != nil {
+		return err
+	}
+	defer file.discard()
+	return file.commit(text)
 }
 
 // sparklines is the report of p's columns each drawn as a sparkline: the
@@ -179,18 +247,20 @@ func writeEach(dir string, rep report.Report) report.Report {
 	var paths strings.Builder
 	for _, f := range rep.Files {
 		out := filepath.Join(dir, f.Name)
-		file, err := create(out)
-		if err != nil {
-			return fail(out, err)
-		}
-		err = file.commit([]byte(f.Text))
-		file.discard()
-		if err != nil {
+		if err := writeText(out, []byte(f.Text)); err != nil {
 			return fail(out, err)
 		}
 		rep.Outputs = append(rep.Outputs, report.Output{Path: out, Format: "json", Bytes: int64(len(f.Text))})
 		paths.WriteString(out + "\n")
 	}
 	rep.Text = paths.String()
+	// Said, not on stdout: that is the charts' paths, for render.
+	order := filepath.Join(dir, orderFile)
+	if err := writeText(order, []byte(columnsOrder(rep.Files))); err != nil {
+		return fail(order, err)
+	}
+	note := order + " keeps the columns' order, which render --table's rows keep, as DIR/*.json is in the alphabet's"
+	rep.Notes = append(rep.Notes, note)
+	rep.Aside += "chartshot csv: " + note + "\n"
 	return rep
 }

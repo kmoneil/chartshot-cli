@@ -27,12 +27,15 @@ func TestCSVDrawsASparkline(t *testing.T) {
 		"series": `[{"data":[184,201,233],"lineStyle":{"width":2},` +
 			`"markPoint":{"data":[{"coord":[2,233]}],"label":{"show":false},"symbol":"circle","symbolSize":6},` +
 			`"name":"pro","symbol":"none","type":"line"}]`,
+		// What it shows, for its alternative text, which the engine
+		// draws nothing of (t206).
+		"aria": `{"enabled":true,"label":{"description":"pro by month, Jan to Mar: between 184 and 233, the last 233"}}`,
 	} {
 		if got := jsonOf(o[key]); got != want {
 			t.Errorf("%s: %s, want %s", key, got, want)
 		}
 	}
-	if len(o) != 4 {
+	if len(o) != 5 {
 		t.Errorf("more than the line: %s", jsonOf(o))
 	}
 	if !strings.HasPrefix(r.stderr, "chartshot csv: sparkline of pro by month (labels), 3 rows\n") ||

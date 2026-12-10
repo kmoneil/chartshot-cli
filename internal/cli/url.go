@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"flag"
@@ -321,13 +322,26 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 	return out
 }
 
-// altText is an image's alternative text: alt when it was given, else the
-// option's title.
+// altText is an image's alternative text: alt when it was given, else
+// the option's aria description, which says what it shows (csv writes
+// one of a sparkline and of a tile, t206), else its title.
 func altText(alt string, option []byte) string {
-	if alt != "" {
-		return alt
+	return cmp.Or(alt, describedAs(option), titleOf(option))
+}
+
+// describedAs is the option's aria description on one line, "" for none.
+func describedAs(option []byte) string {
+	var o struct {
+		Aria struct {
+			Label struct {
+				Description string `json:"description"`
+			} `json:"label"`
+		} `json:"aria"`
 	}
-	return titleOf(option)
+	if json.Unmarshal(option, &o) != nil {
+		return ""
+	}
+	return strings.Join(strings.Fields(o.Aria.Label.Description), " ")
 }
 
 // markdownImage is the link as Markdown's ![alt](link).

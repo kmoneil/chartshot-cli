@@ -8,6 +8,18 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv -d` writes `DIR/order.txt` beside its sparklines and
+  tiles, the columns in the CSV's order, and `render --html --table`
+  keeps that order for their rows, where `DIR/*.json` gave the
+  alphabet's (stderr says when it moved a row; edit the file for
+  another). The table has a row of headings: `Name`, then `Trend` for
+  csv's sparklines (else `Chart`) and `Sum`, `Mean` or `Newest` for its
+  tiles (else `Number`).
+- Each sparkline and tile csv writes says what it shows in its option's
+  `aria` description, which the image draws nothing of, and `render
+  --html` and `url` take an image's alt text from it before its title:
+  `gateway: 13,232,585, the sum of its 288 rows`, where the tile writes
+  `13.2M`.
 - `chartshot csv --scale COLUMN=FACTOR` multiplies a column as it is
   read: `--scale requests_per_min=5` for a rate a minute in rows 5
   minutes apart. Where a tile, `--every` or `--sum` adds up a column

@@ -617,21 +617,26 @@ func TestRenderLaysTheTilesOutAsATable(t *testing.T) {
 	srv := serveRecorded(t, "render_clean")
 	r := srv.chartshot("render", "t/auth-number.json", "t/p95-ms-number.json", "t/p95-ms.json", "t/sales.json", "-d", "t", "--html", "--table")
 	lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
-	if r.code != 0 || len(lines) != 5 || lines[0] != "<table>" || lines[4] != "</table>" {
+	if r.code != 0 || len(lines) != 6 || lines[0] != "<table>" || lines[5] != "</table>" {
 		t.Fatalf("%+v", r)
+	}
+	// A row of headings (t206): a chart's and a number's, where they are
+	// not all csv's sparklines and tiles.
+	if lines[1] != `<thead><tr><th scope="col">Name</th><th scope="col">Chart</th><th scope="col">Number</th></tr></thead>` {
+		t.Errorf("headings: %s", lines[1])
 	}
 	for n, want := range []string{
 		`<tr><th scope="row">auth</th><td></td><td><img src="t/auth-number.png" width="`,
 		`<tr><th scope="row">p95 (ms)</th><td><img src="t/p95-ms.png" width="`,
 		`<tr><th scope="row">sales</th><td><img src="t/sales.png" width="`,
 	} {
-		if !strings.HasPrefix(lines[n+1], want) || !strings.HasSuffix(lines[n+1], "</td></tr>") || strings.Count(lines[n+1], "<td>") != 2 {
-			t.Errorf("row %d: %s\nwant it to start %s", n, lines[n+1], want)
+		if !strings.HasPrefix(lines[n+2], want) || !strings.HasSuffix(lines[n+2], "</td></tr>") || strings.Count(lines[n+2], "<td>") != 2 {
+			t.Errorf("row %d: %s\nwant it to start %s", n, lines[n+2], want)
 		}
 	}
 	// The sparkline's text is its column's, with no title to give it.
-	if !strings.Contains(lines[2], `alt="p95 (ms)"></td><td><img src="t/p95-ms-number.png" width="160" height="100" alt="2.6M"></td></tr>`) {
-		t.Errorf("p95's row: %s", lines[2])
+	if !strings.Contains(lines[3], `alt="p95 (ms)"></td><td><img src="t/p95-ms-number.png" width="160" height="100" alt="2.6M"></td></tr>`) {
+		t.Errorf("p95's row: %s", lines[3])
 	}
 	r = srv.chartshot("render", "t/p95-ms.json", "t/p95-ms-number.json", "-d", "t", "--dark", "--html", "--table")
 	if r.code != 0 || strings.Count(r.stdout, "<picture>") != 2 || !strings.Contains(r.stdout, `<td><picture><source media="(prefers-color-scheme: dark)" srcset="t/p95-ms-number-dark.png">`) {
@@ -639,6 +644,80 @@ func TestRenderLaysTheTilesOutAsATable(t *testing.T) {
 	}
 	if r := srv.chartshot("render", "t/sales.json", "--table"); r.code != exitUsage || !strings.Contains(r.stderr, "--table lays --html's tags out in a table: give --html with it") {
 		t.Errorf("no --html: %+v", r)
+	}
+}
+
+// csv -d's sparklines and tiles say their numbers, and the order of
+// their columns, which render --table keeps (t206): a run's table was
+// in the alphabet's order, as DIR/*.json is, its tiles' text the
+// rounded 13.2M and its sparklines' a name, with no row of headings.
+func TestCSVsTilesSayTheirNumbersAndTheirOrder(t *testing.T) {
+	const status = "time,zeta,gateway,auth\n2026-12-01 00:00,100,1500000,30\n2026-12-01 00:05,120,1600000,32\n2026-12-01 00:10,90,1400000,\n"
+	inTempDir(t, map[string]string{"status.csv": status})
+	srv := serveRecorded(t, "render_clean")
+	if r := srv.chartshot("csv", "status.csv", "--type", "sparkline", "-d", "t"); r.code != 0 || strings.Contains(r.stdout, "order.txt") ||
+		!strings.Contains(r.stderr, "chartshot csv: "+filepath.Join("t", "order.txt")+" keeps the columns' order, which render --table's rows keep") {
+		t.Fatalf("sparklines: %+v", r)
+	}
+	if r := srv.chartshot("csv", "status.csv", "--type", "number", "-d", "t"); r.code != 0 {
+		t.Fatalf("tiles: %+v", r)
+	}
+	if order, _ := os.ReadFile(filepath.Join("t", "order.txt")); string(order) != "zeta\ngateway\nauth\n" {
+		t.Errorf("order.txt: %q", order)
+	}
+	r := srv.chartshot("render", "t/auth.json", "t/auth-number.json", "t/gateway.json", "t/gateway-number.json", "t/zeta.json", "t/zeta-number.json", "-d", "t", "--html", "--table")
+	lines := strings.Split(r.stdout, "\n")
+	if r.code != 0 || len(lines) < 5 || !strings.Contains(r.stderr, "chartshot render: the rows are in the order t/order.txt gives, as csv -d wrote it, not as given: edit it for another\n") {
+		t.Fatalf("%+v", r)
+	}
+	if lines[1] != `<thead><tr><th scope="col">Name</th><th scope="col">Trend</th><th scope="col">Sum</th></tr></thead>` {
+		t.Errorf("headings: %s", lines[1])
+	}
+	for n, name := range []string{"zeta", "gateway", "auth"} {
+		if !strings.HasPrefix(lines[n+2], `<tr><th scope="row">`+name+"</th>") {
+			t.Errorf("row %d: %s, want %s's", n, lines[n+2], name)
+		}
+	}
+	for _, alt := range []string{
+		`alt="gateway by time, 2026-12-01 00:00 to 2026-12-01 00:10: between 1,400,000 and 1,600,000, the last 1,400,000"`,
+		`alt="gateway: 4,500,000, the sum of its 3 rows"`,
+		`alt="auth: 62, the sum of its 2 rows"`,
+	} {
+		if !strings.Contains(r.stdout, alt) {
+			t.Errorf("no %s in %s", alt, r.stdout)
+		}
+	}
+	// A name order.txt leaves out comes after those it names; and where
+	// the files come in its order, nothing is said.
+	if err := os.WriteFile(filepath.Join("t", "order.txt"), []byte("auth\nzeta\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r = srv.chartshot("render", "t/gateway.json", "t/zeta.json", "t/auth.json", "-d", "t", "--html", "--table")
+	if rows := strings.Split(r.stdout, "\n"); len(rows) < 5 || !strings.Contains(rows[2], ">auth<") || !strings.Contains(rows[3], ">zeta<") || !strings.Contains(rows[4], ">gateway<") {
+		t.Errorf("a name left out: %s", r.stdout)
+	}
+	r = srv.chartshot("render", "t/auth.json", "t/zeta.json", "-d", "t", "--html", "--table")
+	if strings.Contains(r.stderr, "order.txt") {
+		t.Errorf("in its order already: %s", r.stderr)
+	}
+	// A sparkline beside another chart: the column is of charts.
+	if err := os.WriteFile(filepath.Join("t", "other.json"), []byte(bars), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r = srv.chartshot("render", "t/zeta.json", "t/other.json", "-d", "t", "--html", "--table")
+	if !strings.Contains(r.stdout, `<th scope="col">Name</th><th scope="col">Chart</th></tr>`) {
+		t.Errorf("a sparkline and a chart: %s", r.stdout)
+	}
+	// --mean's and --last's tiles are headed so; a given --alt is each one's.
+	if r := srv.chartshot("csv", "status.csv", "--type", "number", "--last", "-d", "t"); r.code != 0 {
+		t.Fatalf("--last: %+v", r)
+	}
+	r = srv.chartshot("render", "t/zeta-number.json", "t/auth-number.json", "-d", "t", "--html", "--table")
+	if !strings.Contains(r.stdout, `<th scope="col">Newest</th>`) || !strings.Contains(r.stdout, `alt="auth: 32, the newest, at 2026-12-01 00:05"`) {
+		t.Errorf("--last: %s", r.stdout)
+	}
+	if r := srv.chartshot("render", "t/zeta-number.json", "-d", "t", "--html", "--table", "--alt", "Requests"); !strings.Contains(r.stdout, `alt="Requests"`) {
+		t.Errorf("--alt: %s", r.stdout)
 	}
 }
 

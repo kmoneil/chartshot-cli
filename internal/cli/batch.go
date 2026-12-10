@@ -221,17 +221,28 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 		}
 	}
 	if b.html {
-		rep.HTML = imageTags(jobs, rows, drawn, b.alt)
-		if b.table {
-			rep.HTML = imageTable(jobs, rows, drawn, b.alt)
+		rep = b.asTags(rep, jobs, rows, drawn, inv.Command.Name)
+	}
+	return rep
+}
+
+// asTags is rep with stdout the images' tags, --html's, laid out in a
+// table with --table, and what is said of them as command.
+func (b batch) asTags(rep report.Report, jobs []job, rows []report.Input, drawn []report.Report, command string) report.Report {
+	rep.HTML = imageTags(jobs, rows, drawn, b.alt)
+	if b.table {
+		var said []string
+		rep.HTML, said = imageTable(jobs, rows, drawn, b.alt)
+		for _, n := range said {
+			rep.Notes = append(rep.Notes, n)
+			rep.Aside += fmt.Sprintf("chartshot %s: %s\n", command, n)
 		}
-		rep.Text = rep.HTML
-		// stdout is the tags, so the sheet's path, its last line
-		// elsewhere, is said with the notes: under --html it was said
-		// nowhere (t173).
-		if rep.Sheet != "" {
-			rep.Aside += fmt.Sprintf("chartshot %s: the sheet is %s\n", inv.Command.Name, rep.Sheet)
-		}
+	}
+	rep.Text = rep.HTML
+	// stdout is the tags, so the sheet's path, its last line elsewhere,
+	// is said with the notes: under --html it was said nowhere (t173).
+	if rep.Sheet != "" {
+		rep.Aside += fmt.Sprintf("chartshot %s: the sheet is %s\n", command, rep.Sheet)
 	}
 	return rep
 }

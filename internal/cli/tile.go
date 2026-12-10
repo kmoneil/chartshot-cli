@@ -76,11 +76,11 @@ func (p csvPlot) eachAlone(ask csvAsk, counted string, read []string, leftOut []
 // tileNumber is column i's one number, as ask says: its sum, its mean
 // (--mean), or its newest (--last), the last there is in the rows'
 // order, which is date order where x holds dates; with the place along
-// x it is at, for --last's. ok is false where the column holds none.
-func (p csvPlot) tileNumber(i int, ask csvAsk) (v float64, at string, ok bool) {
+// x it is at, for --last's. n is how many numbers it is of, 0 where the
+// column holds none.
+func (p csvPlot) tileNumber(i int, ask csvAsk) (v float64, at string, n int) {
 	t := p.t
 	var sum float64
-	var n int
 	for _, row := range t.rows {
 		c, gap, _ := t.cell(i, row[i])
 		if gap {
@@ -92,14 +92,37 @@ func (p csvPlot) tileNumber(i int, ask csvAsk) (v float64, at string, ok bool) {
 		}
 	}
 	switch {
-	case n == 0:
-		return 0, "", false
-	case ask.last:
-		return v, at, true
+	case n == 0 || ask.last:
+		return v, at, n
 	case ask.mean:
-		return sum / float64(n), "", true
+		return sum / float64(n), "", n
 	}
-	return roundTo(sum, t.places([]int{i})[0]), "", true
+	return roundTo(sum, t.places([]int{i})[0]), "", n
+}
+
+// tileSaid is what column i's tile says, in full, for its alternative
+// text (described): gateway: 13,232,585, the sum of its 288 rows, where
+// the tile writes 13.2M (t206).
+func (p csvPlot) tileSaid(name string, i int, v float64, at string, n int, ask csvAsk) string {
+	whole := ask
+	whole.full = true
+	text, _ := p.tileText(i, v, whole, shortFrom)
+	rows := fmt.Sprintf("%d %s", n, plural(n, "row", "rows"))
+	how := "the sum of its " + rows
+	switch {
+	case ask.last:
+		how = "the newest, at " + at
+	case ask.mean:
+		how = "the mean of its " + rows
+	}
+	return name + ": " + text + ", " + how
+}
+
+// described is the option's aria entry that carries text, what an image
+// of it shows, which render's alternative text is (altText) and the
+// engine draws nothing of.
+func described(text string) kv {
+	return kv{"aria", obj{{"enabled", true}, {"label", obj{{"description", text}}}}}
 }
 
 // tileText is column i's number v as its tile writes it: as a label
@@ -215,14 +238,14 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 	texts := make([]string, len(p.ys))
 	var files []report.File
 	var said, shortened []string
-	values, ats := make([]float64, len(p.ys)), make([]string, len(p.ys))
+	values, ats, counts := make([]float64, len(p.ys)), make([]string, len(p.ys)), make([]int, len(p.ys))
 	from, inSet := float64(shortFrom), false
 	for c, i := range p.ys {
-		v, at, ok := p.tileNumber(i, ask)
-		if !ok {
+		v, at, n := p.tileNumber(i, ask)
+		if n == 0 {
 			return *csvUsage("%s holds no numbers, and a number tile is of a column's: -y names the columns of numbers", names[c])
 		}
-		values[c], ats[c] = v, at
+		values[c], ats[c], counts[c] = v, at, n
 		if len(p.ys) > 1 && math.Abs(v) >= shortFrom {
 			from = shortFromSet
 		}
@@ -231,7 +254,8 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 		i, v, at := p.ys[c], values[c], ats[c]
 		text, short := p.tileText(i, v, ask, from)
 		inSet = inSet || short && math.Abs(v) < shortFrom
-		texts[c] = format(tileOption(text, *set.width.v, *set.height.v))
+		aria := described(p.tileSaid(names[c], i, v, at, counts[c], ask))
+		texts[c] = format(append(tileOption(text, *set.width.v, *set.height.v), aria))
 		files = append(files, report.File{Name: stem + tileSuffix + ".json", Text: bodyText(texts[c], rest)})
 		one := names[c] + " " + text
 		if at != "" {

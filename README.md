@@ -101,7 +101,9 @@ A status page of small images is three commands. `--type sparkline -d
 tiles` writes a sparkline of each column of numbers into `tiles/`,
 `--type number -d tiles` a tile of each one's total (or `--mean`'s, or
 `--last`'s, its newest) beside it, and `render` draws them all and
-prints an HTML `<table>`, a row a column, its sparkline and its number:
+prints an HTML `<table>`, a row a column, its sparkline and its number,
+in the CSV's order (`tiles/order.txt`), under headings, each image's
+alt text its numbers in full:
 
 ```sh
 chartshot csv requests.csv --type sparkline -d tiles

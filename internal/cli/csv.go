@@ -249,7 +249,9 @@ var csvCommand = Command{
 		"so render needs neither, and room is kept at its foot for the mark.\n" +
 		"-d DIR writes one for each column into DIR, each named as its column\n" +
 		"(gateway.json), and stdout is their paths: chartshot render\n" +
-		"DIR/*.json -d DIR then draws the row of them.\n" +
+		"DIR/*.json -d DIR then draws the row of them. DIR/order.txt holds\n" +
+		"the columns' order, which render --table's rows keep; and each file\n" +
+		"says what it shows, its numbers in full, for render --html's alt.\n" +
 		"--type number is a tile of one number of a column: its sum, --mean's,\n" +
 		"or --last's, its newest; written as the file writes it ($2,646,517),\n" +
 		"but short past a million ($2.6M) unless --full, and in a -d set with\n" +

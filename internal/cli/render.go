@@ -55,10 +55,11 @@ var renderCommand = Command{
 		"two with --dark: what a README shown in two themes takes. --html --table\n" +
 		"prints them in a <table>, a row a name: csv -d's sparkline of a column\n" +
 		"and its number tile (NAME.json, NAME-number.json) in one row, named as\n" +
-		"the column, for a page of status tiles. Each warning names its input;\n" +
-		"the exit is the worst failure, else 4 if any had warnings, so 0 and 4\n" +
-		"still mean every image was written. With --json, inputs has a row for\n" +
-		"each.\n" +
+		"the column, for a page of status tiles, under a row of headings (Trend,\n" +
+		"Sum), the rows in the order csv -d wrote to DIR/order.txt, which you\n" +
+		"may edit. Each warning names its input; the exit is the worst\n" +
+		"failure, else 4 if any had warnings, so 0 and 4 still mean every image\n" +
+		"was written. With --json, inputs has a row for each.\n" +
 		"\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
@@ -94,7 +95,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.StringVar(&b.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
 	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
 	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
-	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's title, or a diagram's title or its kind")
+	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv's sparklines and tiles say their numbers), or its title, or a diagram's title or its kind")
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)

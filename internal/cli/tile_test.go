@@ -17,7 +17,7 @@ func TestCSVDrawsANumberTile(t *testing.T) {
 	if body["width"] != 200.0 || body["height"] != 60.0 || len(body) != 3 {
 		t.Errorf("the file: %s", r.stdout)
 	}
-	if got := jsonOf(chartOf(body)); got != `{"title":{"left":"center","text":"4,055","textStyle":{"fontSize":30},"top":6}}` {
+	if got := jsonOf(chartOf(body)); got != `{"aria":{"enabled":true,"label":{"description":"free: 4,055, the sum of its 3 rows"}},"title":{"left":"center","text":"4,055","textStyle":{"fontSize":30},"top":6}}` {
 		t.Errorf("the option: %s", got)
 	}
 	if !strings.HasPrefix(r.stderr, "chartshot csv: number of free, the sum of its 3 rows: free 4,055\n") ||
