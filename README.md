@@ -97,6 +97,18 @@ rows into one a name, `--every month` its dates into months, and
 2026-03-02=v1.0` draws a release on it as a line at its date, and
 `--mark START/END=outage` a band. `chartshot help csv` has the rest.
 
+A status page of small images is three commands. `--type sparkline -d
+tiles` writes a sparkline of each column of numbers into `tiles/`,
+`--type number -d tiles` a tile of each one's total (or `--mean`'s, or
+`--last`'s, its newest) beside it, and `render` draws them all and
+prints an HTML `<table>`, a row a column, its sparkline and its number:
+
+```sh
+chartshot csv requests.csv --type sparkline -d tiles
+chartshot csv requests.csv --type number -d tiles
+chartshot render tiles/*.json -d tiles --html --table > tiles.html
+```
+
 `chartshot examples` lists an example for each type of chart, and for
 forms built on them (waterfall, slope, sparkline). When the
 server cannot draw part of an option as it asks, it says so, a line
@@ -111,7 +123,7 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 | `chartshot validate` | what the server would warn about, nothing drawn; a diagram's errors by line and column |
 | `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html`, and `--dark` for a light and dark pair |
 | `chartshot examples` | a working option for each type of chart, and a diagram of each type, to start from |
-| `chartshot csv` | an option from a CSV file, its columns as series or its rows counted, added up or averaged by name, ready to check and draw |
+| `chartshot csv` | an option from a CSV file, its columns as series or its rows counted, added up or averaged by name, ready to check and draw; with `-d`, a sparkline or a number tile for each column |
 | `chartshot thin` | an option with its long lines cut to fewer points, every peak kept, to fit the 16 KB limit |
 | `chartshot capabilities` | what the server draws, what it does not, each plan's limits |
 | `chartshot skill` | the guide for AI agents, built in |

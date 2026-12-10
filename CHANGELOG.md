@@ -68,6 +68,9 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- The README shows a status page of small images in three commands:
+  `csv --type sparkline -d`, `csv --type number -d` and `render --html
+  --table`, which it named nowhere before.
 - `chartshot csv` writes no colour list, so a chart drawn with `--theme
   dark` (or `render --dark`) takes the dark theme's palette: the site's
   hues lifted for a dark ground, where its first blue was hard to see on
