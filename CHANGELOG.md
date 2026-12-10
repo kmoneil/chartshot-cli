@@ -110,6 +110,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --split` panels under a title and `--subtitle` share
+  one top side by side and one height stacked: the subtitle's room came
+  off the first panel alone (102, 84 and 84 on a slide), so heights did
+  not compare under `--same-scale`. A legend beside the title stays in
+  line with it, where a subtitle moved it between the two rows, under
+  a panel's name; panels side by side on a slide leave the mark its
+  corner; and a title is measured as the server draws it, larger on a
+  slide, before the legend goes beside it (one of 48 letters ran into
+  it on a slide).
 - `chartshot csv --by Region -y Umsatz,Kosten --name` renamed a panel's
   series (`Umsatz (Nord)=Revenue`, the names a refusal offered) into the
   first panel, emptying the others, and the legend went on with the old

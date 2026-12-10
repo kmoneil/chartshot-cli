@@ -683,11 +683,13 @@ func forSlide(o obj) obj {
 
 // slideGrid is a grid with room for --slide's text: one at the top, its
 // top in pixels, lower by grow, and one at the bottom higher by below
-// for a legend there (an edge between --split's panels is a share of the
-// canvas); an edge that holds labels (one past the 24 pixels kept
-// anyway, and the left where the grid does not fit its labels itself,
-// or keeps room past them for an axis's name) a third wider. Panels
-// side by side are placed for the wider labels (layout).
+// for a legend there, and by the labels' growth where they hang under
+// it, as --split's panels' do, which left the mark no corner (t192; an
+// edge between panels is a share of the canvas); an edge that holds
+// labels (one past the 24 pixels kept anyway, and the left where the
+// grid does not fit its labels itself, or keeps room past them for an
+// axis's name) a third wider. Panels side by side are placed for the
+// wider labels (layout).
 func slideGrid(g obj, grow, below int) obj {
 	fits := index(g, "containLabel") >= 0
 	for i, e := range g {
@@ -696,8 +698,10 @@ func slideGrid(g obj, grow, below int) obj {
 		case !ok:
 		case e.k == "top":
 			g[i].v = px + grow
-		case e.k == "bottom":
+		case e.k == "bottom" && fits:
 			g[i].v = px + below
+		case e.k == "bottom":
+			g[i].v = px + below + slideText - 12
 		case e.k == "left" && (!fits || px > 16):
 			g[i].v = 16 + (px-16)*4/3
 		case e.k == "right" && px > 24:

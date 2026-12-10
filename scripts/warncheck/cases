@@ -73,3 +73,5 @@ small|survey-likert|survey.csv --type likert
 small|neg-split-same|neg.csv --split --same-scale --type bar
 four|flows-bars|flows.csv
 four|eight-titled|eight.csv --type bar --title Requests
+four|regions-titled|regions.csv --by region -y sales,costs --title Sales_and_costs_by_region --subtitle Monthly,_2026
+four|weekly-titled|weekly.csv --title Weekly_signups_by_platform --subtitle Since_January

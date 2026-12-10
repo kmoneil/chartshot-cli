@@ -2150,12 +2150,8 @@ func (p csvPlot) frame(names []string, title string, right int) obj {
 	}
 	if len(names) > 1 {
 		// A legend beside a long title would run into it: under it, then.
-		width := len(title) * 9
-		for _, n := range names {
-			width += len(n)*7 + 32
-		}
 		legend := obj{{"top", 12}, {"right", 16}}
-		if title != "" && width+48 > p.canvasWidth() {
+		if title != "" && !p.besideTitle(title, names) {
 			legend = obj{{"top", 40}, {"left", 16}}
 			top = 76
 		}
@@ -2167,6 +2163,24 @@ func (p csvPlot) frame(names []string, title string, right int) obj {
 	}
 	o = append(o, kv{"grid", obj{{"left", 16}, {"right", right}, {"top", top}, {"bottom", 44}, {"containLabel", true}}})
 	return o
+}
+
+// besideTitle is whether a legend of names fits beside title on the
+// canvas csv lays the chart out for, their text measured as the
+// server's font draws it (t192): the title at 18 px, each name a 25 px
+// icon, 5 px and the name at 12 px, 10 apart, all a third larger on a
+// slide, with 16 px and the padding at each side and 8 between. Nine
+// pixels a letter at 600 wide put a slide's legend over a title of 48.
+func (p csvPlot) besideTitle(title string, names []string) bool {
+	scale := p.textScale()
+	width := textWidth(title, 18*scale) + 2*(16+5) + 8
+	for k, n := range names {
+		width += 30 + textWidth(n, 12*scale)
+		if k > 0 {
+			width += 10
+		}
+	}
+	return width <= float64(p.canvasWidth())
 }
 
 // legendRows is how many rows the server's legend of names takes across
@@ -2455,24 +2469,24 @@ func (p csvPlot) legendTop() int {
 	if p.title == "" {
 		return 12
 	}
-	width := len(p.title)*9 + 48
-	for _, m := range p.groups.measures {
-		width += len(m)*7 + 32
-	}
-	if w, _ := p.box(); width > cmp.Or(w, 600) {
+	if !p.besideTitle(p.title, p.groups.measures) {
 		return 40
 	}
 	return 12
 }
 
 // panelTop is the room over the first panels: for the title, the
-// legend, or both, one under the other.
+// legend, or both, one under the other, and a line under the title.
 func (p csvPlot) panelTop() int {
+	under := 0
+	if p.subtitle != "" {
+		under = subtitleRoom
+	}
 	switch {
 	case p.groups != nil && p.legendTop() > 12:
-		return 96
+		return 96 + under
 	case p.title != "" || p.groups != nil:
-		return 72
+		return 72 + under
 	}
 	return 44
 }

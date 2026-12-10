@@ -1169,6 +1169,78 @@ func TestCSVNamesALongTablesMeasuresAndPanels(t *testing.T) {
 	}
 }
 
+// Panels under a title and a subtitle each have the room for both, so
+// side by side they share one top, and one above the next one height,
+// where the subtitle's room came off the first alone (t192): 102, 84
+// and 84 on a slide. A legend beside the title stays in line with it,
+// where it went down between the title's row and the subtitle's, under
+// the right panel's name; a slide's labels, hanging under its panels,
+// leave the mark its corner; and a title is measured as the server's
+// font draws it, larger on a slide, against the legend beside it.
+func TestCSVLaysPanelsOutUnderATitleAndSubtitle(t *testing.T) {
+	const long = "Monat,Region,Umsatz,Kosten\n" +
+		"2026-01,Nord,150,90\n2026-01,Süd,130,80\n2026-01,West,150,95\n" +
+		"2026-02,Nord,90,60\n2026-02,Süd,120,75\n2026-02,West,155,90\n"
+	edges := func(o map[string]any, key string) string {
+		var out []string
+		for _, g := range path(t, o, "grid").([]any) {
+			out = append(out, fmt.Sprint(g.(map[string]any)[key]))
+		}
+		return strings.Join(out, " ")
+	}
+	o := chartOf(optionOf(t, csvIn(long, "--by", "Region", "-y", "Umsatz,Kosten", "--slide", "--title", "Sales", "--subtitle", "By month")))
+	if tops, bottoms := edges(o, "top"), edges(o, "bottom"); tops != "102 102 102" || bottoms != "48 48 48" || path(t, o, "legend", "top") != 12.0 {
+		t.Errorf("side by side: tops %s, bottoms %s, legend %s", tops, bottoms, jsonOf(path(t, o, "legend")))
+	}
+	// One above the next, at the height csv asks for: 750 with the
+	// subtitle, and each panel as tall as the others to a pixel.
+	r := csvIn(long, "--by", "Region", "-y", "Umsatz,Kosten", "--title", "Sales", "--subtitle", "By month")
+	o = chartOf(optionOf(t, r))
+	at := func(v any, from float64) float64 {
+		if s, ok := v.(string); ok {
+			f, _ := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
+			return f * 750 / 100
+		}
+		return from + v.(float64)
+	}
+	var heights []float64
+	for _, g := range path(t, o, "grid").([]any) {
+		g := g.(map[string]any)
+		heights = append(heights, 750-at(g["bottom"], 0)-at(g["top"], 0))
+	}
+	if !strings.Contains(r.stderr, "render it -h 750 or taller") || slices.Max(heights)-slices.Min(heights) > 2 || path(t, o, "grid", 0, "top") != 90.0 {
+		t.Errorf("stacked: %v\n%s", heights, r.stderr)
+	}
+	// A chart of one plot: the legend by the title, the plot under both.
+	const wide = "week,linux,macos,windows\n2026-01-05,1,2,3\n2026-01-12,2,3,4\n"
+	o = chartOf(optionOf(t, csvIn(wide, "--title", "Downloads", "--subtitle", "January")))
+	if path(t, o, "legend", "top") != 12.0 || path(t, o, "grid", "top") != 70.0 {
+		t.Errorf("beside: legend %s, grid %v", jsonOf(path(t, o, "legend")), path(t, o, "grid", "top"))
+	}
+	// Under a title too long for it, the legend goes under the subtitle.
+	o = chartOf(optionOf(t, csvIn(wide, "--title", "Weekly downloads by platform and by release", "--subtitle", "January")))
+	if path(t, o, "legend", "top") != 58.0 || path(t, o, "legend", "left") != 16.0 {
+		t.Errorf("under: legend %s", jsonOf(path(t, o, "legend")))
+	}
+	// A slide's title of 46 letters with three names beside it ran into
+	// them from 48; at 1000 wide one of 60 has room.
+	for _, c := range []struct {
+		title string
+		args  []string
+		under bool
+	}{
+		{"Weekly downloads by platform and by release ch", []string{"--slide"}, true},
+		{"Weekly downloads by platform and by release", []string{"--slide"}, false},
+		{"Weekly downloads by platform and by release channel in 2026", []string{"-w", "1000", "-h", "500"}, false},
+		{"Weekly downloads by platform", nil, false},
+	} {
+		o = chartOf(optionOf(t, csvIn(wide, append([]string{"--title", c.title}, c.args...)...)))
+		if _, left := path(t, o, "legend").(map[string]any)["left"]; left != c.under {
+			t.Errorf("%d letters %v: legend %s", len(c.title), c.args, jsonOf(path(t, o, "legend")))
+		}
+	}
+}
+
 func TestCSVDrawsALongTablesMeasuresInAPanelForEachName(t *testing.T) {
 	const long = "Monat;Region;Umsatz;Kosten\n" +
 		"2026-01;Nord;150 €;90 €\n2026-01;Süd;130 €;80 €\n2026-01;West;150 €;95 €\n" +
