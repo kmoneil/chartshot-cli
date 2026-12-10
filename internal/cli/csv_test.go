@@ -1232,7 +1232,7 @@ func TestCSVThinsNumbersThatRunTogether(t *testing.T) {
 	// Two bars of a group beside each other at one height; numbers a bar
 	// wide, at heights 60 apart on an axis to 1,200 (14 px at 400 high),
 	// beside each other; and the parts of a stack too short for theirs,
-	// which run into each other and are t190's.
+	// which are left off (t190) and not thinned.
 	var alternate strings.Builder
 	alternate.WriteString("name,v\n")
 	for i := range 26 {
@@ -1249,6 +1249,49 @@ func TestCSVThinsNumbersThatRunTogether(t *testing.T) {
 		r := csvIn(c.file, c.args...)
 		if got := path(t, chartOf(optionOf(t, r)), "series", 0).(map[string]any)["labelLayout"]; got != nil || strings.Contains(r.stderr, "into each other") {
 			t.Errorf("%v: %s\n%s", c.args, jsonOf(got), r.stderr)
+		}
+	}
+}
+
+// The number of a part of a stack too short for a line of text at the
+// height csv lays the chart out for is left off (t190): it spilled over
+// the part over it, into its number, or under the bar over the name
+// along x, reports' 95 and 12 against an axis to 6,000. stderr says how
+// many, and the height that has room for each where one does.
+func TestCSVLeavesOffTheNumbersOfShortParts(t *testing.T) {
+	shown := func(o map[string]any, n int) string {
+		var out []string
+		for _, item := range path(t, o, "series", n, "data").([]any) {
+			word := "on"
+			if it, ok := item.(map[string]any); ok {
+				if label, ok := it["label"].(map[string]any); ok && label["show"] == false {
+					word = "off"
+				}
+			}
+			out = append(out, word)
+		}
+		return strings.Join(out, " ")
+	}
+	r := csvIn("name,a,b\nx,6000,5000\ny,95,12\nz,5000,4000\n", "--type", "stacked-bars", "--labels")
+	o := chartOf(optionOf(t, r))
+	if a, b := shown(o, 0), shown(o, 1); a != "on off on" || b != "on off on" ||
+		!strings.Contains(r.stderr, "chartshot csv: --labels leaves off the numbers of 2 parts of the stacks too short for a line of text at 400 high\n") {
+		t.Errorf("a %s, b %s\n%s", a, b, r.stderr)
+	}
+	// 60 of 2,000 is 8.5 px at 400 high, and 11.8 at 500.
+	r = csvIn("name,a,b\nx,1000,1000\ny,1000,60\n", "--type", "stacked-bars", "--labels")
+	if b := shown(chartOf(optionOf(t, r)), 1); b != "on off" || !strings.Contains(r.stderr, "of 1 part of the stacks too short for a line of text at 400 high: -h 500 gives each room\n") {
+		t.Errorf("one: %s\n%s", b, r.stderr)
+	}
+	r = csvIn("name,a,b\nx,1000,1000\ny,1000,60\n", "--type", "stacked-bars", "--labels", "-h", "500")
+	if b := shown(chartOf(optionOf(t, r)), 1); b != "on on" || strings.Contains(r.stderr, "leaves off") {
+		t.Errorf("at 500: %s\n%s", b, r.stderr)
+	}
+	// Bars beside each other, and stacks with no --labels, are as they were.
+	for _, args := range [][]string{{"--type", "bar", "--labels"}, {"--type", "stacked-bars"}} {
+		r = csvIn("name,a,b\nx,6000,5000\ny,95,12\nz,5000,4000\n", args...)
+		if strings.Contains(r.stderr, "leaves off") || strings.Contains(jsonOf(path(t, chartOf(optionOf(t, r)), "series", 0, "data")), `"show":false`) {
+			t.Errorf("%v: %s", args, r.stderr)
 		}
 	}
 }

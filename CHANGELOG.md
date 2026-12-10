@@ -22,6 +22,11 @@ notes, and will not publish a version without one (RELEASING.md).
   given, the panels stack as before, and stderr names the `-w` and `-h`
   that lay them side by side. `--slide` with panels now carries 800 by
   450 in place of a taller size.
+- `chartshot csv --type stacked-bars --labels` leaves off the number of
+  a part too short for a line of text at the height it lays the chart
+  out for, and says how many, and the height with room for each where
+  one has. Such a number spilled over the part above it and its number,
+  or under the bar over the name along x, and render warned.
 - `chartshot csv --labels` writes the number of a bar below 0 under its
   end, as a bar above 0 has its number over its end. It was at the
   axis's line, away from its bar, and a `--split` panel of bars all

@@ -170,7 +170,8 @@ var csvCommand = Command{
 		"(+2,300). --labels all writes every point's number, a line's and\n" +
 		"those that hold a target too, up to 24 points along a line. Bars'\n" +
 		"numbers too many for the size csv lays them out for are written where\n" +
-		"they fit, and stderr says the size that has room for each. --unit ms\n" +
+		"they fit, and those of parts of a stack too short for them are left\n" +
+		"off; stderr says so, and the size that has room for each. --unit ms\n" +
 		"puts a unit on the axis and the labels where the file's numbers have\n" +
 		"none. --slide makes the text a third larger, for a chart drawn -w 800\n" +
 		"-h 450, or taller where it is in panels or has many bars.\n" +
@@ -1770,7 +1771,8 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	}
 	if !p.split {
 		option, crowd := p.crowding(p.ends(p.recoloured(p.axisOption())))
-		return option, append(notes, nonEmpty([]string{p.turnNote(option), crowd})...), nil
+		option, parts := p.shortParts(option)
+		return option, append(notes, nonEmpty([]string{p.turnNote(option), crowd, parts})...), nil
 	}
 	option, layout := p.splitOption()
 	option = p.ends(option)

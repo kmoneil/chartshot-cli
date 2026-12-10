@@ -201,6 +201,84 @@ func edgePixels(v any, height float64) float64 {
 	return 0
 }
 
+// shortParts is o with the numbers of the parts of its stacked bars too
+// short for a line of text at the height csv lays the chart out for
+// left off, and a note of it, or o and "" (t190): such a number spilled
+// over the part over it, whose number it ran into, or under the bar over
+// the name along x, reports' 95 and 12 against an axis to 6,000. With
+// none shorter than textRoom no two meet: their middles are half their
+// heights apart. The size with room is said where one is.
+func (p csvPlot) shortParts(o obj) (obj, string) {
+	if p.kind != "stacked-bars" || !p.labels || p.split {
+		return o, ""
+	}
+	short := p.shortOf(o, p.canvasHeight())
+	count := 0
+	for _, parts := range short {
+		count += len(parts)
+	}
+	if count == 0 {
+		return o, ""
+	}
+	room := ""
+	for more := 50; more <= 2000; more += 50 {
+		if left := p.shortOf(o, p.canvasHeight()+more); len(left) == 0 {
+			room = fmt.Sprintf(": -h %d gives each room", (p.canvasHeight()+more)/50*50)
+			break
+		}
+	}
+	series := slices.Clone(keyOf(o, "series").([]any))
+	for n, parts := range short {
+		data := slices.Clone(keyOf(series[n].(obj), "data").(compact))
+		for _, r := range parts {
+			it, ok := data[r].(obj)
+			if !ok {
+				it = obj{{"value", data[r]}}
+			}
+			own, _ := keyOf(it, "label").(obj)
+			data[r] = setKey(slices.Clone(it), "label", setKey(slices.Clone(own), "show", false))
+		}
+		series[n] = setKey(series[n].(obj), "data", data)
+	}
+	parts := "parts"
+	if count == 1 {
+		parts = "part"
+	}
+	return setKey(o, "series", series), fmt.Sprintf("--labels leaves off the numbers of %d %s of the stacks too short for a line of text at %d high%s", count, parts, p.canvasHeight(), room)
+}
+
+// shortOf is the places of the parts too short for their number in each
+// of o's series, by the series' place, on a canvas height high.
+func (p csvPlot) shortOf(o obj, height int) map[int][]int {
+	grid, ok := keyOf(o, "grid").(obj)
+	values, _, _ := p.labelledNumbers(o)
+	if !ok || len(values) == 0 {
+		return nil
+	}
+	lo, hi := valueEnds(values, true)
+	if hi <= lo {
+		return nil
+	}
+	step := niceInterval((hi - lo) / 5)
+	span := math.Ceil(hi/step)*step - math.Floor(lo/step)*step
+	_, length, _ := p.barAxes(grid, p.canvasWidth(), height)
+	short := map[int][]int{}
+	series, _ := keyOf(o, "series").([]any)
+	n := -1
+	for k, s := range series {
+		if label, _ := keyOf(s.(obj), "label").(obj); keyOf(label, "show") != true {
+			continue
+		}
+		n++
+		for r, v := range values[n] {
+			if !math.IsNaN(v) && v != 0 && math.Abs(v)/span*length < textRoom*p.textScale() {
+				short[k] = append(short[k], r)
+			}
+		}
+	}
+	return short
+}
+
 // canvasHeight is the height csv lays a chart out for: -h's, --slide's
 // 450, or the server's 400.
 func (p csvPlot) canvasHeight() int {
