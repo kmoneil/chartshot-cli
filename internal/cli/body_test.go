@@ -98,7 +98,7 @@ func TestThinAndCSVKeepABodysSettings(t *testing.T) {
 	r = csvIn(german, "--locale", "de")
 	body := optionOf(t, r)
 	if body["locale"] != "de" || len(body) != 2 || chartOf(body)["series"] == nil ||
-		!strings.HasPrefix(r.stdout, "{\n  \"option\": {\n    \"color\": ") || strings.Contains(r.stderr, "--locale") {
+		!strings.HasPrefix(r.stdout, "{\n  \"option\": {\n    \"title\": ") || strings.Contains(r.stderr, "--locale") {
 		t.Errorf("csv --locale: %s\n%s", r.stdout, r.stderr)
 	}
 	if !strings.Contains(csvIn(german).stderr, "csv `--locale de` (or es, fr, pt-br) writes it into the file, for 80.000") {
@@ -108,7 +108,7 @@ func TestThinAndCSVKeepABodysSettings(t *testing.T) {
 	var asked struct {
 		Option, Settings json.RawMessage
 	}
-	if err := json.Unmarshal([]byte(r.stdout), &asked); err != nil || !strings.HasPrefix(string(asked.Option), `{"color"`) ||
+	if err := json.Unmarshal([]byte(r.stdout), &asked); err != nil || !strings.HasPrefix(string(asked.Option), `{"title"`) ||
 		string(asked.Settings) != `{"width":960,"locale":"de"}` {
 		t.Errorf("csv --json: %v %s", err, r.stdout)
 	}

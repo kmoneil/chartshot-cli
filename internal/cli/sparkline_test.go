@@ -24,8 +24,8 @@ func TestCSVDrawsASparkline(t *testing.T) {
 		"grid":  `{"bottom":20,"left":4,"right":8,"top":6}`,
 		"xAxis": `{"boundaryGap":false,"show":false,"type":"category"}`,
 		"yAxis": `{"scale":true,"show":false,"type":"value"}`,
-		"series": `[{"data":[184,201,233],"lineStyle":{"color":"#075fc9","width":2},` +
-			`"markPoint":{"data":[{"coord":[2,233]}],"itemStyle":{"color":"#075fc9"},"label":{"show":false},"symbol":"circle","symbolSize":6},` +
+		"series": `[{"data":[184,201,233],"lineStyle":{"width":2},` +
+			`"markPoint":{"data":[{"coord":[2,233]}],"label":{"show":false},"symbol":"circle","symbolSize":6},` +
 			`"name":"pro","symbol":"none","type":"line"}]`,
 	} {
 		if got := jsonOf(o[key]); got != want {

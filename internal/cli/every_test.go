@@ -180,7 +180,8 @@ func TestCSVPutsEveryMonthOnATimeAxis(t *testing.T) {
 	}
 	// Over two years a month's name alone is two bars', and it takes the year.
 	r := csvIn(days("2025-12-01", 62), "--every", "month", "--type", "bar", "-y", "visits", "--highlight", "Dec 2025")
-	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data", 0, "itemStyle")); r.code != exitOK || got == "null" {
+	if data := path(t, optionOf(t, r), "series", 0, "data"); r.code != exitOK || strings.Contains(jsonOf(data.([]any)[0]), "itemStyle") ||
+		!strings.Contains(jsonOf(data.([]any)[1]), fadedColour) {
 		t.Errorf("--highlight Dec 2025: exit %d, first bar %s", r.code, r.stdout)
 	}
 	if r := csvIn(days("2025-12-01", 62), "--every", "month", "--type", "bar", "-y", "visits", "--highlight", "Dec"); r.code != exitUsage {

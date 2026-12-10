@@ -6,6 +6,29 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- `chartshot csv` writes no colour list, so a chart drawn with `--theme
+  dark` (or `render --dark`) takes the dark theme's palette: the site's
+  hues lifted for a dark ground, where its first blue was hard to see on
+  one. A list in the option wins over the theme, so before this every
+  csv chart kept the light colours in the dark. Light charts are drawn
+  as before, as the default theme draws the same palette. A sankey
+  still names its colours, to leave the red out.
+
+  `--theme` names a palette for csv's charts now: `--theme pastel` and
+  the others recolour one, where before they changed only its text and
+  ground.
+
+  `--highlight` greys the series, bars or slices it does not name and
+  leaves the named ones in the theme's colours. A series picked out
+  takes the palette's first colour, where it kept its own: with two
+  named, the first and second.
+
+- The guide (`chartshot skill choose`) says to leave the option's
+  `color` out, for the same reason, and to grey the rest of a chart
+  without colouring the part picked out.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

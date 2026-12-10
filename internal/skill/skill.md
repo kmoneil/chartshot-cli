@@ -594,10 +594,12 @@ Make it read well:
   the `bar` example draws last year in grey and this year in blue.
 - Up to about seven series. Past that, fold the smallest into "Other",
   or draw several small charts.
-- For series colours, the site's palette, checked to stay apart for
-  colour-blind readers and on light and dark grounds, in order:
-  `#075fc9`, `#cf7e05`, `#189772`, `#8865f3`, `#e759a5`, `#3496d4`,
-  `#d8312e`. Set it as the option's `color`.
+- For series colours, leave the option's `color` out. The server draws
+  the site's palette, checked to stay apart for colour-blind readers,
+  and the dark theme the same hues lifted for its ground; a `color`
+  list wins over a theme. Its order, on light: `#075fc9`, `#cf7e05`,
+  `#189772`, `#8865f3`, `#e759a5`, `#3496d4`, `#d8312e`. To grey the
+  rest, give them `itemStyle.color` and the one picked out none.
 - A scale of values (a heatmap, a calendar) is one colour from light to
   dark. Above and below a middle is two colours with a grey middle.
 - A legend when there are two series or more; none for one, where the

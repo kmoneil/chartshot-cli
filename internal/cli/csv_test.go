@@ -217,10 +217,11 @@ func TestCSVDrawsEveryColumnOfNumbersAlongTheFirst(t *testing.T) {
 			t.Errorf("series %d: %s", i, got)
 		}
 	}
-	// Months are points in time: a line. Three series: a legend, the
-	// palette's first three, and no title made up for them.
-	if got := jsonOf(path(t, o, "color")); got != `["#075fc9","#cf7e05","#189772"]` {
-		t.Errorf("color: %s", got)
+	// Months are points in time: a line. Three series: a legend, no
+	// colours, so each theme draws its own palette (t164), and no title
+	// made up for them.
+	if o["color"] != nil {
+		t.Errorf("color: %s", jsonOf(o["color"]))
 	}
 	if o["legend"] == nil || o["title"] != nil {
 		t.Errorf("legend %v, title %v", o["legend"], o["title"])
@@ -235,7 +236,6 @@ func TestCSVDrawsEveryColumnOfNumbersAlongTheFirst(t *testing.T) {
 func TestCSVWritesTheOptionAsTheExamplesAre(t *testing.T) {
 	r := csvIn("team,closed\nPayments,42\nSearch,35\n", "--type", "bar")
 	want := `{
-  "color": ["#075fc9"],
   "title": {"text": "closed", "left": 16, "top": 12},
   "grid": {"left": 16, "right": 24, "top": 52, "bottom": 44, "containLabel": true},
   "xAxis": {"type": "category", "data": ["Payments","Search"]},
@@ -286,9 +286,11 @@ func TestCSVPutsDatesOnATimeAxis(t *testing.T) {
 		t.Errorf("bars on dates: %s\n%s", jsonOf(o), r.stderr)
 	}
 	// {c} prints all of a point on a time axis, its date too: --labels
-	// writes each bar's number on it, and --highlight colours its point.
+	// writes each bar's number on it, and --highlight greys the point it
+	// does not name.
 	o = optionOf(t, csvIn("month,n\n2026-01,1200\n2026-02,2400\n", "--type", "bar", "--labels", "--highlight", "2026-02"))
-	if got := jsonOf(path(t, o, "series", 0, "data", 1)); got != `{"itemStyle":{"color":"#075fc9"},"label":{"formatter":"2,400"},"value":[1769904000000,2400]}` {
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"itemStyle":{"color":"rgba(138,147,163,0.55)"},"label":{"formatter":"1,200"},"value":[1767225600000,1200]},`+
+		`{"label":{"formatter":"2,400"},"value":[1769904000000,2400]}]` {
 		t.Errorf("labels and highlight: %s", got)
 	}
 	// Horizontal bars have theirs up the side, the first at the top, and
@@ -1142,6 +1144,44 @@ func TestCSVColoursAreTheGuides(t *testing.T) {
 	}
 	if !slices.Equal(guide, palette) {
 		t.Errorf("the guide's colours %v, csv's %v", guide, palette)
+	}
+}
+
+// csv names none of the palette's colours but in a sankey (which leaves
+// the red out), so one option drawn under --theme dark takes the server's
+// palette lifted for a dark ground, where a colour list would win over
+// the theme and keep the light one (t164).
+func TestCSVLeavesTheColoursToTheTheme(t *testing.T) {
+	for name, args := range map[string][]string{
+		"line":                 {"--type", "line"},
+		"bar":                  {"--type", "bar"},
+		"stacked-bars":         {"--type", "stacked-bars"},
+		"line-stacked":         {"--type", "line-stacked"},
+		"bar-horizontal":       {"--type", "bar-horizontal"},
+		"pie":                  {"--type", "pie", "-y", "free"},
+		"sparkline":            {"--type", "sparkline", "-y", "pro"},
+		"number":               {"--type", "number", "-y", "free"},
+		"split":                {"--split"},
+		"a series highlighted": {"--highlight", "pro"},
+		"a bar highlighted":    {"--type", "bar", "-y", "free", "--highlight", "Feb"},
+		"a slice highlighted":  {"--type", "pie", "-y", "free", "--highlight", "Feb"},
+	} {
+		r := csvIn(signupsCSV, args...)
+		if r.code != exitOK {
+			t.Errorf("%s: %+v", name, r)
+			continue
+		}
+		for _, c := range palette {
+			if strings.Contains(r.stdout, c) {
+				t.Errorf("%s names %s:\n%s", name, c, r.stdout)
+			}
+		}
+		if strings.Contains(r.stdout, `"color": [`) {
+			t.Errorf("%s writes a colour list:\n%s", name, r.stdout)
+		}
+	}
+	if r := csvIn("x,y,z\n1,2,3\n3,4,5\n", "--type", "scatter"); r.code != exitOK || strings.Contains(r.stdout, "#") {
+		t.Errorf("scatter: %+v", r)
 	}
 }
 
@@ -2255,21 +2295,26 @@ func TestCSVDrawsAQuestionByGroupAsALikertChart(t *testing.T) {
 
 // --highlight (t139): the series, or the bars and slices of one series,
 // it names in colour, and the rest in a grey seen half through, which
-// falls back on a white page and a dark one.
+// falls back on a white page and a dark one. Those named are given no
+// colour, so they take the theme's palette, lifted on a dark one (t164).
 func TestCSVHighlightGreysTheRest(t *testing.T) {
 	o := optionOf(t, csvIn(signupsCSV, "--highlight", "pro"))
-	if got := jsonOf(path(t, o, "color")); got != `["rgba(138,147,163,0.55)","#cf7e05","rgba(138,147,163,0.55)"]` {
-		t.Errorf("a series: %s", got)
+	if o["color"] != nil || path(t, o, "series", 0, "itemStyle", "color") != fadedColour ||
+		jsonOf(path(t, o, "series", 1, "itemStyle")) != "null" || path(t, o, "series", 2, "itemStyle", "color") != fadedColour {
+		t.Errorf("a series: %s", jsonOf(o))
 	}
 	// Bars of one series: by their names along x, in any case.
 	o = optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--highlight", "feb,MAR"))
-	if path(t, o, "series", 0, "itemStyle", "color") != fadedColour ||
-		jsonOf(path(t, o, "series", 0, "data")) != `[1210,{"itemStyle":{"color":"#075fc9"},"value":1342},{"itemStyle":{"color":"#075fc9"},"value":1503}]` {
+	if jsonOf(path(t, o, "series", 0, "itemStyle")) != `{"borderRadius":[4,4,0,0]}` ||
+		jsonOf(path(t, o, "series", 0, "data")) != `[{"itemStyle":{"color":"rgba(138,147,163,0.55)"},"value":1210},1342,1503]` {
 		t.Errorf("bars: %s", jsonOf(path(t, o, "series", 0)))
 	}
+	// A pie's slices named take the series' colour, as one bar does.
 	o = optionOf(t, csvIn("plan,users\nFree,482\nPro,121\nTeam,39\n", "--type", "pie", "--highlight", "Pro"))
-	if got := jsonOf(path(t, o, "color")); got != `["rgba(138,147,163,0.55)","#075fc9","rgba(138,147,163,0.55)"]` {
-		t.Errorf("a pie: %s", got)
+	if o["color"] != nil || path(t, o, "series", 0, "colorBy") != "series" ||
+		jsonOf(path(t, o, "series", 0, "data")) != `[{"itemStyle":{"color":"rgba(138,147,163,0.55)"},"name":"Free","value":482},{"name":"Pro","value":121},`+
+			`{"itemStyle":{"color":"rgba(138,147,163,0.55)"},"name":"Team","value":39}]` {
+		t.Errorf("a pie: %s", jsonOf(o))
 	}
 	// A sankey: the name, and the flows into and out of it.
 	o = optionOf(t, csvIn("from,to,n\nweb,gateway,10\ngateway,checkout,4\ngateway,search,6\ncheckout,billing,3\n", "--type", "sankey", "--highlight", "checkout"))

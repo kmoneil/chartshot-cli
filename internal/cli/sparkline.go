@@ -60,7 +60,7 @@ func (p csvPlot) sparkOption() obj {
 		x = obj{{"type", "time"}, {"show", false}}
 	}
 	data := t.seriesData(xi, i, p.timeAxis())
-	line := obj{{"name", t.header[i]}, {"type", "line"}, {"symbol", "none"}, {"lineStyle", obj{{"width", 2}, {"color", palette[0]}}}, {"data", data}}
+	line := obj{{"name", t.header[i]}, {"type", "line"}, {"symbol", "none"}, {"lineStyle", obj{{"width", 2}}}, {"data", data}}
 	// The dot is on the last number there is, a gap after it or not.
 	for r := len(t.rows) - 1; r >= 0; r-- {
 		v := t.value(i, t.rows[r][i])
@@ -71,7 +71,7 @@ func (p csvPlot) sparkOption() obj {
 		if p.timeAxis() {
 			at = data[r]
 		}
-		line = append(line, kv{"markPoint", obj{{"symbol", "circle"}, {"symbolSize", 6}, {"itemStyle", obj{{"color", palette[0]}}},
+		line = append(line, kv{"markPoint", obj{{"symbol", "circle"}, {"symbolSize", 6},
 			{"label", obj{{"show", false}}}, {"data", []any{obj{{"coord", at}}}}}})
 		break
 	}

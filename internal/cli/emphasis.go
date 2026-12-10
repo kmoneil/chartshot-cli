@@ -449,52 +449,46 @@ func (p csvPlot) highlightMiss(name string, drawn, names []string, along bool) *
 	return rep
 }
 
-// litColours is the colours of n series, with those picked out in their
-// own and the rest faded; or with own false, of n slices, those picked
-// out in the palette's first, as a bar picked out is.
-func litColours(n int, own bool, picked func(int) bool) []any {
-	out := make([]any, n)
-	for c := range out {
-		switch {
-		case !picked(c):
-			out[c] = fadedColour
-		case own:
-			out[c] = palette[c%len(palette)]
-		default:
-			out[c] = palette[0]
-		}
-	}
-	return out
-}
-
-// recoloured is o with its series' colours as p.lit picks them out: the
-// series lit names in their own, the rest faded.
+// recoloured is o with the series p.lit does not pick out faded. Those it
+// picks out are given no colour, so they take the theme's palette in
+// order, the first its first colour: a series given a colour takes none
+// of the palette's, as the reference draws it. So a dark theme lifts them
+// for its ground, as it does every series csv leaves uncoloured.
 func (p csvPlot) recoloured(o obj) obj {
 	if p.lit == nil || len(p.lit.series) == 0 {
 		return o
 	}
 	o = slices.Clone(o)
 	for i, e := range o {
-		if e.k == "color" {
-			o[i].v = litColours(len(p.ys), true, func(c int) bool { return p.lit.series[c] })
+		if e.k != "series" {
+			continue
 		}
+		series := slices.Clone(e.v.([]any))
+		for c := range min(len(series), len(p.ys)) {
+			if !p.lit.series[c] {
+				s := series[c].(obj)
+				series[c] = setKey(s, "itemStyle", setKey(objOf(keyOf(s, "itemStyle")), "color", fadedColour))
+			}
+		}
+		o[i].v = series
 	}
 	return o
 }
 
-// litBars is the series s of one column, and its data, with the bars of
-// the rows p.lit picks out in the palette's first colour and the rest
-// faded.
-func (p csvPlot) litBars(s obj, data compact) (obj, compact) {
+// litBars is the data of the series of one column with the bars of the
+// rows p.lit does not pick out faded, and those it does left in the
+// series' own colour, the theme's first.
+func (p csvPlot) litBars(data compact) compact {
 	if p.lit == nil || len(p.lit.rows) == 0 {
-		return s, data
+		return data
 	}
-	s = setKey(s, "itemStyle", setKey(objOf(keyOf(s, "itemStyle")), "color", fadedColour))
 	out := slices.Clone(data)
-	for r := range p.lit.rows {
-		out[r] = withKey(out[r], "itemStyle", obj{{"color", palette[0]}})
+	for r := range out {
+		if !p.lit.rows[r] {
+			out[r] = withKey(out[r], "itemStyle", obj{{"color", fadedColour}})
+		}
 	}
-	return s, out
+	return out
 }
 
 // withKey is a point of a series' data with the key k: a number made an

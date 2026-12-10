@@ -399,7 +399,11 @@ func writeOption(out string, rep report.Report) report.Report {
 var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "sankey", "likert", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
-// skill choose`), checked to stay apart for colour-blind readers.
+// skill choose`), checked to stay apart for colour-blind readers. The
+// server draws them where an option names no colours, and under the dark
+// theme a set of the same hues lifted for a dark ground; a colour list in
+// the option would win over the theme, so csv writes one only for a
+// sankey, which leaves out the red.
 var palette = []string{"#075fc9", "#cf7e05", "#189772", "#8865f3", "#e759a5", "#3496d4", "#d8312e"}
 
 // csvTable is a CSV file read whole: its header and its rows, each as
@@ -2026,11 +2030,12 @@ func (p csvPlot) yearNamed(x obj) obj {
 	return append(x, kv{"name", year}, kv{"nameLocation", "middle"}, kv{"nameGap", gap})
 }
 
-// frame is what every chart on axes shares: the colours, the title and
-// legend at the top, and a grid that holds its labels, with the bottom
-// left free for the mark drawn there without an account.
+// frame is what every chart on axes shares: the title and legend at the
+// top, and a grid that holds its labels, with the bottom left free for
+// the mark drawn there without an account. It names no colours: the
+// theme's palette is the one drawn (see palette).
 func frame(names []string, title string, right int) obj {
-	o := obj{{"color", anys(palette[:min(len(names), len(palette))])}}
+	var o obj
 	top := 24
 	if title != "" {
 		o = append(o, kv{"title", obj{{"text", title}, {"left", 16}, {"top", 12}}})
@@ -2109,7 +2114,7 @@ func (p csvPlot) axisOption() obj {
 		data := p.dataOf(i)
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
 		s, data = p.labelled(s, data, i, unit)
-		s, data = p.litBars(s, data)
+		data = p.litBars(data)
 		series = append(series, append(s, kv{"data", data}))
 	}
 	return append(o, kv{"series", series})
@@ -2170,7 +2175,7 @@ const maxPanels = 4
 func (p csvPlot) splitOption() (obj, int) {
 	t, xi, ys := p.t, p.xi, p.ys
 	layout := layPanels(len(ys), p.title != "")
-	o := obj{{"color", anys(palette[:min(len(ys), len(palette))])}}
+	var o obj
 	if p.title != "" {
 		o = append(o, kv{"title", obj{{"text", p.title}, {"left", 16}, {"top", 12}}})
 	}
@@ -2389,21 +2394,28 @@ func (p csvPlot) pieOption() (obj, []string, *report.Report) {
 		}
 		data, rows = append(data, slice), append(rows, r)
 	}
-	n := min(len(data), len(palette))
-	o := obj{{"color", anys(palette[:n])}}
+	pie := obj{{"name", t.header[yi]}, {"type", "pie"}}
 	if p.lit != nil {
-		o = obj{{"color", litColours(len(data), false, func(k int) bool { return p.lit.rows[rows[k]] })}}
+		// The slices picked out in the series' colour, the theme's
+		// first, as a bar picked out is, and the rest faded.
+		pie = append(pie, kv{"colorBy", "series"})
+		for k := range data {
+			if !p.lit.rows[rows[k]] {
+				data[k] = append(data[k].(obj), kv{"itemStyle", obj{{"color", fadedColour}}})
+			}
+		}
 	}
+	var o obj
 	center := []any{"50%", "50%"}
 	if title != "" {
 		o = append(o, kv{"title", obj{{"text", title}, {"left", 16}, {"top", 12}}})
 		center = []any{"50%", "55%"}
 	}
-	o = append(o, kv{"series", []any{obj{
-		{"name", t.header[yi]}, {"type", "pie"}, {"radius", []any{"38%", "62%"}}, {"center", center},
-		{"itemStyle", obj{{"borderRadius", 4}}}, {"label", obj{{"formatter", "{b}  {d}%"}}},
-		{"labelLine", obj{{"length", 10}, {"length2", 8}}}, {"data", data},
-	}}})
+	o = append(o, kv{"series", []any{append(pie,
+		kv{"radius", []any{"38%", "62%"}}, kv{"center", center},
+		kv{"itemStyle", obj{{"borderRadius", 4}}}, kv{"label", obj{{"formatter", "{b}  {d}%"}}},
+		kv{"labelLine", obj{{"length", 10}, {"length2", 8}}}, kv{"data", data},
+	)}})
 	var notes []string
 	if len(data) > 5 {
 		notes = append(notes, fmt.Sprintf("%d slices: past five, a pie is hard to read; --type bar compares them, or fold the smallest into Other", len(data)))
