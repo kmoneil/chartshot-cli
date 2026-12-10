@@ -1,0 +1,66 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// --scale multiplies a column as it is read (t199): a rate a minute, a
+// row every 5 minutes, summed into a tile wrote a fifth of the requests,
+// and the run wrote a second CSV with a script to multiply it.
+func TestCSVScalesAColumnAndSaysWhereARateIsSummed(t *testing.T) {
+	const rates = "time,requests_per_min,uptime_pct,errors\n2026-12-01 00:00,1000,99.9,3\n2026-12-01 00:05,1200,99.8,1\n2026-12-01 00:10,800,100,2\n"
+	r := csvIn(rates, "--type", "number", "-y", "requests_per_min")
+	if !strings.Contains(r.stderr, "chartshot csv: requests_per_min is a rate a minute, its rows 5 minutes apart, and the tile adds up its rows as if each were a minute: --scale requests_per_min=5 counts each row's 5 minutes, or --mean or --last draws one\n") {
+		t.Errorf("a rate summed: %s", r.stderr)
+	}
+	r = csvIn(rates, "--type", "number", "-y", "requests_per_min", "--scale", "requests_per_min=5")
+	if !strings.Contains(r.stderr, "requests_per_min 15,000\n") || !strings.Contains(r.stderr, "chartshot csv: requests_per_min is multiplied by 5 (--scale)\n") || strings.Contains(r.stderr, "is a rate") {
+		t.Errorf("scaled: %s", r.stderr)
+	}
+	// A line of it is drawn as scaled, and to the places the two are
+	// written to.
+	o := optionOf(t, csvIn("d,ms\n2026-12-01,0.1\n2026-12-02,0.2\n", "--scale", "ms=3"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); !strings.Contains(got, ",0.3]") || !strings.Contains(got, ",0.6]") {
+		t.Errorf("a line: %s", got)
+	}
+	// Percents added up are none; a mean of them is; a count is no rate.
+	if r := csvIn(rates, "--type", "number", "-y", "uptime_pct"); !strings.Contains(r.stderr, "chartshot csv: uptime_pct is in %, and the tile adds up its rows: a sum of percents is none, --mean or --last draws one\n") {
+		t.Errorf("percents: %s", r.stderr)
+	}
+	for _, args := range [][]string{{"-y", "uptime_pct", "--mean"}, {"-y", "errors"}, {"-y", "requests_per_min", "--last"}} {
+		if r := csvIn(rates, append([]string{"--type", "number"}, args...)...); strings.Contains(r.stderr, "a sum of") || strings.Contains(r.stderr, "is a rate") {
+			t.Errorf("%v: %s", args, r.stderr)
+		}
+	}
+	// Drawn as a line, nothing is added up.
+	if r := csvIn(rates, "-y", "requests_per_min"); strings.Contains(r.stderr, "is a rate") {
+		t.Errorf("a line: %s", r.stderr)
+	}
+	// --every's and --sum's; a row a minute of a rate a minute is right.
+	if r := csvIn("d,req_per_min\n2026-12-01 00:00,10\n2026-12-01 12:00,12\n2026-12-02 00:00,8\n", "--every", "day"); !strings.Contains(r.stderr, "--every adds up each day's rows as if each were a minute: --scale req_per_min=720 counts each row's 12 hours, or --mean averages them") {
+		t.Errorf("--every: %s", r.stderr)
+	}
+	if r := csvIn("team,req/s\na,10\na,12\nb,8\n", "--sum"); !strings.Contains(r.stderr, "req/s is a rate a second, and --sum adds up each name's rows: a total only where each row is a second; --scale req/s=N counts N seconds a row, or --mean averages them") {
+		t.Errorf("--sum: %s", r.stderr)
+	}
+	if r := csvIn("t,rpm\n2026-12-01 00:00,10\n2026-12-01 00:01,12\n", "--type", "number"); strings.Contains(r.stderr, "is a rate") {
+		t.Errorf("a row a minute: %s", r.stderr)
+	}
+	for name, want := range map[string]time.Duration{"requests_per_min": time.Minute, "errors/s": time.Second, "rps": time.Second, "QPM": time.Minute, "per hour": time.Hour, "jobs_per_day": 24 * time.Hour, "percent": 0, "superman": 0, "duration_s": 0} {
+		if got := rateOf(name); got != want {
+			t.Errorf("rateOf(%q) = %v, want %v", name, got, want)
+		}
+	}
+	for _, c := range []struct{ args, want string }{
+		{"nope=2", "--scale names `nope`, and stdin has no column called that"},
+		{"errors=0", "--scale errors takes a number to multiply by, not 0, and was given `0`"},
+		{"errors", "--scale takes COLUMN=FACTOR, and was given `errors`"},
+		{"errors=2,errors=3", "--scale names `errors` twice: give it one factor"},
+	} {
+		if r := csvIn(rates, "--scale", c.args); r.code == 0 || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("--scale %s: %s", c.args, r.stderr)
+		}
+	}
+}

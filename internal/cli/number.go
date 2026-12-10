@@ -362,6 +362,9 @@ type columnNumbers struct {
 	// asked is the axis template --unit gave the column ({value} ms),
 	// which wins over what its cells were written with.
 	asked string
+	// scale is what --scale multiplies its numbers by as each is read
+	// (cell), 0 for none.
+	scale float64
 }
 
 // see counts the cell s, on line, into what its column's cells show.
@@ -417,7 +420,20 @@ func (t *csvTable) cell(i int, s string) (v float64, gap, ok bool) {
 	if !ok && t.gapped[i] {
 		return 0, true, true
 	}
+	if s := t.scaleOf(i); s != 0 && ok && !gap {
+		// To the places the two are written to: 0.1 times 3 is 0.3,
+		// where a float's is 0.30000000000000004.
+		v = roundTo(v*s, min(placesOf(v)+placesOf(s), 12))
+	}
 	return v, gap, ok
+}
+
+// scaleOf is what --scale multiplies column i by, 0 for nothing.
+func (t *csvTable) scaleOf(i int) float64 {
+	if i < len(t.numbers) {
+		return t.numbers[i].scale
+	}
+	return 0
 }
 
 // value is a cell of column i that numeric has passed: its number, or nil

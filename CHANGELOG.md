@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --scale COLUMN=FACTOR` multiplies a column as it is
+  read: `--scale requests_per_min=5` for a rate a minute in rows 5
+  minutes apart. Where a tile, `--every` or `--sum` adds up a column
+  named for a rate (`per_min`, `/s`, `rps`), stderr says so and gives
+  the factor from the rows' dates; and where it adds up percents, that
+  a sum of them is none. A tile had written a fifth of a day's
+  requests, and a run wrote a second CSV with a script to fix it.
 - `chartshot csv --type likert --totals` writes each side's total at
   its end of every bar, `57%` against and `30%` for in the side's
   colour, the middle answer in neither: the audience added the parts

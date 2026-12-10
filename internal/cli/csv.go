@@ -36,6 +36,7 @@ const csvName = "csv"
 const csvTasks = "By task, each told of under its heading after the options:\n" +
 	"  how the file is read: its delimiter, dates, numbers and gaps\n" +
 	"  the value axis's ends, as a score's scale     --max, --min, --from-zero\n" +
+	"  a column multiplied, a rate made a count      --scale\n" +
 	"  what each column holds, nothing drawn         --columns\n" +
 	"  rows of one thing, counted or added by name   --count, --sum, --mean, -n, --ranges\n" +
 	"  a series for each name in a long table        --by\n" +
@@ -106,6 +107,10 @@ var csvCommand = Command{
 		"every panel's: --max 10 for the means of a score out of 10, which\n" +
 		"would end at the largest. Under bars --min is 0 or under, as a bar's\n" +
 		"length is its number from 0; stderr names a number past either.\n" +
+		"--scale requests_per_min=5 multiplies a column as it is read: a rate\n" +
+		"a minute in rows 5 minutes apart, added up, is then the requests.\n" +
+		"stderr says where a column named for a rate (per_min, /s, rps) or in\n" +
+		"% is added up, by a tile, --every or --sum, and the factor.\n" +
 		"\n" +
 		"Gaps:\n" +
 		"An empty cell, NA, null, n.v., - or #N/A is a gap (stderr counts those\n" +
@@ -304,6 +309,8 @@ var csvCommand = Command{
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
 		withN := fs.Bool("n", false, "with --mean, write under each name along x how many rows its mean is of: n = 12")
+		var scales listFlag
+		fs.Var(&scales, "scale", "multiply a column's numbers by a factor, `COLUMN=FACTOR`: requests_per_min=5 for a rate a minute in rows 5 minutes apart, ms=0.001 for seconds; more after commas, or --scale again")
 		totals := fs.Bool("totals", false, "with --type likert, write each side's total share at its end of each bar: 57% against, 30% for, the middle answer in neither")
 		sum := fs.Bool("sum", false, "add up the rows of each name along x into one")
 		count := fs.Bool("count", false, "draw how many rows each name along x has (each period, with --every); with --by, a series for each name in that column")
@@ -361,7 +368,7 @@ var csvCommand = Command{
 			}
 			ask := csvAsk{x: *x, y: y.String(), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(order.String()), name: name.String(), subtitle: *subtitle, ratio: ratio.String(), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(highlight.String()), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero,
-				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals}
+				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: scales.String()}
 			ask.marks, ask.markBad = marksOf(marked)
 			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
 			if bad := ask.likertMistake(); bad != "" {
@@ -1111,6 +1118,8 @@ type csvAsk struct {
 	n bool
 	// totals is --totals: a Likert chart's sides' totals (sideTotals).
 	totals bool
+	// scale is --scale's COLUMN=FACTOR pairs (scaled).
+	scale string
 	// held is the columns of numbers a long table's series hold, its
 	// measures, once it is wide: uptime_pct, drawn as Nord and Sued.
 	held []string
@@ -1142,9 +1151,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// or into periods, each a table of its own (t92).
 	around := t.aroundNote()
 	readNotes := append(nonEmpty([]string{t.readAs}), t.readNumbers(ask.decimal, xi)...)
-	if ask.gaps {
-		t.gapBadCells(xi)
+	scaled, bad := t.prepared(xi, ask)
+	if bad != nil {
+		return *bad
 	}
+	readNotes = append(readNotes, scaled...)
 	if ask.kind == "sankey" {
 		return t.sankey(xi, ask, around, readNotes)
 	}
@@ -1189,7 +1200,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	if wide == nil {
-		readNotes = append(readNotes, t.numberNotes(ys)...)
+		readNotes = slices.Concat(readNotes, t.numberNotes(ys), t.summedNotes(xi, ys, ask))
 		gapAt = t.gapPlace(xi, ys)
 	}
 	xKind := t.xKind(xi)

@@ -1,0 +1,145 @@
+package cli
+
+import (
+	"fmt"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// A rate summed over time (t199): a column of requests a minute, a row
+// every 5 minutes, summed into a tile wrote a fifth of the day's
+// requests, 2.6M where 13.2M was right, and a reader trusts a tile. The
+// run wrote a second CSV with a script of its own to multiply it. csv
+// cannot know a column is a rate, but its name can say so (per_min,
+// /s, rps), and a column in % summed is never a percent.
+
+// prepared is t with --gaps' cells read as gaps and --scale's columns
+// multiplied, and what stderr says of the second.
+func (t *csvTable) prepared(xi int, ask csvAsk) ([]string, *report.Report) {
+	if ask.gaps {
+		t.gapBadCells(xi)
+	}
+	return t.scaled(ask.scale)
+}
+
+// scaled is t with the columns pairs names, COLUMN=FACTOR and more after
+// commas, multiplied by their factors as each cell is read (cell), and a
+// note of each.
+func (t *csvTable) scaled(pairs string) ([]string, *report.Report) {
+	if strings.TrimSpace(pairs) == "" {
+		return nil, nil
+	}
+	var notes []string
+	for _, pair := range strings.Split(pairs, ",") {
+		column, factor, ok := strings.Cut(pair, "=")
+		column, factor = strings.TrimSpace(column), strings.TrimSpace(factor)
+		by, err := strconv.ParseFloat(factor, 64)
+		switch {
+		case !ok || column == "" || factor == "":
+			return nil, csvUsage("--scale takes COLUMN=FACTOR, and was given `%s`", strings.TrimSpace(pair))
+		case err != nil || by == 0 || math.IsInf(by, 0) || math.IsNaN(by):
+			return nil, csvUsage("--scale %s takes a number to multiply by, not 0, and was given `%s`", column, factor)
+		}
+		i, bad := t.column("--scale", column)
+		switch {
+		case bad != nil:
+			return nil, bad
+		case t.numbers[i].scale != 0:
+			return nil, csvUsage("--scale names `%s` twice: give it one factor", t.header[i])
+		}
+		t.numbers[i].scale = by
+		notes = append(notes, fmt.Sprintf("%s is multiplied by %s (--scale)", t.header[i], formatNumber(by)))
+	}
+	return notes, nil
+}
+
+// rateUnit matches a name that says it is a rate in time, and its unit:
+// requests_per_min, errors/s, rps.
+var rateUnit = regexp.MustCompile(`(?i)(?:(?:^|[^a-z])per[ _-]?|/)(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?)(?:[^a-z]|$)|(?:^|[^a-z])([rqt]p[smh])(?:[^a-z]|$)`)
+
+// rateOf is the time a column named name is a rate in, a minute of
+// requests_per_min; 0 where its name says none.
+func rateOf(name string) time.Duration {
+	m := rateUnit.FindStringSubmatch(name)
+	switch {
+	case m == nil:
+		return 0
+	case m[2] != "":
+		return map[byte]time.Duration{'s': time.Second, 'm': time.Minute, 'h': time.Hour}[strings.ToLower(m[2])[2]]
+	}
+	return map[byte]time.Duration{'s': time.Second, 'm': time.Minute, 'h': time.Hour, 'd': 24 * time.Hour}[strings.ToLower(m[1])[0]]
+}
+
+// summing is what adds up the rows of a column as ask draws it, as a
+// note names it, or "": a tile's sum, --every's, --sum's.
+func (a csvAsk) summing() string {
+	switch {
+	case a.kind == "number" && !a.last && !a.mean:
+		return "the tile adds up its rows"
+	case a.every != "" && !a.mean:
+		return "--every adds up each " + a.every + "'s rows"
+	case a.sum:
+		return "--sum adds up each name's rows"
+	}
+	return ""
+}
+
+// summedNotes say where the columns ys are added up as ask draws them,
+// and their names say a sum is the wrong number: a rate whose rows are
+// not its unit apart, and percents.
+func (t *csvTable) summedNotes(xi int, ys []int, ask csvAsk) []string {
+	how := ask.summing()
+	if how == "" {
+		return nil
+	}
+	instead := "--mean averages them"
+	if ask.kind == "number" {
+		instead = "--mean or --last draws one"
+	}
+	var notes []string
+	for _, i := range ys {
+		if i >= len(t.numbers) || t.numbers[i].scale != 0 {
+			continue
+		}
+		name := t.header[i]
+		if t.unit(i) == "%" || saysPercent(name) {
+			notes = append(notes, fmt.Sprintf("%s is in %%, and %s: a sum of percents is none, %s", name, how, instead))
+			continue
+		}
+		if note := t.rateNote(xi, i, how, instead); note != "" {
+			notes = append(notes, note)
+		}
+	}
+	return notes
+}
+
+// rateNote says that column i is a rate, as its name says, that how adds
+// up: a total only where each row is the rate's unit, which the rows'
+// dates along x say they are not, or say nothing of.
+func (t *csvTable) rateNote(xi, i int, how, instead string) string {
+	unit := rateOf(t.header[i])
+	if unit == 0 {
+		return ""
+	}
+	name, per := t.header[i], strings.TrimPrefix(howLong(max(unit, time.Minute)), "1 ")
+	if unit == time.Second {
+		per = "second"
+	}
+	if t.xKind(xi) == "dates" && len(t.rows) > 1 {
+		if step := spacing(t.stamps(xi)); step > 0 {
+			by := float64(step) / float64(unit)
+			if math.Abs(by-1) < 0.01 {
+				return "" // a row a minute of a rate a minute: its sum is the count
+			}
+			return fmt.Sprintf("%s is a rate a %s, its rows %s apart, and %s as if each were a %s: --scale %s=%s counts each row's %s, or %s",
+				name, per, howLong(step), how, per, name, formatNumber(math.Round(by*1000)/1000), howLong(step), instead)
+		}
+	}
+	return fmt.Sprintf("%s is a rate a %s, and %s: a total only where each row is a %s; --scale %s=N counts N %ss a row, or %s",
+		name, per, how, per, name, per, instead)
+}
