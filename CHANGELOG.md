@@ -22,6 +22,10 @@ notes, and will not publish a version without one (RELEASING.md).
   given, the panels stack as before, and stderr names the `-w` and `-h`
   that lay them side by side. `--slide` with panels now carries 800 by
   450 in place of a taller size.
+- `chartshot csv --split` starts each panel's y axis name at its line,
+  so a name longer than about twice the left the panels share no longer
+  pulls its panel's plot right of the others; bars of one name line up
+  down the page again, and render no longer warns of a panel's edge.
 - `chartshot csv` says `--type sankey` where a long table's names both
   start rows and end them, as a table of flows does, and no `--type` was
   given: such a table was drawn as bars of a series for each name, most

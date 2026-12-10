@@ -716,7 +716,9 @@ func slideAxis(a obj) obj {
 		a[at].v = setKey(a[at].v.(obj), "fontSize", slideText)
 	}
 	if index(a, "name") >= 0 {
-		a = setKey(a, "nameTextStyle", obj{{"fontSize", slideLabel}})
+		// Over what the name had: a panel's starts at its line (t166).
+		own, _ := keyOf(a, "nameTextStyle").(obj)
+		a = setKey(a, "nameTextStyle", setKey(slices.Clone(own), "fontSize", slideLabel))
 	}
 	// A name under the labels, the year's (yearNamed), as far under the
 	// larger labels as it was under the usual.

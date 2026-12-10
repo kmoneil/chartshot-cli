@@ -1026,7 +1026,7 @@ func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
 		t.Errorf("stderr: %q", r.stderr)
 	}
 	r = csvIn(long, "-y", "Kosten", "--split")
-	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); r.code != 0 || got != `[{"gridIndex":0,"name":"Nord","scale":true,"type":"value"},{"gridIndex":1,"name":"Süd","scale":true,"type":"value"}]` {
+	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); r.code != 0 || got != `[{"gridIndex":0,"name":"Nord","nameTextStyle":{"align":"left"},"scale":true,"type":"value"},{"gridIndex":1,"name":"Süd","nameTextStyle":{"align":"left"},"scale":true,"type":"value"}]` {
 		t.Errorf("--split: %s\n%s", got, r.stderr)
 	}
 
@@ -1844,7 +1844,7 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 		t.Errorf("xAxis %s, want %s", got, want)
 	}
 	// Each panel's numbers lie far from 0: its axis is about them (t162).
-	if got := jsonOf(path(t, o, "yAxis")); got != `[{"gridIndex":0,"name":"visits","scale":true,"type":"value"},{"gridIndex":1,"name":"signups","scale":true,"type":"value"}]` {
+	if got := jsonOf(path(t, o, "yAxis")); got != `[{"gridIndex":0,"name":"visits","nameTextStyle":{"align":"left"},"scale":true,"type":"value"},{"gridIndex":1,"name":"signups","nameTextStyle":{"align":"left"},"scale":true,"type":"value"}]` {
 		t.Errorf("yAxis: %s", got)
 	}
 	for p, name := range []string{"visits", "signups"} {
@@ -1866,6 +1866,25 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	// A grid, an axis and a series a line.
 	if !strings.Contains(r.stdout, "\"grid\": [\n    {\"left\": 61,") || !strings.Contains(r.stdout, "\"yAxis\": [\n    {\"type\": \"value\", \"gridIndex\": 0,") {
 		t.Errorf("stdout:\n%s", r.stdout)
+	}
+}
+
+// Each panel's y axis name starts at its line (t166): centred, one
+// longer than about twice the left csv gives pulled that panel's plot
+// right of the others, so a name's bars did not line up down the page.
+// --slide's larger text keeps it.
+func TestCSVStartsEachPanelsNameAtItsLine(t *testing.T) {
+	const long = "host,Disk reads per second (thousands),Cache hit ratio\nweb1,1.2,0.91\nweb2,0.8,0.88\nweb3,2.4,0.95\n"
+	for _, args := range [][]string{{"--split", "--type", "bar"}, {"--split", "--type", "bar", "--slide"}} {
+		o := chartOf(optionOf(t, csvIn(long, args...)))
+		for n := range 2 {
+			if got := path(t, o, "yAxis", n, "nameTextStyle", "align"); got != "left" {
+				t.Errorf("%v: yAxis %d align %v", args, n, got)
+			}
+		}
+		if slices.Contains(args, "--slide") && path(t, o, "yAxis", 0, "nameTextStyle", "fontSize") == nil {
+			t.Errorf("--slide: no font size: %s", jsonOf(path(t, o, "yAxis", 0)))
+		}
 	}
 }
 
@@ -2851,7 +2870,7 @@ func TestCSVDrawsALineFarFromZeroAboutItsNumbers(t *testing.T) {
 	}
 	// --split's panels each by its own numbers.
 	r = csvIn("m,a,b\n2026-01,50,1\n2026-02,60,9\n", "--split")
-	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); got != `[{"gridIndex":0,"name":"a","scale":true,"type":"value"},{"gridIndex":1,"name":"b","type":"value"}]` ||
+	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); got != `[{"gridIndex":0,"name":"a","nameTextStyle":{"align":"left"},"scale":true,"type":"value"},{"gridIndex":1,"name":"b","nameTextStyle":{"align":"left"},"type":"value"}]` ||
 		!strings.Contains(r.stderr, "chartshot csv: the y axis of a runs about its numbers, not from 0: --from-zero draws it from 0\n") {
 		t.Errorf("--split: %s\n%s", got, r.stderr)
 	}

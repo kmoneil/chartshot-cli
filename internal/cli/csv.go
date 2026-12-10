@@ -2355,7 +2355,11 @@ func (p csvPlot) splitOption() (obj, panels) {
 		in := p.inPanel(n)
 		grids = append(grids, layout.grid(n, left, p.rightEdge()))
 		unit, _ := t.axisUnit(in...)
-		y := obj{{"type", "value"}, {"gridIndex", n}, {"name", p.panelName(n)}}
+		// The name starts at the axis's line (t166): centred over it, one
+		// longer than about twice the left csv gives pulled that panel's
+		// plot right of the others, and bars of a name did not line up
+		// down the page.
+		y := obj{{"type", "value"}, {"gridIndex", n}, {"name", p.panelName(n)}, {"nameTextStyle", obj{{"align", "left"}}}}
 		if p.sameScale {
 			if low < 0 {
 				y = append(y, kv{"min", low})
