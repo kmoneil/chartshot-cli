@@ -110,6 +110,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot skill diagram` shows `validate FILE.mmd` with render's
+  `-w` and `--dpr`, which it takes to refuse a diagram past the canvas
+  as render does: the guide's form had none, so its `ok` came before
+  render's exit 6.
 - `chartshot csv`'s note that the axis moves a currency's sign said
   "its labels keep the file's way" of every chart, where it read as the
   axis's labels and against its own first half. It now says the numbers

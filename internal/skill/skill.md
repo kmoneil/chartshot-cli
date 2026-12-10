@@ -389,7 +389,7 @@ FILE, stdin too, with `--mermaid`.
 ```
 chartshot render FILE.mmd [-o OUT] [--svg | --txt] [-w PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
                           [--cols COLUMNS] [--ascii] [--strict]
-chartshot validate FILE.mmd
+chartshot validate FILE.mmd [-w PIXELS] [--dpr RATIO]
 chartshot url FILE.mmd [--markdown | --html] [--alt TEXT] [--svg | --txt]
 ```
 
@@ -426,10 +426,10 @@ hello.png
   a width, and its height follows (`-h` is a usage error). `--theme` is
   `default`, `neutral`, `dark`, `forest` or `base`, not a chart's.
 - `--txt` draws it in box-drawing characters, to stdout, or to `-o`'s
-  `.txt`: the picture to show in a terminal, a commit message or a code
-  block, which reads back as text. Show it in a monospace font, as it
-  is. Its last line is the mark, `charts.littleguy.dev`: keep it with
-  the picture. `--cols` is the width to fit, 20 to 200 (80), and
+  `.txt`: a picture for a terminal, a commit message or a code block,
+  that reads back as text, in a monospace font.
+  Its last line is the mark, `charts.littleguy.dev`: keep it with the
+  picture. `--cols` is the width to fit, 20 to 200 (80), and
   `--ascii` keeps to `+-|<>`. Only some types draw as text, sequence
   and flowchart so far: another is refused (`bad_parameter`, exit 6),
   and still draws as a PNG.
