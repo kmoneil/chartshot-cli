@@ -231,6 +231,14 @@ func (a csvAsk) slideSized() bool {
 	return a.slide && a.set.width.v == nil && a.set.height.v == nil
 }
 
+// givenWidth is -w's width, or 0 where it is not given.
+func (a csvAsk) givenWidth() int {
+	if a.set.width.v == nil {
+		return 0
+	}
+	return *a.set.width.v
+}
+
 // givenHeight is -h's height, or 0 where it is not given.
 func (a csvAsk) givenHeight() int {
 	if a.set.height.v == nil {

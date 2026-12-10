@@ -49,33 +49,21 @@ func (p csvPlot) offZeroed(y obj, ys []int) (obj, bool) {
 	return append(y, kv{"scale", true}), true
 }
 
-// offZeroNote says which y axes are drawn about their numbers, and how
-// to have 0: of one axis, its numbers' range; of --split's panels, the
-// columns whose are.
+// offZeroNote says the one y axis is drawn about its numbers, the
+// columns ys, their range, and how to have 0.
 func (p csvPlot) offZeroNote(ys []int) string {
-	if len(ys) == 0 {
-		return ""
-	}
-	if !p.split {
-		least, most := math.Inf(1), math.Inf(-1)
-		for _, i := range ys {
-			for _, row := range p.t.rows {
-				if v, gap, ok := p.t.cell(i, row[i]); ok && !gap {
-					least, most = min(least, v), max(most, v)
-				}
+	least, most := math.Inf(1), math.Inf(-1)
+	for _, i := range ys {
+		for _, row := range p.t.rows {
+			if v, gap, ok := p.t.cell(i, row[i]); ok && !gap {
+				least, most = min(least, v), max(most, v)
 			}
 		}
-		unit, _ := p.t.axisUnit(ys...)
-		places, mark := maxOf(p.t.places(ys)), p.t.mark(ys[0])
-		return fmt.Sprintf("the y axis runs about the numbers, %s to %s, not from 0, where a third of the plot or more lay empty under the line: --from-zero draws it from 0",
-			labelText(least, places, mark, unit), labelText(most, places, mark, unit))
 	}
-	names := make([]string, len(ys))
-	for n, i := range ys {
-		names[n] = p.t.header[i]
-	}
-	return fmt.Sprintf("the y %s of %s %s about %s numbers, not from 0: --from-zero draws %s from 0",
-		plural(len(ys), "axis", "axes"), listed(names), plural(len(ys), "runs", "run"), plural(len(ys), "its", "their"), plural(len(ys), "it", "them"))
+	unit, _ := p.t.axisUnit(ys...)
+	places, mark := maxOf(p.t.places(ys)), p.t.mark(ys[0])
+	return fmt.Sprintf("the y axis runs about the numbers, %s to %s, not from 0, where a third of the plot or more lay empty under the line: --from-zero draws it from 0",
+		labelText(least, places, mark, unit), labelText(most, places, mark, unit))
 }
 
 // maxOf is the largest of vs, 0 for none.
@@ -114,11 +102,17 @@ func (p csvPlot) offZeroNotes() []string {
 	if p.sameScale {
 		return nil
 	}
-	var off []int
-	for _, i := range p.ys {
-		if p.offZero([]int{i}) {
-			off = append(off, i)
+	// Each panel's axis, named as it is over its panel: a long table's
+	// by its name, Nord, which holds Umsatz (Nord) and Kosten (Nord).
+	var names []string
+	for n := range p.panelCount() {
+		if p.offZero(p.inPanel(n)) {
+			names = append(names, p.panelName(n))
 		}
 	}
-	return nonEmpty([]string{p.offZeroNote(off)})
+	if len(names) == 0 {
+		return nil
+	}
+	return []string{fmt.Sprintf("the y %s of %s %s about %s numbers, not from 0: --from-zero draws %s from 0",
+		plural(len(names), "axis", "axes"), listed(names), plural(len(names), "runs", "run"), plural(len(names), "its", "their"), plural(len(names), "it", "them"))}
 }

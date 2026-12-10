@@ -6,6 +6,23 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot csv` draws a long table's two to four columns of numbers,
+  `--by Region -y Umsatz,Kosten`, as a panel for each name with each
+  column a series in it, one colour and one legend entry for all
+  panels. It was refused ("give -y one of them"), and revenue and costs
+  by region took two calls and a layout by hand. Up to four names, as
+  lines or bars; stderr says when the columns are in units unlike.
+- `chartshot csv --split` lays its panels side by side, four two by
+  two, where the canvas csv lays them out for (`-w` and `-h`, or
+  `--slide`'s 800 by 450) is too short for them stacked and at least
+  4:3: three stacked panels asked `-h 700`, which is no slide's shape.
+  Where the names along x have no room side by side, or no size is
+  given, the panels stack as before, and stderr names the `-w` and `-h`
+  that lay them side by side. `--slide` with panels now carries 800 by
+  450 in place of a taller size.
+
 ### Changed
 
 - `chartshot csv` writes no colour list, so a chart drawn with `--theme

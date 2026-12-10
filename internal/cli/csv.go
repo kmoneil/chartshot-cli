@@ -86,7 +86,9 @@ var csvCommand = Command{
 		"A long table (--by):\n" +
 		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
 		"series for each name: --by names the column of names, found by itself\n" +
-		"when one column fits, and -y the one column of numbers drawn.\n" +
+		"when one column fits, and -y the column of numbers drawn. -y of two\n" +
+		"to four draws a panel for each name, up to four, each column a series\n" +
+		"in it of one colour in all: -y Umsatz,Kosten --by Region.\n" +
 		"\n" +
 		"A row a thing (--count, --sum, --mean):\n" +
 		"A table of a row a thing (a row an answer, an order, an error) is put\n" +
@@ -213,7 +215,9 @@ var csvCommand = Command{
 		"would read flat beside another, which stderr says when it sees it, as\n" +
 		"it does series on one axis written in different units (%, $, none).\n" +
 		"--same-scale gives the panels one y scale, for series of one measure\n" +
-		"(revenue by region).\n" +
+		"(revenue by region). Where csv's -w and -h, or --slide's 800 by 450,\n" +
+		"are short of the stack and wide, the panels are side by side, four\n" +
+		"two by two, if their x labels have room; stderr says what size does.\n" +
 		"\n" +
 		"Flows (--type sankey):\n" +
 		"--type sankey reads a row for each flow, from a name to a name: -x is\n" +
@@ -250,7 +254,7 @@ var csvCommand = Command{
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
 		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow")
 		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
-		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series)", maxPanels))
+		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series), side by side where -w and -h are wide", maxPanels))
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
 		sum := fs.Bool("sum", false, "add up the rows of each name along x into one")
@@ -264,7 +268,7 @@ var csvCommand = Command{
 		fs.StringVar(&set.locale, "locale", "", "the `language` of its axis numbers and month names, and where a currency's sign goes, which the file carries likewise: de for 80.000 € (€80,000 unless told), fr, es, pt-br, ja, zh")
 		bindSecondNames(fs)
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
-		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits); with --type likert, a bar for each group in it")
+		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits); with -y of two or more, a panel for each name; with --type likert, a bar for each group in it")
 		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
 		columns := fs.Bool("columns", false, "print each column as csv reads it, what it holds (dates, numbers and their unit, labels, answers on a scale) and its blanks, and draw nothing")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
@@ -1063,25 +1067,28 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if t, xi, ask.by, drawnRanges, rangeNotes, bad = t.toGroup(xi, ask); bad != nil {
 		return *bad
 	}
-	wide, mi, longNotes, bad := t.longTable(xi, ask)
+	wide, ms, group, longNotes, bad := t.longTable(xi, ask)
 	if bad != nil {
 		return *bad
 	}
 	readNotes = append(readNotes, longNotes...)
-	// gapAt is where along x the first gap the notes speak of lies.
-	var of, gapAt string
+	// gapAt is where along x the first gap the notes speak of lies; of is
+	// the columns a long table's series hold.
+	var gapAt string
+	var of []string
 	// A column of comments left out is said of the table as read: a long
 	// one turned wide keeps x and a column a name, and its comments went
 	// unsaid (t184).
 	asRead, asReadX := t, xi
 	if wide != nil {
-		// How its numbers were read is said of the column drawn, once,
-		// not once for each name.
-		readNotes = append(readNotes, t.numberNotes([]int{mi})...)
-		gapAt = t.gapPlace(xi, []int{mi})
-		of = t.header[mi]
+		var more []string
+		more, gapAt, of = t.measuresRead(xi, ms, group)
+		readNotes = append(readNotes, more...)
 		t, xi, ask.y = wide, 0, ""
 	}
+	// A long table's measures in a panel for each name are panels as
+	// --split's are (t179).
+	split := ask.split || group != nil
 	ratios, plan, y, bad := t.askedColumns(xi, ask)
 	if bad != nil {
 		return *bad
@@ -1102,11 +1109,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind)})...)
 	// Said here, of the file's own cells: --every's table of periods keeps
 	// their numbers and not how they were written.
-	if note := t.unitNote(ys, kind, ask.split); note != "" && ratios == nil && ask.unit == "" {
+	if note := t.unitNote(ys, kind, split); note != "" && ratios == nil && ask.unit == "" {
 		readNotes = append(readNotes, note)
 	}
 	readNotes = append(readNotes, t.localeNote(ys, kind, ask.carried(0).locale != "")...)
-	readNotes = append(readNotes, asRead.wordsNote(asReadX, asReadColumns(wide != nil, mi, ys))...)
+	readNotes = append(readNotes, asRead.wordsNote(asReadX, asReadColumns(ms, ys))...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
 	averaged := ask.averagedPlaces(t, ys, ratios != nil)
@@ -1128,7 +1135,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, sized: ask.slideSized(), given: ask.givenHeight()}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth()}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1137,11 +1144,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		read := slices.Concat(nonEmpty([]string{around}), readNotes, rowNotes)
 		return p.eachAlone(ask, ask.arranging(kind).counted(len(t.rows), rows), read, leftOut)
 	}
-	titled := names
-	if of != "" {
-		// A long table's series are its names, and what they hold is of.
-		titled = []string{of}
-	}
+	titled, names := group.titled(names, of)
 	p.title = ask.titleFor(kind, titled, t.header[xi])
 	p.xName, p.yName = ask.axisNames(kind, titled, t.header[xi])
 	option, notes, bad := p.draw()
@@ -1156,7 +1159,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
-	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, t.advice(ys, kind, ask.split), sizeNote(text, xKind, ask.every))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split), sizeNote(text, xKind, ask.every))
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")
@@ -1330,10 +1333,10 @@ func lineSymbols(shown bool) kv {
 }
 
 // asReadColumns is the columns drawn, in the table as it was read: a
-// long table's column of numbers, or ys.
-func asReadColumns(long bool, mi int, ys []int) []int {
-	if long {
-		return []int{mi}
+// long table's columns of numbers, ms, or ys.
+func asReadColumns(ms, ys []int) []int {
+	if ms != nil {
+		return ms
 	}
 	return ys
 }
@@ -1549,6 +1552,9 @@ type csvPlot struct {
 	xName, yName string
 	split        bool
 	sameScale    bool
+	// groups is a long table's names, a panel each, with each of its
+	// measures in every one, where -y named more than one; nil else.
+	groups *grouping
 	// target is what the one column drawn is held against, or nil.
 	target *target
 	// labels writes the numbers on the bars, or at the lines' ends
@@ -1575,6 +1581,10 @@ type csvPlot struct {
 	// height, or 0.
 	sized bool
 	given int
+	// slide is --slide, and wide -w's width, or 0: with given, the
+	// canvas panels are laid out for (box).
+	slide bool
+	wide  int
 }
 
 // tall is the height panels ask for (layPanels), or 0 where the chart
@@ -1583,7 +1593,10 @@ func (p csvPlot) tall() int {
 	if !p.split {
 		return 0
 	}
-	return layPanels(len(p.ys), p.title != "").height
+	if l := p.layout(p.splitLeft()); l.cols == 1 {
+		return l.height
+	}
+	return 0
 }
 
 // names is the columns drawn, by their headers.
@@ -1691,6 +1704,8 @@ func (p csvPlot) shapeProblem() *report.Report {
 		return csvUsage("--same-scale gives --split's panels one y scale, and --split was not given")
 	case p.split && p.kind != "line" && p.kind != "bar":
 		return csvUsage("--split takes --type line or bar, and was given %s: a stack is one whole, and a scatter or a pie one panel", p.kind)
+	case p.groups != nil:
+		// Its names and kind were seen to (grouping.mistake).
 	case p.split && len(names) < 2:
 		return csvUsage("--split puts each series in its own panel, and there is one to draw, %s", names[0])
 	case p.split && len(names) > maxPanels:
@@ -1746,9 +1761,9 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	if !p.split {
 		return p.recoloured(p.axisOption()), notes, nil
 	}
-	option, height := p.splitOption()
-	if note := tallNote(fmt.Sprintf("%d panels", len(p.ys)), "in each", height, p.sized, p.given); note != "" {
-		notes = append(notes, note)
+	option, layout := p.splitOption()
+	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.height, p.sized, p.given); note != "" && layout.cols == 1 {
+		notes = append(notes, note+p.acrossHint())
 	}
 	if unit := unitNamed(p.t.unit(p.ys[0])); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return unitNamed(p.t.unit(i)) != unit }) {
 		notes = append(notes, fmt.Sprintf("each panel has its own y scale, though all are in %s: --same-scale gives them one, so their sizes compare", unit))
@@ -1771,8 +1786,14 @@ func (p csvPlot) along() string {
 			axis += " labelled " + map[string]string{"{MMM}": "by month", "{d} {MMM}": "by day and month"}[labels]
 		}
 	}
-	if p.split {
+	switch {
+	case p.groups != nil:
+		axis += "; a panel for each " + p.groups.by
+	case p.split:
 		axis += "; a panel each"
+	}
+	if p.split && p.layout(p.splitLeft()).cols > 1 {
+		axis += ", side by side"
 	}
 	return axis
 }
@@ -2272,43 +2293,230 @@ func style(kind string, rows, n, count int) obj {
 // too short to read at any height a page gives a chart.
 const maxPanels = 4
 
-// splitOption stacks each series in its own panel, one above the next,
-// each with a y axis named for it, and all on one x axis whose labels the
-// bottom panel alone shows. It is laid out for the height it returns
-// (layPanels).
-func (p csvPlot) splitOption() (obj, int) {
+// splitOption draws each series in its own panel, or a long table's
+// measures in a panel for each name (groups), each with a y axis named
+// for it, and all on one x axis whose labels the bottom panels alone
+// show: one above the next, or side by side where the canvas is wide
+// (layout).
+func (p csvPlot) splitOption() (obj, panels) {
 	t, xi, ys := p.t, p.xi, p.ys
-	layout := layPanels(len(ys), p.title != "")
+	left := p.splitLeft()
+	layout := p.layout(left)
 	var o obj
 	if p.title != "" {
 		o = append(o, kv{"title", obj{{"text", p.title}, {"left", 16}, {"top", 12}}})
 	}
-	// One left edge for every panel, wide enough for the widest axis's
-	// labels, so a point falls at the same x in each. containLabel would
-	// fit each panel to its own labels, and they would not line up.
-	left := 16 + 10 + 7*(t.labelChars(ys)+t.unitChars(ys))
+	if p.groups != nil {
+		// Each measure is in every panel, its name once and its colour
+		// the same in each: the server colours series of one name alike.
+		o = append(o, kv{"legend", obj{{"top", p.legendTop()}, {"right", 16}, {"data", anys(p.groups.measures)}}})
+	}
 	low, high := t.scale(ys)
 	var grids, yAxes, series []any
-	for n, i := range ys {
+	for n := range layout.count {
+		in := p.inPanel(n)
 		grids = append(grids, layout.grid(n, left, p.rightEdge()))
-		unit, _ := t.axisUnit(i)
-		y := obj{{"type", "value"}, {"gridIndex", n}, {"name", t.header[i]}}
+		unit, _ := t.axisUnit(in...)
+		y := obj{{"type", "value"}, {"gridIndex", n}, {"name", p.panelName(n)}}
 		if p.sameScale {
 			if low < 0 {
 				y = append(y, kv{"min", low})
 			}
 			y = append(y, kv{"max", high})
 		} else {
-			y, _ = p.offZeroed(y, []int{i})
+			y, _ = p.offZeroed(y, in)
 		}
 		yAxes = append(yAxes, t.withUnit(y, unit))
-		s := append(obj{{"name", t.header[i]}}, style(p.kind, len(t.rows), 0, 1)...)
+	}
+	for c, i := range ys {
+		n := p.panelOf(c)
+		unit, _ := t.axisUnit(p.inPanel(n)...)
+		s := append(obj{{"name", p.seriesName(c)}}, style(p.kind, len(t.rows), 0, 1)...)
 		s, data := p.labelled(s, t.seriesData(xi, i, p.timeAxis()), i, unit)
 		s = append(s, kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", data})
 		series = append(series, s)
 	}
-	o = append(o, kv{"grid", grids}, kv{"xAxis", p.panelAxes()}, kv{"yAxis", yAxes}, kv{"series", series})
-	return o, layout.height
+	o = append(o, kv{"grid", grids}, kv{"xAxis", p.panelAxes(layout)}, kv{"yAxis", yAxes}, kv{"series", series})
+	return o, layout
+}
+
+// splitLeft is where every panel's plot begins, past its y labels: one
+// edge for all, wide enough for the widest axis's labels, so a point
+// falls at the same x in each. containLabel would fit each panel to its
+// own labels, and they would not line up. Side by side, each panel's
+// labels have as much room.
+func (p csvPlot) splitLeft() int {
+	return 16 + 10 + 7*(p.t.labelChars(p.ys)+p.t.unitChars(p.ys))
+}
+
+// panelCount is how many panels p is drawn in: one for each series, or
+// for each name of a long table's.
+func (p csvPlot) panelCount() int {
+	if p.groups != nil {
+		return len(p.groups.names)
+	}
+	return len(p.ys)
+}
+
+// panelOf is the panel the series c, by its place in ys, is drawn in.
+func (p csvPlot) panelOf(c int) int {
+	if p.groups == nil {
+		return c
+	}
+	n, _ := p.groups.of(p.t.header[p.ys[c]])
+	return max(n, 0)
+}
+
+// firstOfPanel is whether the series c is the first drawn in its panel:
+// the one --mark's lines go on, once a panel.
+func (p csvPlot) firstOfPanel(c int) bool {
+	return c == 0 || p.panelOf(c-1) != p.panelOf(c)
+}
+
+// inPanel is the columns drawn in panel n.
+func (p csvPlot) inPanel(n int) []int {
+	var in []int
+	for c, i := range p.ys {
+		if p.panelOf(c) == n {
+			in = append(in, i)
+		}
+	}
+	return in
+}
+
+// panelName is the name over panel n: its series', or its name's.
+func (p csvPlot) panelName(n int) string {
+	if p.groups != nil {
+		return p.groups.names[n]
+	}
+	return p.t.header[p.ys[n]]
+}
+
+// seriesName is the series c's name, its column's, or of a long table's
+// names in panels, its measure's: Umsatz in each.
+func (p csvPlot) seriesName(c int) string {
+	h := p.t.header[p.ys[c]]
+	if p.groups == nil {
+		return h
+	}
+	if _, k := p.groups.of(h); k >= 0 {
+		return p.groups.measures[k]
+	}
+	return h
+}
+
+// legendTop is where the legend of a long table's measures stands: at
+// the top, beside the title, or under one too long to be beside it.
+func (p csvPlot) legendTop() int {
+	if p.title == "" {
+		return 12
+	}
+	width := len(p.title)*9 + 48
+	for _, m := range p.groups.measures {
+		width += len(m)*7 + 32
+	}
+	if w, _ := p.box(); width > cmp.Or(w, 600) {
+		return 40
+	}
+	return 12
+}
+
+// panelTop is the room over the first panels: for the title, the
+// legend, or both, one under the other.
+func (p csvPlot) panelTop() int {
+	switch {
+	case p.groups != nil && p.legendTop() > 12:
+		return 96
+	case p.title != "" || p.groups != nil:
+		return 72
+	}
+	return 44
+}
+
+// box is the canvas p is laid out for, where csv knows its height:
+// --slide's 800 by 450, or -h's with -w's width, --slide's 800, or the
+// server's 600; and 0, 0 where it does not.
+func (p csvPlot) box() (width, height int) {
+	switch {
+	case p.sized:
+		return slideBox(0)
+	case p.given == 0:
+		return 0, 0
+	case p.wide > 0:
+		return p.wide, p.given
+	case p.slide:
+		return 800, p.given
+	}
+	return 600, p.given
+}
+
+// layout is how p's panels are laid out, left being where each plot
+// begins: one above the next, or side by side (t179) where the canvas
+// is known, too short for them stacked, and wide, as a slide's 16:9 is.
+// Stacked, three panels asked -h 700, which at 800 wide is no slide.
+func (p csvPlot) layout(left int) panels {
+	count := p.panelCount()
+	stacked := layPanels(count, p.panelTop())
+	width, height := p.box()
+	if height == 0 || stacked.height <= height || width*3 < height*4 {
+		return stacked
+	}
+	// --slide's labels are a third wider, and their edges with them
+	// (slideGrid): the panels between are placed for that.
+	room, right := left-16, p.rightEdge()
+	if p.slide {
+		room = room * 4 / 3
+		if right > 24 {
+			right = right * 4 / 3
+		}
+	}
+	if across := layAcross(count, p.panelTop(), width, height, room, right); across.wide >= p.leastPanelWidth() {
+		return across
+	}
+	return stacked
+}
+
+// leastPanelWidth is the narrowest a panel side by side may be: room
+// for each of its x labels where they are names, which a category axis
+// draws each in its own share of the width, and the server leaves out
+// where they do not fit (5 teams in a third of a slide lost two); and
+// else minPanelWidth, a time axis's labels as few as its width has room
+// for (panelAxes).
+func (p csvPlot) leastPanelWidth() int {
+	if p.timeAxis() {
+		return minPanelWidth
+	}
+	most := 0
+	for _, label := range p.t.labels(p.xi) {
+		most = max(most, utf8.RuneCountInString(label.(string)))
+	}
+	char := 7
+	if p.slide {
+		char = 7 * 4 / 3
+	}
+	return max(minPanelWidth, len(p.t.rows)*(most*char+16))
+}
+
+// acrossHint is how a stack too tall for its canvas is had side by side
+// instead: csv's -w and -h, a canvas of a slide's shape, or of the one
+// given, wide enough for the panels and their labels.
+func (p csvPlot) acrossHint() string {
+	_, height := p.box()
+	given := height > 0
+	if !given {
+		height = 450
+	}
+	count := p.panelCount()
+	cols := map[bool]int{true: 2, false: count}[count == 4]
+	least := 16 + cols*(p.splitLeft()-16+p.rightEdge()+p.leastPanelWidth())
+	width := (max(800, least, height*4/3) + 49) / 50 * 50
+	switch {
+	case given:
+		return fmt.Sprintf("; or side by side: -w %d -h %d", width, height)
+	case width == 800:
+		return "; or side by side: csv -w 800 -h 450, or --slide"
+	}
+	return fmt.Sprintf("; or side by side: csv -w %d -h 450", width)
 }
 
 // scale is the one y scale --same-scale gives every panel of the
@@ -2349,9 +2557,11 @@ func roundUp(v float64) float64 {
 }
 
 // panelAxes is each panel's x axis: all alike, on a time axis from the
-// first date to the last, but that the bottom one alone shows its labels.
-func (p csvPlot) panelAxes() []any {
-	t, xi, count := p.t, p.xi, len(p.ys)
+// first date to the last, but that the bottom ones alone show their
+// labels. Side by side, a time axis's labels are fewer, for the room a
+// panel's width has.
+func (p csvPlot) panelAxes(l panels) []any {
+	t, xi, count := p.t, p.xi, l.count
 	var first, last int64
 	if p.timeAxis() {
 		f, l := span(t.stamps(xi))
@@ -2365,10 +2575,18 @@ func (p csvPlot) panelAxes() []any {
 			// Each panel's axis from the first date to the last, so a gap
 			// at one end of a series does not shift it against the rest.
 			x = t.timeAxis(xi, kv{"gridIndex", n}, kv{"min", first}, kv{"max", last})
+			if l.cols > 1 {
+				// Eleven months in 170 pixels crowded: about one label
+				// for every 45, and where the server's ticks are still
+				// closer (six months of bars kept a tick each), every
+				// other label.
+				x = append(x, kv{"splitNumber", max(2, l.wide/45)})
+				x = setKey(x, "axisLabel", setKey(objOf(keyOf(x, "axisLabel")), "hideOverlap", true))
+			}
 		} else if p.kind == "line" {
 			x = append(x, kv{"boundaryGap", false})
 		}
-		if n < count-1 {
+		if n+l.cols < count {
 			// In place of a time axis's template: a key once.
 			x = append(x.without("axisLabel"), kv{"axisLabel", obj{{"show", false}}})
 		}
@@ -2380,49 +2598,84 @@ func (p csvPlot) panelAxes() []any {
 	return xs
 }
 
-// panels is --split's layout of count panels, one above the next: room
+// panels is --split's layout of count panels, in cols columns: room
 // above each for its axis's name, and below the last for the x labels
 // and the mark drawn there without an account. It is laid out for
-// height, at which the panels are equal and each has room; drawn at
-// another, the margins keep their pixels and the panels share the rest.
+// height, and side by side for width, at which the panels are equal and
+// each has room; drawn at another, the margins keep their pixels and the
+// panels share the rest.
 type panels struct {
 	count, top, bottom, gap, panel, height int
+	// cols is how many panels are side by side, 1 for a stack; wide is
+	// each one's width, room its y labels' before it and right the room
+	// after it, in a canvas width wide.
+	cols, wide, room, right, width int
 }
 
-// layPanels lays out count panels, with room at the top for a title when
-// titled.
-func layPanels(count int, titled bool) panels {
-	l := panels{count: count, top: 44, bottom: 44, gap: 48, panel: 160}
-	if titled {
-		l.top = 72
-	}
+// minPanelWidth is the narrowest panel laid side by side: under it, a
+// stack.
+const minPanelWidth = 100
+
+// layPanels lays out count panels one above the next, top pixels of room
+// over the first for a title or a legend.
+func layPanels(count, top int) panels {
+	l := panels{count: count, top: top, bottom: 44, gap: 48, panel: 160, cols: 1}
 	l.height = max(400, l.top+l.bottom+(count-1)*l.gap+count*l.panel)
 	l.height = (l.height + 49) / 50 * 50
 	l.panel = (l.height - l.top - l.bottom - (count-1)*l.gap) / count
 	return l
 }
 
-// grid is panel n's grid, its left edge at left: the first's top and the
-// last's bottom in pixels, and the edges between as shares of the height.
-func (l panels) grid(n, left, right int) obj {
-	upper := l.top + n*(l.panel+l.gap)
-	g := obj{{"left", left}, {"right", right}}
-	if n == 0 {
-		g = append(g, kv{"top", l.top})
-	} else {
-		g = append(g, kv{"top", l.share(upper)})
+// layAcross lays out count panels side by side in a canvas width by
+// height, each plot beginning room pixels past its panel's edge, for its
+// y labels, and ending right pixels before the next one's, or the
+// canvas's edge, for a line's last label (--labels): in a row of three
+// or fewer, and four two by two.
+func layAcross(count, top, width, height, room, right int) panels {
+	l := panels{count: count, top: top, bottom: 44, gap: 48, height: height, cols: count, width: width, room: room, right: right}
+	if count == 4 {
+		l.cols = 2
 	}
-	if n == l.count-1 {
-		g = append(g, kv{"bottom", l.bottom})
-	} else {
-		g = append(g, kv{"bottom", l.share(l.height - upper - l.panel)})
-	}
-	return g
+	rows := (count + l.cols - 1) / l.cols
+	l.panel = (height - l.top - l.bottom - (rows-1)*l.gap) / rows
+	l.wide = (width - 16 - l.cols*(room+right)) / l.cols
+	return l
 }
 
-// share is px as a share of the height, to a tenth of a percent.
-func (l panels) share(px int) string {
-	return strconv.FormatFloat(math.Round(float64(px)*1000/float64(l.height))/10, 'f', -1, 64) + "%"
+// grid is panel n's grid, its plot's left edge at left and its right
+// at right from the canvas's, as the first and the last have them: the
+// outer edges in pixels, and those between as shares of the canvas.
+func (l panels) grid(n, left, right int) obj {
+	col, row := n%l.cols, n/l.cols
+	rows := (l.count + l.cols - 1) / l.cols
+	g := obj{{"left", left}, {"right", right}}
+	if l.cols > 1 {
+		from := 16 + l.room + col*(l.wide+l.right+l.room)
+		g = obj{{"left", l.edge(from, false, l.width)}, {"right", l.edge(l.width-from-l.wide, false, l.width)}}
+		if col == 0 {
+			g[0].v = left
+		}
+		if col == l.cols-1 {
+			g[1].v = right
+		}
+	}
+	upper := l.top + row*(l.panel+l.gap)
+	g = append(g, kv{"top", l.edge(upper, row == 0, l.height)})
+	if row == rows-1 {
+		// What the panels' rounding leaves over is theirs, not the
+		// margin's.
+		return append(g, kv{"bottom", l.bottom})
+	}
+	return append(g, kv{"bottom", l.edge(l.height-upper-l.panel, false, l.height)})
+}
+
+// edge is px, an edge's place: as it is at the canvas's edge, outer, and
+// else as a share of of, to a tenth of a percent.
+func (l panels) edge(px int, outer bool, of int) any {
+	if outer {
+		return px
+	}
+	return strconv.FormatFloat(math.Round(float64(px)*1000/float64(of))/10, 'f', -1, 64) + "%"
 }
 
 // seriesData is column i's cells as a series' data: a number or null

@@ -318,12 +318,22 @@ func (p csvPlot) draw() (obj, []string, *report.Report) {
 	at, scoped, more := p.scopedMarks(at, axis.dates)
 	notes = append(notes, more...)
 	series := slices.Clone(keyOf(o, "series").([]any))
+	// A panel's marks are drawn once, on its first series: a long
+	// table's measures share their name's panel (t179).
+	drawn := map[[2]int]bool{}
 	for n := range series {
-		if n == 0 || p.split {
+		if n == 0 || p.split && p.firstOfPanel(n) {
 			series[n] = p.withMarks(series[n].(obj), at, axis.first, n == 0)
 		}
-		if len(scoped[n]) > 0 {
-			series[n] = p.withGapMarks(series[n].(obj), scoped[n], axis.first)
+		var own []gapMark
+		for _, m := range scoped[n] {
+			if key := [2]int{p.panelOf(n), int(m.from.order)}; !p.split || !drawn[key] {
+				drawn[key] = true
+				own = append(own, m)
+			}
+		}
+		if len(own) > 0 {
+			series[n] = p.withGapMarks(series[n].(obj), own, axis.first)
 		}
 	}
 	return setKey(o, "series", series), notes, nil
@@ -353,17 +363,14 @@ func (p csvPlot) scopedMarks(at []placed, dates bool) ([]placed, map[int][]gapMa
 		if !m.band {
 			gaps = p.gapsAt(m.from, dates)
 		}
-		if len(gaps) == 0 || len(gaps) == len(p.ys) {
+		in, out := p.gapNames(gaps)
+		if len(gaps) == 0 || len(out) == 0 {
 			kept = append(kept, m)
 			continue
 		}
-		var in, out []string
-		for c, i := range p.ys {
+		for c := range p.ys {
 			if level, gap := gaps[c]; gap {
 				scoped[c] = append(scoped[c], gapMark{m, level})
-				in = append(in, p.t.header[i])
-			} else {
-				out = append(out, p.t.header[i])
 			}
 		}
 		how := "a point by its line where it breaks"
@@ -374,6 +381,28 @@ func (p csvPlot) scopedMarks(at []placed, dates bool) ([]placed, map[int][]gapMa
 			m.at, listed(in), how, listed(out)))
 	}
 	return kept, scoped, notes
+}
+
+// gapNames is the series with a gap among gaps, by their place in ys,
+// and those with none; of a long table's measures in panels, the panels
+// with none, Nord and West, for the line is in a panel or not (t179).
+func (p csvPlot) gapNames(gaps map[int]float64) (in, out []string) {
+	gapped := map[int]bool{}
+	for c, i := range p.ys {
+		if _, gap := gaps[c]; gap {
+			in, gapped[p.panelOf(c)] = append(in, p.t.header[i]), true
+		} else if p.groups == nil {
+			out = append(out, p.t.header[i])
+		}
+	}
+	if p.groups != nil {
+		for n := range p.panelCount() {
+			if !gapped[n] {
+				out = append(out, p.panelName(n))
+			}
+		}
+	}
+	return in, out
 }
 
 // gapsAt is the series of p, by their place in ys, with a gap at the

@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,46 +27,40 @@ const maxLongNames = 12
 // the first). It returns nil when t is not long, with a note when it may
 // be and csv could not tell by which column; mi is the column of
 // numbers drawn.
-func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, mi int, notes []string, bad *report.Report) {
-	var bi int
-	switch {
-	case ask.by != "":
-		if bi, bad = t.column("--by", ask.by); bad != nil {
-			return nil, -1, nil, bad
-		}
-		if bad = byUsage(t, xi, bi, ask.kind); bad != nil {
-			return nil, -1, nil, bad
-		}
-	case ask.kind == "pie" || ask.kind == "scatter" || !t.xRepeats(xi):
-		return nil, -1, nil, nil
-	default:
-		fits := t.nameColumns(xi)
-		switch len(fits) {
-		case 0:
-			return nil, -1, nil, nil
-		case 1:
-			bi = fits[0]
-		default:
-			names := make([]string, len(fits))
-			for n, c := range fits {
-				names[n] = "--by " + t.header[c]
-			}
-			return nil, -1, []string{fmt.Sprintf("%s repeats, as in a long table, a row for each %s and name: %s draws a series for each name in it",
-				t.header[xi], t.header[xi], listedOr(names))}, nil
-		}
+func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, group *grouping, notes []string, bad *report.Report) {
+	bi, notes, bad := t.byColumn(xi, ask)
+	if bad != nil || bi < 0 {
+		return nil, nil, nil, notes, bad
 	}
-	mi, others, bad := t.measure(xi, bi, ask.y)
-	if bad != nil || mi < 0 {
-		return nil, -1, nil, bad
+	ms, others, bad := t.measure(xi, bi, ask.y)
+	if bad != nil || len(ms) == 0 {
+		return nil, nil, nil, nil, bad
 	}
-	wide, names, nameless, bad := t.widen(xi, bi, mi)
+	wide, names, nameless, bad := t.widen(xi, bi, ms)
 	if bad != nil {
-		return nil, -1, nil, bad
+		return nil, nil, nil, nil, bad
 	}
-	note := fmt.Sprintf("a row for each %s and %s, so a series for each %s (%s), of %s",
-		t.header[xi], t.header[bi], t.header[bi], shortList(names), t.header[mi])
-	if len(others) > 0 {
-		note += fmt.Sprintf(" (-y %s draws another)", listedOr(others))
+	measures := make([]string, len(ms))
+	for k, m := range ms {
+		measures[k] = t.header[m]
+	}
+	var note string
+	switch {
+	case len(ms) == 1:
+		note = fmt.Sprintf("a row for each %s and %s, so a series for each %s (%s), of %s",
+			t.header[xi], t.header[bi], t.header[bi], shortList(names), measures[0])
+		if len(others) > 0 {
+			note += fmt.Sprintf(" (-y %s draws another)", listedOr(others))
+		}
+	case len(names) == 1:
+		note = fmt.Sprintf("a row for each %s and %s, and %s holds one, %s: %s of it", t.header[xi], t.header[bi], t.header[bi], names[0], listed(measures))
+	default:
+		group = &grouping{by: t.header[bi], names: names, measures: measures}
+		if bad := group.mistake(ask); bad != nil {
+			return nil, nil, nil, nil, bad
+		}
+		note = fmt.Sprintf("a row for each %s and %s, so a panel for each %s (%s), each with %s",
+			t.header[xi], t.header[bi], t.header[bi], shortList(names), listed(measures))
 	}
 	notes = []string{note}
 	if len(nameless) > 0 {
@@ -72,7 +68,141 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, mi int, notes 
 			plural(len(nameless), "line "+lineList(nameless)+" has", "lines "+lineList(nameless)+" have"),
 			t.header[bi], plural(len(nameless), "it is", "they are")))
 	}
-	return wide, mi, notes, nil
+	return wide, ms, group, notes, nil
+}
+
+// byColumn is the column of a long table's names: --by's, or the one
+// column that fits when --by is not given; -1 when t is not long, with a
+// note when it may be and csv could not tell by which column.
+func (t *csvTable) byColumn(xi int, ask csvAsk) (bi int, notes []string, bad *report.Report) {
+	switch {
+	case ask.by != "":
+		if bi, bad = t.column("--by", ask.by); bad != nil {
+			return -1, nil, bad
+		}
+		return bi, nil, byUsage(t, xi, bi, ask.kind)
+	case ask.kind == "pie" || ask.kind == "scatter" || !t.xRepeats(xi):
+		return -1, nil, nil
+	}
+	fits := t.nameColumns(xi)
+	switch len(fits) {
+	case 0:
+		return -1, nil, nil
+	case 1:
+		return fits[0], nil, nil
+	}
+	names := make([]string, len(fits))
+	for n, c := range fits {
+		names[n] = "--by " + t.header[c]
+	}
+	return -1, []string{fmt.Sprintf("%s repeats, as in a long table, a row for each %s and name: %s draws a series for each name in it",
+		t.header[xi], t.header[xi], listedOr(names))}, nil
+}
+
+// grouping is a long table put wide where -y names more than one of its
+// columns of numbers (t179): a panel for each name in the column by,
+// each with a series of each measure, Umsatz and Kosten of Nord. Two
+// calls of csv and a layout by hand did it before. The wide table's
+// columns are each name's measures in turn, Umsatz (Nord), named by
+// groupHeader.
+type grouping struct {
+	by       string
+	names    []string
+	measures []string
+}
+
+// groupHeader is the header of a grouped wide table's column of measure
+// for name: Umsatz (Nord).
+func groupHeader(measure, name string) string {
+	return measure + " (" + name + ")"
+}
+
+// of is the panel and the measure of the column whose header is h, and
+// -1, -1 for a header of none: a column --every or --mean made.
+func (g *grouping) of(h string) (panel, measure int) {
+	for n, name := range g.names {
+		for k, m := range g.measures {
+			if groupHeader(m, name) == h {
+				return n, k
+			}
+		}
+	}
+	return -1, -1
+}
+
+// mistake is what keeps g from being drawn as panels: more names than
+// panels have room for, a --type that is not drawn in them, or
+// --highlight, which picks out a series of one chart.
+func (g *grouping) mistake(ask csvAsk) *report.Report {
+	asked := fmt.Sprintf("-y names %d columns of a long table, drawn in a panel for each name in %s", len(g.measures), g.by)
+	switch {
+	case len(g.names) > maxPanels:
+		return csvUsage("%s, up to %d, and it holds %d (%s): give -y one of them, for a series each", asked, maxPanels, len(g.names), shortList(g.names))
+	case ask.kind != "" && ask.kind != "line" && ask.kind != "bar":
+		return csvUsage("%s, as lines or bars, and --type is %s: give -y one of them, for a series each", asked, ask.kind)
+	case len(ask.highlight) > 0:
+		return csvUsage("--highlight picks out a series beside the others, and %s", asked)
+	}
+	return nil
+}
+
+// measuresRead is what is said of a long table's columns of numbers ms,
+// drawn beside x: how their numbers were read, once and not once for
+// each name, with whether their units differ where they share panels;
+// where along x the first gap lies; and their headers.
+func (t *csvTable) measuresRead(xi int, ms []int, group *grouping) (notes []string, gapAt string, of []string) {
+	notes = t.numberNotes(ms)
+	if group != nil {
+		notes = append(notes, nonEmpty([]string{t.groupUnitNote(ms)})...)
+	}
+	for _, m := range ms {
+		of = append(of, t.header[m])
+	}
+	return notes, t.gapPlace(xi, ms), of
+}
+
+// titled is the names a chart's title is made of, and those its summary
+// names: a long table's series are its names, and what they hold is of;
+// in a panel for each name, its measures each in every panel. names
+// and of as they are for g nil.
+func (g *grouping) titled(names, of []string) (titled, said []string) {
+	titled, said = names, names
+	if of != nil {
+		titled = of
+	}
+	if g != nil {
+		said = g.measures
+	}
+	return titled, said
+}
+
+// advice is t's advice of its series ys, as kind: none for a long
+// table's measures in panels, whose colours are its measures', no more
+// than four.
+func (g *grouping) advice(t *csvTable, ys []int, kind string, split bool) []string {
+	if g != nil {
+		return nil
+	}
+	return t.advice(ys, kind, split)
+}
+
+// groupUnitNote says when a grouped table's measures, the columns ms,
+// are in units unlike, each panel's one axis drawn as if one.
+func (t *csvTable) groupUnitNote(ms []int) string {
+	var parts []string
+	seen := map[string]bool{}
+	for _, m := range ms {
+		u := t.unit(m)
+		if seen[u] {
+			continue
+		}
+		seen[u] = true
+		parts = append(parts, t.header[m]+" in "+cmp.Or(u, "plain numbers"))
+	}
+	if len(parts) < 2 {
+		return ""
+	}
+	return listed(parts) + ", on one axis in each panel: give -y the columns of one unit"
 }
 
 // byUsage refuses a --by that cannot be: x itself, or a pie's or a
@@ -140,44 +270,48 @@ func (t *csvTable) namesIn(xi, c int) (names []string, unique bool) {
 	return names, true
 }
 
-// measure is the column of numbers a long table's series hold: the one -y
+// measure is the columns of numbers a long table's series hold: those -y
 // names, or else the first column of numbers, with the others for the
-// note. -1 when there is none, for the call to go on and say so as it
-// does of any table.
-func (t *csvTable) measure(xi, bi int, y string) (mi int, others []string, bad *report.Report) {
+// note. None when there is none, for the call to go on and say so as it
+// does of any table. More than one draws a panel for each name (t179):
+// -y Umsatz,Kosten was refused.
+func (t *csvTable) measure(xi, bi int, y string) (ms []int, others []string, bad *report.Report) {
 	if y != "" {
 		ys, bad := t.named(y, xi)
 		switch {
 		case bad != nil:
-			return 0, nil, bad
-		case len(ys) > 1:
-			return 0, nil, csvUsage("a long table draws one column for each name in %s, and -y names %d: give -y one of them", t.header[bi], len(ys))
-		case ys[0] == bi:
-			return 0, nil, csvUsage("-y names %s, the column of names --by splits by", t.header[bi])
+			return nil, nil, bad
+		case slices.Contains(ys, bi):
+			return nil, nil, csvUsage("-y names %s, the column of names --by splits by", t.header[bi])
+		case len(ys) > maxPanels:
+			return nil, nil, csvUsage("a long table draws a panel for each name in %s, with a series in each of each column -y names, up to %d, and -y names %d: give -y fewer",
+				t.header[bi], maxPanels, len(ys))
 		}
-		return ys[0], nil, nil
+		return ys, nil, nil
 	}
-	mi = -1
 	for c := range t.header {
 		if c == xi || c == bi || !t.numeric(c) {
 			continue
 		}
-		if mi < 0 {
-			mi = c
+		if len(ms) == 0 {
+			ms = []int{c}
 		} else {
 			others = append(others, t.header[c])
 		}
 	}
-	return mi, others, nil
+	return ms, others, nil
 }
 
 // widen is t with a row for each x, in the order they first come, and a
 // column for each name in column bi, in the order they first come,
-// holding column mi's cells: empty where a name has no row for an x, a
-// gap. Each new column reads its numbers as mi's do. A row with no name
-// is left out, and its line is in nameless; a name twice beside one x
-// is an error: --by draws one value for each.
-func (t *csvTable) widen(xi, bi, mi int) (wide *csvTable, names []string, nameless []int, bad *report.Report) {
+// holding column ms[0]'s cells: empty where a name has no row for an x,
+// a gap. With more columns in ms, each name has one of each, Umsatz
+// (Nord) and Kosten (Nord) (groupHeader), and with them all of one name,
+// they are named as in t. Each new column reads its numbers as its own
+// in t does. A row with no name is left out, and its line is in
+// nameless; a name twice beside one x is an error: --by draws one value
+// for each.
+func (t *csvTable) widen(xi, bi int, ms []int) (wide *csvTable, names []string, nameless []int, bad *report.Report) {
 	// column is each row's column in wide, found over every row before
 	// any is written, so each name has one; 0 for a row with no name.
 	column := make([]int, len(t.rows))
@@ -199,16 +333,24 @@ func (t *csvTable) widen(xi, bi, mi int) (wide *csvTable, names []string, namele
 	}
 	wide = &csvTable{
 		shown: t.shown, comma: t.comma, above: t.above, below: t.below,
-		header:  append([]string{t.header[xi]}, names...),
+		header:  []string{t.header[xi]},
 		numbers: []columnNumbers{t.numbers[xi]},
 		gapped:  map[int]bool{},
 	}
-	for range names {
-		wide.numbers = append(wide.numbers, t.numbers[mi])
-	}
-	if t.gapped[mi] {
-		for c := range names {
-			wide.gapped[c+1] = true
+	for _, name := range names {
+		for _, m := range ms {
+			switch {
+			case len(ms) == 1:
+				wide.header = append(wide.header, name)
+			case len(names) == 1:
+				wide.header = append(wide.header, t.header[m])
+			default:
+				wide.header = append(wide.header, groupHeader(t.header[m], name))
+			}
+			if t.gapped[m] {
+				wide.gapped[len(wide.numbers)] = true
+			}
+			wide.numbers = append(wide.numbers, t.numbers[m])
 		}
 	}
 	at := map[string]int{}
@@ -227,10 +369,12 @@ func (t *csvTable) widen(xi, bi, mi int) (wide *csvTable, names []string, namele
 		if !ok {
 			w = len(wide.rows)
 			at[x] = w
-			wide.rows = append(wide.rows, append([]string{row[xi]}, make([]string, len(names))...))
+			wide.rows = append(wide.rows, append([]string{row[xi]}, make([]string, len(names)*len(ms))...))
 			wide.lines = append(wide.lines, t.lines[r])
 		}
-		wide.rows[w][column[r]] = row[mi]
+		for k, m := range ms {
+			wide.rows[w][(column[r]-1)*len(ms)+k+1] = row[m]
+		}
 	}
 	return wide, names, nameless, nil
 }

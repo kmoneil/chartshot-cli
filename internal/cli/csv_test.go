@@ -1057,7 +1057,16 @@ func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
 	}{
 		{two, []string{"--by", "day"}, exitUsage, "--by names day, which is the x column"},
 		{two, []string{"--by", "region", "--type", "pie"}, exitUsage, "a pie draws one column, and --by makes one for each name in region"},
-		{long, []string{"-y", "Umsatz,Kosten"}, exitUsage, "a long table draws one column for each name in Region, and -y names 2: give -y one of them"},
+		// -y of two columns draws a panel for each name (t179), as lines
+		// or bars, and up to four of each.
+		{long, []string{"-y", "Umsatz,Kosten", "--type", "stacked-bars"}, exitUsage,
+			"-y names 2 columns of a long table, drawn in a panel for each name in Region, as lines or bars, and --type is stacked-bars: give -y one of them, for a series each"},
+		{long, []string{"-y", "Umsatz,Kosten", "--highlight", "Nord"}, exitUsage,
+			"--highlight picks out a series beside the others, and -y names 2 columns of a long table, drawn in a panel for each name in Region"},
+		{"m,r,a,b,c,d,e\n1,x,1,1,1,1,1\n1,y,1,1,1,1,1\n2,x,1,1,1,1,1\n2,y,1,1,1,1,1\n", []string{"--by", "r", "-y", "a,b,c,d,e"}, exitUsage,
+			"a long table draws a panel for each name in r, with a series in each of each column -y names, up to 4, and -y names 5: give -y fewer"},
+		{"m,r,a,b\n1,p,1,1\n1,q,1,1\n1,s,1,1\n1,u,1,1\n1,v,1,1\n2,p,1,1\n", []string{"--by", "r", "-y", "a,b"}, exitUsage,
+			"-y names 2 columns of a long table, drawn in a panel for each name in r, up to 4, and it holds 5 (p, q, s, u, v): give -y one of them, for a series each"},
 		{long, []string{"--by", "Regio"}, exitUsage, "did you mean `Region`?"},
 		{"d,who,n\n2026-01-01,A,1\n2026-01-01,A,2\n", []string{"--by", "who"}, exitMalformed,
 			"stdin, line 3: A is beside 2026-01-01 on line 2 too, and --by draws one value for each d and name"},
@@ -1066,6 +1075,143 @@ func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
 		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%q: exit %d, stderr %q; want %d and %q", c.args, r.code, r.stderr, c.code, c.want)
 		}
+	}
+}
+
+// A long table's -y of two columns, revenue and costs by region, draws
+// a panel for each name with both in it (t179): it was refused, and a
+// script called csv twice and laid out the panels by hand. Each column
+// is a series of one name and colour in every panel, under one legend.
+func TestCSVDrawsALongTablesMeasuresInAPanelForEachName(t *testing.T) {
+	const long = "Monat;Region;Umsatz;Kosten\n" +
+		"2026-01;Nord;150 €;90 €\n2026-01;Süd;130 €;80 €\n2026-01;West;150 €;95 €\n" +
+		"2026-02;Nord;90 €;60 €\n2026-02;Süd;;75 €\n2026-02;West;155 €;90 €\n" +
+		"2026-03;Nord;150 €;95 €\n2026-03;Süd;133 €;80 €\n2026-03;West;100 €;60 €\n"
+	r := csvIn(long, "--by", "Region", "-y", "Umsatz,Kosten", "--mark", "2026-02=Messe", "--mark", "2026-03=Preise")
+	o := chartOf(optionOf(t, r))
+	var names, axes []string
+	var panels []float64
+	for _, s := range path(t, o, "series").([]any) {
+		names = append(names, s.(map[string]any)["name"].(string))
+		panels = append(panels, s.(map[string]any)["yAxisIndex"].(float64))
+	}
+	for _, y := range path(t, o, "yAxis").([]any) {
+		axes = append(axes, y.(map[string]any)["name"].(string))
+	}
+	if strings.Join(names, ",") != "Umsatz,Kosten,Umsatz,Kosten,Umsatz,Kosten" || fmt.Sprint(panels) != "[0 0 1 1 2 2]" ||
+		strings.Join(axes, ",") != "Nord,Süd,West" || jsonOf(path(t, o, "legend", "data")) != `["Umsatz","Kosten"]` ||
+		len(path(t, o, "grid").([]any)) != 3 || path(t, o, "title") != nil {
+		t.Errorf("panels: %v in %v, axes %v; %s", names, panels, axes, jsonOf(o))
+	}
+	// Süd's Umsatz has a gap at Messe, and its Kosten none: Messe's line
+	// is in Süd's panel alone, and Preise's once in each panel, on the
+	// first series in it.
+	var marked []string
+	for n, s := range path(t, o, "series").([]any) {
+		if line, ok := s.(map[string]any)["markLine"]; ok {
+			marked = append(marked, fmt.Sprintf("%d:%d", n, len(line.(map[string]any)["data"].([]any))))
+		}
+	}
+	if strings.Join(marked, " ") != "0:1 2:2 4:1" {
+		t.Errorf("marks on %v: %s", marked, jsonOf(path(t, o, "series")))
+	}
+	for _, want := range []string{
+		"chartshot csv: line of Umsatz, Kosten by Monat (dates, on a time axis labelled by month; a panel for each Region), 3 rows\n",
+		"chartshot csv: a row for each Monat and Region, so a panel for each Region (Nord, Süd, West), each with Umsatz and Kosten\n",
+		"chartshot csv: 3 panels: render it -h 700 or taller, for room in each; or side by side: csv -w 800 -h 450, or --slide\n",
+		// Said of the panels, not of each column in them.
+		"chartshot csv: the y axes of Nord, Süd and West run about their numbers, not from 0: --from-zero draws them from 0\n",
+		"chartshot csv: --mark 2026-02 is a gap in Umsatz (Süd) alone: drawn there, its line in that panel, and not across Nord and West\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr wants %q:\n%s", want, r.stderr)
+		}
+	}
+	// A gap in both of Süd's columns: its line once in Süd's panel.
+	r = csvIn(strings.Replace(long, "2026-02;Süd;;75 €", "2026-02;Süd;;", 1), "--by", "Region", "-y", "Umsatz,Kosten", "--mark", "2026-02=Messe")
+	marked = nil
+	for n, s := range path(t, chartOf(optionOf(t, r)), "series").([]any) {
+		if line, ok := s.(map[string]any)["markLine"]; ok {
+			marked = append(marked, fmt.Sprintf("%d:%d", n, len(line.(map[string]any)["data"].([]any))))
+		}
+	}
+	if strings.Join(marked, " ") != "2:1" || !strings.Contains(r.stderr, "--mark 2026-02 is a gap in Umsatz (Süd) and Kosten (Süd) alone: drawn there, its line in that panel, and not across Nord and West\n") {
+		t.Errorf("a gap in both: marks on %v; %s", marked, r.stderr)
+	}
+	// Units unlike share a panel's axis, and it says so.
+	r = csvIn(strings.ReplaceAll(long, " €;", ";"), "--by", "Region", "-y", "Umsatz,Kosten")
+	if !strings.Contains(r.stderr, "chartshot csv: Umsatz in plain numbers and Kosten in €, on one axis in each panel: give -y the columns of one unit\n") {
+		t.Errorf("units unlike: %s", r.stderr)
+	}
+	// All of one name: one chart of both, as a wide table's two columns.
+	o = chartOf(optionOf(t, csvIn("m,r,a,b\n1,x,1,2\n2,x,3,4\n", "--by", "r", "-y", "a,b")))
+	if jsonOf(path(t, o, "series", 1, "name")) != `"b"` || o["grid"] == nil || fmt.Sprintf("%T", o["grid"]) != "map[string]interface {}" {
+		t.Errorf("one name: %s", jsonOf(o))
+	}
+}
+
+// Panels side by side where the canvas csv lays them out for is short of
+// their stack and wide (t179): three panels in a slide's 800 by 450
+// asked -h 700. Each plot's edges, in pixels at the canvas's width:
+// there is room between one and the next for the labels of both, and
+// four are two by two.
+func TestCSVLaysPanelsSideBySide(t *testing.T) {
+	// plots is each grid's left and right edge in pixels, at width.
+	plots := func(o map[string]any, width float64) [][2]float64 {
+		px := func(v any) float64 {
+			if s, ok := v.(string); ok {
+				share, _ := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
+				return share * width / 100
+			}
+			return v.(float64)
+		}
+		var edges [][2]float64
+		for _, g := range path(t, o, "grid").([]any) {
+			g := g.(map[string]any)
+			edges = append(edges, [2]float64{px(g["left"]), width - px(g["right"])})
+		}
+		return edges
+	}
+	const four = "m;r;a;b\n" +
+		"2026-01;Nord;150 €;90 €\n2026-01;Süd;130 €;80 €\n2026-01;West;150 €;95 €\n2026-01;Ost;140 €;85 €\n" +
+		"2026-02;Nord;90 €;60 €\n2026-02;Süd;120 €;75 €\n2026-02;West;155 €;90 €\n2026-02;Ost;130 €;70 €\n"
+	// Stacked, the last panel's bottom is the margin's 44, whatever the
+	// panels' heights leave over: three under a title, in 700, two pixels.
+	if o := chartOf(optionOf(t, csvIn("m,a,b,c\n1,1,2,3\n2,2,3,4\n", "--split", "--title", "T"))); path(t, o, "grid", 2, "bottom") != 44.0 || path(t, o, "grid", 0, "top") != 72.0 {
+		t.Errorf("stacked: %s", jsonOf(path(t, o, "grid")))
+	}
+	r := csvIn(four, "--by", "r", "-y", "a,b", "-w", "1280", "-h", "720")
+	o := chartOf(optionOf(t, r))
+	edges := plots(o, 1280)
+	if len(edges) != 4 || edges[0] != edges[2] || edges[1] != edges[3] || edges[1][0] < edges[0][1]+24 ||
+		path(t, o, "grid", 2, "top") == path(t, o, "grid", 0, "top") || path(t, o, "grid", 1, "top") != path(t, o, "grid", 0, "top") ||
+		path(t, o, "xAxis", 0, "axisLabel", "show") != false || path(t, o, "xAxis", 2, "axisLabel", "show") == false ||
+		path(t, o, "xAxis", 2, "axisLabel", "hideOverlap") != true ||
+		!strings.Contains(r.stderr, "a panel for each r, side by side)") || strings.Contains(r.stderr, "4 panels") {
+		t.Errorf("two by two: %v; %s\n%s", edges, jsonOf(path(t, o, "grid")), r.stderr)
+	}
+	// A line's last number written at its end (--labels) has room past
+	// it before the next panel's labels, as at the canvas's edge.
+	plain := plots(chartOf(optionOf(t, csvIn(four, "--by", "r", "-y", "a,b", "-w", "1600", "-h", "450"))), 1600)
+	labelled := plots(chartOf(optionOf(t, csvIn(four, "--by", "r", "-y", "a,b", "-w", "1600", "-h", "450", "--labels"))), 1600)
+	// The room past the last panel, the labels', is past each one too.
+	if gap, was, past := labelled[1][0]-labelled[0][1], plain[1][0]-plain[0][1], 1600-labelled[1][1]; past <= 24 || gap < was+past-24-1 {
+		t.Errorf("--labels: a gap of %v, %v without, and %v past the last; %v", gap, was, past, labelled)
+	}
+	// Names along x each in their own share of a panel's width: where
+	// they have no room side by side, a stack, and the width that has.
+	const teams = "team,r,won,lost\n" +
+		"Alpha,N,1,2\nAlpha,S,1,2\nAlpha,E,1,2\nAlpha,W,1,2\nBeta,N,1,2\nBeta,S,1,2\nBeta,E,1,2\nBeta,W,1,2\n" +
+		"Gamma,N,1,2\nGamma,S,1,2\nGamma,E,1,2\nGamma,W,1,2\nDelta,N,1,2\nDelta,S,1,2\nDelta,E,1,2\nDelta,W,1,2\n" +
+		"Epsilon,N,1,2\nEpsilon,S,1,2\nEpsilon,E,1,2\nEpsilon,W,1,2\n"
+	r = csvIn(teams, "--by", "r", "-y", "won,lost", "--slide")
+	if body := optionOf(t, r); body["height"] != 900.0 || strings.Contains(r.stderr, "side by side)") ||
+		!strings.Contains(r.stderr, "chartshot csv: 4 panels: laid out 900 high, for room in each; or side by side: -w 900 -h 450\n") {
+		t.Errorf("teams on a slide: %s\n%s", jsonOf(body), r.stderr)
+	}
+	// At the width it names, side by side.
+	if r := csvIn(teams, "--by", "r", "-y", "won,lost", "--slide", "-w", "900", "-h", "450"); !strings.Contains(r.stderr, "side by side)") {
+		t.Errorf("teams at 900 by 450: %s", r.stderr)
 	}
 }
 
@@ -1379,7 +1525,7 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	}
 	want := "chartshot csv: line of visits, signups by date (dates, on a time axis; a panel each), 3 rows\n" +
 		"chartshot csv: the y axes of visits and signups run about their numbers, not from 0: --from-zero draws them from 0\n" +
-		"chartshot csv: 2 panels: render it -h 500 or taller, for room in each\n"
+		"chartshot csv: 2 panels: render it -h 500 or taller, for room in each; or side by side: csv -w 800 -h 450, or --slide\n"
 	if r.stderr != want {
 		t.Errorf("stderr %q, want %q", r.stderr, want)
 	}
@@ -2659,16 +2805,31 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 	if body := optionOf(t, csvIn(signupsCSV, "--slide", "-w", "960")); body["width"] != 960.0 || body["height"] != nil {
 		t.Errorf("-w: %s", jsonOf(body))
 	}
-	// Panels give their own height, which the file carries (t174), and
-	// their left edge holds labels a third wider.
+	// Panels on a slide are side by side, in its 800 by 450 (t179): a
+	// stack of three asked 700 high (t174), which is no slide's shape.
+	// The first one's left edge holds labels a third wider, and those
+	// between are placed for them; each top is the title's room.
 	plain := optionOf(t, csvIn(signupsCSV, "--split"))
 	r = csvIn(signupsCSV, "--split", "--slide")
 	body = optionOf(t, r)
-	if left, was := path(t, chartOf(body), "grid", 1, "left").(float64), path(t, plain, "grid", 1, "left").(float64); left != 16+float64(int(was-16)*4/3) ||
-		body["width"] != 800.0 || body["height"] != 700.0 ||
-		!strings.Contains(r.stderr, "chartshot csv: 3 panels: laid out 700 high, for room in each\n") ||
-		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 700: --dpr") {
-		t.Errorf("panels: left %v from %v; %s; %q", left, was, jsonOf(body), r.stderr)
+	o = chartOf(body)
+	left, was := path(t, o, "grid", 0, "left").(float64), path(t, plain, "grid", 0, "left").(float64)
+	middle, _ := path(t, o, "grid", 1, "left").(string)
+	if left != 16+float64(int(was-16)*4/3) || !strings.HasSuffix(middle, "%") ||
+		path(t, o, "grid", 1, "top") != path(t, o, "grid", 0, "top") || path(t, o, "grid", 2, "top") != path(t, o, "grid", 0, "top") ||
+		body["width"] != 800.0 || body["height"] != 450.0 || strings.Contains(r.stderr, "3 panels") ||
+		!strings.Contains(r.stderr, "a panel each, side by side), ") ||
+		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 450: --dpr") {
+		t.Errorf("panels: left %v from %v, then %q; %s; %q", left, was, middle, jsonOf(body), r.stderr)
+	}
+	// The second begins past the first's end by as much room as the
+	// first's labels have, a third wider: 24 pixels, and its labels.
+	share := func(v any) float64 {
+		s, _ := strconv.ParseFloat(strings.TrimSuffix(v.(string), "%"), 64)
+		return s * 8
+	}
+	if gap := share(path(t, o, "grid", 1, "left")) - (800 - share(path(t, o, "grid", 0, "right"))); gap < 24+(left-16)-1 {
+		t.Errorf("panels: %v between the first and the second, past %v for labels", gap, left-16)
 	}
 	// -h given, the file carries it, and the notes say what is still to
 	// give: -h short of the panels' 700 is said to crowd them (t174).
@@ -2677,14 +2838,23 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide: render it -w 800: --dpr") {
 		t.Errorf("panels, -h 900: %s; %q", jsonOf(body), r.stderr)
 	}
+	// 800 by 450 given: side by side, where they crowded in a stack.
 	r = csvIn(signupsCSV, "--split", "--slide", "-w", "800", "-h", "450")
-	if body := optionOf(t, r); body["height"] != 450.0 || body["width"] != 800.0 ||
-		!strings.Contains(r.stderr, "chartshot csv: 3 panels: -h 450 is short of the 700 they need, and their labels crowd: -h 700 or taller gives room in each\n") ||
-		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide, laid out for 800 by 700\n") {
+	if body := optionOf(t, r); body["height"] != 450.0 || body["width"] != 800.0 || strings.Contains(r.stderr, "3 panels") ||
+		!strings.Contains(r.stderr, "side by side") || !strings.Contains(r.stderr, "chartshot csv: its text is for a slide, laid out for 800 by 450\n") {
 		t.Errorf("panels, 800 by 450: %s; %q", jsonOf(body), r.stderr)
 	}
-	if r := csvIn(signupsCSV, "--split", "-h", "700"); strings.Contains(r.stderr, "3 panels") {
+	if r := csvIn(signupsCSV, "--split", "-h", "700"); strings.Contains(r.stderr, "3 panels") || strings.Contains(r.stderr, "side by side") {
 		t.Errorf("panels, -h 700: %q", r.stderr)
+	}
+	// Narrower than a slide's shape: a stack, and the width that lays
+	// them side by side. -h alone is the server's 600 wide.
+	if r := csvIn(signupsCSV, "--split", "-w", "400", "-h", "450"); !strings.Contains(r.stderr,
+		"chartshot csv: 3 panels: -h 450 is short of the 700 they need, and their labels crowd: -h 700 or taller gives room in each; or side by side: -w 800 -h 450\n") {
+		t.Errorf("panels, 400 by 450: %q", r.stderr)
+	}
+	if r := csvIn(signupsCSV, "--split", "-h", "450"); !strings.Contains(r.stderr, "side by side") || strings.Contains(r.stderr, "3 panels") {
+		t.Errorf("panels, -h 450: %q", r.stderr)
 	}
 	// Questions more than a slide's 450 has room for: their height too.
 	many := "id,q1,q2,q3,q4,q5,q6,q7\n1,Agree,Agree,Agree,Agree,Agree,Agree,Agree\n2,Disagree,Disagree,Disagree,Disagree,Disagree,Disagree,Disagree\n"
@@ -2726,7 +2896,7 @@ func TestCSVCarriesThePixelRatio(t *testing.T) {
 		t.Errorf("--slide --dpr 2: %q", r.stderr)
 	}
 	if r := csvIn(signupsCSV, "--split", "--slide", "--dpr", "2"); strings.Contains(r.stderr, "--dpr 2") ||
-		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 700, at a pixel ratio of 2\n") {
+		!strings.Contains(r.stderr, "chartshot csv: its text is for a slide, and the file carries the size it is laid out for, 800 by 450, at a pixel ratio of 2\n") {
 		t.Errorf("panels: %q", r.stderr)
 	}
 	if r := csvIn(signupsCSV, "--split", "--slide", "-h", "700"); !strings.Contains(r.stderr, "chartshot csv: its text is for a slide: render it -w 800: --dpr 2, here or on render, for a PNG 1600 pixels wide\n") {

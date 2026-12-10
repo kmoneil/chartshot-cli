@@ -515,8 +515,8 @@ needs no shell redirect, which command checks may stop.
   a label, in the file's order.
 - A long table, a row for each x and name, draws a series for each
   name: `--by` names that column (found by itself when one fits), `-y`
-  the one column drawn. Rows above the header, and a total or source
-  under the data, are left out and named on stderr.
+  the column drawn, or 2 to 4 in a panel for each name. Rows above the
+  header, and a total or source under it, are left out and named.
 - Cells are divided by commas, semicolons or tabs; a number may be
   written `1.234,5`, `$1,234.50`, `(12)` or `45%`. Its decimal mark is
   the file's (a comma between semicolons, else a point), or `--decimal
@@ -526,8 +526,8 @@ needs no shell redirect, which command checks may stop.
 - stderr says what was read and drawn as what, and when series on one
   axis differ in unit (%, $), or one under a tenth of another reads
   flat. `--split` then puts each in its own panel, with its own axis
-  (line or bar, 2 to 4 series), and stderr gives its `-h`;
-  `--same-scale` gives the panels one y scale, to compare their sizes.
+  (line or bar, 2 to 4), side by side if csv's `-w` and `-h` (or
+  `--slide`) are wide; `--same-scale` gives them one scale.
 - `--every week` (`day`, `month`, `quarter`, `year`) sums each column
   over each period, leaving out a part one at either end;
   `--mean` averages. An option past 16 KB is refused without an
