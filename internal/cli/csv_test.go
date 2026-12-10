@@ -1220,13 +1220,12 @@ func TestCSVThinsNumbersThatRunTogether(t *testing.T) {
 			t.Errorf("%v: %s\n%s", args, jsonOf(got), r.stderr)
 		}
 	}
-	// A bar under 0 has its number over its top, at the axis's line,
-	// where those beside it in its month have theirs: -60 ran into
-	// -1,200 at 600 wide, and not at 700.
-	const neg = "month,profit,cash,returns\n2026-01,1200,-300,-40\n2026-02,-850,420,-12\n2026-03,640,-90,-75\n2026-04,-1530,810,-5\n2026-05,2210,-1200,-60\n2026-06,90,300,-22\n"
-	for width, want := range map[string]string{"600": `{"hideOverlap":true}`, "700": "null"} {
-		r := csvIn(neg, "--type", "bar", "--labels", "-w", width)
-		if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 1, "labelLayout")); got != want || want != "null" && !strings.Contains(r.stderr, "-w 700 gives each room\n") {
+	// A bar under 0 has its number past its end (t189), where three bars
+	// of a month beside each other put -40 by -300 at 550 by 300, and
+	// not at 600.
+	for width, want := range map[string]string{"550": `{"hideOverlap":true}`, "600": "null"} {
+		r := csvIn(negatives, "--type", "bar", "--labels", "-w", width, "-h", "300")
+		if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 1, "labelLayout")); got != want || want != "null" && !strings.Contains(r.stderr, "-w 600 gives each room\n") {
 			t.Errorf("under 0 at %s: %s\n%s", width, got, r.stderr)
 		}
 	}
@@ -1250,6 +1249,51 @@ func TestCSVThinsNumbersThatRunTogether(t *testing.T) {
 		r := csvIn(c.file, c.args...)
 		if got := path(t, chartOf(optionOf(t, r)), "series", 0).(map[string]any)["labelLayout"]; got != nil || strings.Contains(r.stderr, "into each other") {
 			t.Errorf("%v: %s\n%s", c.args, jsonOf(got), r.stderr)
+		}
+	}
+}
+
+// negatives is a file of months, each column with numbers under 0, and
+// returns all under it.
+const negatives = "month,profit,cash,returns\n2026-01,1200,-300,-40\n2026-02,-850,420,-12\n2026-03,640,-90,-75\n2026-04,-1530,810,-5\n2026-05,2210,-1200,-60\n2026-06,90,300,-22\n"
+
+// A bar that stands under 0 has its number past its end, as one over 0
+// has (t189): the server put each at the axis's line, away from its bar,
+// and a panel of returns all under 0 had all six over its name. Where
+// the end has no room for it over the axis's lowest number, -75 over
+// -80 in a panel 29 px high (the last of three in 300), it is inside the
+// end, as -40 and -60 are. Bars that lie, and the
+// parts of a stack, keep theirs.
+func TestCSVWritesANumberUnderZeroPastItsBar(t *testing.T) {
+	positions := func(o map[string]any, n int) []string {
+		var out []string
+		for _, item := range path(t, o, "series", n, "data").([]any) {
+			at := "-"
+			if it, ok := item.(map[string]any); ok {
+				if label, ok := it["label"].(map[string]any); ok && label["position"] != nil {
+					at = label["position"].(string)
+				}
+			}
+			out = append(out, at)
+		}
+		return out
+	}
+	o := chartOf(optionOf(t, csvIn(negatives, "--type", "bar", "--labels")))
+	if got := strings.Join(positions(o, 1), " "); got != "bottom - bottom - bottom -" {
+		t.Errorf("cash: %s", got)
+	}
+	o = chartOf(optionOf(t, csvIn(negatives, "--type", "bar", "--labels", "--split", "-w", "1000", "-h", "500")))
+	if got := strings.Join(positions(o, 2), " "); got != "bottom bottom bottom bottom bottom bottom" {
+		t.Errorf("returns side by side: %s", got)
+	}
+	o = chartOf(optionOf(t, csvIn(negatives, "--type", "bar", "--labels", "--split", "-w", "400", "-h", "300")))
+	if got := strings.Join(positions(o, 2), " "); got != "insideBottom bottom insideBottom bottom insideBottom bottom" {
+		t.Errorf("returns stacked, 300 high: %s", got)
+	}
+	for _, kind := range []string{"bar-horizontal", "stacked-bars"} {
+		o = chartOf(optionOf(t, csvIn(negatives, "--type", kind, "--labels")))
+		if got := strings.Join(positions(o, 1), " "); got != "- - - - - -" {
+			t.Errorf("%s: %s", kind, got)
 		}
 	}
 }

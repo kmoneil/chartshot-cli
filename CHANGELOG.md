@@ -22,6 +22,12 @@ notes, and will not publish a version without one (RELEASING.md).
   given, the panels stack as before, and stderr names the `-w` and `-h`
   that lay them side by side. `--slide` with panels now carries 800 by
   450 in place of a taller size.
+- `chartshot csv --labels` writes the number of a bar below 0 under its
+  end, as a bar above 0 has its number over its end. It was at the
+  axis's line, away from its bar, and a `--split` panel of bars all
+  below 0 wrote every number over the panel's name. Where the end has no
+  room for it above the axis's lowest number, the number is inside the
+  end.
 - `chartshot csv` leaves off the numbers it writes unasked on one series
   of horizontal bars where they would run into each other at the height
   it lays the chart out for, and writes `--labels`' numbers on bars where

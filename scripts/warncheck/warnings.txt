@@ -36,9 +36,6 @@ neg-split carried: warning yAxis[2].name: 'returns' overlaps yAxis[1].axisLabel 
 neg-split -w 400 -h 300: warning yAxis[0].axisLabel: '-1,000' overlaps '0' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 neg-split -w 400 -h 300: warning yAxis[1].name: 'cash' overlaps yAxis[0].axisLabel '-1,000'; increase grid[1].top
 neg-split -w 400 -h 300: warning yAxis[2].name: 'returns' overlaps yAxis[1].axisLabel '-1,500'; increase grid[2].top
-neg-split -w 400 -h 300: warning yAxis[2].name: 'returns' overlaps series[2].label '-40'; yAxis[2].nameGap or nameLocation moves it
-neg-split -w 1000 -h 500: warning yAxis[2].name: 'returns' overlaps series[2].label '-40'; yAxis[2].nameGap or nameLocation moves it
-neg-split --slide: warning yAxis[2].name: 'returns' overlaps series[2].label '-40'; yAxis[2].nameGap or nameLocation moves it
 services-pie -w 200 -h 150: warning series[0].label: 'reports  0.85%' overlaps title[0].text 'Requests'
 services-pie -w 200 -h 150: warning series[0].label: 'profile ...' overlaps title[0].subtext 'November'
 services-pie -w 300 -h 200: warning series[0].label: 'reports  0.85%' overlaps title[0].subtext 'November'

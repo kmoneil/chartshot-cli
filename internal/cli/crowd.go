@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -84,6 +85,122 @@ func (p csvPlot) crowding(o obj) (obj, string) {
 	return o, fmt.Sprintf("the bars' numbers are left off: %d rows at %d high run them into each other%s or --labels writes those that fit", len(p.t.rows), height, room)
 }
 
+// ends is o with the numbers of bars under 0 that have no room past
+// their ends, a line of text between them and the lowest of their axis,
+// written inside them (t189): the server rounds an axis's end from its
+// lowest number, returns' -75 to -80, and past its bar -75 ran into the
+// month under it. Each axis's bars, a panel's under --split, at the
+// height of their grid on the canvas csv lays the chart out for.
+func (p csvPlot) ends(o obj) obj {
+	if p.underEnd() == "" || !p.labels {
+		return o
+	}
+	grids, axes := listOf(keyOf(o, "grid")), listOf(keyOf(o, "yAxis"))
+	series := slices.Clone(keyOf(o, "series").([]any))
+	height := float64(p.canvasHeight())
+	need := 5 + textRoom*p.textScale()
+	for a, axis := range axes {
+		g, _ := keyOf(axis, "gridIndex").(int)
+		if g >= len(grids) {
+			continue
+		}
+		on := func(s obj) bool { n, _ := keyOf(s, "yAxisIndex").(int); return n == a }
+		low, high, ok := p.axisEnds(axis, series, on)
+		if !ok {
+			continue
+		}
+		length := height - edgePixels(keyOf(grids[g], "top"), height) - edgePixels(keyOf(grids[g], "bottom"), height) - 20*p.textScale()
+		for n, s := range series {
+			if on(s.(obj)) {
+				series[n] = p.insideEnds(s.(obj), func(v float64) bool { return (v-low)/(high-low)*length < need })
+			}
+		}
+	}
+	return setKey(o, "series", series)
+}
+
+// axisEnds is where the y axis axis ends, as given or as the server
+// rounds them out from 0 and the numbers of the series on it; not ok
+// where it has none.
+func (p csvPlot) axisEnds(axis obj, series []any, on func(obj) bool) (low, high float64, ok bool) {
+	for _, s := range series {
+		if !on(s.(obj)) {
+			continue
+		}
+		data, _ := keyOf(s.(obj), "data").(compact)
+		for _, item := range data {
+			if v, _ := p.numberOf(item); !math.IsNaN(v) {
+				low, high = min(low, v), max(high, v)
+			}
+		}
+	}
+	if high <= low {
+		return 0, 0, false
+	}
+	step := niceInterval((high - low) / 5)
+	low, high = math.Floor(low/step)*step, math.Ceil(high/step)*step
+	if v, given := keyOf(axis, "min").(float64); given {
+		low = v
+	}
+	if v, given := keyOf(axis, "max").(float64); given {
+		high = v
+	}
+	return low, high, high > low
+}
+
+// insideEnds is the series s with the number of each bar under 0 whose
+// end has no room past it, as cramped says, written inside its end.
+func (p csvPlot) insideEnds(s obj, cramped func(float64) bool) obj {
+	label, _ := keyOf(s, "label").(obj)
+	data, ok := keyOf(s, "data").(compact)
+	if !ok || keyOf(label, "show") != true {
+		return s
+	}
+	out := slices.Clone(data)
+	for r, item := range data {
+		it, ok := item.(obj)
+		if v, _ := p.numberOf(item); !ok || math.IsNaN(v) || v >= 0 || !cramped(v) {
+			continue
+		}
+		own, _ := keyOf(it, "label").(obj)
+		out[r] = setKey(slices.Clone(it), "label", setKey(slices.Clone(own), "position", "insideBottom"))
+	}
+	return setKey(s, "data", out)
+}
+
+// listOf is a key's value as a list: one object as a list of it.
+func listOf(v any) []obj {
+	switch l := v.(type) {
+	case obj:
+		return []obj{l}
+	case []any:
+		out := make([]obj, 0, len(l))
+		for _, e := range l {
+			if o, ok := e.(obj); ok {
+				out = append(out, o)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// edgePixels is a grid's edge in pixels on a canvas of height: as it is,
+// or a share of it, "37.7%".
+func edgePixels(v any, height float64) float64 {
+	switch e := v.(type) {
+	case int:
+		return float64(e)
+	case float64:
+		return e
+	case string:
+		if share, err := strconv.ParseFloat(strings.TrimSuffix(e, "%"), 64); err == nil && strings.HasSuffix(e, "%") {
+			return share / 100 * height
+		}
+	}
+	return 0
+}
+
 // canvasHeight is the height csv lays a chart out for: -h's, --slide's
 // 450, or the server's 400.
 func (p csvPlot) canvasHeight() int {
@@ -130,15 +247,15 @@ func overlaps(boxes []numberBox, scale float64, horizontal bool) int {
 
 // numberBoxes is where the server writes the numbers on o's bars, on a
 // canvas width by height: each place's share of the plot, the bars of
-// a group beside each other as the reference spaces them, and the
-// values up an axis from and to round numbers.
+// a group beside each other as the reference spaces them (the server at
+// 550 wide drew three bars 16 px wide and 19.5 apart in a band of 72),
+// and the values up an axis from and to round numbers.
 func (p csvPlot) numberBoxes(o obj, width, height int) []numberBox {
 	grid, ok := keyOf(o, "grid").(obj)
 	if !ok {
 		return nil
 	}
 	scale := p.textScale()
-	horizontal := p.kind == "bar-horizontal"
 	stacked := p.kind == "stacked-bars"
 	values, texts, at := p.labelledNumbers(o)
 	if len(values) == 0 {
@@ -156,7 +273,10 @@ func (p csvPlot) numberBoxes(o obj, width, height int) []numberBox {
 	if stacked {
 		group = 1
 	}
-	bar := min(share*0.8/(group+0.3*(group-1)), widest)
+	// The reference's band gap narrows with the bars in it, max(35 - 4
+	// bars, 15) percent, and bars beside each other are 10% of one apart.
+	gap := max(35-4*group, 15) / 100
+	bar := min(share*(1-gap)/(group+0.1*(group-1)), widest)
 	var boxes []numberBox
 	sums := [2][]float64{make([]float64, len(values[0])), make([]float64, len(values[0]))}
 	for j, column := range values {
@@ -164,9 +284,7 @@ func (p csvPlot) numberBoxes(o obj, width, height int) []numberBox {
 			if math.IsNaN(v) {
 				continue
 			}
-			// A bar's number is over its top or past its end, which for
-			// one under 0 is the axis's line.
-			b := numberBox{place: place(r), level: max(v, 0), width: textWidth(texts[j][r], 12*scale), stack: -1}
+			b := numberBox{place: place(r), level: v, width: textWidth(texts[j][r], 12*scale), stack: -1}
 			if stacked {
 				side := sums[0]
 				if v < 0 {
@@ -175,16 +293,33 @@ func (p csvPlot) numberBoxes(o obj, width, height int) []numberBox {
 				b.level, b.stack = side[r]+v/2, r
 				side[r] += v
 			} else {
-				b.place += (float64(j) - (group-1)/2) * bar * 1.3
+				b.place += (float64(j) - (group-1)/2) * bar * 1.1
+				b.level = p.numberEnd(v, b.width, (high-low)/length)
 			}
 			b.level = (b.level - low) / (high - low) * length
-			if horizontal {
-				b.level += b.width / 2
-			}
 			boxes = append(boxes, b)
 		}
 	}
 	return boxes
+}
+
+// numberEnd is where up the axis of values the middle of the number of
+// a bar of v, width pixels wide, is, at unit of it a pixel: past the
+// bar's end, under it where it is under 0 (underEnd), else at the axis's
+// line, the top of a bar under it; half the text further for its middle.
+func (p csvPlot) numberEnd(v, width, unit float64) float64 {
+	past := 5 + textRoom*p.textScale()/2
+	if p.kind == "bar-horizontal" {
+		past = 5 + width/2
+	}
+	switch {
+	case v >= 0:
+	case p.underEnd() != "":
+		past = -past
+	default:
+		v = 0
+	}
+	return v + past*unit
 }
 
 // bands is the width of a bar's band on an axis along pixels long with

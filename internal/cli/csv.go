@@ -164,16 +164,16 @@ var csvCommand = Command{
 		"Emphasis (--highlight, --labels, --unit, --slide):\n" +
 		"--highlight checkout draws that series in its colour and the rest grey;\n" +
 		"where one series is drawn as bars or a pie, it names bars or slices\n" +
-		"along x. --labels writes each bar's number on it, and a line's last at\n" +
-		"its end, grouped as the file writes them (48,200); with --target or\n" +
-		"--limit, how far each miss is past it (+2,300). --labels all writes\n" +
-		"every point's number, a line's and those that hold a target too, up to\n" +
-		"24 points along a line. Bars' numbers too many for the size csv lays\n" +
-		"them out for are written where they fit, and stderr says the size that\n" +
-		"has room for each. --unit ms puts a unit on the axis and the\n" +
-		"labels where the file's numbers have none. --slide makes the text a\n" +
-		"third larger, for a chart drawn -w 800 -h 450, or taller where it is\n" +
-		"in panels or has many bars.\n" +
+		"along x. --labels writes each bar's number past its end, under a bar\n" +
+		"below 0, and a line's last at its end, grouped as the file writes\n" +
+		"them (48,200); with --target or --limit, how far each miss is past it\n" +
+		"(+2,300). --labels all writes every point's number, a line's and\n" +
+		"those that hold a target too, up to 24 points along a line. Bars'\n" +
+		"numbers too many for the size csv lays them out for are written where\n" +
+		"they fit, and stderr says the size that has room for each. --unit ms\n" +
+		"puts a unit on the axis and the labels where the file's numbers have\n" +
+		"none. --slide makes the text a third larger, for a chart drawn -w 800\n" +
+		"-h 450, or taller where it is in panels or has many bars.\n" +
 		"\n" +
 		"Edits of one's own (--over):\n" +
 		"--over mine.json lays an option of one's own over csv's: its objects\n" +
@@ -1769,10 +1769,11 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		return option, append(notes, more...), bad
 	}
 	if !p.split {
-		option, crowd := p.crowding(p.recoloured(p.axisOption()))
+		option, crowd := p.crowding(p.ends(p.recoloured(p.axisOption())))
 		return option, append(notes, nonEmpty([]string{p.turnNote(option), crowd})...), nil
 	}
 	option, layout := p.splitOption()
+	option = p.ends(option)
 	notes = append(notes, nonEmpty([]string{p.turnNote(option)})...)
 	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.height, p.sized, p.given); note != "" && layout.cols == 1 {
 		notes = append(notes, note+p.acrossHint())

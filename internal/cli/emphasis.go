@@ -199,6 +199,7 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 	}
 	places := p.labelPlaces(i)
 	texts := make([]string, len(data))
+	under := make([]bool, len(data))
 	// On a time axis a point is [date, number], all of which {c} prints:
 	// each bar's is written on it.
 	same := !p.timeAxis()
@@ -207,7 +208,7 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 			v = p.pointValue(pair)
 		}
 		if f, ok := v.(float64); ok {
-			texts[r] = p.written(i, f, places, unit)
+			texts[r], under[r] = p.written(i, f, places, unit), f < 0
 			same = same && texts[r] == rawText(f, unit)
 		}
 	}
@@ -215,15 +216,42 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 		if unit != "" {
 			label = append(label, kv{"formatter", strings.Replace(unit, "{value}", "{c}", 1)})
 		}
-		return append(s, kv{"label", label}), p.edged(data)
+		texts = make([]string, len(data))
 	}
+	return append(s, kv{"label", label}), p.edged(p.ownLabels(data, texts, under))
+}
+
+// ownLabels is data with each item's own label where it has one: its
+// text, where it is not the series' (labelled), and past its end where
+// it is under 0 (under, underEnd).
+func (p csvPlot) ownLabels(data compact, texts []string, under []bool) compact {
 	out := slices.Clone(data)
 	for r, v := range data {
+		item := obj{}
 		if texts[r] != "" {
-			out[r] = obj{{"value", v}, {"label", obj{{"formatter", texts[r]}}}}
+			item = append(item, kv{"formatter", texts[r]})
+		}
+		if at := p.underEnd(); under[r] && at != "" {
+			item = append(item, kv{"position", at})
+		}
+		if len(item) > 0 {
+			out[r] = obj{{"value", v}, {"label", item}}
 		}
 	}
-	return append(s, kv{"label", label}), p.edged(out)
+	return out
+}
+
+// underEnd is where a bar that stands under 0 has its number, past its
+// end as one over 0 has: the server puts a bar's top at the axis's line
+// for one under it, where its number stood away from its bar, and a
+// panel's under 0 wrote all of theirs over its name (t189). "" where
+// the numbers are inside the bars, of a stack, or are a target's misses;
+// and where the bars lie, whose end under 0 is by the names up the side.
+func (p csvPlot) underEnd() string {
+	if p.target == nil && p.kind == "bar" {
+		return "bottom"
+	}
+	return ""
 }
 
 // edged is a line's data with --labels all's numbers kept on the plot:
