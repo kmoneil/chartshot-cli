@@ -196,14 +196,16 @@ var csvCommand = Command{
 		"along x. --labels writes each bar's number past its end, under a bar\n" +
 		"below 0, and a line's last at its end, grouped as the file writes\n" +
 		"them (48,200); with --target or --limit, how far each miss is past it\n" +
-		"(+2,300). --labels all writes every point's number, a line's and\n" +
-		"those that hold a target too, up to 24 points along a line. Bars'\n" +
-		"numbers too many for the size csv lays them out for are written where\n" +
-		"they fit, and those of parts of a stack too short for them are left\n" +
-		"off; stderr says so, and the size that has room for each. --unit ms\n" +
-		"puts a unit on the axis and the labels where the file's numbers have\n" +
-		"none. --slide makes the text a third larger, for a chart drawn -w 800\n" +
-		"-h 450, or taller where it is in panels or has many bars.\n" +
+		"(+2,300; between percents, in points: -0.28 pts). --labels all writes\n" +
+		"every point's number, a line's and those that hold a target too, up\n" +
+		"to 24 points along a line. Bars' numbers too many for the size csv\n" +
+		"lays them out for are written where they fit, and those of parts of\n" +
+		"a stack too short for them are left off; stderr says so, and the\n" +
+		"size that has room for each. --unit ms puts a unit on the axis and\n" +
+		"the labels where the file's numbers have none; a column named so\n" +
+		"(uptime_pct, error_percent) is in % unasked. --slide makes the text\n" +
+		"a third larger, for a chart drawn -w 800 -h 450, or taller where it\n" +
+		"is in panels or has many bars.\n" +
 		"\n" +
 		"Edits of one's own (--over):\n" +
 		"--over mine.json lays an option of one's own over csv's: its objects\n" +
@@ -286,7 +288,7 @@ var csvCommand = Command{
 		fs.Var(&marked, "mark", "a line at a place along x and a name by it, `WHEN=LABEL`: a date as the file writes one, or a name; START/END=LABEL is a band; more after commas, or --mark again")
 		var labels labelsFlag
 		fs.Var(&labels, "labels", "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it; --labels all, every point's number too, up to 24 along a line")
-		unit := fs.String("unit", "", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers when not given)")
+		unit := fs.String("unit", "", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers, or % from a name such as uptime_pct, when not given)")
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450, or taller for panels)")
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
 		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow")
@@ -1070,6 +1072,9 @@ type csvAsk struct {
 	fromZero bool
 	// bounds is --max and --min, the value axis's ends.
 	bounds bounds
+	// held is the columns of numbers a long table's series hold, its
+	// measures, once it is wide: uptime_pct, drawn as Nord and Sued.
+	held []string
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -1128,7 +1133,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		var more []string
 		more, gapAt, of = t.measuresRead(xi, ms, group)
 		readNotes = append(readNotes, more...)
-		t, xi, ask.y = wide, 0, ""
+		t, xi, ask.y, ask.held = wide, 0, "", of
 	}
 	// A long table's measures in a panel for each name are panels as
 	// --split's are (t179).

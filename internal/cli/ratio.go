@@ -195,6 +195,11 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		}
 		t = t.sorted(ys[0], ask.sort == "desc")
 	}
+	if ask.unit == "" {
+		var said string
+		t, said = t.percentNamed(ys, ask.held)
+		notes = append(notes, nonEmpty([]string{said})...)
+	}
 	group, t, names, bad := group.renamed(t, xi, ask.name)
 	if bad != nil {
 		return nil, nil, nil, nil, bad

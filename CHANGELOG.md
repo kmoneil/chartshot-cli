@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv` draws a column named for percents (`uptime_pct`,
+  `error_percent`, `Share (%)`) in %, where its cells carry no unit,
+  and stderr says so: a run drew one as plain numbers and drew it
+  again with `--unit %`. `--unit` names another. A miss between
+  percents under `--target` or `--limit` is written in points,
+  `-0.28 pts`, where `-0.28%` read as a change of 0.28 percent.
 - `chartshot csv --max` and `--min` set the value axis's ends, every
   panel's: `--max 10` for the means of a score out of 10, which drew on
   an axis that ended at the largest. stderr names a number past either,

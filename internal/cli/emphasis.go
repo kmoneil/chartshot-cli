@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -100,6 +101,50 @@ func unitTemplate(unit string) string {
 // {value} ms, and € as it is.
 func unitNamed(unit string) string {
 	return strings.TrimSpace(strings.Replace(unit, "{value}", "", 1))
+}
+
+// percentNamed is t with the columns ys whose names say they are
+// percents (uptime_pct, error_percent, share %) in %, where their cells
+// carry no unit, and a note naming them (t203): a run drew uptime_pct
+// as plain numbers and drew it again with --unit %. A long table's
+// series are named for its names, Nord, and hold its one measure, held:
+// uptime_pct; or carry it, uptime_pct (Nord). Not with --unit, which
+// names the unit itself.
+func (t *csvTable) percentNamed(ys []int, held []string) (*csvTable, string) {
+	measure := len(held) == 1 && saysPercent(held[0])
+	var named []int
+	var names []string
+	for _, i := range ys {
+		if (measure || saysPercent(t.header[i])) && t.unit(i) == "" {
+			named, names = append(named, i), append(names, t.header[i])
+		}
+	}
+	if len(named) == 0 {
+		return t, ""
+	}
+	whose := plural(len(named), "its name says", "their names say")
+	if measure {
+		names, whose = held, "its name says"
+	}
+	listing := listed(names)
+	if len(names) > 6 {
+		listing = shortList(names)
+	}
+	return t.withAskedUnit(named, "{value}%"), fmt.Sprintf("%s %s drawn in %%, as %s: --unit names another", listing, plural(len(names), "is", "are"), whose)
+}
+
+// saysPercent is whether a column's name says its numbers are percents:
+// a word of it pct, percent or percentage, or a % in it.
+func saysPercent(name string) bool {
+	if strings.Contains(name, "%") {
+		return true
+	}
+	for _, word := range strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if word == "pct" || word == "percent" || word == "percentage" {
+			return true
+		}
+	}
+	return false
 }
 
 // withAskedUnit is t with template, --unit's, as the unit of the columns
@@ -375,11 +420,16 @@ func (p csvPlot) endRoom() int {
 // missText is how far v misses aim by, as a label over the miss writes
 // it: +2,300 over a limit, -0.69 under a target, +$2,300 with a sign
 // before. A hyphen, as the minus is one character a PNG's font lacks.
+// Between two percents it is in points (t203): 99.62% against 99.9% is
+// -0.28 pts, where -0.28% read as a change of 0.28 percent of 99.9.
 func missText(v, aim float64, places int, mark rune, template string) string {
 	off := roundTo(v-aim, places)
 	sign := "+"
 	if off < 0 {
 		sign = "-"
+	}
+	if template == "{value}%" {
+		return sign + labelText(math.Abs(off), places, mark, "") + " pts"
 	}
 	return sign + labelText(math.Abs(off), places, mark, template)
 }
