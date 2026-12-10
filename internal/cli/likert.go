@@ -15,12 +15,14 @@ import (
 // likert; "" for nothing.
 func (a csvAsk) likertMistake() string {
 	switch {
+	case a.totals && a.kind != "likert":
+		return "--totals writes each side's total at the ends of a Likert chart's bars: give --type likert"
 	case a.kind != "likert":
 	case a.x != "":
 		return "-x names the column along x, and a Likert chart has none: each row is one person's answers, and -y names the questions"
 	case a.split || a.every != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.target != "" || a.limit != "" ||
 		len(a.highlight) > 0 || a.labels || a.unit != "" || a.share:
-		return "--type likert counts each question's answers itself, as shares, in its scale's colours: it takes -y, --by and --ranges, --order, --sort, --name, --title, --subtitle, --slide and --over, besides the file's settings (-w, -h, --dpr, --locale)"
+		return "--type likert counts each question's answers itself, as shares, in its scale's colours: it takes -y, --by and --ranges, --order, --sort, --totals, --name, --title, --subtitle, --slide and --over, besides the file's settings (-w, -h, --dpr, --locale)"
 	case a.ranges != "" && a.by == "":
 		return "--ranges puts the numbers of --by's column into ranges, for a Likert chart's groups: give --by too"
 	}
@@ -394,6 +396,49 @@ func likertSeries(given []reply, shares [][]float64, small float64) (series []an
 	return series
 }
 
+// sideTotals is, with --totals, the series that write each side's total
+// share past its end (t201): '57% disagree' was the audience's sum to
+// do. The middle answer is in neither. Each is a sliver stacked last on
+// its side, unseen, its label out past it in the side's strongest
+// colour; not in the legend, which names the answers.
+func (a csvAsk) sideTotals(given []reply, shares [][]float64) []any {
+	if !a.totals {
+		return nil
+	}
+	end := func(sign int, strong [3]float64, name, position string) obj {
+		var data compact
+		for q := range shares {
+			total := 0.0
+			for at, ans := range given {
+				if ans.side == sign {
+					total += shares[q][at]
+				}
+			}
+			data = append(data, obj{{"value", float64(sign) * 0.001}, {"label", obj{{"formatter", fmt.Sprintf("%g%%", roundTo(total, 1))}}}})
+		}
+		colour, _ := shade(strong, strong, 0, 1)
+		return obj{{"name", name}, {"type", "bar"}, {"stack", "answers"}, {"barWidth", 30}, {"itemStyle", obj{{"color", "rgba(0,0,0,0)"}}},
+			{"label", obj{{"show", true}, {"position", position}, {"color", colour}, {"fontSize", 11}, {"fontWeight", "bold"}}}, {"data", data}}
+	}
+	return []any{end(-1, againstStrong, "total against", "left"), end(1, forStrong, "total for", "right")}
+}
+
+// totalsRoom is, with --totals, the share each end of the axis is moved
+// out by, for a total's label past the longest bar, 100% at 11 pixels:
+// at the end, it was written over the question's name. span is the
+// bars' reach, left and right; the plot is the image's width, usual,
+// less the names' room and the right margin. No more than the bars'
+// reach: an image too narrow for the names (200 wide) has no room for
+// the totals either, and stderr's warnings say so.
+func (a csvAsk) totalsRoom(gridLeft, usual int, span float64) float64 {
+	if !a.totals {
+		return 0
+	}
+	label := textWidth("100%", 11) + 8
+	plot := float64(usual - gridLeft - 24)
+	return min(math.Ceil(label*span/max(plot-2*label, 1)), math.Ceil(span))
+}
+
 // signed is the share s on the side sign: 0 as itself, where -1 times
 // it is -0, which the option wrote for an answer nobody gave.
 func signed(sign, s float64) float64 {
@@ -510,7 +555,8 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		tall = height
 	}
 	wide, usual := ask.likertWide(tall)
-	lo, hi := -round(left), round(right)
+	room := ask.totalsRoom(gridLeft, usual, left+right)
+	lo, hi := -round(left+room), round(right+room)
 	small := smallShare(gridLeft, hi-lo, usual)
 	o = append(o,
 		kv{"legend", obj{{"bottom", 10}, {"left", "center"}, {"data", legend}}},
@@ -518,7 +564,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		kv{"xAxis", obj{{"type", "value"}, {"min", lo}, {"max", hi}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
 		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}},
 			{"axisLine", obj{{"show", true}, {"onZero", true}, {"lineStyle", obj{{"color", zeroLine}, {"width", 1}}}}}, {"data", names}}},
-		kv{"series", likertSeries(given, shares, small)})
+		kv{"series", slices.Concat(likertSeries(given, shares, small), ask.sideTotals(given, shares))})
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
 		return *bad
@@ -540,6 +586,10 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	}
 	if longest > most {
 		notes = append(notes, by.longNote(longest, most))
+	}
+	if ask.sort != "" {
+		first := map[string]string{"desc": "most for", "asc": "most against"}[ask.sort]
+		notes = append(notes, fmt.Sprintf("--sort %s orders the bars by the share of answers for less the share against, the %s first: %s", ask.sort, first, said[0]))
 	}
 	if tall > 0 {
 		if note := tallNote(fmt.Sprintf("%d %s", len(qs), by.bars(len(qs))), "for each bar", tall, ask.slideSized(), ask.givenHeight()); note != "" {

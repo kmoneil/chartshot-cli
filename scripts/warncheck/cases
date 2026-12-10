@@ -78,3 +78,4 @@ four|weekly-titled|weekly.csv --title Weekly_signups_by_platform --subtitle Sinc
 four|survey-mean-max|survey.csv -x team -y rating --mean --max 5
 four|survey-mean-line|survey.csv -x team -y rating --mean --type line --min 1 --max 5
 four|survey-mean-n|survey.csv -x team -y rating --mean -n --max 5 --labels
+four|survey-likert-totals|survey.csv --type likert --totals --sort desc

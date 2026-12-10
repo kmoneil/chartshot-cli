@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --type likert --totals` writes each side's total at
+  its end of every bar, `57%` against and `30%` for in the side's
+  colour, the middle answer in neither: the audience added the parts
+  up. With `--sort`, stderr says what it orders by, the share for less
+  the share against, as the help now does.
 - `chartshot csv --mean -n` writes under each name along x how many
   rows its mean is of, `n = 12`, one for each series where they
   differ: a mean by a group showed no n, and counts typed into a

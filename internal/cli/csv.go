@@ -40,7 +40,7 @@ const csvTasks = "By task, each told of under its heading after the options:\n" 
 	"  rows of one thing, counted or added by name   --count, --sum, --mean, -n, --ranges\n" +
 	"  a series for each name in a long table        --by\n" +
 	"  dates put into months, weeks or days          --every\n" +
-	"  a survey's answers as shares                  --type likert\n" +
+	"  a survey's answers as shares                  --type likert, --totals\n" +
 	"  against a target, or under a limit            --target, --limit\n" +
 	"  a release or an outage on the chart           --mark\n" +
 	"  a series named, a title and a subtitle        --name, --title, --subtitle\n" +
@@ -167,10 +167,12 @@ var csvCommand = Command{
 		"agree, Never to Always, Very poor to Excellent and more), or -y's;\n" +
 		"--order names the answers of any other scale, from least to most, and\n" +
 		"--name Q1=\"Docs are clear\" names a question, and --sort desc puts the\n" +
-		"best liked first. A blank cell is no answer. -y Q --by role draws one\n" +
-		"question by group: a bar a role, each the shares of its own answers,\n" +
-		"named with how many (Support (n=3)); --ranges 3,6,11 puts a column of\n" +
-		"numbers (years) into ranges for groups.\n" +
+		"best liked first, by the share for less the share against. --totals\n" +
+		"writes each side's total at its end of a bar, 57% against and 30%\n" +
+		"for, the middle answer in neither. A blank cell is no answer. -y Q\n" +
+		"--by role draws one question by group: a bar a role, each the shares\n" +
+		"of its own answers, named with how many (Support (n=3)); --ranges\n" +
+		"3,6,11 puts a column of numbers (years) into ranges for groups.\n" +
 		"\n" +
 		"Against a target (--target, --limit):\n" +
 		"--target draws the one column of numbers against what it should reach,\n" +
@@ -302,6 +304,7 @@ var csvCommand = Command{
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
 		withN := fs.Bool("n", false, "with --mean, write under each name along x how many rows its mean is of: n = 12")
+		totals := fs.Bool("totals", false, "with --type likert, write each side's total share at its end of each bar: 57% against, 30% for, the middle answer in neither")
 		sum := fs.Bool("sum", false, "add up the rows of each name along x into one")
 		count := fs.Bool("count", false, "draw how many rows each name along x has (each period, with --every); with --by, a series for each name in that column")
 		fs.Var(&ranges, "ranges", "put the numbers along x into ranges that start at `NUMBERS`, comma-separated (3,6,11: 0–2, 3–5, 6–10 and 11+), or --ranges again, before --count, --sum or --mean")
@@ -358,7 +361,7 @@ var csvCommand = Command{
 			}
 			ask := csvAsk{x: *x, y: y.String(), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(order.String()), name: name.String(), subtitle: *subtitle, ratio: ratio.String(), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(highlight.String()), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero,
-				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN}
+				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals}
 			ask.marks, ask.markBad = marksOf(marked)
 			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
 			if bad := ask.likertMistake(); bad != "" {
@@ -1106,6 +1109,8 @@ type csvAsk struct {
 	bounds bounds
 	// n is -n: each name's count of rows under it (xNames).
 	n bool
+	// totals is --totals: a Likert chart's sides' totals (sideTotals).
+	totals bool
 	// held is the columns of numbers a long table's series hold, its
 	// measures, once it is wide: uptime_pct, drawn as Nord and Sued.
 	held []string
