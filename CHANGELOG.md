@@ -65,6 +65,14 @@ notes, and will not publish a version without one (RELEASING.md).
   once. Under `--html`, whose tags stdout is, the sheet's path was said
   nowhere; it is on stderr now.
 
+- `chartshot csv --limit` and `--target`'s dashed line lay over a white
+  one, so that it shows on a bar, and on the dark theme (`render
+  --dark`, `url --dark`) the white between the dashes made it a bright
+  stripe, the loudest thing on the chart, where the legend showed a grey
+  dashed line. What is under the dashes is now a quarter of black: all
+  but the page on a dark one, a pale grey on a white one, and still a
+  break in a bar.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

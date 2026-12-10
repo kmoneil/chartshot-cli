@@ -2123,7 +2123,7 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 	if path(t, o, "series", 0, "type") != "bar" || path(t, o, "series", 2, "type") != "line" || path(t, o, "series", 2, "step") != "middle" ||
 		jsonOf(path(t, o, "series", 2, "data")) != `[55,55,60]` || path(t, o, "series", 2, "name") != "plan" ||
 		jsonOf(path(t, o, "series", 1, "data")) != `[55,55,60]` ||
-		jsonOf(path(t, o, "series", 1, "lineStyle")) != `{"color":"#ffffff","type":"solid","width":2}` ||
+		jsonOf(path(t, o, "series", 1, "lineStyle")) != `{"color":"rgba(0,0,0,0.25)","type":"solid","width":2}` ||
 		jsonOf(path(t, o, "series", 2, "lineStyle")) != `{"color":"#6b7280","type":"dashed","width":2}` {
 		t.Errorf("a column of limits: %s", jsonOf(o))
 	}
@@ -2136,7 +2136,7 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 	}
 	// Sideways, the line is along x.
 	o = optionOf(t, csvIn(spend, "--limit", "56", "-y", "spend", "--type", "bar-horizontal"))
-	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"label":{"show":false},"lineStyle":{"color":"#ffffff","type":"solid","width":2},"xAxis":56},{"xAxis":56}]` {
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"label":{"show":false},"lineStyle":{"color":"rgba(0,0,0,0.25)","type":"solid","width":2},"xAxis":56},{"xAxis":56}]` {
 		t.Errorf("sideways: %s", got)
 	}
 

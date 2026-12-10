@@ -31,10 +31,20 @@ func (g target) flag() string {
 
 // The colours of a chart against a target: its bars are the palette's
 // first, those that miss the target its red, and the target grey, a
-// line targetWidth wide.
+// line targetWidth wide, dashed over targetUnder.
+//
+// targetUnder is a solid line under the dashes, the same width, so that
+// they show on a bar of any colour (t138): it darkens what is under each
+// gap. It was white, which on a white page is no colour; but one option
+// is drawn in both themes (render --dark, url --dark), and on a dark
+// page the white gaps made the line a bright stripe, the loudest mark on
+// the chart, where the legend showed a grey dashed one (t171). A
+// quarter of black is all but the page on a dark one, a pale grey on a
+// white one, and still marks each gap on a bar.
 const (
 	missedColour = "#d8312e"
 	targetColour = "#6b7280"
+	targetUnder  = "rgba(0,0,0,0.25)"
 	targetWidth  = 2
 )
 
@@ -223,12 +233,12 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 			strconv.FormatFloat(low, 'f', -1, 64), strconv.FormatFloat(high, 'f', -1, 64)))
 	}
 	// The target's line crosses the bars, and a grey one is lost on
-	// them: it is dashed on a white one, which shows on a bar of any
+	// them: it is dashed over targetUnder, which shows on a bar of any
 	// colour, and grey enough to be read on a white page and a dark. The
-	// white one is no wider than the line: wider, it was a white bar
-	// across a dark page, with the line lost inside it.
+	// one under it is no wider than the line: wider, it was a band
+	// across the page, with the line lost inside it.
 	line := obj{{"type", "dashed"}, {"width", targetWidth}, {"color", targetColour}}
-	under := obj{{"type", "solid"}, {"width", targetWidth}, {"color", "#ffffff"}}
+	under := obj{{"type", "solid"}, {"width", targetWidth}, {"color", targetUnder}}
 	out := []any{values}
 	if g.column {
 		aims := series[1].(obj)

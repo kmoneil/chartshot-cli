@@ -186,7 +186,7 @@ func TestCSVMarksPanelsATargetAndASlide(t *testing.T) {
 	}
 
 	o = optionOf(t, csvIn(monthsOf, "--target", "180", "--mark", "Mar=launch", "--mark", "Jun"))
-	want := `[{"label":{"show":false},"lineStyle":{"color":"#ffffff","type":"solid","width":2},"yAxis":180},{"yAxis":180},` +
+	want := `[{"label":{"show":false},"lineStyle":{"color":"rgba(0,0,0,0.25)","type":"solid","width":2},"yAxis":180},{"yAxis":180},` +
 		`{"label":{"formatter":"{b}","position":"end"},"lineStyle":{"color":"#8a93a3","type":"solid","width":1},"name":"launch","xAxis":"Mar"},` +
 		`{"label":{"show":false},"lineStyle":{"color":"#8a93a3","type":"solid","width":1},"xAxis":"Jun"}]`
 	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != want {
