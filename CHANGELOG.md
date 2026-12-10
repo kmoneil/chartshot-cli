@@ -110,6 +110,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --mean` wrote `mean` before a name that says it is a
+  mean already: `--name 'score=Mean satisfaction'` named the axis and
+  the title `mean Mean satisfaction`. A name with the word mean,
+  average or avg in it, given or the column's own, is written as it is.
 - `chartshot csv --over` on the data a file was drawn from draws the
   file again. Its title and subtitle are csv's to lay the chart out
   for, where they came only afterwards: the year along x was named

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -419,10 +420,21 @@ func (a csvAsk) aggregated(kind string, names []string) string {
 		return "share of rows"
 	case a.count:
 		return "count"
+	case a.mean && saysMean(names[0]):
+		// A name that says it already is written as it is: --name's
+		// 'Mean satisfaction' read 'mean Mean satisfaction' (t194).
+		return names[0]
 	case a.mean:
 		return "mean " + names[0]
 	}
 	return ""
+}
+
+// saysMean is whether name says it is a mean: a word of it is mean,
+// average or avg, in any case (Mean satisfaction, avg_latency).
+func saysMean(name string) bool {
+	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) })
+	return slices.ContainsFunc(words, func(w string) bool { return w == "mean" || w == "average" || w == "avg" })
 }
 
 // axisNames are the names of the axes where --title takes the place of

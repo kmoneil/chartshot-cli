@@ -3619,6 +3619,22 @@ func TestCSVNamesTheAxesWhereTheTitleNoLongerSaysThem(t *testing.T) {
 	if got := names(o); got != "Years of experience/middle mean score (1-10)/middle" {
 		t.Errorf("--name: %s", got)
 	}
+	// A name that says it is a mean already is written as it is (t194):
+	// 'mean Mean satisfaction' read twice over. The title says it so too.
+	for _, c := range []struct{ name, axis string }{
+		{"score=Mean score (1-10)", "Mean score (1-10)"},
+		{"score=Average score", "Average score"},
+		{"score=avg_score", "avg_score"},
+		{"score=Meaning", "mean Meaning"},
+	} {
+		r := csvIn(years, append(mean, "--title", "Scores", "--name", c.name)...)
+		if got := path(t, optionOf(t, r), "yAxis", "name"); got != c.axis || !strings.Contains(r.stderr, "csv's own, "+c.axis+" by years,") {
+			t.Errorf("--name %s: %v\n%s", c.name, got, r.stderr)
+		}
+	}
+	if got := path(t, optionOf(t, csvIn(strings.Replace(years, "score", "mean_score", 1), "-x", "years", "-y", "mean_score", "--mean", "--ranges", "3,6,11")), "title", "text"); got != "mean_score by years" {
+		t.Errorf("a column that says it: %v", got)
+	}
 	// A count is a count; bars on their side have the numbers along the
 	// bottom, named there.
 	if got := names(optionOf(t, csvIn(years, "-x", "years", "--count", "--ranges", "3,6,11", "--title", "Who"))); got != "years/middle count/middle" {
