@@ -287,7 +287,7 @@ Coming, as the site says. A key will be given in `CHARTSHOT_KEY`.
 
 ## Build
 
-Needs Go 1.26.11 or newer; an older Go fetches it by itself.
+Needs Go 1.26.12 or newer; an older Go fetches it by itself.
 
 ```sh
 make build     # bin/chartshot
