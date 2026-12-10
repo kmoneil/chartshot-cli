@@ -1,0 +1,73 @@
+# The shapes make warncheck draws: SIZES|NAME|csv's arguments, a file
+# here first. "four" runs at the size csv carries, 400x300, 1000x500 and
+# --slide; "small" at 200x150, 300x200, 160x160 and 600x150; "tile", a
+# sparkline's or a number's, at the size it carries, 160x48 and 400x120.
+four|weekly-line|weekly.csv
+four|weekly-bar|weekly.csv --type bar
+four|weekly-stacked|weekly.csv --type stacked-bars
+four|weekly-area|weekly.csv --type line-stacked
+four|weekly-hbar|weekly.csv -y web --type bar-horizontal
+four|weekly-month|weekly.csv --every month --type bar --labels
+four|weekly-split|weekly.csv --split
+four|weekly-split-same|weekly.csv --split --same-scale --type bar --every month
+four|services-scatter|services.csv --type scatter -x requests -y client_errors
+four|weekly-labels|weekly.csv --labels
+four|weekly-mark|weekly.csv --mark 2026-03-02=launch
+four|weekly-band|weekly.csv --labels --mark 2026-03-23/2026-04-06=outage
+four|weekly-bar-mark|weekly.csv -y web --type bar --labels --mark 2026-03-02=v1
+four|weekly-month-mark|weekly.csv --every month --type bar --labels --mark 2026-03-01=launch
+tile|weekly-spark|weekly.csv -y web --type sparkline
+tile|weekly-number|weekly.csv -y web --type number
+four|hourly-line|hourly.csv
+four|hourly-split|hourly.csv --split
+four|hourly-day|hourly.csv --every day --mean --type bar --labels
+four|daily-line|daily.csv
+four|daily-split|daily.csv --split --same-scale
+four|daily-week|daily.csv --every week --type bar
+four|services-bar|services.csv -y client_errors,server_errors
+four|services-stacked|services.csv -y client_errors,server_errors --type stacked-bars --labels
+four|services-hbar|services.csv -y requests --type bar-horizontal --sort desc --labels
+four|services-pie|services.csv -y requests --type pie
+four|services-ratio|services.csv --ratio server_errors/requests --labels
+four|services-highlight|services.csv -y requests --highlight ledger
+four|services-pie-highlight|services.csv -y requests --type pie --highlight ledger
+four|services-split|services.csv --split --same-scale
+four|uptime-target|uptime.csv --target target_pct --labels
+four|uptime-target-number|uptime.csv -y uptime_pct --target 99.95
+four|uptime-limit|uptime.csv -y uptime_pct --limit 99.97 --labels
+four|energy-sankey|energy.csv --type sankey
+four|energy-sankey-highlight|energy.csv --type sankey --highlight Grid
+four|bills-limit|bills.csv -y Strom --limit Budget --labels
+four|bills-target|bills.csv -y Strom --target Budget
+four|bills-bar|bills.csv -y Strom,Wasser --type bar --labels
+four|stores-by|stores.csv --by store -y sales
+four|stores-by-quarter|stores.csv --by store -y sales --type stacked-bars --every quarter
+four|stores-sum|stores.csv -x store -y sales,returns --sum --labels
+four|stores-ratio|stores.csv -x store --sum --ratio returns/sales
+four|stores-mean|stores.csv -x store -y margin --mean --type bar-horizontal --labels
+four|survey-likert|survey.csv --type likert
+four|survey-likert-sorted|survey.csv --type likert --sort desc --title Survey
+four|survey-likert-one|survey.csv --type likert -y 'Builds are fast'
+four|survey-count|survey.csv -x team --count
+four|survey-count-by|survey.csv -x team --count --by language --type stacked-bars --share
+four|survey-ranges|survey.csv -x tenure_years --ranges 3,6,11 --count --labels
+four|survey-mean|survey.csv -x team -y rating --mean --sort desc --labels
+four|survey-pie|survey.csv -x team --count --type pie
+four|survey-scatter|survey.csv --type scatter -x tenure_years -y rating
+four|neg-bar|neg.csv --type bar --labels
+four|neg-stacked|neg.csv --type stacked-bars
+four|neg-area|neg.csv --type line-stacked
+four|neg-split-same|neg.csv --split --same-scale --type bar
+four|neg-split|neg.csv --split --type bar --labels
+four|neg-target|neg.csv -y profit --target 0 --labels
+four|neg-names-hbar|neg-names.csv --type bar-horizontal --labels
+four|neg-names-sorted|neg-names.csv -y delta --type bar-horizontal --sort asc --labels
+four|neg-names-stacked|neg-names.csv --type stacked-bars
+four|teams-bar|teams.csv --type bar
+four|teams-bar-labels|teams.csv --type bar --labels
+four|teams-hbar|teams.csv --type bar-horizontal
+small|services-pie|services.csv -y requests --type pie --title Requests --subtitle November
+small|survey-pie|survey.csv -x team --count --type pie
+small|energy-sankey|energy.csv --type sankey --title Energy
+small|survey-likert|survey.csv --type likert
+small|neg-split-same|neg.csv --split --same-scale --type bar

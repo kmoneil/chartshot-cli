@@ -1,0 +1,9 @@
+from,to,gwh
+Solar,Grid,420
+Wind,Grid,610
+Gas,Grid,380
+Hydro,Grid,150
+Grid,Homes,640
+Grid,Industry,590
+Grid,Transport,210
+Grid,Losses,120

@@ -285,13 +285,15 @@ make ci        # gofmt, go vet, staticcheck, complexity, govulncheck, the tests,
 make examples  # rewrite the built-in examples, the fallback, from the server's; the diff is the review
 make live      # the contract test against the live API (spends three renders)
 make record    # rewrite the tests' recordings from the live API; the diff is the review
+make warncheck # every shape csv writes, validated; scripts/warncheck/warnings.txt's diff is the review
 make dist VERSION=0.1.0     # the release archives and checksums, as a release makes them
 make fuzz FUZZTIME=30s      # each fuzz target in turn; their seeds run in make test
 ```
 
-`make live` and `make record` talk to the server, so they are by hand and
-never in `make ci`. `CHARTSHOT_URL=http://127.0.0.1:4000` points them at
-the server's dev build, to try a server change before it ships.
+`make live`, `make record` and `make warncheck` talk to the server, so
+they are by hand and never in `make ci`.
+`CHARTSHOT_URL=http://127.0.0.1:4000` points them at the server's dev
+build, to try a server change before it ships.
 
 ## Licence
 

@@ -43,7 +43,7 @@ TOOLS := \
 	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) \
 	github.com/uudashr/gocognit/cmd/gocognit@$(GOCOGNIT_VERSION)
 
-.PHONY: build test test-next ci fmt fmt-check vet lint complexity vuln unnamed tools clean examples live record dist fuzz
+.PHONY: build test test-next ci fmt fmt-check vet lint complexity vuln unnamed tools clean examples live record warncheck dist fuzz
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
@@ -144,6 +144,15 @@ live:
 # changed on purpose; the diff is the review. Six renders.
 record:
 	sh scripts/record.sh
+
+# Every shape csv writes, from scripts/warncheck's files and at four
+# sizes, validated against the live server or CHARTSHOT_URL's: by hand,
+# never in ci. All the server says of them goes to
+# scripts/warncheck/warnings.txt, which is committed; the diff is the
+# review. About 280 validates, which count toward the minute only: ten
+# minutes against the live server, a minute against one run locally.
+warncheck:
+	sh scripts/warncheck.sh
 
 # The release archives, as the release workflow makes them. VERSION is the
 # nearest tag unless given; RELEASING.md says what to check in them.

@@ -1,0 +1,9 @@
+service,requests,client_errors,server_errors
+billing,182400,1210,96
+catalog,964000,5830,412
+inventory,341200,2210,1880
+ledger,98700,640,51
+mailer,57300,210,402
+payments,412900,3120,288
+profile,688100,4410,190
+reports,23400,95,12

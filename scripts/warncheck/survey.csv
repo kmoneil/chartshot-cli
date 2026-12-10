@@ -1,0 +1,41 @@
+id,team,tenure_years,rating,language,The docs are clear,Builds are fast,Reviews are timely
+1,Data,7,2,TypeScript,Agree,Strongly agree,Strongly agree
+2,Mobile,14,3,Rust,Disagree,Disagree,Strongly agree
+3,Infra,6,4,Kotlin,Strongly agree,Agree,Strongly disagree
+4,Web,13,5,Python,Neutral,Strongly disagree,Strongly disagree
+5,Platform,5,1,Go,Strongly disagree,Neutral,Strongly disagree
+6,Data,12,2,TypeScript,Agree,Strongly agree,Disagree
+7,Mobile,4,3,Go,Disagree,Disagree,Disagree
+8,Infra,11,4,TypeScript,Strongly agree,Agree,Disagree
+9,Web,3,5,Rust,Neutral,Strongly disagree,Neutral
+10,Platform,10,1,Kotlin,Strongly disagree,Neutral,Neutral
+11,Data,2,2,Python,Agree,Strongly agree,Neutral
+12,Mobile,9,3,Go,Disagree,Disagree,Agree
+13,Infra,1,4,TypeScript,Strongly agree,Agree,Agree
+14,Web,8,5,Go,Neutral,Strongly disagree,Agree
+15,Platform,0,1,TypeScript,Strongly disagree,Neutral,Strongly agree
+16,Data,7,2,Rust,Agree,Strongly agree,Strongly agree
+17,Mobile,14,3,Kotlin,Disagree,Disagree,Strongly agree
+18,Infra,6,4,Python,Strongly agree,Agree,Strongly disagree
+19,Web,13,5,Go,Neutral,Strongly disagree,Strongly disagree
+20,Platform,5,1,TypeScript,Strongly disagree,Neutral,Strongly disagree
+21,Data,12,2,Go,Agree,Strongly agree,Disagree
+22,Mobile,4,3,TypeScript,Disagree,Disagree,Disagree
+23,Infra,11,4,Rust,Strongly agree,Agree,Disagree
+24,Web,3,5,Kotlin,Neutral,Strongly disagree,Neutral
+25,Platform,10,1,Python,Strongly disagree,Neutral,Neutral
+26,Data,2,2,Go,Agree,Strongly agree,Neutral
+27,Mobile,9,3,TypeScript,Disagree,Disagree,Agree
+28,Infra,1,4,Go,Strongly agree,Agree,Agree
+29,Web,8,5,TypeScript,Neutral,Strongly disagree,Agree
+30,Platform,0,1,Rust,Strongly disagree,Neutral,Strongly agree
+31,Data,7,2,Kotlin,Agree,Strongly agree,Strongly agree
+32,Mobile,14,3,Python,Disagree,Disagree,Strongly agree
+33,Infra,6,4,Go,Strongly agree,Agree,Strongly disagree
+34,Web,13,5,TypeScript,Neutral,Strongly disagree,Strongly disagree
+35,Platform,5,1,Go,Strongly disagree,Neutral,Strongly disagree
+36,Data,12,2,TypeScript,Agree,Strongly agree,Disagree
+37,Mobile,4,3,Rust,Disagree,Disagree,Disagree
+38,Infra,11,4,Kotlin,Strongly agree,Agree,Disagree
+39,Web,3,5,Python,Neutral,Strongly disagree,Neutral
+40,Platform,10,1,Go,Strongly disagree,Neutral,Neutral
