@@ -138,12 +138,15 @@ func byName(cell string) string {
 }
 
 // byNames is t with the rows of one name in column xi put into one: the
-// name, then each of the columns ys summed, or averaged with mean; a row
-// a name, in the order the names are met. It is --every's table with
-// names for periods. A row with nothing in column xi has no name to go
-// under and is left out: blank is how many.
+// name, then each of the columns ys summed, or averaged with mean, in its
+// unit; a row a name, in the order the names are met. It is --every's
+// table with names for periods. A row with nothing in column xi has no
+// name to go under and is left out: blank is how many.
 func (t *csvTable) byNames(xi int, ys []int, mean bool) (out *csvTable, blank int) {
-	out = &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below}
+	out = &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below, numbers: t.unitsOf(ys)}
+	// Its names are x's cells as written, read with x's decimal mark: 1,5
+	// and 10,5 of a file of semicolons are numbers to inNumberOrder.
+	out.numbers[0].mark = t.mark(xi)
 	for _, i := range ys {
 		out.header = append(out.header, t.header[i])
 	}

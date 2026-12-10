@@ -348,3 +348,46 @@ func TestRoundTo(t *testing.T) {
 		}
 	}
 }
+
+// Rows put into one keep their column's unit (t209): $45 and $50
+// averaged drew as 47.5 on an axis of plain numbers, by name and by
+// period alike, and a long table's too, while the note said cost is in $.
+func TestCSVRowsPutIntoOneKeepTheirUnit(t *testing.T) {
+	const costs = "team,cost\na,$45\na,$50\nb,$30\n"
+	const shares = "team,share\na,45%\na,50%\nb,30%\n"
+	const daily = "day,cost\n2026-01-05,$10\n2026-01-20,$20\n2026-02-03,$5\n2026-02-19,$9\n"
+	const long = "day,region,cost\n2026-01-05,N,$10\n2026-01-20,N,$20\n2026-02-03,N,$5\n2026-01-07,S,$7\n2026-02-09,S,$8\n2026-02-19,S,$9\n"
+	for _, c := range []struct {
+		csv  string
+		args []string
+		want string
+	}{
+		{costs, []string{"--mean"}, `"formatter":"${value}"`},
+		{costs, []string{"--sum"}, `"formatter":"${value}"`},
+		{"team,cost\na,12 kr\na,8 kr\nb,5 kr\n", []string{"--sum"}, `"formatter":"{value} kr"`},
+		{shares, []string{"--mean"}, `"formatter":"{value}%"`},
+		// A sum of percents keeps its %, as a tile's does, and the note
+		// says it is none.
+		{shares, []string{"--sum"}, `"formatter":"{value}%"`},
+		{daily, []string{"--every", "month"}, `"formatter":"${value}"`},
+		{daily, []string{"--every", "month", "--mean"}, `"formatter":"${value}"`},
+		{long, []string{"--by", "region", "--every", "month"}, `"formatter":"${value}"`},
+		// --unit still names the unit, over the cells'.
+		{costs, []string{"--sum", "--unit", "EUR"}, `"formatter":"{value} EUR"`},
+	} {
+		r := csvIn(c.csv, c.args...)
+		if y := jsonOf(path(t, optionOf(t, r), "yAxis")); !strings.Contains(y, c.want) {
+			t.Errorf("%v: yAxis %s, want %s\n%s", c.args, y, c.want, r.stderr)
+		}
+	}
+	// A count is of rows, in no unit of the column's.
+	if y := jsonOf(path(t, optionOf(t, csvIn(costs, "--count")), "yAxis")); strings.Contains(y, "formatter") {
+		t.Errorf("--count: yAxis %s", y)
+	}
+	// Names along x keep x's decimal mark: a file of semicolons' 1,5 and
+	// 10,5 are put in their numbers' order, as 1.5 and 10.5 are.
+	o := optionOf(t, csvIn("score;n\n1,5;3\n1,5;4\n10,5;2\n2,5;1\n", "--sum"))
+	if x := jsonOf(path(t, o, "xAxis", "data")); x != `["1,5","2,5","10,5"]` {
+		t.Errorf("decimal commas along x: %s", x)
+	}
+}

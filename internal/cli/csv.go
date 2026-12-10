@@ -1209,7 +1209,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	kind := ask.kindFor(xKind)
 	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind)})...)
 	// Said here, of the file's own cells: --every's table of periods keeps
-	// their numbers and not how they were written.
+	// their numbers and units, and not how else they were written.
 	if note := t.unitNote(ys, kind, split); note != "" && ratios == nil && ask.unit == "" {
 		readNotes = append(readNotes, note)
 	}

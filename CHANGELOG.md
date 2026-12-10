@@ -171,6 +171,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --sum`, `--mean` and `--every` keep the unit a column's
+  cells are written in: `$45` and `$50` averaged drew as `47.5` on an
+  axis of plain numbers, while stderr said the column is in `$`. A
+  currency or a `%` is on the axis now, by name, by period and for a
+  long table's series alike. A sum of percents keeps its `%`, as a
+  tile's does, and stderr still says such a sum is none. Names along x
+  that are numbers with a decimal comma (`1,5`, `10,5`) are put in
+  their numbers' order under `--sum` and `--mean`, as `1.5` and `10.5`
+  were, where they kept the file's.
 - `chartshot skill diagram` shows `validate FILE.mmd` with render's
   `-w` and `--dpr`, which it takes to refuse a diagram past the canvas
   as render does: the guide's form had none, so its `ok` came before

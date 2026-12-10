@@ -404,6 +404,23 @@ func (c *columnNumbers) see(line int, s string) {
 	}
 }
 
+// unitsOf is the numbers of a table t's columns ys are put into one in,
+// x first (every's periods, byNames' names): each column's unit as its
+// cells or --unit wrote it, $45 averaged is $47.5 (t209), and nothing
+// else of how they were read. The table writes its numbers with a
+// decimal point, and scaled already. A sum of percents keeps its %, as a
+// tile's and a column named for percents do: summedNotes says it is none.
+func (t *csvTable) unitsOf(ys []int) []columnNumbers {
+	out := make([]columnNumbers, 1+len(ys))
+	for c, i := range ys {
+		if i < len(t.numbers) {
+			n := t.numbers[i]
+			out[1+c] = columnNumbers{mark: '.', currencies: n.currencies, before: n.before, percent: n.percent, asked: n.asked}
+		}
+	}
+	return out
+}
+
 // mark is the decimal mark column i's numbers are read with: a point
 // until readNumbers says otherwise, as in every's table of periods.
 func (t *csvTable) mark(i int) rune {
