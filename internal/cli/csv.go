@@ -28,6 +28,29 @@ import (
 // csvName is csv's name, which csvUsage reports name too.
 const csvName = "csv"
 
+// csvTasks is what csv does past the usual chart, by task, with the
+// options each takes: help csv's options are one list in name order,
+// and runs looking for tiles or a survey met them last (t197). Each is
+// told of under its heading after the options; a test holds every
+// heading's options here.
+const csvTasks = "By task, each told of under its heading after the options:\n" +
+	"  how the file is read: its delimiter, dates, numbers and gaps\n" +
+	"  what each column holds, nothing drawn         --columns\n" +
+	"  rows of one thing, counted or added by name   --count, --sum, --mean, --ranges\n" +
+	"  a series for each name in a long table        --by\n" +
+	"  dates put into months, weeks or days          --every\n" +
+	"  a survey's answers as shares                  --type likert\n" +
+	"  against a target, or under a limit            --target, --limit\n" +
+	"  a release or an outage on the chart           --mark\n" +
+	"  a series named, a title and a subtitle        --name, --title, --subtitle\n" +
+	"  one column as a percent of another, an order  --ratio, --sort\n" +
+	"  one series stood out, numbers on the bars     --highlight, --labels, --unit, --slide\n" +
+	"  a panel for each series                       --split\n" +
+	"  flows from one name to another                --type sankey\n" +
+	"  sparklines and number tiles, one a column     --type sparkline, --type number, -d\n" +
+	"  edits of one's own kept on new data           --over\n" +
+	"  another language's numbers, a size kept       --locale, -w, -h, --dpr"
+
 var csvCommand = Command{
 	Name:    csvName,
 	Summary: "an option from a CSV file, its columns drawn or its rows counted, to check and draw",
@@ -36,17 +59,17 @@ var csvCommand = Command{
 		"ready for validate and render, so a table of numbers never has to be\n" +
 		"typed out as JSON:\n" +
 		"\n" +
-		"    chartshot csv signups.csv -o signups.json\n" +
-		"    chartshot csv signups.csv | chartshot render - -o signups.png\n" +
+		"    chartshot csv sales.csv -x month -y revenue,costs --title Sales -o sales.json\n" +
+		"    chartshot render sales.json -o sales.png\n" +
 		"\n" +
 		"The header row names the columns. -x is the column along the x axis, the\n" +
 		"first when not given; -y the columns drawn, every one but x that holds\n" +
 		"numbers when not given. --type is line when x holds dates, months or\n" +
-		"years, and bar otherwise. A table of a row a thing (an answer, an\n" +
-		"order) is counted or added up by name first, with --count, --sum or\n" +
-		"--mean, and --type likert draws a survey's answers. stderr says what\n" +
-		"was read and drawn as what. Nothing is sent: it needs no network. More\n" +
-		"is under the options.",
+		"years, and bar otherwise. Most charts need no more than these and -o.\n" +
+		"stderr says what was read and drawn as what. Nothing is sent: it needs\n" +
+		"no network.\n" +
+		"\n" +
+		csvTasks,
 	More: "The file:\n" +
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +

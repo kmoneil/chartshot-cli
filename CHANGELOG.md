@@ -68,6 +68,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot help csv` opens with the usual chart, `-x`, `-y`,
+  `--title` and `-o` in one command, then a table of what else it does
+  by task (a survey, tiles, flows, marks, panels and more) with the
+  options each takes, before the forty options in name order. A test
+  holds the table to the headings below it.
 - The README shows a status page of small images in three commands:
   `csv --type sparkline -d`, `csv --type number -d` and `render --html
   --table`, which it named nowhere before.

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -667,5 +668,53 @@ func TestHelpSaysWhatRunsLookedFor(t *testing.T) {
 	}
 	if strings.Contains(readme, "draw it again `--theme dark") {
 		t.Error("skill render still has the pair drawn twice by hand")
+	}
+}
+
+// help csv's table of tasks names every option its headings do, and only
+// options csv has (t197): it is how a run finds tiles or a survey
+// before the forty options in name order.
+func TestHelpCSVsTasksAreItsHeadings(t *testing.T) {
+	d := describe(&csvCommand)
+	flags := map[string]bool{}
+	for _, o := range d.Options {
+		for _, name := range append([]string{o.Name}, o.Aliases...) {
+			flags[name] = true
+		}
+	}
+	// An option, or --type and its type: --type sparkline or number is
+	// two.
+	option := regexp.MustCompile(`(?:^|[ (,])(--?[a-z][a-z-]*)`)
+	types := regexp.MustCompile(`--type ([a-z-]+)(?: or ([a-z-]+))?`)
+	named := func(text string) []string {
+		var out []string
+		for _, m := range option.FindAllStringSubmatch(text, -1) {
+			out = append(out, m[1])
+		}
+		for _, m := range types.FindAllStringSubmatch(text, -1) {
+			out = append(out, nonEmpty([]string{"--type " + m[1], "--type " + m[2]})...)
+		}
+		return slices.DeleteFunc(out, func(s string) bool { return s == "--type " || s == "--type" })
+	}
+	for _, name := range named(csvTasks) {
+		if kind, ok := strings.CutPrefix(name, "--type "); ok && !slices.Contains(csvTypes, kind) {
+			t.Errorf("csv has no type %s, which its tasks name", kind)
+		} else if !ok && !flags[name] {
+			t.Errorf("csv has no option %s, which its tasks name", name)
+		}
+	}
+	headings := regexp.MustCompile(`(?m)(?:\A|\n\n)([^\n]+):\n`).FindAllStringSubmatch(d.More, -1)
+	if len(headings) < 15 {
+		t.Fatalf("%d headings in help csv", len(headings))
+	}
+	for _, h := range headings {
+		for _, name := range named(h[1]) {
+			if !regexp.MustCompile(`(^| )` + regexp.QuoteMeta(name) + `(,|\n|$)`).MatchString(csvTasks) {
+				t.Errorf("help csv's tasks lack %s, from the heading %q", name, h[1])
+			}
+		}
+	}
+	if help := chartshot("help", "csv").stdout; !strings.Contains(help, "no network.\n\n"+csvTasks+"\n\noptions:\n") {
+		t.Errorf("help csv's tasks are not before its options:\n%s", help)
 	}
 }
