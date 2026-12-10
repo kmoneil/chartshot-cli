@@ -1082,6 +1082,47 @@ func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
 // a panel for each name with both in it (t179): it was refused, and a
 // script called csv twice and laid out the panels by hand. Each column
 // is a series of one name and colour in every panel, under one legend.
+// A long table whose names start rows and end them is flows', which
+// --type sankey draws, and csv says so where no --type was given (t186);
+// the bars it drew of a series for each name had eight in a legend that
+// ran onto a second row, over the y axis's top number, and the grid is
+// now lower by a row for each it runs onto.
+func TestCSVSaysATableOfFlowsAndMakesRoomForTheLegend(t *testing.T) {
+	const flows = "source,target,amount\nsite,api,900\napp,api,400\napi,db,700\napi,cache,500\napi,queue,100\n"
+	const hint = "chartshot csv: api is in both source and target: where each row is a flow, --type sankey draws them\n"
+	if r := csvIn(flows); !strings.Contains(r.stderr, hint) {
+		t.Errorf("no hint: %s", r.stderr)
+	}
+	for _, args := range [][]string{{"--type", "bar"}, {"--type", "sankey"}} {
+		if r := csvIn(flows, args...); strings.Contains(r.stderr, "where each row is a flow") {
+			t.Errorf("%v: %s", args, r.stderr)
+		}
+	}
+	if r := csvIn("month,region,sales\n2026-01,Nord,10\n2026-01,Sud,12\n2026-02,Nord,11\n2026-02,Sud,13\n"); strings.Contains(r.stderr, "flow") {
+		t.Errorf("no names shared: %s", r.stderr)
+	}
+
+	var eight strings.Builder
+	eight.WriteString("month,alpha_api,beta_api,gamma_api,delta_api,omega_api,sigma_api,kappa_api,theta_api\n")
+	for m := 1; m <= 6; m++ {
+		fmt.Fprintf(&eight, "2026-%02d,1,2,3,4,5,6,7,8\n", m)
+	}
+	for _, c := range []struct {
+		args []string
+		top  float64
+	}{
+		{nil, 76},
+		{[]string{"--title", "Requests by service"}, 100},
+		{[]string{"--title", "Requests by service", "-w", "1000", "-h", "500"}, 52},
+		{[]string{"-y", "alpha_api,beta_api"}, 52},
+	} {
+		o := chartOf(optionOf(t, csvIn(eight.String(), append([]string{"--type", "bar"}, c.args...)...)))
+		if got := path(t, o, "grid", "top"); got != c.top {
+			t.Errorf("%v: grid top %v, want %v; legend %s", c.args, got, c.top, jsonOf(path(t, o, "legend")))
+		}
+	}
+}
+
 func TestCSVDrawsALongTablesMeasuresInAPanelForEachName(t *testing.T) {
 	const long = "Monat;Region;Umsatz;Kosten\n" +
 		"2026-01;Nord;150 €;90 €\n2026-01;Süd;130 €;80 €\n2026-01;West;150 €;95 €\n" +

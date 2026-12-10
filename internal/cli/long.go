@@ -63,12 +63,37 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 			t.header[xi], t.header[bi], t.header[bi], shortList(names), listed(measures))
 	}
 	notes = []string{note}
+	if shared := t.sharedNames(xi, bi); len(shared) > 0 && len(ms) == 1 && ask.kind == "" {
+		// Names that start rows and end them are flows': a sankey's,
+		// where bars of a series for each name stood mostly empty (t186).
+		named := listed(shared)
+		if len(shared) > 6 {
+			named = shortList(shared)
+		}
+		notes = append(notes, fmt.Sprintf("%s %s in both %s and %s: where each row is a flow, --type sankey draws them",
+			named, plural(len(shared), "is", "are"), t.header[xi], t.header[bi]))
+	}
 	if len(nameless) > 0 {
 		notes = append(notes, fmt.Sprintf("%s no %s, so %s left out",
 			plural(len(nameless), "line "+lineList(nameless)+" has", "lines "+lineList(nameless)+" have"),
 			t.header[bi], plural(len(nameless), "it is", "they are")))
 	}
 	return wide, ms, group, notes, nil
+}
+
+// sharedNames is the names in both the columns a and b, in a's order.
+func (t *csvTable) sharedNames(a, b int) []string {
+	in := map[string]bool{}
+	for _, row := range t.rows {
+		in[strings.TrimSpace(row[b])] = true
+	}
+	var out []string
+	for _, row := range t.rows {
+		if name := strings.TrimSpace(row[a]); name != "" && in[name] && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // byColumn is the column of a long table's names: --by's, or the one

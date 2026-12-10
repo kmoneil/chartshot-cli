@@ -1,0 +1,9 @@
+source,target,amount
+site,api,900
+app,api,400
+partner,api,150
+api,db,700
+api,cache,500
+api,queue,100
+queue,mail,60
+queue,hooks,40

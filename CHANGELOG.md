@@ -22,6 +22,14 @@ notes, and will not publish a version without one (RELEASING.md).
   given, the panels stack as before, and stderr names the `-w` and `-h`
   that lay them side by side. `--slide` with panels now carries 800 by
   450 in place of a taller size.
+- `chartshot csv` says `--type sankey` where a long table's names both
+  start rows and end them, as a table of flows does, and no `--type` was
+  given: such a table was drawn as bars of a series for each name, most
+  of them empty.
+- `chartshot csv` puts the grid lower by a row for each row a legend of
+  many names wraps onto at the width it lays the chart out for; eight
+  names under a title ran onto a second row, over the y axis's top
+  number, and render warned.
 - `chartshot csv --type stacked-bars --labels` leaves off the number of
   a part too short for a line of text at the height it lays the chart
   out for, and says how many, and the height with room for each where

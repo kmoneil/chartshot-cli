@@ -71,3 +71,5 @@ small|survey-pie|survey.csv -x team --count --type pie
 small|energy-sankey|energy.csv --type sankey --title Energy
 small|survey-likert|survey.csv --type likert
 small|neg-split-same|neg.csv --split --same-scale --type bar
+four|flows-bars|flows.csv
+four|eight-titled|eight.csv --type bar --title Requests

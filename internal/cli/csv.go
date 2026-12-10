@@ -2139,7 +2139,7 @@ func (p csvPlot) yearNamed(x obj) obj {
 // top, and a grid that holds its labels, with the bottom left free for
 // the mark drawn there without an account. It names no colours: the
 // theme's palette is the one drawn (see palette).
-func frame(names []string, title string, right int) obj {
+func (p csvPlot) frame(names []string, title string, right int) obj {
 	var o obj
 	top := 24
 	if title != "" {
@@ -2153,17 +2153,36 @@ func frame(names []string, title string, right int) obj {
 			width += len(n)*7 + 32
 		}
 		legend := obj{{"top", 12}, {"right", 16}}
-		if title != "" && width+48 > 600 {
+		if title != "" && width+48 > p.canvasWidth() {
 			legend = obj{{"top", 40}, {"left", 16}}
 			top = 76
 		}
 		o = append(o, kv{"legend", legend})
-		if top < 52 {
-			top = 52
-		}
+		// Each row it wraps onto is the grid's lower by one (t186): eight
+		// names under a title ran onto a second row, over the y axis's
+		// top number.
+		top = max(top, 52) + (p.legendRows(names)-1)*int(24*p.textScale())
 	}
 	o = append(o, kv{"grid", obj{{"left", 16}, {"right", right}, {"top", top}, {"bottom", 44}, {"containLabel", true}}})
 	return o
+}
+
+// legendRows is how many rows the server's legend of names takes across
+// the canvas csv lays the chart out for, as the reference flows it:
+// each a 25 px icon, 5 px and its name, 10 px apart, in the width less
+// 16 px each side and its padding.
+func (p csvPlot) legendRows(names []string) int {
+	scale := p.textScale()
+	limit := float64(p.canvasWidth()-32) - 10
+	rows, at := 1, 0.0
+	for _, n := range names {
+		item := 30 + textWidth(n, 12*scale)
+		if at > 0 && at+item > limit {
+			rows, at = rows+1, 0
+		}
+		at += item + 10
+	}
+	return rows
 }
 
 // axesNote says the axes are named, and why, where they are (axisNames).
@@ -2212,7 +2231,7 @@ func (p csvPlot) rightEdge() int {
 
 func (p csvPlot) axisOption() obj {
 	t, ys, kind := p.t, p.ys, p.kind
-	o := frame(p.names(), p.title, p.rightEdge())
+	o := p.frame(p.names(), p.title, p.rightEdge())
 	category := obj{{"type", "category"}}
 	if kind == "line" || kind == "line-stacked" {
 		category = append(category, kv{"boundaryGap", false})
@@ -2727,7 +2746,7 @@ func (p csvPlot) scatterOption() (obj, []string) {
 	t, xi, ys := p.t, p.xi, p.ys
 	// The axis is named at its end, as the server does not read
 	// nameLocation, so the grid leaves room on the right for the name.
-	o := frame(p.names(), p.title, 24+len(t.header[xi])*8)
+	o := p.frame(p.names(), p.title, 24+len(t.header[xi])*8)
 	xUnit, _ := t.axisUnit(xi)
 	yUnit, _ := t.axisUnit(ys...)
 	o = append(o,
