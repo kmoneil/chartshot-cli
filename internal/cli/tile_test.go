@@ -40,8 +40,13 @@ func TestCSVDrawsANumberTile(t *testing.T) {
 		"short past a million":         {"d,r\n2026-01-05,$1200000\n2026-01-06,$1446517\n", nil, "$2.6M"},
 		"--full, whole":                {"d,r\n2026-01-05,$1200000\n2026-01-06,$1446517\n", []string{"--full"}, "$2,646,517"},
 		"a decimal comma":              {"d;r\n2026-01-05;1200000\n2026-01-06;1446517\n", nil, "2,6M"},
-		"past ten million":             {"d,r\n2026-01-05,26465170\n", nil, "26M"},
-		"a thousand million is a B":    {"d,r\n2026-01-05,999960000\n", nil, "1B"},
+		// Three figures, a decimal under a hundred and its 0 kept (t180):
+		// 26M dropped 465,170, and 3M 36,300.
+		"past ten million":          {"d,r\n2026-01-05,26465170\n", nil, "26.5M"},
+		"its 0 kept":                {"d,r\n2026-01-05,3036300\n", nil, "3.0M"},
+		"past a hundred million":    {"d,r\n2026-01-05,132325850\n", nil, "132M"},
+		"a thousand million is a B": {"d,r\n2026-01-05,999960000\n", nil, "1.0B"},
+		"one tile under a million":  {"d,r\n2026-01-05,886165\n", nil, "886,165"},
 	} {
 		if got := text(csvIn(c.csv, append([]string{"--type", "number"}, c.args...)...)); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
@@ -82,6 +87,30 @@ func TestCSVWritesANumberTileAColumn(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join("tiles", "pro.json")); err != nil {
 		t.Errorf("the sparkline beside it: %v", err)
+	}
+}
+
+// A set of tiles is written in one style: with one past a million, those
+// past a hundred thousand are short too, 886K beside 13.2M, where they
+// were whole beside it (t180). A smaller one stays whole.
+func TestCSVNumberTilesOfASetAreWrittenAlike(t *testing.T) {
+	inTempDir(t, map[string]string{"ops.csv": "d,requests,users,p95_ms\n2026-01-05,13232585,886165,4512\n"})
+	r := runCSV("ops.csv", "--type", "number", "-d", "tiles")
+	if r.code != exitOK {
+		t.Fatalf("%+v", r)
+	}
+	for name, want := range map[string]string{"requests": "13.2M", "users": "886K", "p95_ms": "4,512"} {
+		if got := path(t, chartOf(fileJSON(t, filepath.Join("tiles", name+"-number.json"))), "title", "text"); got != want {
+			t.Errorf("%s: %v, want %s", name, got, want)
+		}
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: written short past a million, and past a hundred thousand beside them, one style for the set, 13.2M of 13,232,585, 886K of 886,165: --full writes them whole\n") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+	// With none past a million, each is whole, as alone.
+	if r := runCSV("ops.csv", "--type", "number", "-d", "few", "-y", "users,p95_ms"); r.code != exitOK || strings.Contains(r.stderr, "written short") ||
+		path(t, chartOf(fileJSON(t, filepath.Join("few", "users-number.json"))), "title", "text") != "886,165" {
+		t.Errorf("none past a million: %+v", r)
 	}
 }
 

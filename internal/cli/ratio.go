@@ -134,7 +134,7 @@ func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []str
 		}
 		name := t.header[of] + " / " + t.header[per]
 		out.header = append(out.header, name)
-		out.numbers = append(out.numbers, columnNumbers{mark: '.', percent: true})
+		out.numbers = append(out.numbers, columnNumbers{mark: '.', percent: true, fixed: true})
 		drawn = append(drawn, len(out.header)-1)
 		notes = append(notes, fmt.Sprintf("%s is %s as a percent of %s", name, t.header[of], t.header[per]))
 		if zeros > 0 {

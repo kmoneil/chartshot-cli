@@ -101,6 +101,15 @@ notes, and will not publish a version without one (RELEASING.md).
   refusal of what likert does not take lists all it does, `--over` and
   the file's settings among them.
 
+- `chartshot csv --ratio --labels` wrote each label as the number's
+  JSON has it, so 0.450% was drawn 0.45% beside 0.104%: one chart in two
+  precisions. A ratio's labels are each to the decimals its percents
+  share, as an average's are. `--type number` wrote 13,232,585 as 13M
+  and 3,036,300 as 3M, dropping a figure; it writes three figures now,
+  13.2M and 3.0M. And a `-d` set of tiles is one style: with one past a
+  million, those past a hundred thousand are short too (886K beside
+  13.2M, where 886,165 stood whole beside it).
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

@@ -341,6 +341,9 @@ type columnNumbers struct {
 	// and percent whether any is written as a percent.
 	currencies []string
 	percent    bool
+	// fixed is whether csv made its numbers, each to the same decimals
+	// (--ratio's): a label writes every one, 0.450 beside 0.104 (t180).
+	fixed bool
 	// before is whether the first currency stood before its number.
 	before bool
 	// errors counts its formulas that failed, from the first.

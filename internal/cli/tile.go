@@ -105,10 +105,11 @@ func (p csvPlot) tileNumber(i int, ask csvAsk) (v float64, at string, ok bool) {
 // tileText is column i's number v as its tile writes it: as a label
 // writes it, grouped by threes in the file's own marks and with the
 // file's unit (2,646,517 ms); short past a million (2.6M ms), as the
-// example writes 1.2M, unless full. An average keeps a place more than
-// its cells had, and enough for two figures where it is under one, as
-// an average's label does. short is whether it was written short.
-func (p csvPlot) tileText(i int, v float64, ask csvAsk) (text string, short bool) {
+// example writes 1.2M, unless full; from shortFrom on. An average keeps
+// a place more than its cells had, and enough for two figures where it
+// is under one, as an average's label does. short is whether it was
+// written short.
+func (p csvPlot) tileText(i int, v float64, ask csvAsk, from float64) (text string, short bool) {
 	t := p.t
 	unit, _ := t.axisUnit(i)
 	places := t.places([]int{i})[0]
@@ -116,7 +117,7 @@ func (p csvPlot) tileText(i int, v float64, ask csvAsk) (text string, short bool
 		places = max(places+1, 1-magnitude(v))
 	}
 	digits := grouped3(v, places, t.mark(i))
-	if s, ok := shortNumber(v, t.mark(i)); ok && !ask.full {
+	if s, ok := shortNumber(v, t.mark(i), from); ok && !ask.full {
 		digits, short = s, true
 	}
 	if unit == "" {
@@ -125,34 +126,44 @@ func (p csvPlot) tileText(i int, v float64, ask csvAsk) (text string, short bool
 	return strings.Replace(unit, "{value}", digits, 1), short
 }
 
-// shortNumber is v short, past a million: 2.6M, 26M, 1.2B, its one
-// decimal kept under ten and written with the file's decimal mark
-// (2,6M); false under a million, which is written whole.
-func shortNumber(v float64, mark rune) (string, bool) {
+// The numbers a tile writes short: past a million; and in a set of
+// tiles (-d) with one past a million, past a hundred thousand too, so
+// that 886,165 beside 13,232,585 is 886K beside 13.2M, one style for
+// the set (t180). A smaller number stays whole: 4,512 ms is not 4.5K.
+const (
+	shortFrom    = 1e6
+	shortFromSet = 1e5
+)
+
+// shortNumber is v short, from from on: 2.6M, 26.5M, 886K, 1.2B, to
+// three figures, a decimal under a hundred and kept where it is 0
+// (3.0M, where 3M dropped 36,300), written with the file's decimal mark
+// (2,6M); false under from, which is written whole.
+func shortNumber(v float64, mark rune, from float64) (string, bool) {
+	if math.Abs(v) < from {
+		return "", false
+	}
 	units := []struct {
 		at     float64
 		suffix string
-	}{{1e6, "M"}, {1e9, "B"}, {1e12, "T"}}
-	u := -1
+	}{{1e3, "K"}, {1e6, "M"}, {1e9, "B"}, {1e12, "T"}}
+	u := 0
 	for k, unit := range units {
 		if math.Abs(v) >= unit.at {
 			u = k
 		}
 	}
-	if u < 0 {
-		return "", false
-	}
 	x := v / units[u].at
 	if math.Round(math.Abs(x)) >= 1000 && u+1 < len(units) {
-		// 999.96M rounds to a thousand: 1B.
+		// 999.96M rounds to a thousand: 1.0B.
 		u++
 		x = v / units[u].at
 	}
 	places := 1
-	if math.Abs(x) >= 9.95 {
+	if math.Abs(roundTo(x, 1)) >= 100 {
 		places = 0
 	}
-	return grouped3(x, places, mark) + units[u].suffix, true
+	return grouped(x, places, mark, true) + units[u].suffix, true
 }
 
 // tileOption is the number tile of text at width by height: the number
@@ -204,13 +215,22 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 	texts := make([]string, len(p.ys))
 	var files []report.File
 	var said, shortened []string
-	for c, stem := range fileNames(names) {
-		i := p.ys[c]
+	values, ats := make([]float64, len(p.ys)), make([]string, len(p.ys))
+	from, inSet := float64(shortFrom), false
+	for c, i := range p.ys {
 		v, at, ok := p.tileNumber(i, ask)
 		if !ok {
 			return *csvUsage("%s holds no numbers, and a number tile is of a column's: -y names the columns of numbers", names[c])
 		}
-		text, short := p.tileText(i, v, ask)
+		values[c], ats[c] = v, at
+		if len(p.ys) > 1 && math.Abs(v) >= shortFrom {
+			from = shortFromSet
+		}
+	}
+	for c, stem := range fileNames(names) {
+		i, v, at := p.ys[c], values[c], ats[c]
+		text, short := p.tileText(i, v, ask, from)
+		inSet = inSet || short && math.Abs(v) < shortFrom
 		texts[c] = format(tileOption(text, *set.width.v, *set.height.v))
 		files = append(files, report.File{Name: stem + tileSuffix + ".json", Text: bodyText(texts[c], rest)})
 		one := names[c] + " " + text
@@ -221,7 +241,7 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 		if short {
 			whole := ask
 			whole.full = true
-			full, _ := p.tileText(i, v, whole)
+			full, _ := p.tileText(i, v, whole, from)
 			shortened = append(shortened, text+" of "+full)
 		}
 	}
@@ -238,8 +258,12 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 	notes := []string{fmt.Sprintf("number of %s, %s %s: %s", strings.Join(names, ", "), how, counted, strings.Join(said, ", "))}
 	notes = append(notes, read...)
 	if len(shortened) > 0 {
-		notes = append(notes, fmt.Sprintf("written short past a million, %s: --full writes %s whole",
-			strings.Join(shortened, ", "), map[bool]string{true: "it", false: "them"}[len(shortened) == 1]))
+		beside := ""
+		if inSet {
+			beside = ", and past a hundred thousand beside them, one style for the set"
+		}
+		notes = append(notes, fmt.Sprintf("written short past a million%s, %s: --full writes %s whole",
+			beside, strings.Join(shortened, ", "), map[bool]string{true: "it", false: "them"}[len(shortened) == 1]))
 	}
 	notes = append(notes, fmt.Sprintf("laid out for %d by %d, which the file carries, so render draws it so with no -w or -h; "+
 		"the %d pixels at its foot are kept clear, for the mark drawn there without an account", *set.width.v, *set.height.v, sparkFoot))

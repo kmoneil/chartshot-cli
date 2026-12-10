@@ -291,10 +291,10 @@ func (p csvPlot) labelPlaces(i int) int {
 }
 
 // written is column i's number v as a label writes it, to places
-// decimals (labelText); an average to every one of them, 6.0 beside
-// 6.1, where a number of the file's drops the zeros it ends in.
+// decimals (labelText); an average or a ratio to every one of them, 6.0
+// beside 6.1, where a number of the file's drops the zeros it ends in.
 func (p csvPlot) written(i int, v float64, places int, unit string) string {
-	if c := slices.Index(p.ys, i); c < 0 || len(p.averaged) != len(p.ys) {
+	if !p.everyPlace(i) {
 		return labelText(v, places, p.t.mark(i), unit)
 	}
 	text := grouped(v, places, p.t.mark(i), true)
@@ -302,6 +302,17 @@ func (p csvPlot) written(i int, v float64, places int, unit string) string {
 		return text
 	}
 	return strings.Replace(unit, "{value}", text, 1)
+}
+
+// everyPlace is whether a label writes column i's numbers to every
+// decimal place the column has: csv made them all to one, as an
+// average (--mean) or a ratio, and 0.45% beside 0.104% was one chart in
+// two precisions (t180).
+func (p csvPlot) everyPlace(i int) bool {
+	if i < len(p.t.numbers) && p.t.numbers[i].fixed {
+		return true
+	}
+	return slices.Contains(p.ys, i) && len(p.averaged) == len(p.ys)
 }
 
 // lastText is column i's last number, as its line's end label writes it.

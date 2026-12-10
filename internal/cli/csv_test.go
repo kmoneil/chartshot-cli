@@ -2078,6 +2078,12 @@ func TestARatiosPercentsShareTheirDecimals(t *testing.T) {
 	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[0.45,0.104,0.017]` {
 		t.Errorf("%s", got)
 	}
+	// Its labels are written to every one of them, 0.450% beside 0.104%,
+	// where {c} dropped the 0 and drew one chart in two precisions (t180).
+	o = optionOf(t, csvIn("s,req,err\na,10000,45\nb,100000,104\nc,100000,16.9\n", "--ratio", "err/req", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"label":{"formatter":"0.450%"},"value":0.45},{"label":{"formatter":"0.104%"},"value":0.104},{"label":{"formatter":"0.017%"},"value":0.017}]` {
+		t.Errorf("labels: %s", got)
+	}
 }
 
 // A file with a decimal comma is told of --locale, which writes the

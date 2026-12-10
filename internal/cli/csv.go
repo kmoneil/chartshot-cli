@@ -196,8 +196,10 @@ var csvCommand = Command{
 		"DIR/*.json -d DIR then draws the row of them.\n" +
 		"--type number is a tile of one number of a column: its sum, --mean's,\n" +
 		"or --last's, its newest; written as the file writes it ($2,646,517),\n" +
-		"but short past a million ($2.6M) unless --full. It is 200 by 60, and\n" +
-		"-d names each beside its sparkline: gateway-number.json.\n" +
+		"but short past a million ($2.6M) unless --full, and in a -d set with\n" +
+		"one past a million, past a hundred thousand too (886K), one style for\n" +
+		"the set. It is 200 by 60, and -d names each beside its sparkline:\n" +
+		"gateway-number.json.\n" +
 		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +
