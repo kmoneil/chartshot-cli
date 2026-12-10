@@ -85,7 +85,9 @@ var csvCommand = Command{
 		"Dates (2026-01-05, 2026-01-05 08:30, 2026-01, 2026, and with dots, day\n" +
 		"first: 05.01.2026, 01.2026) are drawn in date order, and a line or\n" +
 		"bars put them on a time axis, spaced by time, its months named in\n" +
-		"render's --locale; anything else is a label, in the file's order.\n" +
+		"render's --locale; a week or less of days or hours is labelled by\n" +
+		"weekday, Mon 30, Tue 1, and the axis named for its dates, 30 Nov –\n" +
+		"6 Dec 2026. Anything else is a label, in the file's order.\n" +
 		"Months drawn as labels (--type pie, --target and --limit) are written\n" +
 		"by name, in --locale's language: Mrz with de.\n" +
 		"\n" +
@@ -927,8 +929,11 @@ func (t *csvTable) timeAxis(xi int, keys ...kv) obj {
 // taken for mistakes (t81, by three agents of six): a year of months
 // labelled its January 2026, and a week of hours its first day 30, with
 // no month. Dates all on a month's first day are months, 2026-01-01 as
-// 2026-01 is. Months in one year read {MMM}; times of day over three days
-// to a week, a label a day, {d} {MMM}. Days, and anything longer, keep the
+// 2026-01 is. Months in one year read {MMM}. A week or less of days, or
+// of times over three days or more, is a label a day by its weekday,
+// Mon 30, Tue 1 (t205): a team thinks of a week by its days, and a run
+// put Friday in its title by hand; the axis is named for the dates
+// (weekName), so no month goes unsaid. Anything longer keeps the
 // server's labels: past a label a day its ticks fall unevenly where a
 // 31-day month ends (31, Apr, 2, 3), and a label with its month in it
 // would overlap the next there (chartshot t75).
@@ -946,10 +951,24 @@ func (t *csvTable) ticks(xi int) (time.Duration, string) {
 			return 28 * day, "{MMM}"
 		}
 		return 28 * day, ""
-	case step == 0 && last.Sub(first) >= 3*day && last.Sub(first) <= 7*day:
-		return day, "{d} {MMM}"
+	case step == 0 && last.Sub(first) >= 3*day && last.Sub(first) <= 7*day,
+		step == day && last.Sub(first) <= 7*day && closest(stamps) <= day:
+		return day, weekdays
 	}
 	return step, ""
+}
+
+// closest is the least time between two of stamps that differ: a day for
+// days, where a week's sums are 7 apart and are no day's (--every week).
+func closest(stamps []time.Time) time.Duration {
+	sorted := slices.SortedFunc(slices.Values(stamps), time.Time.Compare)
+	least := time.Duration(math.MaxInt64)
+	for n := 1; n < len(sorted); n++ {
+		if gap := sorted[n].Sub(sorted[n-1]); gap > 0 {
+			least = min(least, gap)
+		}
+	}
+	return least
 }
 
 // monthStarts is whether every date is the start of a month.
@@ -1852,7 +1871,7 @@ func (p csvPlot) along() string {
 	if p.timeAxis() {
 		axis = "dates, on a time axis"
 		if _, labels := p.t.ticks(p.xi); labels != "" && p.kind != "sparkline" {
-			axis += " labelled " + map[string]string{"{MMM}": "by month", "{d} {MMM}": "by day and month"}[labels]
+			axis += " labelled " + map[string]string{"{MMM}": "by month", weekdays: "by weekday", dayMonth: "by day and month"}[p.labelsAs(labels)]
 		}
 	}
 	switch {
@@ -2175,18 +2194,47 @@ func (p csvPlot) fromMonth(x obj) obj {
 // yearNamed is the x axis x named for the year of its dates, centred
 // under its labels, where yearName gives one.
 func (p csvPlot) yearNamed(x obj) obj {
-	year := p.yearName()
+	year := cmp.Or(p.weekName(), p.yearName())
 	if year == "" {
 		return x
 	}
 	gap := 30
 	if p.sideways() {
-		// Beside the labels up the side, past the widest: Jan, 30 Nov,
+		// Beside the labels up the side, past the widest: Jan, Mon 30,
 		// or the server's own (Feb, 15).
 		_, labels := p.t.ticks(p.xi)
-		gap = 7*cmp.Or(map[string]int{"{MMM}": 3, "{d} {MMM}": 6}[labels], 4) + 16
+		gap = 7*cmp.Or(map[string]int{"{MMM}": 3, weekdays: 6}[labels], 4) + 16
 	}
 	return append(x, kv{"name", year}, kv{"nameLocation", "middle"}, kv{"nameGap", gap})
+}
+
+// weekdays is the template of a week's labels, Mon 30 (ticks); and
+// dayMonth a week's in panels, 30 Nov (labelsAs).
+const weekdays, dayMonth = "{ee} {d}", "{d} {MMM}"
+
+// labelsAs is the template p's time axis writes its labels in, where
+// ticks gives labels: a week's in panels by day and month, as their x
+// axis has no name to say the month in.
+func (p csvPlot) labelsAs(labels string) string {
+	if p.split && labels == weekdays {
+		return dayMonth
+	}
+	return labels
+}
+
+// weekName is the name of a time axis labelled by weekday: its dates,
+// 30 Nov – 6 Dec 2026, or 7–13 Dec 2026, as its labels name no month;
+// "" where it is not one, or has no name (as yearName).
+func (p csvPlot) weekName() string {
+	stamps := p.t.stamps(p.xi)
+	if !p.timeAxis() || p.split || len(stamps) == 0 || p.kind == "sparkline" {
+		return ""
+	}
+	if _, labels := p.t.ticks(p.xi); labels != weekdays {
+		return ""
+	}
+	first, last := span(stamps)
+	return datesName(first, last, p.locale)
 }
 
 // frame is what every chart on axes shares: the title and legend at the
@@ -2695,6 +2743,9 @@ func (p csvPlot) panelAxes(l panels) []any {
 			// Each panel's axis from the first date to the last, so a gap
 			// at one end of a series does not shift it against the rest.
 			x = t.timeAxis(xi, kv{"gridIndex", n}, kv{"min", first}, kv{"max", last})
+			if labels, _ := keyOf(objOf(keyOf(x, "axisLabel")), "formatter").(string); labels != p.labelsAs(labels) {
+				x = setKey(x, "axisLabel", setKey(objOf(keyOf(x, "axisLabel")), "formatter", p.labelsAs(labels)))
+			}
 			if l.cols > 1 {
 				// Eleven months in 170 pixels crowded: about one label
 				// for every 45, and where the server's ticks are still

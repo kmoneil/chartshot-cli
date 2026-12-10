@@ -86,6 +86,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv` labels a time axis of a week or less, of days or of
+  times over three days or more, by weekday, `Mon 30`, `Tue 1`, and
+  names the axis for its dates, `30 Nov – 6 Dec 2026` (`7–13 Dec 2026`
+  within a month, the months in `--locale`'s language), where it read
+  `30, Dec, 2` and a run put Friday in its title by hand. In `--split`'s
+  panels, whose axis has no name, a week reads `30 Nov`, `1 Dec`. A
+  week's sums (`--every week`) keep the server's labels.
 - `chartshot help csv` opens with the usual chart, `-x`, `-y`,
   `--title` and `-o` in one command, then a table of what else it does
   by task (a survey, tiles, flows, marks, panels and more) with the

@@ -27,6 +27,38 @@ type monthsAs struct {
 	locale string
 }
 
+// datesName is the days from first to last as an axis is named for
+// them, its months in locale's language: 7–13 Dec 2026, 30 Nov – 6 Dez
+// 2026, or 29 Dec 2025 – 4 Jan 2026, each part only as often as it
+// changes; in Japanese and Chinese 2026年11月30日–12月6日.
+func datesName(first, last time.Time, locale string) string {
+	if l := strings.ToLower(strings.TrimSpace(locale)); l == "ja" || l == "zh" {
+		ymd := func(t time.Time, year, month bool) string {
+			s := fmt.Sprintf("%d日", t.Day())
+			if month {
+				s = fmt.Sprintf("%d月", int(t.Month())) + s
+			}
+			if year {
+				s = t.Format("2006") + "年" + s
+			}
+			return s
+		}
+		years, months := first.Year() != last.Year(), first.Month() != last.Month() || first.Year() != last.Year()
+		return ymd(first, true, true) + "–" + ymd(last, years, months)
+	}
+	dayMonth := func(t time.Time) string { return t.Format("2") + " " + monthLabel(t, locale, false) }
+	year := func(t time.Time) string { return " " + t.Format("2006") }
+	switch {
+	case first.Year() != last.Year():
+		return dayMonth(first) + year(first) + " – " + dayMonth(last) + year(last)
+	case first.Month() != last.Month():
+		return dayMonth(first) + " – " + dayMonth(last) + year(last)
+	case first.Day() != last.Day():
+		return first.Format("2") + "–" + dayMonth(last) + year(last)
+	}
+	return dayMonth(last) + year(last)
+}
+
 // monthLabel is t's month as a label in locale's language: Mrz, or with
 // year, Mrz 2026; in Japanese and Chinese 3月, and 2026年3月. A locale
 // with no names here is written in English, as no locale is.

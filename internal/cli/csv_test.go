@@ -96,8 +96,11 @@ func TestCSVNamesTheYearOfItsDates(t *testing.T) {
 	}{
 		"weeks from the 5th":       {"w,n\n2026-01-05,1\n2026-01-12,2\n2026-02-02,3\n", nil, "2026"},
 		"months as names, a limit": {"m,n\n2026-01,1\n2026-02,9\n", []string{"--limit", "5"}, "2026"},
-		"a week of hours":          {"t,n\n2026-03-28 00:00,1\n2026-04-04 00:00,2\n", nil, "2026"},
-		"days from 1 January":      {"d,n\n2026-01-01,1\n2026-01-02,2\n", nil, "2026"},
+		// A week, labelled by weekday, is named for its dates (t205).
+		"a week of hours": {"t,n\n2026-03-28 00:00,1\n2026-04-04 00:00,2\n", nil, "28 Mar – 4 Apr 2026"},
+		// Written out as labels, a week's dates need no name.
+		"a week as labels":         {"d,n\n2026-01-05,1\n2026-01-06,9\n", []string{"--target", "5"}, nil},
+		"days from 1 January":      {"d,n\n2026-01-01,1\n2026-01-02,2\n", nil, "1–2 Jan 2026"},
 		"months from 1 January":    {months, []string{"--type", "bar"}, "2026"},
 		"two years":                {"m,n\n2025-12,1\n2026-01,2\n", nil, nil},
 		"the title says it":        {months, []string{"--title", "Signups in 2026"}, nil},
@@ -462,7 +465,7 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 
 	for _, c := range []struct{ csv, want string }{
 		{"m,n\n2025,1\n2026-02,2\n", `{"minInterval":2419200000,"type":"time"}`},
-		{"d,n\n2026-01-05,1\n2026-01-06,2\n", `{"minInterval":86400000,"type":"time"}`},
+		{"d,n\n2026-01-05,1\n2026-01-06,2\n", `{"axisLabel":{"formatter":"{ee} {d}"},"minInterval":86400000,"type":"time"}`},
 		{"d,n\n2026-01-05,1\n2026-01-05 08:30,2\n", `{"type":"time"}`},
 	} {
 		if got := axisTicks(t, optionOf(t, csvIn(c.csv))); got != c.want {
@@ -473,11 +476,21 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 
 // A time axis's labels are written so that none is taken for a mistake,
 // as the server's were by three agents of six (t81): a year of months
-// labels January Jan, not 2026, and a week of hours names each day's
-// month, not 30 then Dec. Where a template could overlap, or a year must
-// show, the server's own labels are kept.
+// labels January Jan, not 2026, and a week of hours or days each day by
+// its weekday, Mon 30 and Tue 1, not 30 then Dec (t205), the axis named
+// for the dates. Where a template could overlap, or a year must show,
+// the server's own labels are kept.
 func TestCSVLabelsTimeAsItReads(t *testing.T) {
-	const months, day = `{"axisLabel":{"formatter":"{MMM}"},"minInterval":2419200000,"type":"time"}`, `{"axisLabel":{"formatter":"{d} {MMM}"},"minInterval":86400000,"type":"time"}`
+	const months, day = `{"axisLabel":{"formatter":"{MMM}"},"minInterval":2419200000,"type":"time"}`, `{"axisLabel":{"formatter":"{ee} {d}"},"minInterval":86400000,"type":"time"}`
+	days := func(from string, n, apart int) string {
+		start, _ := time.Parse("2006-01-02", from)
+		var b strings.Builder
+		b.WriteString("d,n\n")
+		for k := range n {
+			fmt.Fprintf(&b, "%s,%d\n", start.AddDate(0, 0, k*apart).Format("2006-01-02"), k%9)
+		}
+		return b.String()
+	}
 	hours := func(from string, n int) string {
 		start, _ := time.Parse("2006-01-02 15:04", from)
 		var b strings.Builder
@@ -498,6 +511,11 @@ func TestCSVLabelsTimeAsItReads(t *testing.T) {
 		{"two days of hours", hours("2026-11-30 00:00", 48), `{"type":"time"}`},
 		{"eight days of hours", hours("2026-11-30 00:00", 8*24+1), `{"type":"time"}`},
 		{"a week of hours at midnight", "t,n\n2026-03-28 00:00,1\n2026-04-04 00:00,2\n", day},
+		{"a week of days", days("2026-11-30", 7, 1), day},
+		{"eight days of days", days("2026-11-30", 8, 1), day},
+		{"nine days of days", days("2026-11-30", 9, 1), `{"minInterval":86400000,"type":"time"}`},
+		// A week's sums, 7 days apart, are no day's.
+		{"weeks", days("2026-11-30", 2, 7), `{"minInterval":86400000,"type":"time"}`},
 	} {
 		r := csvIn(c.csv)
 		if got := axisTicks(t, optionOf(t, r)); got != c.want {
@@ -535,7 +553,7 @@ func TestCSVReadsDatesWithDots(t *testing.T) {
 			`{"axisLabel":{"formatter":"{MMM}"},"minInterval":2419200000,"type":"time"}`,
 			jsonOf([]any{[]any{ms(2026, 1, 1, 0), 1}, []any{ms(2026, 2, 1, 0), 2}})},
 		{"days, padded or not", "Tag;n\n31.01.2026;1\n1.2.2026;2\n",
-			`{"minInterval":86400000,"type":"time"}`,
+			`{"axisLabel":{"formatter":"{ee} {d}"},"minInterval":86400000,"type":"time"}`,
 			jsonOf([]any{[]any{ms(2026, 1, 31, 0), 1}, []any{ms(2026, 2, 1, 0), 2}})},
 		{"times", "Zeit;n\n31.01.2026 08:00;1\n31.01.2026 09:00;2\n",
 			`{"type":"time"}`,
@@ -1957,7 +1975,9 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	first, last := float64(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixMilli()), float64(time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC).UnixMilli())
 	if got, want := jsonOf(path(t, o, "xAxis")), jsonOf([]any{
 		map[string]any{"type": "time", "gridIndex": 0, "min": first, "max": last, "minInterval": 86400000, "axisLabel": map[string]any{"show": false}},
-		map[string]any{"type": "time", "gridIndex": 1, "min": first, "max": last, "minInterval": 86400000, "axisLabel": map[string]any{"hideOverlap": true}},
+		// Three days, in panels, whose axis has no name to say the
+		// month in: by day and month (t205).
+		map[string]any{"type": "time", "gridIndex": 1, "min": first, "max": last, "minInterval": 86400000, "axisLabel": map[string]any{"formatter": "{d} {MMM}"}},
 	}); got != want {
 		t.Errorf("xAxis %s, want %s", got, want)
 	}
@@ -1975,7 +1995,7 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	if o["legend"] != nil {
 		t.Errorf("legend: %v", o["legend"])
 	}
-	want := "chartshot csv: line of visits, signups by date (dates, on a time axis; a panel each), 3 rows\n" +
+	want := "chartshot csv: line of visits, signups by date (dates, on a time axis labelled by day and month; a panel each), 3 rows\n" +
 		"chartshot csv: the y axes of visits and signups run about their numbers, not from 0: --from-zero draws them from 0\n" +
 		"chartshot csv: 2 panels: render it -h 500 or taller, for room in each; or side by side: csv -w 800 -h 450, or --slide\n"
 	if r.stderr != want {
