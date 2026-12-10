@@ -3392,6 +3392,53 @@ func TestCSVCarriesThePixelRatio(t *testing.T) {
 // --over (t132): an option of one's own laid over csv's, so what was
 // typed into it by hand is kept when csv draws next month's file: its
 // keys merged, its series by name, and the numbers csv's.
+// --over on the data a file was drawn from draws the file again (t193):
+// its title and the line under it are csv's to lay the chart out for,
+// so the year along x is not named where they say it, --subtitle has a
+// title to go under, and the names kept are said as the file has them.
+func TestCSVOverOnTheSameDataDrawsTheSavedChart(t *testing.T) {
+	const weeks = "week,linux,macos\n2026-01-05,10,7\n2026-01-12,12,8\n2026-01-19,15,9\n2026-02-02,14,11\n"
+	saved := filepath.Join(t.TempDir(), "saved.json")
+	keep := func(r result) {
+		t.Helper()
+		if err := os.WriteFile(saved, []byte(r.stdout), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := csvIn(weeks, "--title", "Downloads", "--subtitle", "January to February 2026", "--name", "linux=Linux,macos=macOS")
+	keep(first)
+	again := csvIn(weeks, "--over", saved)
+	if a, b := jsonOf(optionOf(t, first)), jsonOf(optionOf(t, again)); a != b {
+		t.Errorf("drawn again:\n%s\nwas\n%s", b, a)
+	}
+	if path(t, optionOf(t, again), "xAxis").(map[string]any)["name"] != nil {
+		t.Errorf("a year named: %s", jsonOf(path(t, optionOf(t, again), "xAxis")))
+	}
+	for _, want := range []string{
+		"over the option: title, legend, grid, xAxis, yAxis, series Linux and series macOS\n",
+		"saved.json's names are kept: Linux for linux and macOS for macos\n",
+	} {
+		if !strings.Contains(again.stderr, want) {
+			t.Errorf("stderr %q\nwant %q", again.stderr, want)
+		}
+	}
+	r := csvIn(weeks, "--over", saved, "--subtitle", "January to March 2026")
+	if r.code != 0 || path(t, optionOf(t, r), "title", "text") != "Downloads" || path(t, optionOf(t, r), "title", "subtext") != "January to March 2026" {
+		t.Errorf("--subtitle under the file's title: exit %d %s", r.code, r.stderr)
+	}
+	// A file with no title has the year named along x, as csv drew it.
+	keep(csvIn(weeks))
+	if got := path(t, optionOf(t, csvIn(weeks, "--over", saved)), "xAxis", "name"); got != "2026" {
+		t.Errorf("no title: x named %v", got)
+	}
+	// Where the file's title names the axes, the note says whose it is.
+	const scores = "years,score\n1,6\n1,7\n4,8\n4,9\n"
+	keep(csvIn(scores, "--mean", "--title", "Scores"))
+	if r := csvIn(scores, "--mean", "--over", saved); !strings.Contains(r.stderr, "chartshot csv: "+saved+"'s title takes the place of csv's own, mean score by years, so the axes are named") {
+		t.Errorf("the axes' note: %s", r.stderr)
+	}
+}
+
 func TestCSVLaysAnOptionOfOnesOwnOverItsOwn(t *testing.T) {
 	dir := t.TempDir()
 	mine := filepath.Join(dir, "mine.json")
@@ -3423,8 +3470,11 @@ func TestCSVLaysAnOptionOfOnesOwnOverItsOwn(t *testing.T) {
 		t.Errorf("a number not as written: %s", r.stdout)
 	}
 	for _, want := range []string{
-		"chartshot csv: laid " + mine + " over the option: color, title, yAxis, xAxis, tooltip and series pro\n",
-		"chartshot csv: left out " + mine + "'s xAxis.data and the data of 1 series: csv draws them from the CSV\n",
+		"chartshot csv: laid " + mine + " over the option: color, title, yAxis, xAxis, tooltip and series PRO\n",
+		// Named as the file names it, and said where that is not csv's
+		// name (t193).
+		"chartshot csv: " + mine + "'s names are kept: PRO for pro\n",
+		"chartshot csv: left out " + mine + "'s xAxis.data and data of 1 series: csv draws them from the CSV\n",
 		"chartshot csv: " + mine + "'s series gone is no series csv drew, and is added as it is: a line of one's own, or a column gone from the CSV\n",
 	} {
 		if !strings.Contains(r.stderr, want) {

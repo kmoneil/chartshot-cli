@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -64,6 +65,22 @@ func readOver(ctx context.Context, inv *Invocation, name, csvFile string) (*over
 		return nil, &rep
 	}
 	return &overlay{option: o, shown: shownInput(name)}, nil
+}
+
+// titled is the title and the line under it of a chart drawn over o:
+// --title's and --subtitle's where given, and else the file's, and
+// whether the title is the file's. csv lays the chart out for them, as
+// it did when the file was drawn: laid over afterwards, a file's title
+// was none to csv, which named the year it says along x and refused
+// --subtitle (t193).
+func (o *overlay) titled(title, subtitle string) (string, string, bool) {
+	if o == nil {
+		return title, subtitle, false
+	}
+	t, _ := keyOf(o.option, "title").(obj)
+	text, _ := keyOf(t, "text").(string)
+	sub, _ := keyOf(t, "subtext").(string)
+	return cmp.Or(title, text), cmp.Or(subtitle, sub), title == "" && text != ""
 }
 
 // ordered is the next JSON value dec reads, its objects as obj, in the
@@ -139,7 +156,7 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 		notes = append(notes, fmt.Sprintf("laid %s over the option: %s", over.shown, listed(laid)))
 	}
 	if sl.numbers > 0 {
-		kept = append(kept, fmt.Sprintf("the data of %d series", sl.numbers))
+		kept = append(kept, fmt.Sprintf("data of %d series", sl.numbers))
 	}
 	if len(kept) > 0 {
 		notes = append(notes, fmt.Sprintf("left out %s's %s: csv draws them from the CSV", over.shown, listed(kept)))
@@ -147,15 +164,19 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 	for _, name := range sl.added {
 		notes = append(notes, fmt.Sprintf("%s's series %s is no series csv drew, and is added as it is: a line of one's own, or a column gone from the CSV", over.shown, name))
 	}
+	if len(sl.renamed) > 0 {
+		notes = append(notes, fmt.Sprintf("%s's names are kept: %s", over.shown, listed(sl.renamed)))
+	}
 	return o, notes
 }
 
 // seriesLaid is what laySeries did: the series laid over, as a note
-// names them; how many had numbers of the file's left out; and those
-// added, named for no series csv drew.
+// names them, the file's names; how many had numbers of the file's left
+// out; those added, named for no series csv drew; and the file's names
+// that are not csv's, Linux for linux (t193).
 type seriesLaid struct {
-	laid, added []string
-	numbers     int
+	laid, added, renamed []string
+	numbers              int
 }
 
 // withoutAsked is the file's title less what --title and --subtitle give.
@@ -304,7 +325,10 @@ func laySeries(was, over any, kept *[]string) (any, seriesLaid) {
 			merged = setKey(merged, k.k, lay(keyOf(merged, k.k), k.v, "series."+k.k, kept))
 		}
 		out[at] = merged
-		sl.laid = append(sl.laid, "series "+seriesName(names[at], at))
+		sl.laid = append(sl.laid, "series "+seriesName(cmp.Or(name, names[at]), at))
+		if name != "" && name != names[at] {
+			sl.renamed = append(sl.renamed, name+" for "+names[at])
+		}
 		sl.numbers += btoi(numbers)
 	}
 	return out, sl

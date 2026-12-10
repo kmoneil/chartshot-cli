@@ -321,6 +321,7 @@ var csvCommand = Command{
 			ask := csvAsk{x: *x, y: y.String(), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(order.String()), name: name.String(), subtitle: *subtitle, ratio: ratio.String(), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(highlight.String()), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero}
 			ask.marks, ask.markBad = marksOf(marked)
+			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -1025,6 +1026,9 @@ type csvAsk struct {
 	slide      bool
 	// over is --over's option, laid over csv's last, or nil.
 	over *overlay
+	// overTitled is whether the title is --over's file's, --title not
+	// given (t193).
+	overTitled bool
 	// dir is -d's directory, where a sparkline for each column is
 	// written, or "" for the one option.
 	dir string
@@ -2206,9 +2210,13 @@ func (p csvPlot) axesNote(ask csvAsk, titled []string) []string {
 	if p.yName == "" {
 		return nil
 	}
+	given := "--title"
+	if ask.overTitled {
+		given = ask.over.shown + "'s title"
+	}
 	ask.title = ""
-	return []string{fmt.Sprintf("--title takes the place of csv's own, %s, so the axes are named: --name COLUMN=NAME renames either",
-		ask.titleFor(p.kind, titled, p.t.header[p.xi]))}
+	return []string{fmt.Sprintf("%s takes the place of csv's own, %s, so the axes are named: --name COLUMN=NAME renames either",
+		given, ask.titleFor(p.kind, titled, p.t.header[p.xi]))}
 }
 
 // valuesNamed is the value axis named yName, and o with room for it:

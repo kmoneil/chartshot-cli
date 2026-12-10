@@ -110,6 +110,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --over` on the data a file was drawn from draws the
+  file again. Its title and subtitle are csv's to lay the chart out
+  for, where they came only afterwards: the year along x was named
+  under a title that said it, and `--subtitle` was refused for want of
+  a title. The series laid over are named as the file names them, and
+  stderr says where those differ from the CSV's (`Linux for linux`).
 - `chartshot csv --split` panels under a title and `--subtitle` share
   one top side by side and one height stacked: the subtitle's room came
   off the first panel alone (102, 84 and 84 on a slide), so heights did
