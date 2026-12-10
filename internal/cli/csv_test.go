@@ -2181,9 +2181,22 @@ func TestCSVSaysTheUnitOnItsAxis(t *testing.T) {
 	// Where the axis moves the sign it says so, and the labels csv writes
 	// keep the file's way, its marks and its sign's place both.
 	r := csvIn("m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", "--labels", "--type", "bar")
-	if !strings.Contains(r.stderr, "chartshot csv: the axis writes € before its numbers, as English does, where the file put it after: its labels keep the file's way\n") ||
+	if !strings.Contains(r.stderr, "chartshot csv: the axis writes € before its numbers, as English does, where the file put it after: the numbers written at its bars and points keep the file's way, 156.733,16 €\n") ||
 		!strings.Contains(jsonOf(path(t, optionOf(t, r), "series", 0, "data")), `"formatter":"156.733,16 €"`) {
 		t.Errorf("the note and the labels: %s\n%s", r.stdout, r.stderr)
+	}
+	// With no number written on the chart, the note says the axis's way
+	// alone (t195): of 'its labels', it read as the axis's.
+	for _, args := range [][]string{{"--type", "bar"}, {"--type", "line"}, {"--type", "bar", "--target", "100000"}} {
+		r := csvIn("m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", args...)
+		if !strings.Contains(r.stderr, "chartshot csv: the axis writes € before its numbers, as English does, where the file put it after\n") {
+			t.Errorf("%v, no labels: %s", args, r.stderr)
+		}
+	}
+	// Numbers the file wrote as the raw number is written are labelled by
+	// a template, €{c}, and keep the file's way too.
+	if r := csvIn("m,u\nJan,€150\nFeb,€98\n", "--locale", "de", "--labels", "--type", "bar"); !strings.Contains(r.stderr, "chartshot csv: the axis writes € after its numbers, as German does, where the file put it before: the numbers written at its bars and points keep the file's way\n") {
+		t.Errorf("a template: %s", r.stderr)
 	}
 	if r := csvIn("m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", "--locale", "de"); strings.Contains(r.stderr, "the axis writes") {
 		t.Errorf("German, as the file: %q", r.stderr)

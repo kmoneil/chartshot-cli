@@ -110,6 +110,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv`'s note that the axis moves a currency's sign said
+  "its labels keep the file's way" of every chart, where it read as the
+  axis's labels and against its own first half. It now says the numbers
+  written at bars and points keep the file's way only where some are,
+  with one as written: `156.733,16 €`.
 - `chartshot csv --mean` wrote `mean` before a name that says it is a
   mean already: `--name 'score=Mean satisfaction'` named the axis and
   the title `mean Mean satisfaction`. A name with the word mean,

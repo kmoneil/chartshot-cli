@@ -822,6 +822,8 @@ func (t *csvTable) axisTemplate(template string) string {
 
 // signNote says where an axis writes a currency's sign, where it is not
 // where the file put it: before its numbers in English, after in German.
+// What it says of the numbers written on the chart is said once they
+// are (labelledSign).
 func (t *csvTable) signNote(template string) string {
 	axis := t.axisTemplate(template)
 	if axis == template {
@@ -830,8 +832,58 @@ func (t *csvTable) signNote(template string) string {
 	sign := strings.TrimSpace(strings.Replace(template, "{value}", "", 1))
 	side := map[bool]string{true: "before", false: "after"}
 	ours := strings.HasPrefix(axis, sign)
-	return fmt.Sprintf("the axis writes %s %s its numbers, as %s does, where the file put it %s: its labels keep the file's way",
+	return fmt.Sprintf("the axis writes %s %s its numbers, as %s does, where the file put it %s",
 		sign, side[ours], languageName(t.lang), side[!ours])
+}
+
+// signSaid begins signNote's note.
+const signSaid = "the axis writes "
+
+// labelledSign is notes with signNote's saying that the numbers written
+// at bars and points keep the file's way, where o has any (t195): 'its
+// labels keep the file's way' was said of a chart with none, where it
+// read as the axis's labels, against the note's first half.
+func labelledSign(o obj, notes []string) []string {
+	shown, example := numbersWritten(keyOf(o, "series"))
+	if !shown {
+		return notes
+	}
+	tail := ": the numbers written at its bars and points keep the file's way"
+	if example != "" {
+		tail += ", " + example
+	}
+	out := slices.Clone(notes)
+	for n, note := range out {
+		if strings.HasPrefix(note, signSaid) {
+			out[n] = note + tail
+		}
+	}
+	return out
+}
+
+// numbersWritten is whether series write their numbers at bars or
+// points (a label or an end label shown, or a point's own), and the
+// first as it is written where one is (156.733,16 €; a template, €{c},
+// is the file's way as well). A mark's label is not one of the data's.
+func numbersWritten(series any) (shown bool, example string) {
+	list, _ := series.([]any)
+	for _, s := range list {
+		s, _ := s.(obj)
+		for _, key := range []string{"label", "endLabel"} {
+			label, _ := keyOf(s, key).(obj)
+			shown = shown || keyOf(label, "show") == true
+		}
+		data, _ := keyOf(s, "data").(compact)
+		for _, item := range data {
+			label, _ := keyOf(objOf(item), "label").(obj)
+			text, _ := keyOf(label, "formatter").(string)
+			if text != "" && !strings.Contains(text, "{") && keyOf(label, "show") != false {
+				shown = true
+				example = cmp.Or(example, text)
+			}
+		}
+	}
+	return shown, example
 }
 
 // unitNotes are axisUnit's notes for the axes ys are drawn on: one axis

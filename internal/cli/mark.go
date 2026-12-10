@@ -300,6 +300,7 @@ func (a markedAxis) miss(text string) *report.Report {
 // --split, named in the first; and a note of each band cut to the axis.
 func (p csvPlot) draw() (obj, []string, *report.Report) {
 	o, notes, bad := p.unmarked()
+	notes = labelledSign(o, notes)
 	if bad != nil || len(p.marks) == 0 {
 		return o, notes, bad
 	}
