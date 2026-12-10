@@ -1,0 +1,156 @@
+package cli
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// --max and --min (t202): the value axis's top and bottom, given. The
+// means of a score out of 10 drew on an axis to 7, where they read as
+// near the top, and the run wrote {yAxis: {max: 10}} and --over to fix
+// it. An axis to a scale's top does not mislead, where one cut above 0
+// under bars would: a bar's length is its number from 0, so under bars
+// --min is 0 or under.
+
+// bounds is --max and --min, each nil when not given.
+type bounds struct{ top, bottom *float64 }
+
+// given is whether either is.
+func (b bounds) given() bool { return b.top != nil || b.bottom != nil }
+
+// noValueAxis is the types --max and --min have nothing to set on.
+var noValueAxis = []string{"pie", "sankey", "number", "sparkline"}
+
+// boundsMistake is what is wrong with --max and --min as they were
+// given, or "".
+func (a csvAsk) boundsMistake() string {
+	b := a.bounds
+	named := "--max"
+	if b.top == nil {
+		named = "--min"
+	}
+	switch {
+	case !b.given():
+	case slices.Contains(noValueAxis, a.kind):
+		return fmt.Sprintf("%s sets the value axis's %s, and --type %s draws none", named, end(named), a.kind)
+	case a.kind == "likert":
+		return fmt.Sprintf("%s sets the value axis's %s, and --type likert's is the answers' shares, which it sets itself", named, end(named))
+	case b.top != nil && b.bottom != nil && *b.top <= *b.bottom:
+		return fmt.Sprintf("--max %s is not above --min %s", formatNumber(*b.top), formatNumber(*b.bottom))
+	case b.bottom != nil && a.fromZero:
+		return "--from-zero and --min both say where the y axis starts: give one"
+	}
+	return ""
+}
+
+// end is the end of the axis the flag named sets.
+func end(named string) string {
+	if named == "--max" {
+		return "top"
+	}
+	return "bottom"
+}
+
+// bars is whether p draws bars, whose lengths are from 0: --target's and
+// --limit's are bars too.
+func (p csvPlot) bars() bool {
+	return p.target != nil || slices.Contains([]string{"bar", "stacked-bars", "bar-horizontal"}, p.kind)
+}
+
+// bounded is o with --max and --min on its value axes, every panel's, and
+// a note of the numbers they leave out; refused where --min is above 0
+// under bars.
+func (p csvPlot) bounded(o obj) (obj, []string, *report.Report) {
+	b := p.bounds
+	if !b.given() {
+		return o, nil, nil
+	}
+	if b.bottom != nil && *b.bottom > 0 && p.bars() {
+		return nil, nil, csvUsage("--min %s starts the axis above 0, and a bar's length is its number from 0, so the bars would read short: under bars --min is 0 or under, or --type line draws the numbers as points", formatNumber(*b.bottom))
+	}
+	for _, key := range []string{"xAxis", "yAxis"} {
+		if p.kind == "scatter" && key == "xAxis" {
+			continue // a scatter's x is a column's, not the one drawn
+		}
+		o = setKey(o, key, eachAxis(keyOf(o, key), func(axis obj) obj {
+			if keyOf(axis, "type") != "value" {
+				return axis
+			}
+			if b.top != nil {
+				axis = setKey(axis, "max", *b.top)
+			}
+			if b.bottom != nil {
+				axis = setKey(axis, "min", *b.bottom)
+			}
+			return axis
+		}))
+	}
+	return o, p.pastNotes(), nil
+}
+
+// eachAxis is v, an axis or a list of them (--split's), with each put
+// through f.
+func eachAxis(v any, f func(obj) obj) any {
+	switch v := v.(type) {
+	case obj:
+		return f(v)
+	case []any:
+		out := slices.Clone(v)
+		for n, axis := range out {
+			if axis, ok := axis.(obj); ok {
+				out[n] = f(axis)
+			}
+		}
+		return out
+	}
+	return v
+}
+
+// pastNotes name the numbers over --max and under --min, which the axis
+// cuts off: a stack's by its total, as the bars or areas reach it. A
+// number is named by its series where there are two or more: score
+// 6.8 at frontend, or 6.8 at frontend.
+func (p csvPlot) pastNotes() []string {
+	var over, under []string
+	add := func(whose string, r int, high, low float64) {
+		at := strings.TrimSpace(p.t.rows[r][p.xi])
+		if b := p.bounds; b.top != nil && high > *b.top {
+			over = append(over, strings.TrimSpace(whose+" "+formatNumber(roundTo(high, 6))+" at "+at))
+		}
+		if b := p.bounds; b.bottom != nil && low < *b.bottom {
+			under = append(under, strings.TrimSpace(whose+" "+formatNumber(roundTo(low, 6))+" at "+at))
+		}
+	}
+	stacked := p.kind == "stacked-bars" || p.kind == "line-stacked"
+	for r, row := range p.t.rows {
+		up, down := 0.0, 0.0
+		for _, i := range p.ys {
+			v, gap, ok := p.t.cell(i, row[i])
+			switch {
+			case !ok || gap:
+			case stacked:
+				up, down = up+max(v, 0), down+min(v, 0)
+			case len(p.ys) > 1:
+				add(p.t.header[i], r, v, v)
+			default:
+				add("", r, v, v)
+			}
+		}
+		if stacked {
+			add("the stack", r, up, down)
+		}
+	}
+	var notes []string
+	if len(over) > 0 {
+		notes = append(notes, fmt.Sprintf("%s over --max %s, and the axis cuts %s off at its top: %s",
+			plural(len(over), "a number is", fmt.Sprintf("%d numbers are", len(over))), formatNumber(*p.bounds.top), plural(len(over), "it", "them"), shortList(over)))
+	}
+	if len(under) > 0 {
+		notes = append(notes, fmt.Sprintf("%s under --min %s, and the axis cuts %s off at its bottom: %s",
+			plural(len(under), "a number is", fmt.Sprintf("%d numbers are", len(under))), formatNumber(*p.bounds.bottom), plural(len(under), "it", "them"), shortList(under)))
+	}
+	return notes
+}

@@ -17,10 +17,10 @@ import (
 // of 0, and the least of them, from 0, a third of the largest or more,
 // so that from 0 a third of the plot or more lay empty under the lowest
 // point; and some rise and fall in them, for an axis to be about: one
-// number, or a line flat at one, stays from 0. Not with --from-zero,
-// and only for --type line.
+// number, or a line flat at one, stays from 0. Not with --from-zero or
+// --min, which says where it starts, and only for --type line.
 func (p csvPlot) offZero(ys []int) bool {
-	if p.kind != "line" || p.fromZero {
+	if p.kind != "line" || p.fromZero || p.bounds.bottom != nil {
 		return false
 	}
 	least, most, sign := math.Inf(1), 0.0, 0.0

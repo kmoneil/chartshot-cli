@@ -1,0 +1,79 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+)
+
+// --max and --min set the value axis's ends (t202): the means of a score
+// out of 10 drew on an axis to 7.
+func TestCSVSetsTheValueAxissEnds(t *testing.T) {
+	const scores = "team,score\nfrontend,6.8\nbackend,7.1\ndevops,5.9\n"
+	r := csvIn(scores, "--max", "10")
+	if y := path(t, optionOf(t, r), "yAxis"); jsonOf(y) != `{"max":10,"type":"value"}` || strings.Contains(r.stderr, "cuts") {
+		t.Errorf("--max 10: %s\n%s", jsonOf(y), r.stderr)
+	}
+	// A line's may start above 0, and does with --min, which says where
+	// in place of the axis about its numbers.
+	r = csvIn(scores, "--type", "line", "--min", "1", "--max", "10")
+	if y := path(t, optionOf(t, r), "yAxis"); jsonOf(y) != `{"max":10,"min":1,"type":"value"}` || strings.Contains(r.stderr, "not from 0") {
+		t.Errorf("a line from 1: %s\n%s", jsonOf(y), r.stderr)
+	}
+	// Horizontal bars' value axis is x; a scatter's x is a column's, and
+	// keeps its own.
+	if x := path(t, optionOf(t, csvIn(scores, "--type", "bar-horizontal", "--max", "10")), "xAxis"); jsonOf(x) != `{"max":10,"type":"value"}` {
+		t.Errorf("horizontal: %s", jsonOf(x))
+	}
+	o := optionOf(t, csvIn("a,b\n1,2\n3,5\n4,4\n", "--type", "scatter", "--max", "10"))
+	if path(t, o, "yAxis", "max") != 10.0 || strings.Contains(jsonOf(path(t, o, "xAxis")), "max") {
+		t.Errorf("scatter: %s", jsonOf(o))
+	}
+	// Each panel's, and a stack's total is what reaches past it.
+	const months = "month,a,b\nJan,3,4\nFeb,5,6\nMar,-2,1\n"
+	r = csvIn(months, "--split", "--max", "8")
+	if y := jsonOf(path(t, optionOf(t, r), "yAxis")); strings.Count(y, `"max":8`) != 2 {
+		t.Errorf("panels: %s", y)
+	}
+	r = csvIn(months, "--type", "stacked-bars", "--max", "10")
+	if !strings.Contains(r.stderr, "chartshot csv: a number is over --max 10, and the axis cuts it off at its top: the stack 11 at Feb\n") {
+		t.Errorf("a stack past --max: %s", r.stderr)
+	}
+	r = csvIn(months, "--max", "5", "--min", "-1")
+	for _, want := range []string{
+		"chartshot csv: a number is over --max 5, and the axis cuts it off at its top: b 6 at Feb\n",
+		"chartshot csv: a number is under --min -1, and the axis cuts it off at its bottom: a -2 at Mar\n",
+	} {
+		if r.code != 0 || !strings.Contains(r.stderr, want) {
+			t.Errorf("lacks %q: %s", want, r.stderr)
+		}
+	}
+	if r := csvIn(scores, "--max", "6"); !strings.Contains(r.stderr, ": 6.8 at frontend, 7.1 at backend\n") {
+		t.Errorf("one series' numbers, by their names alone: %s", r.stderr)
+	}
+}
+
+func TestCSVRefusesAxisEndsThatMislead(t *testing.T) {
+	const scores = "team,score\nfrontend,6.8\nbackend,7.1\n"
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		// A bar's length is its number from 0, so bars cut above it read
+		// short; found or asked for.
+		{[]string{"--min", "1"}, "--min 1 starts the axis above 0, and a bar's length is its number from 0"},
+		{[]string{"--min", "1", "--type", "bar-horizontal"}, "--min 1 starts the axis above 0"},
+		{[]string{"--min", "1", "--target", "7"}, "--min 1 starts the axis above 0"},
+		{[]string{"--type", "pie", "--max", "10"}, "--max sets the value axis's top, and --type pie draws none"},
+		{[]string{"--type", "number", "--min", "0"}, "--min sets the value axis's bottom, and --type number draws none"},
+		{[]string{"--max", "5", "--min", "5"}, "--max 5 is not above --min 5"},
+		{[]string{"--type", "line", "--from-zero", "--min", "0"}, "--from-zero and --min both say where the y axis starts: give one"},
+	} {
+		if r := csvIn(scores, c.args...); r.code == 0 || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%v: %d %s", c.args, r.code, r.stderr)
+		}
+	}
+	// 0 or under is a bar's: room for a negative.
+	if r := csvIn(scores, "--min", "-2"); r.code != 0 {
+		t.Errorf("--min -2 under bars: %s", r.stderr)
+	}
+}

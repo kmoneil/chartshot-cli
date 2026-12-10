@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --max` and `--min` set the value axis's ends, every
+  panel's: `--max 10` for the means of a score out of 10, which drew on
+  an axis that ended at the largest. stderr names a number past either,
+  as the axis cuts it off. Under bars `--min` is 0 or under, as a bar's
+  length is its number from 0, and a pie, a sankey, a Likert chart and
+  a tile have none to set.
 - `chartshot csv` draws a long table's two to four columns of numbers,
   `--by Region -y Umsatz,Kosten`, as a panel for each name with each
   column a series in it, one colour and one legend entry for all

@@ -35,6 +35,7 @@ const csvName = "csv"
 // heading's options here.
 const csvTasks = "By task, each told of under its heading after the options:\n" +
 	"  how the file is read: its delimiter, dates, numbers and gaps\n" +
+	"  the value axis's ends, as a score's scale     --max, --min, --from-zero\n" +
 	"  what each column holds, nothing drawn         --columns\n" +
 	"  rows of one thing, counted or added by name   --count, --sum, --mean, --ranges\n" +
 	"  a series for each name in a long table        --by\n" +
@@ -97,7 +98,10 @@ var csvCommand = Command{
 		"for ฿, which a PNG's font cannot draw). A line whose numbers lie far\n" +
 		"from 0, the least a third of the largest or more, is drawn on a y\n" +
 		"axis about them, and stderr says so; --from-zero keeps 0. Bars and\n" +
-		"stacked areas start at 0.\n" +
+		"stacked areas start at 0. --max and --min set the value axis's ends,\n" +
+		"every panel's: --max 10 for the means of a score out of 10, which\n" +
+		"would end at the largest. Under bars --min is 0 or under, as a bar's\n" +
+		"length is its number from 0; stderr names a number past either.\n" +
 		"\n" +
 		"Gaps:\n" +
 		"An empty cell, NA, null, n.v., - or #N/A is a gap (stderr counts those\n" +
@@ -267,6 +271,9 @@ var csvCommand = Command{
 		dir := fs.String("d", "", "with --type sparkline or number, write one for each column into `DIR` (made if it is not there), each named as its column")
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
+		var top, bottom optFloat
+		fs.Var(&top, "max", "the value axis's top, a `NUMBER`: 10 for the means of a score out of 10, where the axis would end at the largest drawn")
+		fs.Var(&bottom, "min", "the value axis's bottom, a `NUMBER`: under bars, 0 or under, as a bar's length is its number from 0")
 		full := fs.Bool("full", false, "with --type number, write the number whole (2,646,517) where past a million it is written short (2.6M)")
 		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again; x's column too, for the title and an axis that names it")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
@@ -342,7 +349,8 @@ var csvCommand = Command{
 				return *bad
 			}
 			ask := csvAsk{x: *x, y: y.String(), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(order.String()), name: name.String(), subtitle: *subtitle, ratio: ratio.String(), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(highlight.String()), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero}
+				highlight: splitNames(highlight.String()), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero,
+				bounds: bounds{top: top.v, bottom: bottom.v}}
 			ask.marks, ask.markBad = marksOf(marked)
 			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
 			if bad := ask.likertMistake(); bad != "" {
@@ -366,7 +374,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep := fromCSV(table, ask)
@@ -1060,6 +1068,8 @@ type csvAsk struct {
 	last, full bool
 	// fromZero keeps a line's y axis at 0 (offZero).
 	fromZero bool
+	// bounds is --max and --min, the value axis's ends.
+	bounds bounds
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -1169,7 +1179,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1609,6 +1619,8 @@ type csvPlot struct {
 	subtitle string
 	// fromZero is --from-zero: a line's y axis from 0 (offZero).
 	fromZero bool
+	// bounds is --max and --min, set on the value axes (bounded).
+	bounds bounds
 	// sized is whether the file carries the size csv lays the chart out
 	// for, --slide's: a tall one's note then says its height, which the
 	// file carries, where it said to render at it (t174). given is -h's
