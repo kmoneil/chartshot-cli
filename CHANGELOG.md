@@ -22,6 +22,14 @@ notes, and will not publish a version without one (RELEASING.md).
   given, the panels stack as before, and stderr names the `-w` and `-h`
   that lay them side by side. `--slide` with panels now carries 800 by
   450 in place of a taller size.
+- `chartshot csv` turns the names along x under bars, 30°, 45° or
+  upright, where they do not fit flat at the width it lays the chart out
+  for (`-w`, `--slide`'s 800, or the server's 600): eight services at
+  400 wide lost four of their names, and render warned. It measures them
+  as the server does, so names that fit flat stay flat, and names their
+  neighbours give away (with a digit, or a month's) are left as the
+  server draws them. stderr says when it turns them, and where even
+  upright they have no room, the width that has.
 
 ### Changed
 

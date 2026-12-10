@@ -1756,12 +1756,17 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	notes = append(notes, p.offZeroNotes()...)
 	if p.target != nil {
 		option, more, bad := p.targetOption()
+		if bad == nil {
+			more = append(more, nonEmpty([]string{p.turnNote(option)})...)
+		}
 		return option, append(notes, more...), bad
 	}
 	if !p.split {
-		return p.recoloured(p.axisOption()), notes, nil
+		option := p.recoloured(p.axisOption())
+		return option, append(notes, nonEmpty([]string{p.turnNote(option)})...), nil
 	}
 	option, layout := p.splitOption()
+	notes = append(notes, nonEmpty([]string{p.turnNote(option)})...)
 	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.height, p.sized, p.given); note != "" && layout.cols == 1 {
 		notes = append(notes, note+p.acrossHint())
 	}
@@ -2227,9 +2232,13 @@ func (p csvPlot) axisOption() obj {
 	case kind == "bar-horizontal":
 		o = append(o, kv{"xAxis", values}, kv{"yAxis", category})
 	default:
-		x := p.yearNamed(category)
+		// Names under bars turned where they will not fit flat (t167),
+		// and the axis's name under them as far as they reach.
+		grid := keyOf(o, "grid").(obj)
+		degrees, reach := p.nameTurn(grid)
+		x := turned(p.yearNamed(category), degrees)
 		if p.xName != "" && index(x, "name") < 0 {
-			x = append(x, kv{"name", p.xName}, kv{"nameLocation", "middle"}, kv{"nameGap", 30})
+			x = append(x, kv{"name", p.xName}, kv{"nameLocation", "middle"}, kv{"nameGap", max(30, reach+14)})
 		}
 		o = append(o, kv{"xAxis", x}, kv{"yAxis", values})
 	}
@@ -2456,7 +2465,10 @@ func (p csvPlot) box() (width, height int) {
 // Stacked, three panels asked -h 700, which at 800 wide is no slide.
 func (p csvPlot) layout(left int) panels {
 	count := p.panelCount()
-	stacked := layPanels(count, p.panelTop())
+	// Names turned under the bottom panel reach further down than flat
+	// ones' 16 pixels (t167).
+	_, reach := p.nameTurn(nil)
+	stacked := layPanels(count, p.panelTop(), 44+max(0, reach-16))
 	width, height := p.box()
 	if height == 0 || stacked.height <= height || width*3 < height*4 {
 		return stacked
@@ -2511,6 +2523,9 @@ func (p csvPlot) acrossHint() string {
 	least := 16 + cols*(p.splitLeft()-16+p.rightEdge()+p.leastPanelWidth())
 	width := (max(800, least, height*4/3) + 49) / 50 * 50
 	switch {
+	case width > 1600:
+		// Names along x too wide for panels side by side on any screen.
+		return ""
 	case given:
 		return fmt.Sprintf("; or side by side: -w %d -h %d", width, height)
 	case width == 800:
@@ -2586,6 +2601,10 @@ func (p csvPlot) panelAxes(l panels) []any {
 		} else if p.kind == "line" {
 			x = append(x, kv{"boundaryGap", false})
 		}
+		if l.cols == 1 && !p.timeAxis() {
+			degrees, _ := p.nameTurn(nil)
+			x = turned(x, degrees)
+		}
 		if n+l.cols < count {
 			// In place of a time axis's template: a key once.
 			x = append(x.without("axisLabel"), kv{"axisLabel", obj{{"show", false}}})
@@ -2617,9 +2636,10 @@ type panels struct {
 const minPanelWidth = 100
 
 // layPanels lays out count panels one above the next, top pixels of room
-// over the first for a title or a legend.
-func layPanels(count, top int) panels {
-	l := panels{count: count, top: top, bottom: 44, gap: 48, panel: 160, cols: 1}
+// over the first for a title or a legend, and bottom under the last for
+// its names and the mark.
+func layPanels(count, top, bottom int) panels {
+	l := panels{count: count, top: top, bottom: bottom, gap: 48, panel: 160, cols: 1}
 	l.height = max(400, l.top+l.bottom+(count-1)*l.gap+count*l.panel)
 	l.height = (l.height + 49) / 50 * 50
 	l.panel = (l.height - l.top - l.bottom - (count-1)*l.gap) / count

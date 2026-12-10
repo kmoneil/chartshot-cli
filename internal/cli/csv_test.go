@@ -1150,6 +1150,82 @@ func TestCSVDrawsALongTablesMeasuresInAPanelForEachName(t *testing.T) {
 	}
 }
 
+// Names along x under bars that do not fit flat at the width csv lays
+// the chart out for are turned, each drawn (t167): the server left out
+// every other one of eight services at 400 wide, and warned. It shows
+// each where 1.3 times the widest (payments, 52 px) is under its share.
+func TestCSVTurnsNamesUnderBarsThatDoNotFit(t *testing.T) {
+	const services = "service,requests,errors\nbilling,182400,1210\ncatalog,964000,5830\ninventory,341200,2210\nledger,98700,640\n" +
+		"mailer,57300,210\npayments,412900,3120\nprofile,688100,4410\nreports,23400,95\n"
+	label := func(o map[string]any, keys ...any) string {
+		return jsonOf(path(t, o, append(keys, "axisLabel")...))
+	}
+	r := csvIn(services, "-y", "errors", "--type", "bar", "-w", "400", "-h", "300")
+	if o := chartOf(optionOf(t, r)); label(o, "xAxis") != `{"interval":0,"rotate":30}` ||
+		!strings.Contains(r.stderr, "chartshot csv: the names along x are turned 30° for each to be drawn at 400 wide: --type bar-horizontal lays them flat\n") {
+		t.Errorf("400 wide: %s\n%s", label(o, "xAxis"), r.stderr)
+	}
+	// At 500 payments' 52 px is under its share, and 1.3 times it is not.
+	if o := chartOf(optionOf(t, csvIn(services, "-y", "errors", "--type", "bar", "-w", "500", "-h", "300"))); label(o, "xAxis") != `{"interval":0,"rotate":30}` {
+		t.Errorf("500 wide: %s", label(o, "xAxis"))
+	}
+	// A slide's text is a third larger: at 700 its names do not fit flat.
+	if o := chartOf(optionOf(t, csvIn(services, "-y", "errors", "--type", "bar", "--slide", "-w", "700", "-h", "450"))); !strings.Contains(label(o, "xAxis"), `"rotate":30`) {
+		t.Errorf("a slide at 700: %s", label(o, "xAxis"))
+	}
+	// At the server's 600 they fit flat, as on a slide's 800 in its
+	// larger text, and nothing is said.
+	for _, size := range [][]string{nil, {"--slide"}} {
+		r := csvIn(services, append([]string{"-y", "errors", "--type", "bar"}, size...)...)
+		if o := chartOf(optionOf(t, r)); strings.Contains(label(o, "xAxis"), "rotate") || strings.Contains(r.stderr, "turned") {
+			t.Errorf("%v: %s\n%s", size, label(o, "xAxis"), r.stderr)
+		}
+	}
+	// Narrower, further: 45° and upright, and past that, what makes room.
+	for _, c := range []struct {
+		width string
+		want  string
+	}{{"260", `{"interval":0,"rotate":45}`}, {"200", `{"interval":0,"rotate":90}`}, {"150", "null"}} {
+		r := csvIn(services, "-y", "errors", "--type", "bar", "-w", c.width, "-h", "300")
+		if got := label(chartOf(optionOf(t, r)), "xAxis"); got != c.want {
+			t.Errorf("%s wide: %s, want %s\n%s", c.width, got, c.want, r.stderr)
+		}
+	}
+	if r := csvIn(services, "-y", "errors", "--type", "bar", "-w", "150", "-h", "300"); !strings.Contains(r.stderr,
+		"chartshot csv: the 8 names along x have no room each at 150 wide, even upright, and the server leaves some out: --type bar-horizontal draws each, or -w 200\n") {
+		t.Errorf("150 wide: %s", r.stderr)
+	}
+	// Names their neighbours give away (Q1 2026, a digit in each) the
+	// server leaves out without a word, and so are kept flat; a line's
+	// names are each drawn, and stay so.
+	nodes := "node,n\nnode-01,1\nnode-02,2\nnode-03,3\nnode-04,4\nnode-05,5\nnode-06,6\nnode-07,7\nnode-08,8\n"
+	for _, c := range []struct {
+		csv  string
+		args []string
+	}{{nodes, []string{"--type", "bar"}}, {services, []string{"-y", "errors", "--type", "line"}}} {
+		if o := chartOf(optionOf(t, csvIn(c.csv, append(c.args, "-w", "300", "-h", "300")...))); label(o, "xAxis") != "null" {
+			t.Errorf("%v: %s", c.args, label(o, "xAxis"))
+		}
+	}
+	// Under panels one above the next, the bottom one's, with room under
+	// it for how far they reach.
+	o := chartOf(optionOf(t, csvIn(services, "--type", "bar", "--split", "-w", "400", "-h", "600")))
+	if label(o, "xAxis", 1) != `{"interval":0,"rotate":30}` || label(o, "xAxis", 0) != `{"show":false}` || path(t, o, "grid", 1, "bottom").(float64) <= 44 {
+		t.Errorf("panels: %s %s; %s", label(o, "xAxis", 0), label(o, "xAxis", 1), jsonOf(path(t, o, "grid")))
+	}
+	// The x axis's name (--title over rows put into one) goes under them.
+	var twice strings.Builder
+	twice.WriteString("service,errors\n")
+	for _, line := range strings.Split(strings.TrimSpace(services), "\n")[1:] {
+		name, _, _ := strings.Cut(line, ",")
+		twice.WriteString(name + ",1\n" + name + ",3\n")
+	}
+	o = chartOf(optionOf(t, csvIn(twice.String(), "--mean", "--title", "Errors", "--type", "bar", "-w", "400", "-h", "300")))
+	if gap, _ := path(t, o, "xAxis", "nameGap").(float64); label(o, "xAxis") != `{"interval":0,"rotate":30}` || gap <= 30 {
+		t.Errorf("named: gap %v; %s", gap, jsonOf(path(t, o, "xAxis")))
+	}
+}
+
 // Panels side by side where the canvas csv lays them out for is short of
 // their stack and wide (t179): three panels in a slide's 800 by 450
 // asked -h 700. Each plot's edges, in pixels at the canvas's width:

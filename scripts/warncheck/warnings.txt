@@ -29,23 +29,18 @@ weekly-month-mark --slide: warning series[1].label: '7,380' is drawn under serie
 daily-split carried: warning yAxis[1].name: 'web' overlaps yAxis[0].axisLabel '0'; increase grid[1].top
 daily-split carried: warning yAxis[2].name: 'jobs' overlaps yAxis[1].axisLabel '0'; increase grid[2].top
 daily-split carried: warning yAxis[3].name: 'cron' overlaps yAxis[2].axisLabel '0'; increase grid[3].top
-services-bar -w 400 -h 300: warning xAxis[0].axisLabel: 4 of 8 category names are not drawn at this width: the automatic interval shows one in 2; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw wider
 services-stacked carried: warning series[1].label: '12' overlaps series[0].label '95'
-services-stacked -w 400 -h 300: warning xAxis[0].axisLabel: 4 of 8 category names are not drawn at this width: the automatic interval shows one in 2; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw wider
+services-stacked -w 400 -h 300: warning series[0].label: '95' overlaps xAxis[0].axisLabel 'reports'
+services-stacked -w 400 -h 300: warning series[1].label: '12' overlaps xAxis[0].axisLabel 'reports'
 services-stacked -w 400 -h 300: warning series[1].label: '51' overlaps series[0].label '640' (3 pairs in all)
 services-stacked -w 1000 -h 500: warning series[1].label: '12' overlaps series[0].label '95'
 services-stacked --slide: warning series[1].label: '402' overlaps series[0].label '210' (2 pairs in all)
-services-ratio -w 400 -h 300: warning xAxis[0].axisLabel: 4 of 8 category names are not drawn at this width: the automatic interval shows one in 2; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw wider
-services-highlight -w 400 -h 300: warning xAxis[0].axisLabel: 4 of 8 category names are not drawn at this width: the automatic interval shows one in 2; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw wider
-services-split carried: warning xAxis[2].axisLabel: 4 of 8 category names are not drawn at this width: the automatic interval shows one in 2; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw wider
 services-split carried: warning yAxis[1].name: 'client_errors' overlaps yAxis[0].axisLabel '0'; increase grid[1].top
 services-split carried: warning yAxis[2].name: 'server_errors' overlaps yAxis[1].axisLabel '0'; increase grid[2].top
-services-split -w 400 -h 300: warning xAxis[2].axisLabel: 4 of 8 category names are not drawn at this width: the automatic interval shows one in 2; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw wider
 services-split -w 400 -h 300: warning yAxis[0].axisLabel: '200,000' overlaps '400,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 services-split -w 400 -h 300: warning yAxis[1].name: 'client_errors' overlaps yAxis[0].axisLabel '200,000'; increase grid[1].top
 services-split -w 400 -h 300: warning yAxis[2].name: 'server_errors' overlaps yAxis[1].axisLabel '0'; increase grid[2].top
 services-split -w 400 -h 300: warning yAxis[2].axisLabel: '200,000' overlaps '400,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
-services-split --slide: warning xAxis[2].axisLabel: 4 of 8 category names are not drawn at this width: the automatic interval shows one in 2; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw wider
 bills-bar carried: warning series[0].label: '9.460,34 €' overlaps '9.690,51 €' (3 pairs in all); labelLayout.hideOverlap hides the ones beneath
 bills-bar carried: warning series[1].label: '2.311,31 €' overlaps '2.522,62 €' (11 pairs in all); labelLayout.hideOverlap hides the ones beneath
 bills-bar -w 400 -h 300: warning series[0].label: '9.460,34 €' overlaps '9.690,51 €' (3 pairs in all); labelLayout.hideOverlap hides the ones beneath
