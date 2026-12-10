@@ -1531,9 +1531,17 @@ func TestCSVSaysTheUnitOnItsAxis(t *testing.T) {
 		{"dollars before", "m,net\nJan,\"$1,234.50\"\nFeb,($200.00)\n", nil, []any{"yAxis"}, "${value}"},
 		{"a code before", "m;u\nJan;CHF 1'234.50\nFeb;CHF 980.00\n", nil, []any{"yAxis"}, "CHF {value}"},
 		{"a word after", "m;u\nJan;12 kr\nFeb;9 kr\n", nil, []any{"yAxis"}, "{value} kr"},
-		{"pounds after", "m,u\nJan,12 £\nFeb,9 £\n", nil, []any{"yAxis"}, "{value} £"},
+		// A currency's sign goes where the axis's language puts it (t183):
+		// English before, German after, whichever the file did.
+		{"pounds after, before in English", "m,u\nJan,12 £\nFeb,9 £\n", nil, []any{"yAxis"}, "£{value}"},
 		{"percent", "m,share\nJan,45%\nFeb,50 %\n", nil, []any{"yAxis"}, "{value}%"},
-		{"euros, after as the file has them", "m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", nil, []any{"yAxis"}, "{value} €"},
+		{"euros after, before in English", "m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", nil, []any{"yAxis"}, "€{value}"},
+		{"euros after in German", "m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", []string{"--locale", "de"}, []any{"yAxis"}, "{value} €"},
+		// A long table is put wide, a table of its own, which keeps the language.
+		{"a long table in German", "Monat;Region;Umsatz\n2026-01;Nord;1.234,50 €\n2026-01;West;2.000,00 €\n2026-02;Nord;1.500,00 €\n2026-02;West;1.800,00 €\n",
+			[]string{"--locale", "de"}, []any{"yAxis"}, "{value} €"},
+		{"dollars before, after in French", "m,net\nJan,$1\nFeb,$2\n", []string{"--locale", "fr"}, []any{"yAxis"}, "{value} $"},
+		{"before, with a space in Brazil", "m;u\nJan;156,16 €\nFeb;98,00 €\n", []string{"--locale", "pt-br"}, []any{"yAxis"}, "€ {value}"},
 		{"zloty", "m;u\nJan;156,16 zł\nFeb;98,00 zł\n", nil, []any{"yAxis"}, "{value} zł"},
 		{"baht, by code", "m,u\nJan,฿15\nFeb,฿98\n", nil, []any{"yAxis"}, "{value} THB"},
 		{"two columns alike", "m,a,b\nJan,$1,$2\nFeb,$3,$4\n", nil, []any{"yAxis"}, "${value}"},
@@ -1549,9 +1557,19 @@ func TestCSVSaysTheUnitOnItsAxis(t *testing.T) {
 		{"a scatter's x", "x,y\n1%,$2\n3%,$4\n", []string{"--type", "scatter"}, []any{"xAxis"}, "{value}%"},
 	} {
 		r := csvIn(c.csv, c.args...)
-		if got := formatter(optionOf(t, r), c.axis...); got != c.want {
+		if got := formatter(chartOf(optionOf(t, r)), c.axis...); got != c.want {
 			t.Errorf("%s: %q, want %q; stderr %q", c.name, got, c.want, r.stderr)
 		}
+	}
+	// Where the axis moves the sign it says so, and the labels csv writes
+	// keep the file's way, its marks and its sign's place both.
+	r := csvIn("m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", "--labels", "--type", "bar")
+	if !strings.Contains(r.stderr, "chartshot csv: the axis writes € before its numbers, as English does, where the file put it after: its labels keep the file's way\n") ||
+		!strings.Contains(jsonOf(path(t, optionOf(t, r), "series", 0, "data")), `"formatter":"156.733,16 €"`) {
+		t.Errorf("the note and the labels: %s\n%s", r.stdout, r.stderr)
+	}
+	if r := csvIn("m;u\nJan;156.733,16 €\nFeb;98.000,00 €\n", "--locale", "de"); strings.Contains(r.stderr, "the axis writes") {
+		t.Errorf("German, as the file: %q", r.stderr)
 	}
 	const note = "chartshot csv: the chart says THB for ฿, which a PNG's font cannot draw\n"
 	if r := csvIn("m;u;v\nJan;1 ฿;2 ฿\nFeb;3 ฿;4 ฿\n", "--split"); strings.Count(r.stderr, note) != 1 {
@@ -2589,7 +2607,9 @@ func TestGroupedByThreesKeepsItsSignApart(t *testing.T) {
 // --unit (t139): the numbers' unit, where the file's cells carry none
 // (p95_ms), on the axis, each panel's, the labels and a sankey's names.
 func TestCSVUnitSaysWhatTheNumbersAreIn(t *testing.T) {
-	for unit, want := range map[string]string{"ms": "{value} ms", "%": "{value}%", "$": "${value}", "US$": "US${value}", "{value}k": "{value}k", "€": "{value} €"} {
+	// --unit € is before the number on an English axis as € in the file
+	// is (t183); a template, {value}k, is kept as typed.
+	for unit, want := range map[string]string{"ms": "{value} ms", "%": "{value}%", "$": "${value}", "US$": "US${value}", "{value}k": "{value}k", "€": "€{value}", "{value} €": "{value} €"} {
 		o := optionOf(t, csvIn("hour,p95_ms\n01:00,83\n02:00,80\n", "--unit", unit))
 		if got := path(t, o, "yAxis", "axisLabel", "formatter"); got != want {
 			t.Errorf("--unit %s: %v, want %s", unit, got, want)

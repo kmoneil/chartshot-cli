@@ -21,7 +21,7 @@ func TestCSVReadsAFileThatIsNotUTF8AsWindows1252(t *testing.T) {
 	// whole, its decimal comma no delimiter in a file of semicolons.
 	r = csvIn("Monat;Region;Umsatz\n2026-01;S\xfcd;1.234,50 \x80\n2026-02;S\xfcd;2.000,00 \x80\n", "--by", "Region")
 	o := optionOf(t, r)
-	if path(t, o, "series", 0, "name") != "Süd" || path(t, o, "yAxis", "axisLabel", "formatter") != "{value} €" ||
+	if path(t, o, "series", 0, "name") != "Süd" || path(t, o, "yAxis", "axisLabel", "formatter") != "€{value}" ||
 		!strings.Contains(r.stderr, said(`2's "Süd"`)) || !strings.Contains(r.stderr, "chartshot csv: Umsatz is in €, taken off its numbers\n") {
 		t.Errorf("a German export: %s\n%s", jsonOf(o), r.stderr)
 	}

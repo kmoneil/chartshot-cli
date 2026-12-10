@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"regexp"
@@ -749,13 +750,88 @@ func (t *csvTable) axisUnit(ys ...int) (template, note string) {
 	return unit + "{value}", note
 }
 
+// currencySign is whether unit is a currency's sign, every character of
+// it one ($, €, £, ¥, ₹): what a language places before or after its
+// numbers. A code (kr, CHF, R$) is left where the file put it, and so is
+// a unit that is not money (°, ms).
+func currencySign(unit string) bool {
+	return unit != "" && !strings.ContainsFunc(unit, func(r rune) bool { return !unicode.Is(unicode.Sc, r) })
+}
+
+// signBefore is whether the language lang writes a currency's sign
+// before its numbers, and whether csv knows how it does: English (""),
+// Japanese, Chinese and Brazilian Portuguese before (€150,000, R$
+// 150.000's way); German, French and Spanish after (150.000 €).
+func signBefore(lang string) (before, known bool) {
+	switch strings.ToLower(lang) {
+	case "", "en", "ja", "zh", "pt-br":
+		return true, true
+	case "de", "fr", "es":
+		return false, true
+	}
+	return false, false
+}
+
+// signTemplate is the template of a currency's sign before or after the
+// number: after with a space (150.000 €), before with none (€150,000),
+// or with one in Brazilian Portuguese (€ 150.000).
+func signTemplate(sign string, before bool, lang string) string {
+	switch {
+	case !before:
+		return "{value} " + sign
+	case strings.EqualFold(lang, "pt-br"):
+		return sign + " {value}"
+	}
+	return sign + "{value}"
+}
+
+// languageName is the language lang as a note names it.
+func languageName(lang string) string {
+	return cmp.Or(map[string]string{"": "English", "en": "English", "de": "German", "fr": "French", "es": "Spanish",
+		"pt-br": "Brazilian Portuguese", "ja": "Japanese", "zh": "Chinese"}[strings.ToLower(lang)], lang)
+}
+
 // withUnit is a value axis with its labels in template, when there is
-// one.
-func withUnit(axis obj, template string) obj {
+// one, a currency's sign placed as the chart's language writes it
+// (axisTemplate).
+func (t *csvTable) withUnit(axis obj, template string) obj {
 	if template == "" {
 		return axis
 	}
-	return append(axis, kv{"axisLabel", obj{{"formatter", template}}})
+	return append(axis, kv{"axisLabel", obj{{"formatter", t.axisTemplate(template)}}})
+}
+
+// axisTemplate is template, a unit's, as an axis writes it: a currency's
+// sign before or after the number as the chart's language places it
+// (t183). The server writes an axis's numbers in that language, and a
+// German export's 1.234,50 € drew 150,000 € on an English axis, where
+// English writes €150,000. A label csv writes keeps the file's way, its
+// marks and its sign's place both (1.234,5 €), and so does a sign in a
+// language csv does not know.
+func (t *csvTable) axisTemplate(template string) string {
+	sign := strings.TrimSpace(strings.Replace(template, "{value}", "", 1))
+	if t.typedUnit || !currencySign(sign) || !slices.Contains([]string{sign + "{value}", sign + " {value}", "{value} " + sign}, template) {
+		return template
+	}
+	before, known := signBefore(t.lang)
+	if !known {
+		return template
+	}
+	return signTemplate(sign, before, t.lang)
+}
+
+// signNote says where an axis writes a currency's sign, where it is not
+// where the file put it: before its numbers in English, after in German.
+func (t *csvTable) signNote(template string) string {
+	axis := t.axisTemplate(template)
+	if axis == template {
+		return ""
+	}
+	sign := strings.TrimSpace(strings.Replace(template, "{value}", "", 1))
+	side := map[bool]string{true: "before", false: "after"}
+	ours := strings.HasPrefix(axis, sign)
+	return fmt.Sprintf("the axis writes %s %s its numbers, as %s does, where the file put it %s: its labels keep the file's way",
+		sign, side[ours], languageName(t.lang), side[!ours])
 }
 
 // unitNotes are axisUnit's notes for the axes ys are drawn on: one axis
@@ -763,8 +839,11 @@ func withUnit(axis obj, template string) obj {
 func (t *csvTable) unitNotes(ys []int, split bool) []string {
 	var notes []string
 	add := func(ys ...int) {
-		if _, note := t.axisUnit(ys...); note != "" && !slices.Contains(notes, note) {
-			notes = append(notes, note)
+		template, note := t.axisUnit(ys...)
+		for _, note := range []string{note, t.signNote(template)} {
+			if note != "" && !slices.Contains(notes, note) {
+				notes = append(notes, note)
+			}
 		}
 	}
 	if !split {

@@ -261,7 +261,7 @@ var csvCommand = Command{
 		fs.Var(&set.width, "w", "the width in `pixels` it is drawn at, which the file carries beside the option (the server's body), so render and url need no -w")
 		fs.Var(&set.height, "h", "the height in `pixels`, which the file carries likewise (-h is not help here: that is --help)")
 		fs.Var(&set.dpr, "dpr", "the pixel `ratio` it is drawn at, which the file carries likewise: 2 for a PNG sharp on a high-density screen")
-		fs.StringVar(&set.locale, "locale", "", "the `language` of its axis numbers and month names, which the file carries likewise: de for 80.000, fr, es, pt-br, ja, zh")
+		fs.StringVar(&set.locale, "locale", "", "the `language` of its axis numbers and month names, and where a currency's sign goes, which the file carries likewise: de for 80.000 € (€80,000 unless told), fr, es, pt-br, ja, zh")
 		bindSecondNames(fs)
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits); with --type likert, a bar for each group in it")
@@ -438,6 +438,12 @@ type csvTable struct {
 	// numbers is what each column's cells show of how its numbers are
 	// written, and the decimal mark they are read with (readNumbers).
 	numbers []columnNumbers
+	// lang is the language the chart is drawn in, --locale's ("" for
+	// English), which a currency's sign is placed as (signTemplate);
+	// typedUnit is whether --unit was a template, {value} €, its sign
+	// placed by hand and kept there.
+	lang      string
+	typedUnit bool
 	// gapped is the columns --gaps keeps, whose cells that are not
 	// numbers are read as gaps (gapBadCells).
 	gapped map[int]bool
@@ -1119,6 +1125,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	rowNotes = append(rowNotes, more...)
 	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
+	// Set on the table drawn: one put wide, into periods or groups is a
+	// table of its own.
+	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: ask.split, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, sized: ask.slideSized(), given: ask.givenHeight()}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
@@ -2178,7 +2187,7 @@ func (p csvPlot) axisOption() obj {
 	}
 	category = append(category, kv{"data", compact(anys(p.xNames()))})
 	unit, _ := t.axisUnit(ys...)
-	values, _ := p.offZeroed(withUnit(obj{{"type", "value"}}, unit), ys)
+	values, _ := p.offZeroed(t.withUnit(obj{{"type", "value"}}, unit), ys)
 	along := p.yName != "" && (p.sideways() || kind == "bar-horizontal")
 	if p.yName != "" {
 		values, o = p.valuesNamed(values, o, along)
@@ -2292,7 +2301,7 @@ func (p csvPlot) splitOption() (obj, int) {
 		} else {
 			y, _ = p.offZeroed(y, []int{i})
 		}
-		yAxes = append(yAxes, withUnit(y, unit))
+		yAxes = append(yAxes, t.withUnit(y, unit))
 		s := append(obj{{"name", t.header[i]}}, style(p.kind, len(t.rows), 0, 1)...)
 		s, data := p.labelled(s, t.seriesData(xi, i, p.timeAxis()), i, unit)
 		s = append(s, kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", data})
@@ -2439,8 +2448,8 @@ func (p csvPlot) scatterOption() (obj, []string) {
 	xUnit, _ := t.axisUnit(xi)
 	yUnit, _ := t.axisUnit(ys...)
 	o = append(o,
-		kv{"xAxis", withUnit(obj{{"type", "value"}, {"scale", true}, {"name", t.header[xi]}}, xUnit)},
-		kv{"yAxis", withUnit(obj{{"type", "value"}, {"scale", true}}, yUnit)})
+		kv{"xAxis", t.withUnit(obj{{"type", "value"}, {"scale", true}, {"name", t.header[xi]}}, xUnit)},
+		kv{"yAxis", t.withUnit(obj{{"type", "value"}, {"scale", true}}, yUnit)})
 	var series []any
 	skipped := 0
 	for _, i := range ys {

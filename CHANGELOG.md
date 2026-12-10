@@ -133,6 +133,17 @@ notes, and will not publish a version without one (RELEASING.md).
   `--split`, its line in their panels. stderr says so. A band, and a gap
   every series has, are across them all as before.
 
+- `chartshot csv` put a currency's sign on the axis where the file put
+  it, so a German export's `1.234,50 €` drew `150,000 €` on an English
+  axis, where English writes `€150,000`, and `--unit €` was after the
+  number too. The axis now places a sign as its language does: before
+  in English, Japanese and Chinese, after in German, French and Spanish
+  (`--locale de`), and before with a space in Brazilian Portuguese.
+  The labels csv writes keep the file's way, marks and sign both
+  (`1.234,5 €`); a code (kr, CHF) stays where the file put it, and so
+  does a `--unit` template typed with `{value}`. stderr says when the
+  axis moves it.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
