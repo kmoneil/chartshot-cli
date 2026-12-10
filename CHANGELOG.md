@@ -22,6 +22,12 @@ notes, and will not publish a version without one (RELEASING.md).
   given, the panels stack as before, and stderr names the `-w` and `-h`
   that lay them side by side. `--slide` with panels now carries 800 by
   450 in place of a taller size.
+- `chartshot csv --mark` shades the place of the bar or point it marks,
+  and names it over it, where `--labels` writes each bar's number or
+  `--labels all` each point's: its line ran through the numbers there,
+  drawn over them, and render warned. The place runs half the way to the
+  bar on each side, or from the grid's edge at the first and last; under
+  `--every`, a date marks the period it is in.
 - `chartshot csv` turns the names along x under bars, 30°, 45° or
   upright, where they do not fit flat at the width it lays the chart out
   for (`-w`, `--slide`'s 800, or the server's 600): eight services at

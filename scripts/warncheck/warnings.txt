@@ -14,18 +14,8 @@ weekly-split-same -w 400 -h 300: warning yAxis[2].name: 'android' overlaps yAxis
 weekly-split-same -w 400 -h 300: warning yAxis[2].axisLabel: '9,000' overlaps '12,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 services-scatter -w 400 -h 300: warning xAxis[0].axisLabel: '800,000' overlaps '1,000,000'; splitNumber, axisLabel.rotate or a wider grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 weekly-bar-mark carried: warning series[0].label: '1,800' overlaps '1,877' (25 pairs in all); labelLayout.hideOverlap hides the ones beneath
-weekly-bar-mark carried: warning series[0].label: '2,146' is drawn under series[0].markLine; set label.position or label.distance
 weekly-bar-mark -w 400 -h 300: warning series[0].label: '1,800' overlaps '1,877' (49 pairs in all); labelLayout.hideOverlap hides the ones beneath
-weekly-bar-mark -w 400 -h 300: warning series[0].label: '2,159' is drawn under series[0].markLine (3 texts in all); set label.position or label.distance
-weekly-bar-mark -w 1000 -h 500: warning series[0].label: '2,146' is drawn under series[0].markLine; set label.position or label.distance
 weekly-bar-mark --slide: warning series[0].label: '1,800' overlaps '1,877' (25 pairs in all); labelLayout.hideOverlap hides the ones beneath
-weekly-bar-mark --slide: warning series[0].label: '2,146' is drawn under series[0].markLine; set label.position or label.distance
-weekly-month-mark carried: warning series[1].label: '7,380' is drawn under series[0].markLine; set label.position or label.distance
-weekly-month-mark -w 400 -h 300: warning series[0].label: '11,230' is drawn under series[0].markLine; set label.position or label.distance
-weekly-month-mark -w 400 -h 300: warning series[1].label: '7,380' is drawn under series[0].markLine; set label.position or label.distance
-weekly-month-mark -w 400 -h 300: warning series[2].label: '3,750' is drawn under series[0].markLine; set label.position or label.distance
-weekly-month-mark -w 1000 -h 500: warning series[1].label: '7,380' is drawn under series[0].markLine; set label.position or label.distance
-weekly-month-mark --slide: warning series[1].label: '7,380' is drawn under series[0].markLine; set label.position or label.distance
 daily-split carried: warning yAxis[1].name: 'web' overlaps yAxis[0].axisLabel '0'; increase grid[1].top
 daily-split carried: warning yAxis[2].name: 'jobs' overlaps yAxis[1].axisLabel '0'; increase grid[2].top
 daily-split carried: warning yAxis[3].name: 'cron' overlaps yAxis[2].axisLabel '0'; increase grid[3].top

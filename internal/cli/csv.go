@@ -157,7 +157,9 @@ var csvCommand = Command{
 		"or bars that stand, not --type bar-horizontal, pie or scatter. A mark\n" +
 		"at a gap that some series have and not all is drawn on those alone: a\n" +
 		"point where the line breaks, West: no figure, or the line in their\n" +
-		"panels under --split.\n" +
+		"panels under --split. Where --labels writes each bar's number, or\n" +
+		"--labels all each point's, a mark at one place shades the bar's or\n" +
+		"point's place under them, named over it: a line would cross them.\n" +
 		"\n" +
 		"Emphasis (--highlight, --labels, --unit, --slide):\n" +
 		"--highlight checkout draws that series in its colour and the rest grey;\n" +
@@ -1135,7 +1137,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth()}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1585,6 +1587,9 @@ type csvPlot struct {
 	// canvas panels are laid out for (box).
 	slide bool
 	wide  int
+	// periods is whether the rows are periods, --every's, each dated
+	// by its start.
+	periods bool
 }
 
 // tall is the height panels ask for (layPanels), or 0 where the chart

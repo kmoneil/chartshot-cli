@@ -209,6 +209,57 @@ func TestCSVMarksPanelsATargetAndASlide(t *testing.T) {
 	}
 }
 
+// Where csv writes a number at each bar (--labels) or point (--labels
+// all), a mark at one place shades the place and is named over it: its
+// line ran through the numbers there, drawn over them, and the server
+// warned (t168). The place is the bar's: half the way to each beside it,
+// the first from the grid's edge and the last to it (the server cuts a
+// band at the first and last dates); a name's whole on an axis of names.
+func TestCSVMarksAPlaceWithNumbersAsItsBand(t *testing.T) {
+	half := func(a, b string) int64 { return (msOf(a) + msOf(b)) / 2 }
+	o := optionOf(t, csvIn(weekly, "--type", "bar", "-y", "linux", "--labels", "--mark", "2026-01-05=first,2026-01-19=v1.0,2026-02-02=last,2026-01-17="))
+	want := fmt.Sprintf(`{"data":[[{"name":"first"},{"xAxis":%d}],[{"name":"v1.0","xAxis":%d},{"xAxis":%d}],[{"name":"last","xAxis":%d},{}],[{"xAxis":%d},{"xAxis":%d}]],`+
+		`"itemStyle":{"color":"rgba(138,147,163,0.18)"},"label":{"position":"top","show":true},"silent":true}`,
+		half("2026-01-05", "2026-01-12"), half("2026-01-12", "2026-01-19"), half("2026-01-19", "2026-01-26"), half("2026-01-26", "2026-02-02"),
+		half("2026-01-12", "2026-01-19"), half("2026-01-19", "2026-01-26"))
+	if s := path(t, o, "series", 0).(map[string]any); jsonOf(s["markArea"]) != want || s["markLine"] != nil {
+		t.Errorf("bars:\n got %s\nwant %s\nline %s", jsonOf(s["markArea"]), want, jsonOf(s["markLine"]))
+	}
+	// Under --every a date is in its period: the 25th of February is
+	// February's, though March's first is nearer.
+	months := "day,n\n2026-01-05,1\n2026-01-20,2\n2026-02-03,3\n2026-02-17,4\n2026-03-03,5\n2026-03-17,6\n2026-03-31,7\n"
+	o = optionOf(t, csvIn(months, "--every", "month", "--type", "bar", "--labels", "--mark", "2026-02-25=launch"))
+	want = fmt.Sprintf(`[[{"name":"launch","xAxis":%d},{"xAxis":%d}]]`, half("2026-01-01", "2026-02-01"), half("2026-02-01", "2026-03-01"))
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != want {
+		t.Errorf("a period's:\n got %s\nwant %s", got, want)
+	}
+	// On an axis of names, the name's; a band beside it is named over
+	// itself too, as the server reads one label for them all.
+	o = optionOf(t, csvIn(monthsOf, "--type", "stacked-bars", "--labels", "--mark", "Mar=launch,Apr/May=freeze"))
+	if got := jsonOf(path(t, o, "series", 0, "markArea")); got != `{"data":[[{"name":"launch","xAxis":"Mar"},{"xAxis":"Mar"}],[{"name":"freeze","xAxis":"Apr"},{"xAxis":"May"}]],`+
+		`"itemStyle":{"color":"rgba(138,147,163,0.18)"},"label":{"position":"top","show":true},"silent":true}` {
+		t.Errorf("names: %s", got)
+	}
+	// A line's every number, and not its last alone, which is past its end.
+	for labels, band := range map[string]bool{"all": true, "": false} {
+		args := []string{"--mark", "2026-01-19=v1.0", "--labels"}
+		if labels != "" {
+			args = append(args, labels)
+		}
+		s := path(t, optionOf(t, csvIn(weekly, args...)), "series", 0).(map[string]any)
+		if (s["markArea"] != nil) != band || (s["markLine"] != nil) == band {
+			t.Errorf("--labels %s: band %s, line %s", labels, jsonOf(s["markArea"]), jsonOf(s["markLine"]))
+		}
+	}
+	// Each panel has it, the first its name.
+	o = optionOf(t, csvIn(weekly, "--type", "bar", "--labels", "--split", "--mark", "2026-01-19=v1.0"))
+	for n, label := range []string{`{"position":"top","show":true}`, `{"position":"top","show":false}`, `{"position":"top","show":false}`} {
+		if got := jsonOf(path(t, o, "series", n, "markArea", "label")); got != label {
+			t.Errorf("panel %d: %s", n, got)
+		}
+	}
+}
+
 // An --over file of one's own colours keeps csv's marks.
 func TestCSVMarksAreKeptUnderOver(t *testing.T) {
 	inTempDir(t, map[string]string{"weekly.csv": weekly, "mine.json": `{"color": ["#111111", "#222222", "#333333"], "series": [{"name": "linux", "lineStyle": {"width": 5}}]}`})

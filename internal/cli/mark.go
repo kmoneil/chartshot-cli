@@ -494,7 +494,9 @@ func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
 		over = "insideEndTop"
 	}
 	was, beside := keyOf(s, "markLine").(obj)
+	numbered := p.numbered()
 	var lines, bands []any
+	slots := false
 	for _, m := range at {
 		item := obj{{"xAxis", m.from.x}}
 		if m.label != "" {
@@ -504,6 +506,11 @@ func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
 		case m.band:
 			bands = append(bands, []any{item, obj{{"xAxis", m.to.x}}})
 			continue
+		case numbered:
+			if from, to, ok := p.slot(m.from); ok {
+				bands, slots = append(bands, slotBand(m, from, to)), true
+				continue
+			}
 		case m.label == "":
 			// The server writes where a line with no name stands, a
 			// date in milliseconds.
@@ -526,8 +533,77 @@ func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
 		s = append(s, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", name(over)}, {"data", lines}}})
 	}
 	if len(bands) > 0 {
-		inside := obj{{"show", named}, {"position", "insideTop"}}
+		// A place's band is named over it, where its line was; the
+		// server reads the markArea's label alone, and a band's name
+		// goes over it as well.
+		position := "insideTop"
+		if slots {
+			position = "top"
+		}
+		inside := obj{{"show", named}, {"position", position}}
 		s = append(s, kv{"markArea", obj{{"silent", true}, {"itemStyle", obj{{"color", markBand}}}, {"label", inside}, {"data", bands}}})
 	}
 	return s
+}
+
+// numbered is whether p writes a number at each place along x, each
+// bar's (--labels) or each point's (--labels all): a mark's line there
+// ran through them, drawn over them, and the server warned (t168).
+func (p csvPlot) numbered() bool {
+	return p.labels && (p.kind == "bar" || p.kind == "stacked-bars") || p.everyPoint && lineKind(p.kind)
+}
+
+// slot is the stretch along x of the bar or point a mark at at falls
+// in, between it and half the way to each one beside it, which the
+// server shades under the numbers where a line would have crossed them:
+// on an axis of names, the name's (the server spans a bar's whole
+// place); on a time axis, its dates, the nearest row's, or under
+// --every the period's the date is in. The first row's runs from the
+// grid's left edge and the last's to its right, nil: the server cuts a
+// band at the first and last dates, through the bars there. Not ok
+// where there is but one row.
+func (p csvPlot) slot(at stand) (from, to any, ok bool) {
+	if !p.timeAxis() {
+		return at.x, at.x, true
+	}
+	var dates []int64
+	for _, row := range p.t.rows {
+		if ms, ok := when(strings.TrimSpace(row[p.xi])); ok {
+			dates = append(dates, ms)
+		}
+	}
+	slices.Sort(dates)
+	dates = slices.Compact(dates)
+	if len(dates) < 2 {
+		return nil, nil, false
+	}
+	// The row the mark is in: the period's, which starts at or before
+	// it, or the nearest.
+	n, _ := slices.BinarySearch(dates, at.order)
+	switch {
+	case n == len(dates) || n > 0 && dates[n] != at.order && (p.periods || at.order-dates[n-1] < dates[n]-at.order):
+		n--
+	}
+	if n > 0 {
+		from = (dates[n-1] + dates[n]) / 2
+	}
+	if n < len(dates)-1 {
+		to = (dates[n] + dates[n+1]) / 2
+	}
+	return from, to, true
+}
+
+// slotBand is the band that marks m over the place from to to, an end
+// nil at the grid's edge.
+func slotBand(m placed, from, to any) []any {
+	ends := []any{obj{}, obj{}}
+	for n, at := range []any{from, to} {
+		if at != nil {
+			ends[n] = obj{{"xAxis", at}}
+		}
+	}
+	if m.label != "" {
+		ends[0] = append(obj{{"name", m.label}}, ends[0].(obj)...)
+	}
+	return ends
 }
