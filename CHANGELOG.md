@@ -110,6 +110,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --by Region -y Umsatz,Kosten --name` renamed a panel's
+  series (`Umsatz (Nord)=Revenue`, the names a refusal offered) into the
+  first panel, emptying the others, and the legend went on with the old
+  names, exit 0. `--name Umsatz=Revenue` now renames a column in every
+  panel and the legend, and `--name Nord=North` the panel it heads; a
+  panel's own series is refused, saying those two.
 - `chartshot csv --name` given twice kept only the last, without a
   word: `--name a=A --name b=B` named b and left a as it was. Each one
   now adds to the list, as `--mark` does, and so do `-y`, `--ratio`,

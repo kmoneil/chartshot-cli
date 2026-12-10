@@ -155,6 +155,80 @@ func (g *grouping) of(h string) (panel, measure int) {
 	return -1, -1
 }
 
+// renamed is g, and its wide table t, with the names pairs gives a
+// measure or a name of g's (t191): Umsatz=Revenue renames the measure
+// in every panel and in the legend, Nord=North the panel. The pairs it
+// leaves, for x's column, are returned for csvTable.renamed. One
+// panel's series, Umsatz (Nord), is refused: renamed alone, it went to
+// no panel (the first) and the legend went on naming Umsatz.
+func (g *grouping) renamed(t *csvTable, xi int, pairs string) (*grouping, *csvTable, string, *report.Report) {
+	if g == nil || strings.TrimSpace(pairs) == "" {
+		return g, t, pairs, nil
+	}
+	out := &grouping{by: g.by, names: slices.Clone(g.names), measures: slices.Clone(g.measures)}
+	given := map[string]string{}
+	var rest []string
+	for _, pair := range strings.Split(pairs, ",") {
+		column, name, _ := strings.Cut(pair, "=")
+		column, name = strings.TrimSpace(column), strings.TrimSpace(name)
+		k, n := slices.Index(g.measures, column), slices.Index(g.names, column)
+		switch {
+		case name == "" || column == t.header[xi]:
+			rest = append(rest, pair)
+			continue
+		case k < 0 && n < 0:
+			return nil, nil, "", g.unnamed(column, t.header[xi])
+		case given[column] != "":
+			return nil, nil, "", csvUsage("--name names `%s` twice, %s and %s: give it one name", column, given[column], name)
+		case k >= 0:
+			out.measures[k] = name
+		default:
+			out.names[n] = name
+		}
+		given[column] = name
+	}
+	if bad := out.sameNames(); bad != nil {
+		return nil, nil, "", bad
+	}
+	wide := *t
+	wide.header = slices.Clone(t.header)
+	for i, h := range t.header {
+		if n, k := g.of(h); n >= 0 {
+			wide.header[i] = groupHeader(out.measures[k], out.names[n])
+		}
+	}
+	return out, &wide, strings.Join(rest, ","), nil
+}
+
+// unnamed is the refusal of --name for a column that is neither one of
+// g's measures nor one of its names, nor x.
+func (g *grouping) unnamed(column, x string) *report.Report {
+	for _, name := range g.names {
+		for _, m := range g.measures {
+			if groupHeader(m, name) == column {
+				return csvUsage("--name names `%s`, %s in %s's panel, and the legend names %s once for every panel: --name %s=NAME renames it in each, and --name %s=NAME the panel",
+					column, m, name, m, m, name)
+			}
+		}
+	}
+	return csvUsage("--name names `%s`, and it is none of the columns drawn (%s), the names in %s (%s) or x (%s)%s",
+		column, listed(g.measures), g.by, shortList(g.names), x, didYouMean(nearest(column, slices.Concat(g.measures, g.names, []string{x}))))
+}
+
+// sameNames is a refusal where g's measures, or its names, are no longer
+// each its own: two series of one name are one colour and one legend
+// entry, and two panels of one name are not told apart.
+func (g *grouping) sameNames() *report.Report {
+	for _, list := range [][]string{g.measures, g.names} {
+		for i, a := range list {
+			if j := slices.Index(list[i+1:], a); j >= 0 {
+				return csvUsage("--name gives two of them one name, %s: give each its own", a)
+			}
+		}
+	}
+	return nil
+}
+
 // mistake is what keeps g from being drawn as panels: more names than
 // panels have room for, a --type that is not drawn in them, or
 // --highlight, which picks out a series of one chart.

@@ -88,7 +88,9 @@ var csvCommand = Command{
 		"series for each name: --by names the column of names, found by itself\n" +
 		"when one column fits, and -y the column of numbers drawn. -y of two\n" +
 		"to four draws a panel for each name, up to four, each column a series\n" +
-		"in it of one colour in all: -y Umsatz,Kosten --by Region.\n" +
+		"in it of one colour in all: -y Umsatz,Kosten --by Region. --name\n" +
+		"Umsatz=Revenue renames a column in every panel and the legend, and\n" +
+		"--name Nord=North a panel.\n" +
 		"\n" +
 		"A row a thing (--count, --sum, --mean):\n" +
 		"A table of a row a thing (a row an answer, an order, an error) is put\n" +
@@ -1131,7 +1133,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if note := t.repeatNote(xi, xKind, kind); note != "" {
 		rowNotes = append(rowNotes, note)
 	}
-	t, ys, more, bad := t.derived(xi, ys, xKind, ratios, ask)
+	t, ys, group, more, bad := t.derived(xi, ys, xKind, ratios, group, ask)
 	if bad != nil {
 		return *bad
 	}

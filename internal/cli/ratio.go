@@ -182,18 +182,23 @@ func btoi(b bool) int {
 
 // derived is t as --ratio, --sort and --name leave it, once its rows
 // are arranged: the ratios in place of the columns they are of, the
-// rows in the order of the first series, and the series named.
-func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, ask csvAsk) (*csvTable, []int, []string, *report.Report) {
+// rows in the order of the first series, and the series named, a long
+// table's measures and panels by group (t191).
+func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group *grouping, ask csvAsk) (*csvTable, []int, *grouping, []string, *report.Report) {
 	var notes []string
 	if ratios != nil {
 		t, ys, notes = t.withRatios(ys, ratios)
 	}
 	if ask.sort != "" {
 		if xKind == "dates" {
-			return nil, nil, nil, csvUsage("--sort puts the rows in the order of their numbers, and %s holds dates, which are drawn in date order", t.header[xi])
+			return nil, nil, nil, nil, csvUsage("--sort puts the rows in the order of their numbers, and %s holds dates, which are drawn in date order", t.header[xi])
 		}
 		t = t.sorted(ys[0], ask.sort == "desc")
 	}
-	t, bad := t.renamed(xi, ys, ask.name)
-	return t, ys, notes, bad
+	group, t, names, bad := group.renamed(t, xi, ask.name)
+	if bad != nil {
+		return nil, nil, nil, nil, bad
+	}
+	t, bad = t.renamed(xi, ys, names)
+	return t, ys, group, notes, bad
 }

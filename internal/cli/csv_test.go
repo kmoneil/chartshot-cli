@@ -1123,6 +1123,52 @@ func TestCSVSaysATableOfFlowsAndMakesRoomForTheLegend(t *testing.T) {
 	}
 }
 
+// --name renames a long table's measure in every panel and the legend,
+// and a name of --by's column the panel it heads (t191). A panel's own
+// series, Umsatz (Nord), which a refusal once offered, renamed alone
+// put every series renamed in the first panel and left the legend
+// naming Umsatz: it is refused, saying the two that work.
+func TestCSVNamesALongTablesMeasuresAndPanels(t *testing.T) {
+	const long = "Monat;Region;Umsatz;Kosten\n" +
+		"2026-01;Nord;150;90\n2026-01;Süd;130;80\n2026-01;West;150;95\n" +
+		"2026-02;Nord;90;60\n2026-02;Süd;120;75\n2026-02;West;155;90\n"
+	drawn := func(o map[string]any) string {
+		var out []string
+		for _, s := range path(t, o, "series").([]any) {
+			out = append(out, fmt.Sprintf("%s@%v", s.(map[string]any)["name"], s.(map[string]any)["yAxisIndex"]))
+		}
+		for _, y := range path(t, o, "yAxis").([]any) {
+			out = append(out, y.(map[string]any)["name"].(string))
+		}
+		return strings.Join(out, " ") + " " + jsonOf(path(t, o, "legend", "data"))
+	}
+	for _, c := range []struct{ names, want string }{
+		{"Umsatz=Revenue,Kosten=Costs", `Revenue@0 Costs@0 Revenue@1 Costs@1 Revenue@2 Costs@2 Nord Süd West ["Revenue","Costs"]`},
+		{"Nord=North,Süd=South", `Umsatz@0 Kosten@0 Umsatz@1 Kosten@1 Umsatz@2 Kosten@2 North South West ["Umsatz","Kosten"]`},
+		{"Kosten=Costs,West=Westen,Monat=Month", `Umsatz@0 Costs@0 Umsatz@1 Costs@1 Umsatz@2 Costs@2 Nord Süd Westen ["Umsatz","Costs"]`},
+	} {
+		r := csvIn(long, "--by", "Region", "-y", "Umsatz,Kosten", "--name", c.names)
+		if got := drawn(chartOf(optionOf(t, r))); got != c.want {
+			t.Errorf("--name %s:\n got %s\nwant %s\n%s", c.names, got, c.want, r.stderr)
+		}
+	}
+	if r := csvIn(long, "--by", "Region", "-y", "Umsatz,Kosten", "--name", "Monat=Month,Umsatz=Revenue"); !strings.Contains(r.stderr, "chartshot csv: line of Revenue, Kosten by Month (") {
+		t.Errorf("x and a measure: %s", r.stderr)
+	}
+	for _, c := range []struct{ names, said string }{
+		{"Umsatz (Nord)=Revenue", "--name names `Umsatz (Nord)`, Umsatz in Nord's panel, and the legend names Umsatz once for every panel: --name Umsatz=NAME renames it in each, and --name Nord=NAME the panel"},
+		{"Umsatz=Money,Kosten=Money", "--name gives two of them one name, Money: give each its own"},
+		{"Nord=X,Süd=X", "--name gives two of them one name, X: give each its own"},
+		{"Umsatz=A,Umsatz=B", "--name names `Umsatz` twice, A and B: give it one name"},
+		{"Umsats=A", "--name names `Umsats`, and it is none of the columns drawn (Umsatz and Kosten), the names in Region (Nord, Süd, West) or x (Monat); did you mean `Umsatz`?"},
+	} {
+		r := csvIn(long, "--by", "Region", "-y", "Umsatz,Kosten", "--name", c.names)
+		if r.code == 0 || !strings.Contains(r.stderr, "chartshot csv: "+c.said+"\n") {
+			t.Errorf("--name %s: exit %d\n%s", c.names, r.code, r.stderr)
+		}
+	}
+}
+
 func TestCSVDrawsALongTablesMeasuresInAPanelForEachName(t *testing.T) {
 	const long = "Monat;Region;Umsatz;Kosten\n" +
 		"2026-01;Nord;150 €;90 €\n2026-01;Süd;130 €;80 €\n2026-01;West;150 €;95 €\n" +
