@@ -22,8 +22,8 @@
 # 0. Recording again then shows a difference only where the API's answer
 # changed.
 #
-# What it costs, without an account: six renders of the day's hundred,
-# three of them diagrams.
+# What it costs, without an account: eight renders of the day's hundred,
+# three of them diagrams and two charts as text.
 # The rest are refusals and validates, which count toward the minute only.
 # The requests are paced under the minute's limit, and the last case then
 # spends the burst on purpose, with validates, to record the 429.
@@ -95,7 +95,15 @@ flawed='{"grid":{"top":30,"bottom":20},"xAxis":{"type":"category","data":["a","b
 record render_clean    /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":100}"
 record render_warnings /v1/chart    "{\"option\":$flawed,\"width\":160,\"height\":100}"
 record render_svg      /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":100,\"format\":\"svg\",\"pixelRatio\":2,\"theme\":\"dark\",\"background\":\"transparent\"}"
+# The chart as text, plain and in colour, at the default size: 40
+# columns, and the rows that keep 600 by 400's aspect, or 10 asked.
+record render_txt      /v1/chart    "{\"option\":$bars,\"format\":\"txt\",\"columns\":40}"
+record render_ansi     /v1/chart    "{\"option\":$bars,\"format\":\"ansi\",\"columns\":40,\"rows\":10}"
 record validate_clean    /v1/validate "{\"option\":$bars}"
+# Labels turned 45 degrees: clean as an image, and as text left out,
+# which validate says when asked of text.
+turned='{"xAxis":{"type":"category","data":["January","February","March"],"axisLabel":{"rotate":45}},"yAxis":{},"series":[{"type":"bar","data":[3,1,2]}]}'
+record validate_txt      /v1/validate "{\"option\":$turned,\"format\":\"txt\"}"
 record validate_warnings /v1/validate "{\"option\":$flawed}"
 # A bar series with no axes to stand on: a warning of severity error, and ok false.
 record validate_error    /v1/validate '{"option":{"series":[{"type":"bar","data":[1]}]}}'

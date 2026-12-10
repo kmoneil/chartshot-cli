@@ -107,3 +107,26 @@ func TestMaxAgeIsHowLongCacheControlLetsAnAnswerBeKept(t *testing.T) {
 		}
 	}
 }
+
+// A chart as text is linked at /v1/chart.txt, in colour with f=ansi, with
+// its columns, rows and ASCII where asked, ASCII for plain text alone, and
+// no pixel ratio, which text does not read (t187).
+func TestLinkToAChartAsText(t *testing.T) {
+	cols, rows := 60, 20
+	for _, c := range []struct {
+		r    Request
+		want string
+	}{
+		{Request{Option: []byte(`{}`), Format: "txt"}, "/v1/chart.txt?w=600&h=400&c=%7B%7D"},
+		{Request{Option: []byte(`{}`), Format: "txt", Columns: &cols, Rows: &rows, ASCII: true, PixelRatio: floatp(2)},
+			"/v1/chart.txt?w=600&h=400&cols=60&rows=20&ascii=1&c=%7B%7D"},
+		{Request{Option: []byte(`{}`), Format: "ansi", Columns: &cols, ASCII: true, Theme: "dark"},
+			"/v1/chart.txt?f=ansi&w=600&h=400&theme=dark&cols=60&c=%7B%7D"},
+		// The text form's options go with text alone.
+		{Request{Option: []byte(`{}`), Columns: &cols}, "/v1/chart.png?w=600&h=400&c=%7B%7D"},
+	} {
+		if got := Link("", c.r, false); got != c.want {
+			t.Errorf("got  %s\nwant %s", got, c.want)
+		}
+	}
+}

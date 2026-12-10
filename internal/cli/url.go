@@ -23,7 +23,9 @@ var urlCommand = Command{
 		"README, an email, a chat or a page: the image is drawn each time the link\n" +
 		"is opened, and no account is needed. --markdown and --html print it ready\n" +
 		"to paste, with --alt as its text, or else the option's title, or a\n" +
-		"diagram's title or what kind it is (Sequence diagram).\n" +
+		"diagram's title or what kind it is (Sequence diagram). --txt links to the\n" +
+		"chart as text (--cols, --rows, --ascii), and --ansi in colour, for a\n" +
+		"terminal's curl and not for an image.\n" +
 		"\n" +
 		bodyHelp +
 		"\n" +
@@ -61,17 +63,18 @@ func bindURL(fs *flag.FlagSet) Run {
 	fs.BoolVar(&ask.html, "html", false, "print the link as an HTML <img> with its width and height")
 	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's title, or a diagram's title or its kind")
 	fs.BoolVar(&ask.svg, "svg", false, "link to an SVG, not a PNG")
-	fs.BoolVar(&ask.txt, "txt", false, "link to a diagram as text")
+	fs.BoolVar(&ask.txt, "txt", false, "link to the chart or the diagram as text")
+	fs.BoolVar(&ask.ansi, "ansi", false, "link to the chart as text in 24-bit colour, for a terminal")
 	fs.BoolVar(&ask.dark, "dark", false, "with --html, a <picture> of two links: the dark theme's for a reader whose page is dark, and this one otherwise")
 	fs.StringVar(&ask.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
 	ask.bindMermaid(fs)
-	ask.bindText(fs)
 	fs.BoolVar(&ask.strict, "strict", false, "print no link, and exit 5, when the server finds a warning")
 	fs.BoolVar(&ask.noCheck, "no-check", false, "print the link without asking the server about the option first")
 	chart := bindChart(fs)
+	chart.bindText(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
-		if bad := ask.mistake(inv.Args); bad != "" {
+		if bad := ask.mistake(inv.Args, chart); bad != "" {
 			return inv.usagef("%s", bad)
 		}
 		return runURL(ctx, inv, net, chart, ask)
@@ -82,19 +85,39 @@ func bindURL(fs *flag.FlagSet) Run {
 type urlAsk struct {
 	markdown, html  bool
 	alt             string
-	svg, txt        bool
+	svg, txt, ansi  bool
 	strict, noCheck bool
 	// dark pairs the link with the dark theme's, in a <picture>, and
 	// darkBg is that one's background.
 	dark   bool
 	darkBg string
-	// diagramOptions are a diagram's: --mermaid, --cols and --ascii.
+	// diagramOptions are a diagram's: --mermaid.
 	diagramOptions
 }
 
-// mistake is what is wrong with how url was called with args, "" for
-// nothing.
-func (a urlAsk) mistake(args []string) string {
+// format is the format the options ask the link for, "" when none does.
+func (a urlAsk) format() string {
+	switch {
+	case a.svg:
+		return "svg"
+	case a.txt:
+		return "txt"
+	case a.ansi:
+		return "ansi"
+	}
+	return ""
+}
+
+// mistake is what is wrong with how url was called with args and the
+// chart's options, "" for nothing.
+func (a urlAsk) mistake(args []string, chart *chartOptions) string {
+	formats := 0
+	for _, set := range []bool{a.svg, a.txt, a.ansi} {
+		if set {
+			formats++
+		}
+	}
+	text := a.txt || a.ansi
 	switch {
 	case len(args) == 0:
 		return "needs the option or the diagram to link to: a file, or - for stdin"
@@ -106,20 +129,18 @@ func (a urlAsk) mistake(args []string) string {
 		return "--alt is the text of --markdown's or --html's image: give one of them with it"
 	case a.strict && a.noCheck:
 		return "--strict exits 5 on a warning, and --no-check asks for none: give one"
-	case a.svg && a.txt:
-		return "--svg and --txt each name the format, and one link has one: give one"
-	case a.txt && !a.isDiagram(args[0]):
-		return fmt.Sprintf("--txt links to a diagram as text, and %s is read as a chart's option: a diagram is named .mmd or .mermaid, or given with --mermaid", shownInput(args[0]))
-	case a.txt && (a.markdown || a.html):
-		return "--markdown and --html are an image's, and --txt links to text: give one"
+	case formats > 1:
+		return "--svg, --txt and --ansi each name the format, and one link has one: give one"
+	case a.ansi && a.isDiagram(args[0]):
+		return fmt.Sprintf("--ansi links to a chart as text in colour, and %s is a diagram, whose text has none: give --txt", shownInput(args[0]))
+	case text && (a.markdown || a.html):
+		return "--markdown and --html are an image's, and --txt and --ansi link to text: give one"
 	case a.dark && !a.html:
 		return "--dark prints a <picture> of two links, which is HTML: give --html with it"
 	case a.darkBg != "" && !a.dark:
 		return "--dark-bg is the background of --dark's link: give --dark with it"
-	case !a.txt && (a.cols.v != nil || a.ascii):
-		return "--cols and --ascii are a diagram's as text: give --txt"
 	}
-	return ""
+	return chart.textMistake(a.format(), a.isDiagram(args[0]), args[0])
 }
 
 // runURL is url's work: the option in inv.Args[0], checked with the
@@ -138,13 +159,7 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	if rep != nil {
 		return *rep
 	}
-	format := "png"
-	switch {
-	case ask.svg:
-		format = "svg"
-	case ask.txt:
-		format = "txt"
-	}
+	format := cmp.Or(ask.format(), "png")
 	if ask.isDiagram(input) {
 		return diagramURL(ctx, inv, c, chart, ask, format)
 	}
@@ -152,7 +167,7 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	if rep != nil {
 		return *rep
 	}
-	if !ask.svg && f.set.format != "" {
+	if ask.format() == "" && f.set.format != "" {
 		format = f.set.format
 	}
 	// A link has no reader of its warnings: a body's checkColors is

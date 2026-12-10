@@ -24,10 +24,10 @@ const maxJobs = 2
 type batch struct {
 	// out is -o's file, "" for one named as its input, "-" for stdout.
 	out string
-	// svg, png and txt each ask for a format; none is a PNG, or what
-	// -o's file is named.
-	svg, png, txt bool
-	// diagramOptions are a diagram's: --mermaid, --cols and --ascii.
+	// svg, png, txt and ansi each ask for a format; none is a PNG, or
+	// what -o's file is named.
+	svg, png, txt, ansi bool
+	// diagramOptions are a diagram's: --mermaid.
 	diagramOptions
 	// dir is where the images go, "" for the working directory.
 	dir      string
@@ -83,7 +83,7 @@ func planJobs(inputs []string, b batch, chart *chartOptions, asJSON bool) ([]job
 		if bad != "" {
 			return nil, bad
 		}
-		if d.format == "txt" && b.sheet {
+		if api.IsText(d.format) && b.sheet {
 			return nil, fmt.Sprintf("--sheet is a page of images, and %s would be drawn as text: draw the text in a run of its own", in)
 		}
 		if dir != "" {

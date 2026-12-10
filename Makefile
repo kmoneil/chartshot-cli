@@ -133,7 +133,7 @@ clean:
 # hand, never in ci. It records a fresh set of answers beside the
 # committed ones, compares their shapes, and validates every example.
 # A field gone or changed fails it; a new one is logged (-v shows it).
-# It costs six renders of the day's hundred; the rest are validates and
+# It costs eight renders of the day's hundred; the rest are validates and
 # refusals, which count toward the minute only. About three minutes.
 live:
 	@dir="$$(mktemp -d)" && trap 'rm -rf "$$dir"' EXIT && \
@@ -141,7 +141,7 @@ live:
 	CHARTSHOT_RECORDED="$$dir" go test -tags live -count=1 -v -timeout 10m ./internal/live
 
 # Rewrites internal/api/testdata from the live API, for when the server
-# changed on purpose; the diff is the review. Six renders.
+# changed on purpose; the diff is the review. Eight renders.
 record:
 	sh scripts/record.sh
 

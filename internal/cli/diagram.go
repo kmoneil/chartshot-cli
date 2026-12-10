@@ -16,26 +16,18 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
-// diagramOptions are what render and validate take for a diagram in
-// Mermaid beside a chart's: that the input is one whatever its name, and
-// the text form's width and characters.
+// diagramOptions are what render, validate and url take for a diagram in
+// Mermaid beside a chart's: that the input is one whatever its name. The
+// text form's width and characters are chartOptions', a chart's too.
 type diagramOptions struct {
 	// mermaid reads every input as a diagram; without it, a file named
 	// .mmd or .mermaid is one.
 	mermaid bool
-	cols    optInt
-	ascii   bool
 }
 
 // bindMermaid declares --mermaid.
 func (o *diagramOptions) bindMermaid(fs *flag.FlagSet) {
 	fs.BoolVar(&o.mermaid, "mermaid", false, "read FILE as a diagram in Mermaid, as one named .mmd or .mermaid is read: for stdin, and other names")
-}
-
-// bindText declares the text form's options, which are render's.
-func (o *diagramOptions) bindText(fs *flag.FlagSet) {
-	fs.Var(&o.cols, "cols", "a diagram as text: the width to fit, in `columns`; the server's default when not given")
-	fs.BoolVar(&o.ascii, "ascii", false, "a diagram as text: plain ASCII in place of box-drawing characters")
 }
 
 // isDiagram is whether the input is a diagram in Mermaid and not a
@@ -86,7 +78,7 @@ func (o *diagramOptions) request(chart *chartOptions, source []byte, format stri
 		Background: chart.bg,
 	}
 	if format == "txt" {
-		r.Columns, r.ASCII = o.cols.v, o.ascii
+		r.Columns, r.ASCII = chart.cols.v, chart.ascii
 	}
 	return r
 }
@@ -237,6 +229,8 @@ func formatName(format string) string {
 	switch format {
 	case "txt":
 		return "text"
+	case "ansi":
+		return "text in colour"
 	case "":
 		return "none it knows"
 	}

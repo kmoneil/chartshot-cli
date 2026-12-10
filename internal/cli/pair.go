@@ -25,8 +25,8 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 		return "--alt is one image's text, and several are drawn: each has its own title"
 	case (b.dark || b.html) && b.out == "-":
 		return "--dark and --html are of image files, and `-o -` writes the image to stdout: name a file"
-	case (b.dark || b.html) && b.txt:
-		return "--dark and --html are of images, and --txt draws a diagram as text"
+	case (b.dark || b.html) && (b.txt || b.ansi):
+		return "--dark and --html are of images, and --txt and --ansi draw text"
 	case b.dark && stdin:
 		return "--dark draws its input twice, and stdin is read once: save it to a file first"
 	case b.dark && chart.theme != "":

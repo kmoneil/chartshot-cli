@@ -1,0 +1,5 @@
+HTTP 200
+cache-control: no-store
+content-type: application/json
+
+{"ok":true,"warnings":[{"severity":"warning","path":"xAxis[0].axisLabel","message":"'January' and 2 more are turned, and text output prints level text only, so they are left out; with no rotation they print"}]}

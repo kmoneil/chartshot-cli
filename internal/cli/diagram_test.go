@@ -151,20 +151,29 @@ func TestDiagramMistakesSayWhatIsWrong(t *testing.T) {
 	inTempDir(t, map[string]string{"hello.mmd": helloDiagram, "option.json": bars, "unnamed.json": helloDiagram, "empty.mmd": " \n", "bytes.mmd": "flowchart\n\xff\xfe\n"})
 	srv := serveRecorded(t, "diagram_png")
 	for argv, want := range map[string]string{
-		"render hello.mmd -h 200":               "-h sets a chart's height, and hello.mmd is a diagram, whose height follows its width: give -w alone",
-		"render hello.mmd --check-colors":       "--check-colors reads a chart's colours, and hello.mmd is a diagram",
-		"render hello.mmd --svg --txt":          "--svg and --txt each name the format, and one image has one: give one",
-		"render hello.mmd --cols 40":            "--cols and --ascii are a diagram's as text: give --txt, or name the file .txt",
-		"render hello.mmd --svg -o hello.txt":   "--svg asks for an SVG, and `-o hello.txt` names text: leave out --svg, or name the file .svg",
-		"render hello.mmd --txt -o hello.png":   "--txt asks for text, and `-o hello.png` names a PNG: leave out --txt, or name the file .txt",
-		"render hello.mmd -o hello.pdf":         "`-o hello.pdf`: the file's extension is the format, and chartshot draws .png and .svg, and a diagram as .txt too",
-		"render option.json --txt":              "--txt draws a diagram as text, and option.json is read as a chart's option: a diagram is named .mmd or .mermaid, or given with --mermaid",
-		"render option.json -o option.txt":      "`-o option.txt`: a chart is drawn as .png or .svg; .txt is a diagram's, as text",
-		"render - --mermaid":                    "a diagram read from stdin needs `-o FILE`, or `-o -` for the image on stdout",
-		"render hello.mmd -d out --txt --sheet": "--sheet is a page of images, and hello.mmd would be drawn as text",
-		"validate hello.mmd -h 200":             "-h sets a chart's height, and hello.mmd is a diagram",
-		"examples --kind graph":                 "--kind is chart or diagram, and was given `graph`",
-		"examples bar --kind chart":             "--kind is for the list: bar is one example, of the kind it is",
+		"render hello.mmd -h 200":                  "-h sets a chart's height, and hello.mmd is a diagram, whose height follows its width: give -w alone",
+		"render hello.mmd --check-colors":          "--check-colors reads a chart's colours, and hello.mmd is a diagram",
+		"render hello.mmd --svg --txt":             "--svg and --txt each name the format, and one image has one: give one",
+		"render hello.mmd --cols 40":               "--cols, --rows and --ascii are of a drawing as text: give --txt or --ansi, or name the file .txt",
+		"render hello.mmd --txt --rows 20":         "--rows is a chart's height as text, and hello.mmd is a diagram, whose height follows its columns",
+		"render hello.mmd --ansi":                  "--ansi draws a chart as text in colour, and hello.mmd is a diagram, whose text has none: give --txt",
+		"render hello.mmd -o hello.ansi":           "`-o hello.ansi`: .ansi is a chart's text in colour, and a diagram's text has none: name the file .txt",
+		"render option.json --ansi --ascii":        "--ascii is plain text's, and --ansi draws in colour: give --txt with --ascii",
+		"render option.json --txt --ansi":          "--txt and --ansi each name the format, and one image has one: give one",
+		"render option.json -o option.gif":         "`-o option.gif`: the file's extension is the format, and chartshot draws .png and .svg, and as text .txt and .ansi in colour",
+		"render option.json -d out --ansi --sheet": "--sheet is a page of images, and option.json would be drawn as text",
+		"render option.json --txt --html":          "--dark and --html are of images, and --txt and --ansi draw text",
+		"render hello.mmd --svg -o hello.txt":      "--svg asks for an SVG, and `-o hello.txt` names text: leave out --svg, or name the file .svg",
+		"render hello.mmd --txt -o hello.png":      "--txt asks for text, and `-o hello.png` names a PNG: leave out --txt, or name the file .txt",
+		"render hello.mmd -o hello.pdf":            "`-o hello.pdf`: the file's extension is the format, and chartshot draws .png and .svg, and as text .txt",
+		"render - --mermaid":                       "a diagram read from stdin needs `-o FILE`, or `-o -` for the image on stdout",
+		"render hello.mmd -d out --txt --sheet":    "--sheet is a page of images, and hello.mmd would be drawn as text",
+		"validate hello.mmd -h 200":                "-h sets a chart's height, and hello.mmd is a diagram",
+		"validate hello.mmd --txt --cols 40":       "--txt, --ansi, --cols, --rows and --ascii check a chart as text is drawn, and hello.mmd is a diagram",
+		"validate option.json --svg --txt":         "--svg and --txt each name the format it is checked as: give one",
+		"validate option.json --cols 40":           "--cols, --rows and --ascii are of a drawing as text: give --txt or --ansi",
+		"examples --kind graph":                    "--kind is chart or diagram, and was given `graph`",
+		"examples bar --kind chart":                "--kind is for the list: bar is one example, of the kind it is",
 	} {
 		r := srv.chartshot(strings.Fields(argv)...)
 		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {
@@ -419,11 +428,12 @@ func TestURLLinksADiagram(t *testing.T) {
 		t.Errorf("stdin: %+v", r)
 	}
 	for argv, want := range map[string]string{
-		"url hello.mmd -h 200":       "-h sets a chart's height, and hello.mmd is a diagram",
-		"url hello.mmd --svg --txt":  "--svg and --txt each name the format, and one link has one: give one",
-		"url hello.mmd --txt --html": "--markdown and --html are an image's, and --txt links to text: give one",
-		"url hello.mmd --cols 40":    "--cols and --ascii are a diagram's as text: give --txt",
-		"url option.json --txt":      "--txt links to a diagram as text, and option.json is read as a chart's option",
+		"url hello.mmd -h 200":           "-h sets a chart's height, and hello.mmd is a diagram",
+		"url hello.mmd --svg --txt":      "--svg, --txt and --ansi each name the format, and one link has one: give one",
+		"url hello.mmd --txt --html":     "--markdown and --html are an image's, and --txt and --ansi link to text: give one",
+		"url hello.mmd --cols 40":        "--cols, --rows and --ascii are of a drawing as text: give --txt or --ansi",
+		"url hello.mmd --ansi":           "--ansi links to a chart as text in colour, and hello.mmd is a diagram, whose text has none: give --txt",
+		"url option.json --ansi --ascii": "--ascii is plain text's, and --ansi draws in colour: give --txt with --ascii",
 	} {
 		r := srv.chartshot(strings.Fields(argv)...)
 		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {

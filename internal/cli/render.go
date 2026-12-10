@@ -29,6 +29,18 @@ var renderCommand = Command{
 		"option.png in the working directory, or option.svg with --svg; an option\n" +
 		"from stdin needs -o. stdout is the path written, one line.\n" +
 		"\n" +
+		"--txt draws the chart as text, for a terminal or a code block, which can\n" +
+		"be read back: bars and areas fill with a pattern a series, lines draw in\n" +
+		"braille, points print as markers, each told apart in the legend. --ansi\n" +
+		"draws it in 24-bit colour, for a terminal to print as it comes. Either\n" +
+		"goes to stdout when there is no -o, or to -o's .txt or .ansi, and\n" +
+		"its last line is the mark, charts.littleguy.dev, as an image carries it\n" +
+		"in a corner. --cols is its width (40 to 200, 80 when not given), and\n" +
+		"--rows its height (when not given, as many as keep the aspect of -w by\n" +
+		"-h); --ascii keeps --txt to plain ASCII. Text prints level text only: a\n" +
+		"turned label is left out, with a warning, so a chart clean as a PNG can\n" +
+		"exit 4 as text (`chartshot validate --txt` says so before it is drawn).\n" +
+		"\n" +
 		bodyHelp +
 		"\n" +
 		"Each warning the server finds is a line on stderr,\n" +
@@ -65,14 +77,12 @@ var renderCommand = Command{
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
 		"SVG at its layout's own size, or at -w's width; --dpr, --theme (default,\n" +
 		"neutral, dark, forest, base) and --bg are a chart's, and -h is not a\n" +
-		"diagram's. --txt draws it as text, in box-drawing characters, which reads\n" +
-		"in a terminal or a code block: to stdout when there is no -o, or to -o's\n" +
-		".txt; its last line is the mark, charts.littleguy.dev, as an image\n" +
-		"carries it in a corner. --cols is the width to fit, and --ascii keeps\n" +
-		"to plain ASCII. Only some types draw as text (`chartshot capabilities`\n" +
-		"lists each type's formats). A diagram with an error in it is not drawn:\n" +
-		"each error is a line on stderr, `file:line:column: error: message\n" +
-		"(code)`, and the exit is 3.\n" +
+		"diagram's. --txt draws it as text, in box-drawing characters, as a chart\n" +
+		"is: --cols is the width to fit, and --ascii keeps to plain ASCII; --ansi\n" +
+		"and --rows are a chart's. Only some types draw as text (`chartshot\n" +
+		"capabilities` lists each type's formats). A diagram with an error in it\n" +
+		"is not drawn: each error is a line on stderr, `file:line:column: error:\n" +
+		"message (code)`, and the exit is 3.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
 	Bind: bindRender,
@@ -80,12 +90,12 @@ var renderCommand = Command{
 
 func bindRender(fs *flag.FlagSet) Run {
 	var b batch
-	fs.StringVar(&b.out, "o", "", "write the image to `file`, .png or .svg (.txt for a diagram as text), or - for stdout")
+	fs.StringVar(&b.out, "o", "", "write the image to `file`, .png or .svg, or as text .txt (.ansi in colour), or - for stdout")
 	fs.BoolVar(&b.svg, "svg", false, "draw an SVG, not a PNG")
 	fs.BoolVar(&b.png, "png", false, "draw a PNG, which is what is drawn when no format is asked for")
-	fs.BoolVar(&b.txt, "txt", false, "draw a diagram as text: to stdout, or to -o's file")
+	fs.BoolVar(&b.txt, "txt", false, "draw it as text, for a terminal or a code block: to stdout, or to -o's file")
+	fs.BoolVar(&b.ansi, "ansi", false, "draw a chart as text in 24-bit colour, for a terminal: to stdout, or to -o's file")
 	b.bindMermaid(fs)
-	b.bindText(fs)
 	fs.BoolVar(&b.strict, "strict", false, "write nothing, and exit 5, when the server finds a warning")
 	fs.StringVar(&b.dir, "d", "", "draw each FILE into `dir`, named as its input")
 	fs.IntVar(&b.jobs, "jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
@@ -99,6 +109,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
+	chart.bindText(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		if len(inv.Args) == 0 {
@@ -114,9 +125,9 @@ func bindRender(fs *flag.FlagSet) Run {
 			return renderSeveral(ctx, inv, net, chart, b)
 		}
 		input := inv.Args[0]
-		if b.out == "" && b.txt && b.isDiagram(input) {
-			// The terminal's preview: a diagram as text with nowhere
-			// named goes to stdout.
+		if b.out == "" && (b.txt || b.ansi) {
+			// The terminal's preview: a chart or a diagram as text with
+			// nowhere named goes to stdout.
 			b.out = "-"
 		}
 		j := job{input: input}
@@ -170,7 +181,7 @@ func (b batch) format() (format, flag, bad string) {
 	for _, f := range []struct {
 		set  bool
 		name string
-	}{{b.png, "png"}, {b.svg, "svg"}, {b.txt, "txt"}} {
+	}{{b.png, "png"}, {b.svg, "svg"}, {b.txt, "txt"}, {b.ansi, "ansi"}} {
 		if f.set {
 			asked = append(asked, f.name)
 		}
@@ -191,6 +202,8 @@ func aFormat(format string) string {
 		return "an SVG"
 	case "txt":
 		return "text"
+	case "ansi":
+		return "text in colour"
 	}
 	return "a PNG"
 }
@@ -199,7 +212,7 @@ func aFormat(format string) string {
 type destination struct {
 	// path is the file, or "-" for stdout.
 	path string
-	// format is "png" or "svg", or for a diagram as text "txt".
+	// format is "png" or "svg", or as text "txt", or for a chart "ansi".
 	format string
 	// diagram is whether the input is a diagram in Mermaid, and not a
 	// chart's option.
@@ -215,8 +228,8 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 	switch {
 	case bad != "":
 		return destination{}, bad
-	case !diagram && asked == "txt":
-		return destination{}, fmt.Sprintf("--txt draws a diagram as text, and %s is read as a chart's option: a diagram is named .mmd or .mermaid, or given with --mermaid", shownInput(input))
+	case diagram && asked == "ansi":
+		return destination{}, fmt.Sprintf("--ansi draws a chart as text in colour, and %s is a diagram, whose text has none: give --txt", shownInput(input))
 	case diagram:
 		if bad := chartOnlyOptions(input, chart); bad != "" {
 			return destination{}, bad
@@ -230,10 +243,10 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 		noun = "diagram"
 	}
 	switch {
-	case out == "-" && asJSON && format != "txt":
+	case out == "-" && asJSON && !api.IsText(format):
 		return destination{}, "--json and `-o -` both want stdout: write the image to a file, or leave out --json"
 	case out == "-":
-		return b.textOptions(destination{"-", format, diagram})
+		return textChecked(destination{"-", format, diagram}, chart, input)
 	case out == "" && input == "-":
 		return destination{}, aNoun(noun) + " read from stdin needs `-o FILE`, or `-o -` for the image on stdout"
 	case out == "":
@@ -246,14 +259,14 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 	}
 	named := strings.TrimPrefix(strings.ToLower(filepath.Ext(out)), ".")
 	switch {
-	case named == "txt" && !diagram:
-		return destination{}, fmt.Sprintf("`-o %s`: a chart is drawn as .png or .svg; .txt is a diagram's, as text", out)
-	case named != "png" && named != "svg" && named != "txt":
-		also := ""
+	case named == "ansi" && diagram:
+		return destination{}, fmt.Sprintf("`-o %s`: .ansi is a chart's text in colour, and a diagram's text has none: name the file .txt", out)
+	case named != "png" && named != "svg" && named != "txt" && named != "ansi":
+		also := " and .ansi in colour"
 		if diagram {
-			also = ", and a diagram as .txt too"
+			also = ""
 		}
-		return destination{}, fmt.Sprintf("`-o %s`: the file's extension is the format, and chartshot draws .png and .svg%s", out, also)
+		return destination{}, fmt.Sprintf("`-o %s`: the file's extension is the format, and chartshot draws .png and .svg, and as text .txt%s", out, also)
 	case asked != "" && asked != named:
 		return destination{}, fmt.Sprintf("%s asks for %s, and `-o %s` names %s: leave out %s, or name the file .%s",
 			flag, aFormat(asked), out, aFormat(named), flag, asked)
@@ -261,7 +274,7 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 	if input != "-" && sameFile(input, out) {
 		return destination{}, fmt.Sprintf("the image would be written over the %s in %s: name another file with -o", noun, input)
 	}
-	return b.textOptions(destination{out, named, diagram})
+	return textChecked(destination{out, named, diagram}, chart, input)
 }
 
 // aNoun is "an option" or "a diagram".
@@ -272,11 +285,11 @@ func aNoun(noun string) string {
 	return "a " + noun
 }
 
-// textOptions is d, or what is wrong with the text form's options given
-// for a drawing that is not text.
-func (b batch) textOptions(d destination) (destination, string) {
-	if d.format != "txt" && (b.cols.v != nil || b.ascii) {
-		return destination{}, "--cols and --ascii are a diagram's as text: give --txt, or name the file .txt"
+// textChecked is d, or what is wrong with the text form's options given
+// for its drawing (textMistake).
+func textChecked(d destination, chart *chartOptions, input string) (destination, string) {
+	if bad := chart.textMistake(d.format, d.diagram, input); bad != "" {
+		return destination{}, bad
 	}
 	return d, ""
 }
@@ -319,19 +332,29 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 	if err != nil {
 		return failure(err, c.BaseURL)
 	}
-	if a.Format() != dest.format {
+	want := dest.format
+	if api.IsText(want) {
+		// Text in colour is plain text's media type, the escapes in it.
+		want = "txt"
+	}
+	if a.Format() != want {
 		return failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
-			"asked for %s, and the server's answer is %s", strings.ToUpper(dest.format), strings.ToUpper(a.Format()))}, c.BaseURL)
+			"asked for %s, and the server's answer is %s", formatName(dest.format), formatName(a.Format()))}, c.BaseURL)
 	}
 	d := drawing{
-		bytes:      a.Image,
+		bytes:      a.Bytes(),
 		width:      a.Width,
 		height:     a.Height,
 		pixelRatio: a.PixelRatio,
+		columns:    a.Columns,
+		rows:       a.Rows,
 		warnings:   warningsOf(a.Warnings),
 		renderMs:   a.RenderMs,
 		noun:       "option",
 		hint:       warningsHint,
+	}
+	if api.IsText(dest.format) {
+		d.text = a.Text
 	}
 	return d.write(inv, dest, file, strict)
 }
@@ -342,10 +365,12 @@ type drawing struct {
 	bytes         []byte
 	width, height int
 	pixelRatio    float64
+	// columns and rows are a chart's size as text.
+	columns, rows int
 	warnings      []report.Warning
 	renderMs      int64
-	// text is a diagram drawn as text, which --json carries in its
-	// object when it would have gone to stdout.
+	// text is a chart or a diagram drawn as text, which --json carries in
+	// its object when it would have gone to stdout.
 	text string
 	// noun is what the warnings point into, "option" or "diagram", and
 	// hint the line that follows them.
@@ -388,12 +413,16 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 		Width:      d.width,
 		Height:     d.height,
 		PixelRatio: d.pixelRatio,
+		Columns:    d.columns,
+		Rows:       d.rows,
 	}
 	switch {
-	case file == nil && inv.JSON:
-		// Only a diagram as text comes here (destinationOf): stdout is
-		// the object's, which carries the text and names no file.
+	case file == nil && inv.JSON && d.noun == "diagram":
+		// Only text comes here (destinationOf): stdout is the object's,
+		// which carries the text and names no file.
 		rep.Diagram = d.text
+	case file == nil && inv.JSON:
+		rep.Chart = d.text
 	case file == nil:
 		if _, err := inv.Stdout.Write(d.bytes); err != nil {
 			return unwritable("stdout", err)

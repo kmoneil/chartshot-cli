@@ -129,7 +129,7 @@ func TestTheREADMEsJSONFieldsAreTheReports(t *testing.T) {
 	section := sectionOf(t, theREADME(t), "The JSON report")
 	var full, minimal bytes.Buffer
 	report.Write(&full, nil, true, report.Report{
-		Outputs:  []report.Output{{}},
+		Outputs:  []report.Output{{Columns: 1, Rows: 1}},
 		Warnings: []report.Warning{{Line: 1, Column: 1, Code: "E0100"}},
 		Error:    &report.Error{},
 	})

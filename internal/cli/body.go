@@ -34,11 +34,14 @@ type settings struct {
 	dpr                       optFloat
 	format, theme, bg, locale string
 	checkColors               bool
+	// columns, rows and ascii are a chart's as text.
+	columns, rows optInt
+	ascii         bool
 }
 
 // bodyFields are the server's body's fields, as its POST /v1/chart
 // reads them.
-var bodyFields = []string{"option", "width", "height", "pixelRatio", "format", "theme", "background", "locale", "checkColors"}
+var bodyFields = []string{"option", "width", "height", "pixelRatio", "format", "theme", "background", "locale", "checkColors", "columns", "rows", "ascii"}
 
 // chartFile is a chart's file as read: its option as written, and where
 // the file is a body, the body in the order it is written and the
@@ -98,18 +101,21 @@ func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Re
 		}
 		return badBody(fmt.Sprintf("%s's %s is %s, and was %s", shown, name, kind, bytes.TrimSpace(raw)))
 	}
-	var width, height *int
+	var width, height, columns, rows *int
 	var dpr *float64
-	var check *bool
+	var check, ascii *bool
 	for _, bad := range []*report.Report{
 		field("width", &width, "a whole number of pixels"),
 		field("height", &height, "a whole number of pixels"),
 		field("pixelRatio", &dpr, "a number, such as 2"),
-		field("format", &s.format, "png or svg"),
+		field("format", &s.format, "png, svg, txt or ansi"),
 		field("theme", &s.theme, "a theme's name"),
 		field("background", &s.bg, "a colour, or transparent"),
 		field("locale", &s.locale, "a language, such as de"),
 		field("checkColors", &check, "true or false"),
+		field("columns", &columns, "a whole number of columns"),
+		field("rows", &rows, "a whole number of rows"),
+		field("ascii", &ascii, "true or false"),
 	} {
 		if bad != nil {
 			return bad
@@ -117,6 +123,8 @@ func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Re
 	}
 	s.width, s.height, s.dpr = optInt{width}, optInt{height}, optFloat{dpr}
 	s.checkColors = check != nil && *check
+	s.columns, s.rows = optInt{columns}, optInt{rows}
+	s.ascii = ascii != nil && *ascii
 	return nil
 }
 
@@ -127,7 +135,7 @@ func badBody(detail string) *report.Report {
 		Title:  "The file is not a body the server reads",
 		Detail: detail,
 		Hint: "a file whose top level has option is the server's body: option, and beside it width, height, pixelRatio, format, " +
-			"theme, background, locale and checkColors; nothing was sent to the server",
+			"theme, background, locale, checkColors, columns, rows and ascii; nothing was sent to the server",
 	}}
 }
 
@@ -143,6 +151,13 @@ func (s settings) or(file settings) settings {
 	if s.dpr.v == nil {
 		s.dpr = file.dpr
 	}
+	if s.columns.v == nil {
+		s.columns = file.columns
+	}
+	if s.rows.v == nil {
+		s.rows = file.rows
+	}
+	s.ascii = s.ascii || file.ascii
 	for _, f := range []struct{ mine, theirs *string }{
 		{&s.format, &file.format}, {&s.theme, &file.theme}, {&s.bg, &file.bg}, {&s.locale, &file.locale},
 	} {
@@ -157,10 +172,14 @@ func (s settings) or(file settings) settings {
 // with is o with the settings a chart's file carries where no flag gave
 // one.
 func (o *chartOptions) with(file settings) *chartOptions {
-	mine := settings{width: o.width, height: o.height, dpr: o.dpr, theme: o.theme, bg: o.bg, locale: o.locale, checkColors: o.checkColors}.or(file)
+	mine := settings{
+		width: o.width, height: o.height, dpr: o.dpr, theme: o.theme, bg: o.bg, locale: o.locale, checkColors: o.checkColors,
+		columns: o.cols, rows: o.rows, ascii: o.ascii,
+	}.or(file)
 	out := *o
 	out.width, out.height, out.dpr = mine.width, mine.height, mine.dpr
 	out.theme, out.bg, out.locale, out.checkColors = mine.theme, mine.bg, mine.locale, mine.checkColors
+	out.cols, out.rows, out.ascii = mine.columns, mine.rows, mine.ascii
 	return &out
 }
 
@@ -184,6 +203,15 @@ func (s settings) fields() obj {
 	}
 	if s.checkColors {
 		o = append(o, kv{"checkColors", true})
+	}
+	if s.columns.v != nil {
+		o = append(o, kv{"columns", *s.columns.v})
+	}
+	if s.rows.v != nil {
+		o = append(o, kv{"rows", *s.rows.v})
+	}
+	if s.ascii {
+		o = append(o, kv{"ascii", true})
 	}
 	return o
 }

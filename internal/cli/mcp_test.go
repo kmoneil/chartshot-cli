@@ -309,7 +309,9 @@ func TestA2026ClientCallsWithNoHandshake(t *testing.T) {
 // options, one for one, and the schema has each.
 func TestTheToolsArgumentsAreRendersChartOptions(t *testing.T) {
 	fs := flag.NewFlagSet("render", flag.ContinueOnError)
-	bindChart(fs).bindCheckColors(fs)
+	chart := bindChart(fs)
+	chart.bindCheckColors(fs)
+	chart.bindText(fs)
 	var schema struct {
 		Properties map[string]any `json:"properties"`
 		Required   []string       `json:"required"`
@@ -317,7 +319,8 @@ func TestTheToolsArgumentsAreRendersChartOptions(t *testing.T) {
 	if err := json.Unmarshal(chartSchema, &schema); err != nil {
 		t.Fatal(err)
 	}
-	args := map[string]bool{"option": true}
+	// format is no one flag: --txt is its txt, and a tool has no SVG.
+	args := map[string]bool{"option": true, "format": true}
 	fs.VisitAll(func(f *flag.Flag) {
 		if _, second := secondNames[f.Name]; second {
 			return // the same option as its short name
@@ -328,7 +331,7 @@ func TestTheToolsArgumentsAreRendersChartOptions(t *testing.T) {
 		}
 		args[arg] = true
 	})
-	if len(args) != len(chartArgFlags)+1 {
+	if len(args) != len(chartArgFlags)+2 {
 		t.Errorf("chartArgFlags names a flag render does not have: %v", chartArgFlags)
 	}
 	for name := range schema.Properties {

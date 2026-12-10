@@ -596,7 +596,7 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 		"render sales.json --dark-bg #000":           "--dark-bg is the background of --dark's image: give --dark with it",
 		"render sales.json --alt x":                  "--alt is the text of --html's image: give --html with it",
 		"render sales.json --dark -o -":              "--dark and --html are of image files",
-		"render hello.mmd --txt --dark":              "--txt draws a diagram as text",
+		"render hello.mmd --txt --dark":              "--txt and --ansi draw text",
 		"render - --dark -o a.png":                   "--dark draws its input twice, and stdin is read once",
 		"render sales.json --dark --theme dark":      "leave out --theme",
 		"render sales.json hello.mmd --html --alt x": "--alt is one image's text, and several are drawn",

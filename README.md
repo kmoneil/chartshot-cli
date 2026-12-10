@@ -87,6 +87,10 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
 ![Sales by quarter](https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c=%7B...
 ```
 
+In a terminal, or for a reply where no image shows, `chartshot render
+option.json --txt` prints the chart as text: bars as patterns, lines in
+braille, ready for a code block (`--ansi` prints it in colour).
+
 Data in a CSV, a spreadsheet's or a database's export, needs no JSON
 typed out: `chartshot csv sales.csv -o option.json` writes the option,
 a series for each column of numbers, and the loop goes on from
@@ -121,7 +125,7 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 
 | Command | What it does |
 |---|---|
-| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout); several with `-d DIR`, paced to the limit; a diagram from a `.mmd` file, `--txt` for text |
+| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout), or `--txt` text for a terminal or a code block (`--ansi` in colour); several with `-d DIR`, paced to the limit; a diagram from a `.mmd` file |
 | `chartshot validate` | what the server would warn about, nothing drawn; a diagram's errors by line and column |
 | `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html`, and `--dark` for a light and dark pair |
 | `chartshot examples` | a working option for each type of chart, and a diagram of each type, to start from |
@@ -239,7 +243,7 @@ nothing on stderr. Seven fields are always there:
 
 - `chartshot`: the object's version, 1. A field may be added under it; none is renamed or removed.
 - `command` and `exit`.
-- `outputs`: each file written, with `path`, `format`, `bytes`, `width`, `height` and `pixelRatio`.
+- `outputs`: each file written, with `path`, `format`, `bytes`, `width`, `height` and `pixelRatio`; a chart as text has `columns` and `rows` too.
 - `warnings`: each with `severity`, `path` and `message`; a diagram's has `line`, `column` and `code` too.
 - `renderMs`: how long the server took to draw, or null.
 - `error`: null, or `code`, `title`, `detail`, `hint`, `status`, `retryAfter`, `docs` and `requestId`.

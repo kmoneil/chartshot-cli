@@ -1,0 +1,5 @@
+HTTP 200
+cache-control: no-store
+content-type: application/json
+
+{"text":"\n    4 ──────────────────────────────\n\n\n        ██████\n       ████████\n    2 ─████████─────────────────────\n       ████████            ████████\n       ████████            ████████\n       ████████  ████████  ████████\n       ████████  ████████  ████████\n    0 ─ ██████ ── ██████ ── ██████ ─\n\ncharts.littleguy.dev\n","mimeType":"text/plain; charset=utf-8","columns":40,"rows":13,"warnings":[],"renderMs":2}

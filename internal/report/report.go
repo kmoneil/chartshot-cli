@@ -62,8 +62,10 @@ type Report struct {
 	Option   json.RawMessage `json:"option,omitempty"`
 	// Source is the one example's when it is a diagram: its Mermaid.
 	Source string `json:"source,omitempty"`
-	// Diagram is render's, a diagram drawn as text to stdout: the text.
+	// Diagram is render's, a diagram drawn as text to stdout: the text;
+	// and Chart a chart's.
 	Diagram string `json:"diagram,omitempty"`
+	Chart   string `json:"chart,omitempty"`
 	// Capabilities is the server's answer to GET /v1/capabilities, as it
 	// came.
 	Capabilities json.RawMessage `json:"capabilities,omitempty"`
@@ -127,6 +129,9 @@ type Output struct {
 	Width      int     `json:"width"`
 	Height     int     `json:"height"`
 	PixelRatio float64 `json:"pixelRatio"`
+	// Columns and Rows are a chart's size as text.
+	Columns int `json:"columns,omitempty"`
+	Rows    int `json:"rows,omitempty"`
 }
 
 // Warning is one thing the renderer found: in a chart's option, at its

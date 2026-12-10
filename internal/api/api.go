@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -160,7 +161,9 @@ type Request struct {
 	Width      *int
 	Height     *int
 	PixelRatio *float64
-	Format     string // "png" or "svg"
+	// Format is "png" or "svg", or as text "txt" (no escapes) or "ansi"
+	// (in 24-bit colour).
+	Format     string
 	Theme      string
 	Background string
 	// Locale is the language whose marks a value axis's numbers are
@@ -170,6 +173,19 @@ type Request struct {
 	// CheckColors asks for warnings of text under WCAG AA contrast and of
 	// series colours that look alike, plainly or to a colour-blind reader.
 	CheckColors bool
+	// Columns, Rows and ASCII are a chart's as text: its width in columns,
+	// its height in rows (the server keeps the aspect of Width by Height
+	// when not given), and plain ASCII in place of shading, braille and
+	// box-drawing characters, for "txt" alone.
+	Columns *int
+	Rows    *int
+	ASCII   bool
+}
+
+// IsText is whether format draws a chart or a diagram as text: "txt", or
+// for a chart "ansi".
+func IsText(format string) bool {
+	return format == "txt" || format == "ansi"
 }
 
 // body is the request as the server reads it:
@@ -203,6 +219,15 @@ func (r Request) body() []byte {
 	if r.CheckColors {
 		b.WriteString(`,"checkColors":true`)
 	}
+	if r.Columns != nil {
+		fmt.Fprintf(&b, `,"columns":%d`, *r.Columns)
+	}
+	if r.Rows != nil {
+		fmt.Fprintf(&b, `,"rows":%d`, *r.Rows)
+	}
+	if r.ASCII {
+		b.WriteString(`,"ascii":true`)
+	}
 	b.WriteString("}")
 	return b.Bytes()
 }
@@ -223,29 +248,48 @@ type Warning struct {
 
 // Answer is a chart, drawn.
 type Answer struct {
-	// Image is the PNG's or the SVG's bytes.
+	// Image is the PNG's or the SVG's bytes, and Text the chart as text:
+	// one of the two, by the format asked for.
 	Image []byte `json:"image"`
-	// MimeType is "image/png" or "image/svg+xml".
-	MimeType   string    `json:"mimeType"`
-	Width      int       `json:"width"`
-	Height     int       `json:"height"`
-	PixelRatio float64   `json:"pixelRatio"`
-	Warnings   []Warning `json:"warnings"`
+	Text  string `json:"text"`
+	// MimeType is "image/png", "image/svg+xml" or "text/plain", the last
+	// with its charset, for "txt" and "ansi" alike.
+	MimeType   string  `json:"mimeType"`
+	Width      int     `json:"width"`
+	Height     int     `json:"height"`
+	PixelRatio float64 `json:"pixelRatio"`
+	// Columns and Rows are the size of a chart as text.
+	Columns  int       `json:"columns"`
+	Rows     int       `json:"rows"`
+	Warnings []Warning `json:"warnings"`
 	// RenderMs is how long the server took to draw it.
 	RenderMs int64 `json:"renderMs"`
 }
 
-// Format is "png" or "svg", from the answer's media type, or "" for one
-// this build does not know.
+// Format is "png", "svg" or "txt", from the answer's media type, or ""
+// for one this build does not know. Text in colour is "txt" too: its
+// media type is plain text's, the escapes in it.
 func (a *Answer) Format() string {
-	switch a.MimeType {
+	media, _, _ := mime.ParseMediaType(a.MimeType)
+	switch media {
 	case "image/png":
 		return "png"
 	case "image/svg+xml":
 		return "svg"
+	case "text/plain":
+		return "txt"
 	default:
 		return ""
 	}
+}
+
+// Bytes is what the answer draws, as a file holds it: the image, or the
+// text.
+func (a *Answer) Bytes() []byte {
+	if a.Format() == "txt" {
+		return []byte(a.Text)
+	}
+	return a.Image
 }
 
 // Validation is what the renderer found in an option, nothing drawn.
@@ -255,17 +299,17 @@ type Validation struct {
 	Warnings []Warning `json:"warnings"`
 }
 
-// Render draws a chart: POST /v1/chart, asking for the image and every
-// warning in one JSON answer.
+// Render draws a chart: POST /v1/chart, asking for the image or the
+// text and every warning in one JSON answer.
 func (c *Client) Render(ctx context.Context, r Request) (*Answer, error) {
 	var a Answer
 	if _, err := c.call(ctx, http.MethodPost, "/v1/chart", r.body(), &a); err != nil {
 		return nil, err
 	}
-	if len(a.Image) == 0 || a.Format() == "" {
+	if len(a.Bytes()) == 0 || a.Format() == "" {
 		return nil, &TransportError{
 			Status: http.StatusOK,
-			Detail: fmt.Sprintf("the server's answer holds no image this build can write (%d bytes of %q)", len(a.Image), a.MimeType),
+			Detail: fmt.Sprintf("the server's answer holds no chart this build can write (%d bytes of %q)", len(a.Bytes()), a.MimeType),
 		}
 	}
 	return &a, nil

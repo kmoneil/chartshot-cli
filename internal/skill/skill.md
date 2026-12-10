@@ -1,6 +1,6 @@
 ---
 name: chartshot
-description: Draw a chart as a PNG or SVG file, or as a link that draws it wherever it is opened, from the chart described in JSON, and a diagram (sequence, flowchart, class, state, gantt and more) from its Mermaid, as an image or as text for a terminal, with the chartshot command. charts.littleguy.dev draws them with its own charting engine, written from scratch in Zig: no browser or JavaScript. Use it whenever a chart, graph, plot or diagram is wanted as an image or a link (in a README, a report, an email, a slide, a chat or a web page); to check a chart's JSON or a diagram's Mermaid for mistakes before drawing it; to start from a working chart of a type (bar, line, pie, scatter, heatmap, sankey, treemap and more); or to choose which chart suits some data. No account is needed.
+description: Draw a chart as a PNG or SVG file, as text for a terminal or a reply, or as a link that draws it wherever it is opened, from the chart described in JSON, and a diagram (sequence, flowchart, class, state, gantt and more) from its Mermaid, as an image or as text, with the chartshot command. charts.littleguy.dev draws them with its own charting engine, written from scratch in Zig: no browser or JavaScript. Use it whenever a chart, graph, plot or diagram is wanted as an image or a link (in a README, a report, an email, a slide, a chat or a web page); to check a chart's JSON or a diagram's Mermaid for mistakes before drawing it; to start from a working chart of a type (bar, line, pie, scatter, heatmap, sankey, treemap and more); or to choose which chart suits some data. No account is needed.
 ---
 
 # chartshot: a chart described in JSON or a diagram in Mermaid in, a PNG, SVG, text or a link out
@@ -13,6 +13,9 @@ no JavaScript. Keys that look familiar are read as this engine reads
 them: `validate` says what it did not read, and `chartshot
 capabilities` lists what it does not draw. It never draws offline, so
 it needs the network.
+
+`chartshot render option.json --txt` prints the chart as text: for a
+terminal, or to paste in a code block where no image shows.
 
 It draws diagrams too, from Mermaid: a file named `.mmd` is one, and
 `chartshot render flow.mmd --txt` draws it as text in the terminal.
@@ -153,8 +156,8 @@ on stderr (`chartshot skill json`). Options may stand before or after
 the file. `chartshot help COMMAND` lists a command's options.
 
 - `chartshot render FILE -o chart.png`: draw it to a file, PNG or SVG;
-  `render FILE... -d DIR` draws several. A FILE named `.mmd` is a
-  diagram, and `--txt` draws it as text.
+  `--txt` prints it as text; `render FILE... -d DIR` draws several. A
+  FILE named `.mmd` is a diagram.
 - `chartshot validate FILE`: what is wrong with it, nothing drawn.
 - `chartshot url FILE`: the link that draws it, `--markdown`, `--html`.
 - `chartshot examples [NAME]`: the examples, or one's option or diagram.
@@ -192,8 +195,9 @@ calls above:
 ## Draw an image: chartshot render
 
 ```
-chartshot render FILE [-o OUT] [--svg] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
+chartshot render FILE [-o OUT] [--svg | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
                       [--theme NAME] [--bg COLOUR] [--strict] [--check-colors]
+                      [--cols COLUMNS] [--rows ROWS] [--ascii]
 chartshot render FILE... [-d DIR] [--changed] [--sheet] [--fail-fast] [--jobs 2] [...]
 ```
 
@@ -240,6 +244,16 @@ $ chartshot render option.json -o - > copy.png
   `render chart.json -d img --dark --dark-bg "#0d1117" --html` draws
   both and prints their `<picture>`.
 
+`--txt` draws the chart as text, to stdout with no `-o` or to `-o`'s
+`.txt`: to paste in a reply, a commit message or a code block where no
+image shows, and it reads back. Bars fill with a pattern a series and
+lines draw in braille, told apart in the legend; the last line is the
+mark. `--cols` is its width, 40 to 200 (80); `--rows` its height (kept
+to `-w` by `-h` when not given); `--ascii` keeps to ASCII. `--ansi` is
+it in colour, for a terminal (`.ansi`). Text leaves turned labels out,
+with a warning, so a chart clean as a PNG may exit 4: `validate --txt`
+says so first.
+
 The file is written whole or not at all: a failure never leaves half
 an image or replaces a good one. The file is opened before the server
 is asked, so an output that cannot be written costs no chart.
@@ -282,8 +296,8 @@ with its line and column, and nothing is sent.
 ## Check an option: chartshot validate
 
 ```
-chartshot validate FILE [--svg] [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
-                        [--strict] [--check-colors]
+chartshot validate FILE [--svg | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
+                        [--cols COLUMNS] [--rows ROWS] [--strict] [--check-colors]
 ```
 
 The server reads the option as it would to draw it, and draws nothing.
@@ -314,7 +328,7 @@ it both.
 ## Print a link: chartshot url
 
 ```
-chartshot url FILE [--markdown | --html [--dark [--dark-bg COLOUR]]] [--alt TEXT] [--svg]
+chartshot url FILE [--markdown | --html [--dark [--dark-bg COLOUR]]] [--alt TEXT] [--svg | --txt | --ansi]
                    [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
                    [--strict] [--no-check]
 ```
@@ -337,6 +351,7 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
   ("Sales by quarter: Q4 highest"), for a reader who cannot see it.
 - With `--html --dpr 2` the image has twice the pixels and is shown at
   the width and height given: sharp on a high-density screen.
+- `--txt` links to the chart as text, `--ansi` in colour: for `curl`.
 - The option is validated first, as `validate` does, so a link printed
   is one that draws: warnings on stderr and exit 4, an error exit 3 and
   no link. `--no-check` asks the server nothing.
@@ -728,8 +743,9 @@ Seven fields are always there:
   renamed or removed, without it changing.
 - `command`, and `exit`: the process's exit status.
 - `outputs`: each file written, with its `path`, `format`, `bytes`,
-  `width`, `height` and `pixelRatio`. Empty when none was. The option
-  `csv -o` writes has the format `json`, and 0 for its size.
+  `width`, `height` and `pixelRatio`; as text, `columns` and `rows`.
+  Empty when none was. The option `csv -o` writes has the format
+  `json`, and 0 for its size.
 - `warnings`: each with `severity`, `path` and `message`; a diagram's
   has `line`, `column` and `code` too, and an empty `path`.
 - `renderMs`: how long the server took to draw, or null.
@@ -739,8 +755,8 @@ Seven fields are always there:
 
 Some commands add their own: `url` adds `url`, and `markdown` or `html` (and `darkUrl`);
 `examples` adds `examples`, and with a name `option`, or a diagram's
-`source`; `render --txt` with no `-o` adds `diagram`, the text, and
-writes no file; `capabilities`
+`source`; `render --txt` with no `-o` adds `chart` (a diagram's
+`diagram`), the text, and writes no file; `capabilities`
 adds `capabilities`, the server's answer as it came; `skill` adds
 `guide`, the text printed, or with `--install` `installed`, the path;
 `version` adds `build`; `help` adds `commands` and `exits`; `csv`

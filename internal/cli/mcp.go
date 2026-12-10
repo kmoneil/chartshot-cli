@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,8 +24,9 @@ var mcpCommand = Command{
 	Name:    "mcp",
 	Summary: "serve the chart and diagram tools to an AI agent over MCP, on stdin and stdout",
 	Help: "Serves five tools over the Model Context Protocol, for a client that\n" +
-		"starts chartshot itself: render_chart (an option in; the PNG and its\n" +
-		"warnings out), validate_chart (the warnings only, nothing drawn),\n" +
+		"starts chartshot itself: render_chart (an option in; the PNG, or the\n" +
+		"chart as text, and its warnings out), validate_chart (the warnings\n" +
+		"only, nothing drawn),\n" +
 		"chart_reference (the types, and a working option or diagram for each),\n" +
 		"render_diagram (a diagram in Mermaid in; the PNG, or the diagram as\n" +
 		"text, out) and validate_diagram (what is wrong, by line and column). It speaks\n" +
@@ -88,7 +90,7 @@ const mcpInstructions = "chartshot draws charts with its own charting engine, wr
 	"and validate_chart says what it did not read. Start with chart_reference: with no type it lists the types " +
 	"of chart; with one it gives a working option to change. validate_chart says what the " +
 	"server would not draw as asked (a key left out, text over text), and where, without " +
-	"drawing; render_chart returns the PNG and " +
+	"drawing; render_chart returns the PNG, or the chart as text for a terminal or a code block, and " +
 	"those warnings. Each warning has a path into the option: fix the option there and draw again. " +
 	"It draws diagrams in Mermaid too (sequence, flowchart, class, state, gantt and more): " +
 	"render_diagram returns the PNG, or the diagram as text for a terminal or a code block, and " +
@@ -106,24 +108,32 @@ var chartArgFlags = map[string]string{
 	"bg":           "background",
 	"locale":       "locale",
 	"check-colors": "checkColors",
+	"cols":         "columns",
+	"rows":         "rows",
+	"ascii":        "ascii",
 }
 
-// chartSchema is render_chart's and validate_chart's arguments.
+// chartSchema is render_chart's and validate_chart's arguments. format is
+// render's --txt, the one format a tool's answer holds beside a PNG.
 var chartSchema = json.RawMessage(fmt.Sprintf(`{
 	"type": "object",
 	"properties": {
 		"option": {"type": "object", "description": "The chart: its series, axes, title and the rest, as JSON. chart_reference gives a working one for each type, to start from."},
+		"format": {"type": "string", "description": "png, the default, for an image; or txt for the chart as text, which shows where no image does (a terminal, a code block) and can be read back: bars and areas as patterns, lines as braille, a series' points as markers, each told apart in the legend. Text leaves turned labels out, and says so."},
 		"width": {"type": "integer", "description": "The width it is laid out at, in pixels: %d when not given."},
 		"height": {"type": "integer", "description": "The height it is laid out at, in pixels: %d when not given."},
 		"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 		"theme": {"type": "string", "description": "The name of one of the server's themes, such as dark; its default when not given."},
 		"background": {"type": "string", "description": "The background where the option sets no backgroundColor: a CSS colour, or transparent; it wins over a theme's ground."},
 		"locale": {"type": "string", "description": "The language a value axis's numbers and a time axis's month names are written in: en, de (80.000), es, fr, ja, pt-br or zh; en when not given."},
-		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given, when only text under 3:1, close to unreadable, is warned of."}
+		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given, when only text under 3:1, close to unreadable, is warned of."},
+		"columns": {"type": "integer", "description": "As text: its width in columns, 40 to 200: %d when not given."},
+		"rows": {"type": "integer", "description": "As text: its height in rows, 8 to 100. When not given, as many as keep the aspect of width by height, a row being twice as tall as a column is wide."},
+		"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (# %% = + for fills, - | + for axes, ~ / \\ for lines) in place of shading, braille and box-drawing characters."}
 	},
 	"required": ["option"],
 	"additionalProperties": false
-}`, api.DefaultWidth, api.DefaultHeight))
+}`, api.DefaultWidth, api.DefaultHeight, api.DefaultColumns))
 
 var referenceSchema = json.RawMessage(`{
 	"type": "object",
@@ -179,32 +189,12 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 		{
 			Name:  "render_chart",
 			Title: "Draw a chart",
-			Description: "Draws a chart from its option and returns the PNG, with each warning the server " +
-				"found: something in the option it did not draw as asked, at its path in the option.",
+			Description: "Draws a chart from its option and returns the PNG, or with format txt the chart as text, " +
+				"with each warning the server found: something in the option it did not draw as asked, at its path in the option.",
 			InputSchema: chartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
-				r, bad := chartRequest(args)
-				if bad != "" {
-					return mcp.Failed(bad)
-				}
-				r.Format = "png"
-				a, err := c.Render(ctx, r)
-				if err != nil {
-					return toolFailure("render_chart", failure(err, c.BaseURL))
-				}
-				if a.Format() != "png" {
-					return toolFailure("render_chart", failure(&api.TransportError{Status: 200, Detail: "asked for PNG, and the server's answer is " + strings.ToUpper(a.Format())}, c.BaseURL))
-				}
-				warnings := warningsOf(a.Warnings)
-				text := fmt.Sprintf("drawn at %d by %d, pixel ratio %g", a.Width, a.Height, a.PixelRatio)
-				if len(warnings) == 0 {
-					text += ", with nothing to warn about\n"
-				} else {
-					errs, others := tally(warnings)
-					text += ", with " + findings(errs, others) + ": " + warningsHint + warningLines(warnings)
-				}
-				return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(text)}}
+				return renderChartTool(ctx, c, args)
 			},
 		},
 		{
@@ -212,7 +202,8 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 			Title: "Check a chart's option",
 			Description: "Says what in a chart the server would not draw as asked, and where in its " +
 				"option, without drawing it: ok, ok with warnings, or not ok with an error. " +
-				"Text over other text depends on the size: check at the width and height to draw.",
+				"Text over other text, and text the image's edge cuts, depend on the size: check at the width and height to draw, " +
+				"and with format txt at the columns and rows, for what text leaves out.",
 			InputSchema: chartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
@@ -360,8 +351,7 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 		}
 		return mcp.Result{Content: []mcp.Content{
 			mcp.Text(a.Text),
-			mcp.Text(fmt.Sprintf("drawn as text to fit %d columns", columns) + found +
-				"show the drawing as it is, in a code block: its lines meet only in a monospace font\n"),
+			mcp.Text(fmt.Sprintf("drawn as %stext to fit %d columns", asciiSaid(r.ASCII), columns) + found + textHint),
 		}}
 	}
 	text := "drawn"
@@ -374,6 +364,50 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 		}
 		text = fmt.Sprintf("drawn at %d by %d pixels, pixel ratio %g", w, h, ratio)
 	}
+	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(text + found)}}
+}
+
+// textHint closes a tool's note on a drawing as text.
+const textHint = "show the drawing as it is, in a code block: its lines meet only in a monospace font\n"
+
+// asciiSaid is "ASCII " for a drawing in plain ASCII, as a tool's note
+// says it before "text".
+func asciiSaid(ascii bool) string {
+	if ascii {
+		return "ASCII "
+	}
+	return ""
+}
+
+// renderChartTool is render_chart: the PNG and a line on it, or the
+// chart as text, its size in columns and rows, and how to show it.
+func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) mcp.Result {
+	r, bad := chartRequest(args)
+	if bad != "" {
+		return mcp.Failed(bad)
+	}
+	r.Format = cmp.Or(r.Format, "png")
+	a, err := c.Render(ctx, r)
+	if err != nil {
+		return toolFailure("render_chart", failure(err, c.BaseURL))
+	}
+	if a.Format() != r.Format {
+		return toolFailure("render_chart", failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
+			"asked for %s, and the server's answer is %s", formatName(r.Format), formatName(a.Format()))}, c.BaseURL))
+	}
+	warnings := warningsOf(a.Warnings)
+	found := ", with nothing to warn about\n"
+	if len(warnings) > 0 {
+		errs, others := tally(warnings)
+		found = ", with " + findings(errs, others) + ": " + warningsHint + warningLines(warnings)
+	}
+	if r.Format == "txt" {
+		return mcp.Result{Content: []mcp.Content{
+			mcp.Text(a.Text),
+			mcp.Text(fmt.Sprintf("drawn as %stext, %d columns by %d rows", asciiSaid(r.ASCII), a.Columns, a.Rows) + found + textHint),
+		}}
+	}
+	text := fmt.Sprintf("drawn at %d by %d, pixel ratio %g", a.Width, a.Height, a.PixelRatio)
 	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(text + found)}}
 }
 
@@ -411,6 +445,7 @@ func diagnosticLines(ws []report.Warning) string {
 func chartRequest(args json.RawMessage) (api.Request, string) {
 	var a struct {
 		Option      json.RawMessage `json:"option"`
+		Format      string          `json:"format"`
 		Width       *int            `json:"width"`
 		Height      *int            `json:"height"`
 		PixelRatio  *float64        `json:"pixelRatio"`
@@ -418,6 +453,9 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 		Background  string          `json:"background"`
 		Locale      string          `json:"locale"`
 		CheckColors bool            `json:"checkColors"`
+		Columns     *int            `json:"columns"`
+		Rows        *int            `json:"rows"`
+		ASCII       bool            `json:"ascii"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()
@@ -438,8 +476,13 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 	if len(option) == 0 || option[0] != '{' || !json.Valid(option) {
 		return api.Request{}, "option is the chart as a JSON object; chart_reference gives a working one to start from"
 	}
+	// An image block is a PNG, and text for a model has no escapes.
+	if a.Format != "" && a.Format != "png" && a.Format != "txt" {
+		return api.Request{}, "A parameter is wrong: format is png or txt: an image here is a PNG, and text has no colour"
+	}
 	return api.Request{
 		Option:      option,
+		Format:      a.Format,
 		Width:       a.Width,
 		Height:      a.Height,
 		PixelRatio:  a.PixelRatio,
@@ -447,6 +490,9 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 		Background:  a.Background,
 		Locale:      a.Locale,
 		CheckColors: a.CheckColors,
+		Columns:     a.Columns,
+		Rows:        a.Rows,
+		ASCII:       a.ASCII,
 	}, ""
 }
 

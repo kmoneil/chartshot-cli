@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"flag"
+	"fmt"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
@@ -21,7 +22,9 @@ var validateCommand = Command{
 		"and --svg are checked as render would send them. Whether text is drawn\n" +
 		"over other text depends on the size, so give the -w and -h render will\n" +
 		"use, and --svg for an SVG: text the PNG's font lacks (CJK, emoji) warns in\n" +
-		"a PNG, and not in an SVG, whose viewer draws it.\n" +
+		"a PNG, and not in an SVG, whose viewer draws it. --txt (or --ansi) checks\n" +
+		"it as text is drawn, at --cols and --rows, which warns of what text\n" +
+		"leaves out: turned labels, and fills told apart only by colour.\n" +
 		"\n" +
 		bodyHelp +
 		"\n" +
@@ -48,10 +51,13 @@ var validateCommand = Command{
 func bindValidate(fs *flag.FlagSet) Run {
 	strict := fs.Bool("strict", false, "exit 5 when the server finds any warning")
 	svg := fs.Bool("svg", false, "check as an SVG is drawn, not a PNG")
+	txt := fs.Bool("txt", false, "check a chart as text is drawn, at --cols and --rows")
+	ansi := fs.Bool("ansi", false, "check a chart as text in colour is drawn")
 	var diagram diagramOptions
 	diagram.bindMermaid(fs)
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
+	chart.bindText(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		switch len(inv.Args) {
@@ -63,10 +69,19 @@ func bindValidate(fs *flag.FlagSet) Run {
 		}
 		input := inv.Args[0]
 		isDiagram := diagram.isDiagram(input)
-		if isDiagram {
-			if bad := chartOnlyOptions(input, chart); bad != "" {
-				return inv.usagef("%s", bad)
-			}
+		asked, bad := validateFormat(*svg, *txt, *ansi)
+		text := api.IsText(asked) || chart.cols.v != nil || chart.rows.v != nil || chart.ascii
+		switch {
+		case bad != "":
+		case isDiagram && text:
+			bad = fmt.Sprintf("--txt, --ansi, --cols, --rows and --ascii check a chart as text is drawn, and %s is a diagram, which is checked as it is written", shownInput(input))
+		case isDiagram:
+			bad = chartOnlyOptions(input, chart)
+		default:
+			bad = chart.textMistake(asked, false, input)
+		}
+		if bad != "" {
+			return inv.usagef("%s", bad)
 		}
 		c, rep := net.client(inv)
 		if rep != nil {
@@ -84,11 +99,32 @@ func bindValidate(fs *flag.FlagSet) Run {
 			return *rep
 		}
 		format := f.set.format
-		if *svg {
-			format = "svg"
+		if asked != "" {
+			format = asked
 		}
 		return validate(ctx, c, chart.with(f.set).request(f.option, format), *strict)
 	}
+}
+
+// validateFormat is the format validate's options ask a chart checked
+// as, "" for the body's or the server's own, or what is wrong with them.
+func validateFormat(svg, txt, ansi bool) (format, bad string) {
+	var asked []string
+	for _, f := range []struct {
+		set  bool
+		name string
+	}{{svg, "svg"}, {txt, "txt"}, {ansi, "ansi"}} {
+		if f.set {
+			asked = append(asked, f.name)
+		}
+	}
+	switch len(asked) {
+	case 0:
+		return "", ""
+	case 1:
+		return asked[0], ""
+	}
+	return "", fmt.Sprintf("--%s each name the format it is checked as: give one", strings.Join(asked, " and --"))
 }
 
 // validate asks the server what is wrong with r.

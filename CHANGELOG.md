@@ -8,6 +8,21 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render --txt` draws a chart as text, as it did a diagram:
+  bars and areas as patterns, lines in braille, points as markers, each
+  told apart in the legend, to stdout with no `-o`, or to `-o`'s `.txt`.
+  `--ansi` draws it in 24-bit colour for a terminal (`.ansi`). `--cols`
+  is its width (40 to 200, 80), `--rows` its height (kept to `-w` by
+  `-h` when not given), and `--ascii` keeps `--txt` to plain ASCII.
+  Text leaves turned labels out with a warning, so a chart clean as a
+  PNG can exit 4 as text: `validate --txt` (or `--ansi`) says so before
+  it is drawn. `url --txt` and `--ansi` link to a chart as text, for
+  `curl`. A body file takes `columns`, `rows` and `ascii` beside its
+  option, as the server's does, and `--json` carries the text as
+  `chart`, and a text file's `columns` and `rows` in `outputs`.
+- `chartshot mcp`'s `render_chart` takes `format` `txt`, with `columns`,
+  `rows` and `ascii`, and answers the chart as text and a note of its
+  size, in the server's own words; `validate_chart` takes them too.
 - `chartshot csv -d` writes `DIR/order.txt` beside its sparklines and
   tiles, the columns in the CSV's order, and `render --html --table`
   keeps that order for their rows, where `DIR/*.json` gave the

@@ -40,6 +40,32 @@ type chartOptions struct {
 	// checkColors is render's and validate's alone (bindCheckColors): a
 	// link has no reader of its warnings.
 	checkColors bool
+	// cols, rows and ascii are a drawing's as text (bindText): its width
+	// in columns, a chart's height in rows, and plain ASCII alone.
+	cols, rows optInt
+	ascii      bool
+}
+
+// bindText declares the text form's options, a chart's and a diagram's:
+// render's, validate's and url's.
+func (o *chartOptions) bindText(fs *flag.FlagSet) {
+	fs.Var(&o.cols, "cols", "as text: the width in `columns`; the server's default when not given (80)")
+	fs.Var(&o.rows, "rows", "a chart as text: the height in `rows`; when not given, as many as keep the aspect of -w by -h")
+	fs.BoolVar(&o.ascii, "ascii", false, "as text (--txt): plain ASCII in place of shading, braille and box-drawing characters")
+}
+
+// textMistake is what is wrong with the text form's options given for a
+// drawing in format, of a diagram or a chart, or "".
+func (o *chartOptions) textMistake(format string, diagram bool, input string) string {
+	switch {
+	case !api.IsText(format) && (o.cols.v != nil || o.rows.v != nil || o.ascii):
+		return "--cols, --rows and --ascii are of a drawing as text: give --txt or --ansi, or name the file .txt"
+	case diagram && o.rows.v != nil:
+		return fmt.Sprintf("--rows is a chart's height as text, and %s is a diagram, whose height follows its columns", shownInput(input))
+	case format == "ansi" && o.ascii:
+		return "--ascii is plain text's, and --ansi draws in colour: give --txt with --ascii"
+	}
+	return ""
 }
 
 // bindChart declares them on a command's options.
@@ -81,9 +107,11 @@ func bindSecondNames(fs *flag.FlagSet) {
 }
 
 // request is the chart to send: option, the JSON as read, and format,
-// "png", "svg" or "" for none.
+// "png", "svg", "txt", "ansi" or "" for none. The text form's options
+// go with text alone, and ASCII with "txt" alone: a body's ascii is not
+// a reason to refuse --ansi.
 func (o *chartOptions) request(option []byte, format string) api.Request {
-	return api.Request{
+	r := api.Request{
 		Option:      option,
 		Width:       o.width.v,
 		Height:      o.height.v,
@@ -94,6 +122,10 @@ func (o *chartOptions) request(option []byte, format string) api.Request {
 		Locale:      o.locale,
 		CheckColors: o.checkColors,
 	}
+	if api.IsText(format) {
+		r.Columns, r.Rows, r.ASCII = o.cols.v, o.rows.v, o.ascii && format == "txt"
+	}
+	return r
 }
 
 // optInt is a whole number that may be left unset.
