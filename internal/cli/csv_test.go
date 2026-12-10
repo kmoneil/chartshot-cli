@@ -2223,8 +2223,22 @@ func TestCSVDrawsASurveyAsALikertChart(t *testing.T) {
 	if got := strings.Join(names, ","); got != "Neutral,Disagree,Neutral,Agree,Strongly agree" {
 		t.Errorf("series: %s", got)
 	}
-	if got := jsonOf(path(t, o, "series", 0, "data")) + jsonOf(path(t, o, "series", 2, "data")); got != `[-5,-5.5][5,5.5]` {
+	// Its number, the whole share, is written once, on the right half,
+	// centred at 0 (t175): each half had none.
+	if got := jsonOf(path(t, o, "series", 0, "data")) + jsonOf(path(t, o, "series", 2, "data")); got != `[-5,-5.5][{"label":{"formatter":"10%"},"value":5},{"label":{"formatter":"11%"},"value":5.5}]` {
 		t.Errorf("the middle: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "label")) + jsonOf(path(t, o, "series", 2, "label")); got != `null{"align":"center","color":"#0d1220","distance":0,"fontSize":11,"position":"insideLeft","show":true}` {
+		t.Errorf("the middle's label: %s", got)
+	}
+	// A line at 0, the category axis's own, under the bars.
+	if got := jsonOf(path(t, o, "yAxis", "axisLine")); got != `{"lineStyle":{"color":"#8c959f","width":1},"onZero":true,"show":true}` {
+		t.Errorf("the line at 0: %s", got)
+	}
+	// A middle share with no room has no number, as any answer's.
+	few := "id,q\n" + strings.Repeat("1,Agree\n", 49) + "2,Neutral\n"
+	if got := jsonOf(path(t, optionOf(t, csvIn(few, "--type", "likert")), "series", 1, "data")); got != `[{"label":{"show":false},"value":1}]` {
+		t.Errorf("a small middle: %s", got)
 	}
 	// Docs: 1 of 10 against; Setup: 1 of its 9 answers, 11%.
 	if got := jsonOf(path(t, o, "series", 1, "data")); got != `[{"label":{"formatter":"10%"},"value":-10},{"label":{"formatter":"11%"},"value":-11}]` {
@@ -2277,6 +2291,7 @@ func TestCSVDrawsASurveyAsALikertChart(t *testing.T) {
 		"-y unknown":       {survey, []string{"-y", "Dcos"}, exitUsage, "-y names `Dcos`"},
 		"-x":               {survey, []string{"-x", "id"}, exitUsage, "a Likert chart has none"},
 		"--count":          {survey, []string{"--count"}, exitUsage, "--type likert counts each question's answers itself"},
+		"what it takes":    {survey, []string{"--labels"}, exitUsage, "--slide and --over, besides the file's settings (-w, -h, --dpr, --locale)"},
 		"--sort of what":   {survey, []string{"--sort", "up"}, exitUsage, "--sort takes desc"},
 		"--name of none":   {survey, []string{"--name", "team=Team"}, exitUsage, "--name names `team`"},
 	} {

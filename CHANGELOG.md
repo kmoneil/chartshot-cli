@@ -93,6 +93,14 @@ notes, and will not publish a version without one (RELEASING.md).
   number at each point and none was drawn, since a line's labels hang
   on its symbols: those points keep them now.
 
+- `chartshot csv --type likert` drew the middle answer (Neutral) as two
+  halves either side of 0, neither with a number, so a 31% went unsaid
+  while stderr spoke only of shares under 11%. Its whole share is now
+  written at 0, the middle of the whole, where it has room. A thin line
+  marks 0, between the bars and never through a number, and the
+  refusal of what likert does not take lists all it does, `--over` and
+  the file's settings among them.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

@@ -20,7 +20,7 @@ func (a csvAsk) likertMistake() string {
 		return "-x names the column along x, and a Likert chart has none: each row is one person's answers, and -y names the questions"
 	case a.split || a.every != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.target != "" || a.limit != "" ||
 		len(a.highlight) > 0 || a.labels || a.unit != "" || a.share:
-		return "--type likert counts each question's answers itself, as shares, in its scale's colours: it takes -y, --by, --order, --sort, --name, --title, --subtitle and --slide"
+		return "--type likert counts each question's answers itself, as shares, in its scale's colours: it takes -y, --by and --ranges, --order, --sort, --name, --title, --subtitle, --slide and --over, besides the file's settings (-w, -h, --dpr, --locale)"
 	case a.ranges != "" && a.by == "":
 		return "--ranges puts the numbers of --by's column into ranges, for a Likert chart's groups: give --by too"
 	}
@@ -41,7 +41,12 @@ var (
 
 const (
 	neutralColour = "#d3d7de"
-	darkInk       = "#0d1220"
+	// zeroLine is the line at 0, where against meets for: the category
+	// axis's own, which is drawn under the bars, so it shows between
+	// them and never through a number (t175). It is a grey quiet on a
+	// light page and a dark, as the theme's own axis colour is not.
+	zeroLine = "#8c959f"
+	darkInk  = "#0d1220"
 	// labelRoom is the pixels a part of a bar needs for its number
 	// (38%), and drawnWide the width an image has unless told.
 	labelRoom, drawnWide = 24, 600
@@ -332,15 +337,33 @@ func likertSeries(given []reply, shares [][]float64, small float64) (series []an
 	bar := func(name, colour string) obj {
 		return obj{{"name", name}, {"type", "bar"}, {"stack", "answers"}, {"barWidth", 30}, {"itemStyle", obj{{"color", colour}}}}
 	}
+	// The middle answer is halved to either side of 0, and its number,
+	// the whole share, is written once, on the half to the right, set at
+	// its left end and centred there: at 0, the middle of the whole.
+	// Each half had none, and the middle answer went without a number
+	// (t175). It has room where the whole does.
 	half := func(sign float64) {
 		if middle < 0 {
 			return
 		}
 		var data compact
 		for q := range shares {
-			data = append(data, signed(sign, shares[q][middle]/2))
+			s := shares[q][middle]
+			switch {
+			case sign < 0:
+				data = append(data, signed(sign, s/2))
+			case s < small:
+				data = append(data, obj{{"value", s / 2}, {"label", obj{{"show", false}}}})
+			default:
+				data = append(data, obj{{"value", s / 2}, {"label", obj{{"formatter", fmt.Sprintf("%g%%", s)}}}})
+			}
 		}
-		series = append(series, append(bar(given[middle].name, neutralColour), kv{"data", data}))
+		s := bar(given[middle].name, neutralColour)
+		if sign > 0 {
+			s = append(s, kv{"label", obj{{"show", true}, {"position", "insideLeft"}, {"align", "center"}, {"distance", 0},
+				{"color", darkInk}, {"fontSize", 11}}})
+		}
+		series = append(series, append(s, kv{"data", data}))
 	}
 	side := func(list []int, sign float64, strong, mild [3]float64) {
 		for n, a := range list {
@@ -493,7 +516,8 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		kv{"legend", obj{{"bottom", 10}, {"left", "center"}, {"data", legend}}},
 		kv{"grid", obj{{"left", gridLeft}, {"right", 24}, {"top", top}, {"bottom", 48}}},
 		kv{"xAxis", obj{{"type", "value"}, {"min", lo}, {"max", hi}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
-		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}}, {"axisLine", obj{{"show", false}}}, {"data", names}}},
+		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}},
+			{"axisLine", obj{{"show", true}, {"onZero", true}, {"lineStyle", obj{{"color", zeroLine}, {"width", 1}}}}}, {"data", names}}},
 		kv{"series", likertSeries(given, shares, small)})
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
