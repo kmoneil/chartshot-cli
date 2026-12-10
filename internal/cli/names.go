@@ -10,8 +10,10 @@ import (
 // renamed is t with the columns ys named as pairs says: COLUMN=NAME,
 // and more after commas. A series is named for its column, and a
 // column is named for a database (p50_ms): this is the legend's name
-// for it. A pair that names no column drawn is a usage error.
-func (t *csvTable) renamed(ys []int, pairs string) (*csvTable, *report.Report) {
+// for it. The column along x, x (-1 for none), is named so too, for
+// the title and the axis that say it (t181). A pair that names no
+// column drawn is a usage error.
+func (t *csvTable) renamed(x int, ys []int, pairs string) (*csvTable, *report.Report) {
 	if strings.TrimSpace(pairs) == "" {
 		return t, nil
 	}
@@ -20,6 +22,9 @@ func (t *csvTable) renamed(ys []int, pairs string) (*csvTable, *report.Report) {
 	var drawn []string
 	for _, i := range ys {
 		drawn = append(drawn, t.header[i])
+	}
+	if x >= 0 && !slices.Contains(ys, x) {
+		ys = append(slices.Clone(ys), x)
 	}
 	given := map[int]string{}
 	for _, pair := range strings.Split(pairs, ",") {
@@ -36,8 +41,12 @@ func (t *csvTable) renamed(ys []int, pairs string) (*csvTable, *report.Report) {
 			at = slices.IndexFunc(ys, func(i int) bool { return strings.EqualFold(tight(t.header[i]), tight(column)) })
 		}
 		if at < 0 {
-			return nil, csvUsage("--name names `%s`, and no series drawn is of that column%s; they are %s",
-				column, didYouMean(nearest(column, drawn)), listed(drawn))
+			if x < 0 {
+				return nil, csvUsage("--name names `%s`, and no series drawn is of that column: they are %s%s",
+					column, listed(drawn), didYouMean(nearest(column, drawn)))
+			}
+			return nil, csvUsage("--name names `%s`, and neither a series drawn (%s) nor x (%s) is of that column%s",
+				column, listed(drawn), t.header[x], didYouMean(nearest(column, append(slices.Clone(drawn), t.header[x]))))
 		}
 		// Named twice, the second put the first out unsaid; now that a
 		// --name given again adds to the list, a column named again is

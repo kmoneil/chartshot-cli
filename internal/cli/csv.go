@@ -112,7 +112,10 @@ var csvCommand = Command{
 		"Names (--name, --title, --subtitle):\n" +
 		"A series is named for its column, and the chart for its one series.\n" +
 		"--name p50_ms=p50,p95_ms=p95 names series for the legend, --title the\n" +
-		"chart, and --subtitle puts a line under the title.\n" +
+		"chart, and --subtitle puts a line under the title. Rows put into one\n" +
+		"are titled by how (mean score by years); where --title takes that\n" +
+		"place, the axes say it, named for the columns, and --name names x's\n" +
+		"column too (--name years=\"Years of experience\").\n" +
 		"\n" +
 		"A percent of another column (--ratio), and --sort:\n" +
 		"--ratio errors/requests draws errors as a percent of requests, in\n" +
@@ -228,7 +231,7 @@ var csvCommand = Command{
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
 		full := fs.Bool("full", false, "with --type number, write the number whole (2,646,517) where past a million it is written short (2.6M)")
-		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again")
+		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again; x's column too, for the title and an axis that names it")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
 		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget): those over it are marked")
 		fs.Var(&ratio, "ratio", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests), or --ratio again")
@@ -1128,10 +1131,12 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		titled = []string{of}
 	}
 	p.title = ask.titleFor(kind, titled, t.header[xi])
+	p.xName, p.yName = ask.axisNames(kind, titled, t.header[xi])
 	option, notes, bad := p.draw()
 	if bad != nil {
 		return *bad
 	}
+	notes = append(notes, p.axesNote(ask, titled)...)
 	if option, more, bad = dressed(option, ask); bad != nil {
 		return *bad
 	}
@@ -1527,8 +1532,11 @@ type csvPlot struct {
 	ys          []int
 	kind, xKind string
 	title       string
-	split       bool
-	sameScale   bool
+	// xName and yName are the axes' names, where they have them
+	// (axisNames).
+	xName, yName string
+	split        bool
+	sameScale    bool
 	// target is what the one column drawn is held against, or nil.
 	target *target
 	// labels writes the numbers on the bars, or at the lines' ends
@@ -2110,6 +2118,33 @@ func frame(names []string, title string, right int) obj {
 	return o
 }
 
+// axesNote says the axes are named, and why, where they are (axisNames).
+func (p csvPlot) axesNote(ask csvAsk, titled []string) []string {
+	if p.yName == "" {
+		return nil
+	}
+	ask.title = ""
+	return []string{fmt.Sprintf("--title takes the place of csv's own, %s, so the axes are named: --name COLUMN=NAME renames either",
+		ask.titleFor(p.kind, titled, p.t.header[p.xi]))}
+}
+
+// valuesNamed is the value axis named yName, and o with room for it:
+// along the bottom under its numbers, where it lies along (bars on
+// their side); else up the side, beside its numbers, past the widest
+// of them, with the plot moved right to make room.
+func (p csvPlot) valuesNamed(values, o obj, along bool) (obj, obj) {
+	if along {
+		return append(values, kv{"name", p.yName}, kv{"nameLocation", "middle"}, kv{"nameGap", 30}), o
+	}
+	// The gap clears the numbers' width, as labelChars has it, which is
+	// at least one figure's, and the plot is moved right as far, so that
+	// the name keeps clear of the image's edge however wide they are.
+	gap := 7*(p.t.labelChars(p.ys)+p.t.unitChars(p.ys)) + 18
+	grid := keyOf(o, "grid").(obj)
+	return append(values, kv{"name", p.yName}, kv{"nameLocation", "middle"}, kv{"nameGap", gap}),
+		setKey(o, "grid", setKey(grid, "left", max(keyOf(grid, "left").(int), gap+4)))
+}
+
 // rightEdge is the room left of the image's right edge: 24 pixels, and
 // more for a line along labels, whose last point is at the grid's edge
 // with its label centred under it, half of it past the edge. The server
@@ -2141,6 +2176,10 @@ func (p csvPlot) axisOption() obj {
 	category = append(category, kv{"data", compact(anys(p.xNames()))})
 	unit, _ := t.axisUnit(ys...)
 	values, _ := p.offZeroed(withUnit(obj{{"type", "value"}}, unit), ys)
+	along := p.yName != "" && (p.sideways() || kind == "bar-horizontal")
+	if p.yName != "" {
+		values, o = p.valuesNamed(values, o, along)
+	}
 	switch {
 	case p.sideways():
 		// The first date at the top, as the file reads.
@@ -2155,7 +2194,11 @@ func (p csvPlot) axisOption() obj {
 	case kind == "bar-horizontal":
 		o = append(o, kv{"xAxis", values}, kv{"yAxis", category})
 	default:
-		o = append(o, kv{"xAxis", p.yearNamed(category)}, kv{"yAxis", values})
+		x := p.yearNamed(category)
+		if p.xName != "" && index(x, "name") < 0 {
+			x = append(x, kv{"name", p.xName}, kv{"nameLocation", "middle"}, kv{"nameGap", 30})
+		}
+		o = append(o, kv{"xAxis", x}, kv{"yAxis", values})
 	}
 
 	var series []any

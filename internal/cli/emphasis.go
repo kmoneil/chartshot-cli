@@ -656,7 +656,8 @@ func forSlide(o obj) obj {
 // slideGrid is a grid with room for --slide's text: the top one lower by
 // grow, and higher at the bottom by below for a legend there; an edge
 // that holds labels (one past the 24 pixels kept anyway, and the left
-// where the grid does not fit its labels itself) a third wider.
+// where the grid does not fit its labels itself, or keeps room past
+// them for an axis's name) a third wider.
 func slideGrid(g obj, first bool, grow, below int) obj {
 	fits := index(g, "containLabel") >= 0
 	for i, e := range g {
@@ -667,7 +668,7 @@ func slideGrid(g obj, first bool, grow, below int) obj {
 			g[i].v = px + grow
 		case e.k == "bottom" && first:
 			g[i].v = px + below
-		case e.k == "left" && !fits:
+		case e.k == "left" && (!fits || px > 16):
 			g[i].v = 16 + (px-16)*4/3
 		case e.k == "right" && px > 24:
 			g[i].v = px * 4 / 3

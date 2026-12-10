@@ -194,6 +194,6 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, ask c
 		}
 		t = t.sorted(ys[0], ask.sort == "desc")
 	}
-	t, bad := t.renamed(ys, ask.name)
+	t, bad := t.renamed(xi, ys, ask.name)
 	return t, ys, notes, bad
 }

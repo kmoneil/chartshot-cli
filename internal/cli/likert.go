@@ -454,7 +454,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		return *bad
 	}
 	asIs := t
-	if t, bad = t.renamed(qs, ask.name); bad != nil {
+	if t, bad = t.renamed(-1, qs, ask.name); bad != nil {
 		return *bad
 	}
 	var by *likertGroups

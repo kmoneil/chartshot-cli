@@ -1962,7 +1962,7 @@ func TestCSVNamesSeriesAndPutsALineUnderTheTitle(t *testing.T) {
 		args []string
 		want string
 	}{
-		"a column not drawn": {[]string{"--name", "p5=x"}, "--name names `p5`, and no series drawn is of that column; did you mean `p50_ms`?; they are p50_ms and p95_ms"},
+		"a column not drawn": {[]string{"--name", "p5=x"}, "--name names `p5`, and neither a series drawn (p50_ms and p95_ms) nor x (day) is of that column; did you mean `p50_ms`?"},
 		"no =":               {[]string{"--name", "p50_ms"}, "--name takes COLUMN=NAME, and was given `p50_ms`"},
 		"no title":           {[]string{"--subtitle", "s"}, "--subtitle is a line under the title, and this chart has none: give --title"},
 		"a sankey":           {[]string{"--type", "sankey", "--name", "a=b"}, "--name names a series for the legend, and a sankey has none"},
@@ -2863,6 +2863,56 @@ func TestCSVRangesPutNumbersIntoRanges(t *testing.T) {
 			}
 			t.Errorf("%s: %+v", args, r)
 		}
+	}
+}
+
+// Where --title takes the place of the title csv makes of rows put into
+// one (mean score by years), the axes say what it said: what is along x,
+// and what the bars are (t181). --name names either.
+func TestCSVNamesTheAxesWhereTheTitleNoLongerSaysThem(t *testing.T) {
+	years := "who,years,score\na,0,4\nb,1,6\nc,2,5\nd,12,9\ne,3,7\nf,13,8\nh,4,6\n"
+	mean := []string{"-x", "years", "-y", "score", "--mean", "--ranges", "3,6,11"}
+	names := func(o map[string]any) string {
+		x, y := chartOf(o)["xAxis"].(map[string]any), chartOf(o)["yAxis"].(map[string]any)
+		return fmt.Sprintf("%v/%v %v/%v", x["name"], x["nameLocation"], y["name"], y["nameLocation"])
+	}
+	// csv's own title says them: no names.
+	if got := names(optionOf(t, csvIn(years, mean...))); got != "<nil>/<nil> <nil>/<nil>" {
+		t.Errorf("its own title: %s", got)
+	}
+	r := csvIn(years, append(mean, "--title", "Scores")...)
+	o := optionOf(t, r)
+	if got := names(o); got != "years/middle mean score/middle" {
+		t.Errorf("--title: %s", got)
+	}
+	// The name up the side is past the numbers, and the plot moved right
+	// as far, so it keeps off the image's edge.
+	if gap, left := path(t, o, "yAxis", "nameGap").(float64), path(t, o, "grid", "left").(float64); gap != 32 || left != gap+4 {
+		t.Errorf("gap %v, left %v", gap, left)
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: --title takes the place of csv's own, mean score by years, so the axes are named: --name COLUMN=NAME renames either\n") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+	// --name names x as it names a series.
+	o = optionOf(t, csvIn(years, append(mean, "--title", "Scores", "--name", "years=Years of experience,score=score (1-10)")...))
+	if got := names(o); got != "Years of experience/middle mean score (1-10)/middle" {
+		t.Errorf("--name: %s", got)
+	}
+	// A count is a count; bars on their side have the numbers along the
+	// bottom, named there.
+	if got := names(optionOf(t, csvIn(years, "-x", "years", "--count", "--ranges", "3,6,11", "--title", "Who"))); got != "years/middle count/middle" {
+		t.Errorf("a count: %s", got)
+	}
+	if got := names(optionOf(t, csvIn(years, append(mean, "--title", "Scores", "--type", "bar-horizontal")...))); got != "mean score/middle <nil>/<nil>" {
+		t.Errorf("on their side: %s", got)
+	}
+	// Two series drawn as the file has them: the legend names them.
+	if got := names(optionOf(t, csvIn(years, "-x", "who", "--title", "T"))); got != "<nil>/<nil> <nil>/<nil>" {
+		t.Errorf("not put into one: %s", got)
+	}
+	// --slide widens the room past the numbers as it widens the gap.
+	if left := path(t, chartOf(optionOf(t, csvIn(years, append(mean, "--title", "Scores", "--slide")...))), "grid", "left"); left != 16.0+(36-16)*4/3 {
+		t.Errorf("--slide: left %v", left)
 	}
 }
 

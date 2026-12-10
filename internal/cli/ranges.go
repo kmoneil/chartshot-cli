@@ -397,19 +397,42 @@ const shareName = "share"
 // count loses what was counted.
 func (a csvAsk) titleFor(kind string, names []string, x string) string {
 	title := chartTitle(a.title, kind, names, x)
-	if a.title != "" || len(names) != 1 || kind == "scatter" {
+	what := a.aggregated(kind, names)
+	if a.title != "" || what == "" {
 		return title
 	}
 	if a.every != "" {
 		x = a.every
 	}
+	return what + " by " + x
+}
+
+// aggregated is what one series of rows put into one is, as csv's own
+// title says it before "by": mean satisfaction, count, share of rows;
+// "" for anything else.
+func (a csvAsk) aggregated(kind string, names []string) string {
+	if len(names) != 1 || kind == "scatter" {
+		return ""
+	}
 	switch {
 	case a.share:
-		return "share of rows by " + x
+		return "share of rows"
 	case a.count:
-		return "count by " + x
+		return "count"
 	case a.mean:
-		return "mean " + names[0] + " by " + x
+		return "mean " + names[0]
 	}
-	return title
+	return ""
+}
+
+// axisNames are the names of the axes where --title takes the place of
+// the title csv makes of rows put into one: what is along x, and what
+// the bars are (mean satisfaction), which the title said and the image
+// lost with it (t181). "" where csv's own title says them.
+func (a csvAsk) axisNames(kind string, names []string, x string) (along, of string) {
+	what := a.aggregated(kind, names)
+	if a.title == "" || what == "" {
+		return "", ""
+	}
+	return x, what
 }

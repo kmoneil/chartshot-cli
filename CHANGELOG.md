@@ -110,6 +110,15 @@ notes, and will not publish a version without one (RELEASING.md).
   million, those past a hundred thousand are short too (886K beside
   13.2M, where 886,165 stood whole beside it).
 
+- `chartshot csv --mean`, `--count` and `--share` title one series by
+  how its rows were put into one (`mean satisfaction by years`), and a
+  `--title` of one's own took that away, leaving bars of 0–2 and 3–5
+  on an axis of 1 to 7 with nothing to say what either was. Where
+  `--title` takes the place of that title, the axes are named for the
+  columns, along x and up the side, with room kept for them, and
+  `--name` names x's column too. Its refusal of a name for no column
+  drawn now lists x, and says "did you mean" last.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
