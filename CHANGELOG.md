@@ -29,6 +29,17 @@ notes, and will not publish a version without one (RELEASING.md).
   `color` out, for the same reason, and to grey the rest of a chart
   without colouring the part picked out.
 
+- The guide's warnings name the ones the server now gives: text under a
+  mark's line or pin, a radar or another shape past an edge, category
+  names a crowded axis leaves out, 0 or less on a log axis, and a
+  placeholder drawn as written (`{d}` on a bar). A render that was clean
+  can now exit 4, or 5 under `--strict`. `csv` draws two of them:
+  bars of eight names or so at 400 pixels wide, or in panels at
+  `--slide`, show only every other name, and `--labels` with `--mark`
+  puts the mark's line through the marked bar's number. Each was drawn
+  so before, without a word; `-w` wider, or `--labels` left off, clears
+  them.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

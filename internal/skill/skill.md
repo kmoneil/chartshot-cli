@@ -91,9 +91,11 @@ $ echo $?
 ```
 
 A warning is a part of the option not drawn as asked: a key or value
-left out, text over text, text or a pie past an edge, a bar its axis's
-`min` or `max` cuts short, a layout cut short, a series that draws
-nothing (an `encode` naming no column). The chart still draws. Overlap
+left out, text over text or under a mark, text or a shape (a pie, a
+radar) past an edge, a bar its axis's `min` or `max` cuts short,
+category names a crowded axis leaves out, 0 or less on a log axis, a
+placeholder drawn as written (`{d}` on a bar), a layout cut short, a
+series that draws nothing (an `encode` naming no column). The chart still draws. Overlap
 and edges depend on the size: validate at the `-w` and `-h` to draw. A warning of severity `error` means the chart cannot
 draw as meant (a bar series with no axes to stand on): `validate` says
 `not ok` and exits 3, and `render` writes what could be drawn and
