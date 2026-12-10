@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -31,7 +32,44 @@ func (a csvAsk) groupMistake() string {
 	case a.kind == "sankey" && (a.count || a.sum || a.mean):
 		return "--count, --sum and --mean put the rows of one name into one, and a sankey adds up the rows between two names itself"
 	}
+	return a.nMistake()
+}
+
+// nMistake is what is wrong with -n as it was given, or "": it writes
+// under each name along x how many rows --mean averaged into it, where
+// the names are an axis's labels, one chart's.
+func (a csvAsk) nMistake() string {
+	switch {
+	case !a.n:
+	case !a.mean:
+		return "-n writes how many rows each name's mean is of, under the name: give --mean"
+	case a.every != "":
+		return "-n writes under each name along x, and --every's periods are dates on a time axis, whose labels the server writes"
+	case a.split || a.target != "" || a.limit != "":
+		return "-n writes under each name along x on one chart of means, not with --split, --target or --limit"
+	case slices.Contains([]string{"pie", "scatter", "likert", "sparkline", "number"}, a.kind):
+		return "-n writes under each name along an axis, and --type " + a.kind + " has none"
+	}
 	return ""
+}
+
+// countOf is how many numbers the name along x was put into one from,
+// as -n writes it: 12, or one for each series where they differ, 12,
+// 9 in the series' order.
+func (p csvPlot) countOf(name string) string {
+	counts := p.t.counted[name]
+	var each []string
+	for _, i := range p.ys {
+		n := 0
+		if i < len(counts) {
+			n = counts[i]
+		}
+		each = append(each, strconv.Itoa(n))
+	}
+	if len(slices.Compact(slices.Clone(each))) == 1 {
+		return each[0]
+	}
+	return strings.Join(each, ", ")
 }
 
 // countName is the name of --count's series when --by names no column.
@@ -128,6 +166,7 @@ func (t *csvTable) byNames(xi int, ys []int, mean bool) (out *csvTable, blank in
 		buckets[n].add(t, row, ys)
 	}
 	places := t.places(ys)
+	out.counted = map[string][]int{}
 	for n, b := range buckets {
 		row := []string{names[n]}
 		for c := range ys {
@@ -135,6 +174,8 @@ func (t *csvTable) byNames(xi int, ys []int, mean bool) (out *csvTable, blank in
 		}
 		out.rows = append(out.rows, row)
 		out.lines = append(out.lines, b.line)
+		// By the column each is in, x first.
+		out.counted[names[n]] = append([]int{0}, b.counts...)
 	}
 	return out, blank
 }

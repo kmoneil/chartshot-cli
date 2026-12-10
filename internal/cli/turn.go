@@ -36,6 +36,10 @@ var arial = [95]uint16{
 // textWidth is s's width in pixels in text size px high, as the server
 // measures it (arial).
 func textWidth(s string, size float64) float64 {
+	if line, rest, more := strings.Cut(s, "\n"); more {
+		// A name in two lines, frontend and n = 12 under it: the wider.
+		return max(textWidth(line, size), textWidth(rest, size))
+	}
 	units := 0
 	for _, r := range s {
 		if r >= ' ' && r <= '~' {

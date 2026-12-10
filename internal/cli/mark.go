@@ -159,8 +159,10 @@ func (p csvPlot) markAxis() markedAxis {
 	if p.timeAxis() {
 		return datesAxis(cells)
 	}
-	names := p.xNames()
-	at := func(r int) stand { return stand{names[r], int64(r)} }
+	// A mark stands at a name as it is drawn, with -n's line under it,
+	// and is found and said by the name alone.
+	drawn, names := p.xNames(), p.plainNames()
+	at := func(r int) stand { return stand{drawn[r], int64(r)} }
 	a := markedAxis{names: names, first: at(0), last: at(len(names) - 1), low: names[0], high: names[len(names)-1]}
 	// A mark's text is looked up once: a thousand marks on a thousand
 	// rows took seconds (found by FuzzCSV).

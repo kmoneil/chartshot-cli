@@ -8,6 +8,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --mean -n` writes under each name along x how many
+  rows its mean is of, `n = 12`, one for each series where they
+  differ: a mean by a group showed no n, and counts typed into a
+  subtitle went stale. A mark is found by the name alone.
 - `chartshot csv` checks the total it leaves out under an export's rows
   against what the column's cells add up to, to the places the total
   is written to, and says where they differ and by how much, naming a

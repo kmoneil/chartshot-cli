@@ -37,7 +37,7 @@ const csvTasks = "By task, each told of under its heading after the options:\n" 
 	"  how the file is read: its delimiter, dates, numbers and gaps\n" +
 	"  the value axis's ends, as a score's scale     --max, --min, --from-zero\n" +
 	"  what each column holds, nothing drawn         --columns\n" +
-	"  rows of one thing, counted or added by name   --count, --sum, --mean, --ranges\n" +
+	"  rows of one thing, counted or added by name   --count, --sum, --mean, -n, --ranges\n" +
 	"  a series for each name in a long table        --by\n" +
 	"  dates put into months, weeks or days          --every\n" +
 	"  a survey's answers as shares                  --type likert\n" +
@@ -128,9 +128,10 @@ var csvCommand = Command{
 		"into a row a name first: --count draws how many rows each name along x\n" +
 		"has, and with --by a series for each name in a second column (answers\n" +
 		"by team); --sum adds up the rows of each name, and --mean averages\n" +
-		"them. With --every, --count is how many rows each period has. Names\n" +
-		"that are numbers go in number order, and rows with no name are left\n" +
-		"out. Names along x are in the file's order: --order Low,Medium,High\n" +
+		"them, and with -n writes under each name how many rows its mean is\n" +
+		"of, n = 12. With --every, --count is how many rows each period has.\n" +
+		"Names that are numbers go in number order, and rows with no name are\n" +
+		"left out. Names along x are in the file's order: --order Low,Medium,High\n" +
 		"puts them in another, and the answers of a scale csv knows (Strongly\n" +
 		"disagree to Strongly agree, Never to Always, Poor to Excellent) are\n" +
 		"put in the scale's when they are counted.\n" +
@@ -300,6 +301,7 @@ var csvCommand = Command{
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series), side by side where -w and -h are wide", maxPanels))
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
+		withN := fs.Bool("n", false, "with --mean, write under each name along x how many rows its mean is of: n = 12")
 		sum := fs.Bool("sum", false, "add up the rows of each name along x into one")
 		count := fs.Bool("count", false, "draw how many rows each name along x has (each period, with --every); with --by, a series for each name in that column")
 		fs.Var(&ranges, "ranges", "put the numbers along x into ranges that start at `NUMBERS`, comma-separated (3,6,11: 0–2, 3–5, 6–10 and 11+), or --ranges again, before --count, --sum or --mean")
@@ -356,7 +358,7 @@ var csvCommand = Command{
 			}
 			ask := csvAsk{x: *x, y: y.String(), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(order.String()), name: name.String(), subtitle: *subtitle, ratio: ratio.String(), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(highlight.String()), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero,
-				bounds: bounds{top: top.v, bottom: bottom.v}}
+				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN}
 			ask.marks, ask.markBad = marksOf(marked)
 			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
 			if bad := ask.likertMistake(); bad != "" {
@@ -502,6 +504,9 @@ type csvTable struct {
 	// short is the rows of another length than the header's, by index,
 	// and their length, for footer to leave out or refuse.
 	short map[int]int
+	// counted is how many numbers each name along x was put into one
+	// from (byNames), by the name and then by column: -n's.
+	counted map[string][]int
 }
 
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
@@ -1099,6 +1104,8 @@ type csvAsk struct {
 	fromZero bool
 	// bounds is --max and --min, the value axis's ends.
 	bounds bounds
+	// n is -n: each name's count of rows under it (xNames).
+	n bool
 	// held is the columns of numbers a long table's series hold, its
 	// measures, once it is wide: uptime_pct, drawn as Nord and Sued.
 	held []string
@@ -1211,7 +1218,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1653,6 +1660,9 @@ type csvPlot struct {
 	fromZero bool
 	// bounds is --max and --min, set on the value axes (bounded).
 	bounds bounds
+	// n is -n: each name along x has under it how many rows its mean
+	// is of.
+	n bool
 	// sized is whether the file carries the size csv lays the chart out
 	// for, --slide's: a tall one's note then says its height, which the
 	// file carries, where it said to render at it (t174). given is -h's
@@ -1766,6 +1776,18 @@ func (p csvPlot) monthNames(locale string) []string {
 // so 2026-03 stayed 2026-03 beside 80.000 €, and of eleven of them
 // every other one was drawn, where Mrz has room.
 func (p csvPlot) xNames() []string {
+	names := p.plainNames()
+	if p.n {
+		for r, row := range p.t.rows {
+			names[r] += "\nn = " + p.countOf(strings.TrimSpace(row[p.xi]))
+		}
+	}
+	return names
+}
+
+// plainNames is xNames without -n's line under each: the names as a
+// mark or a note names them.
+func (p csvPlot) plainNames() []string {
 	if names := p.monthNames(p.locale); names != nil {
 		return names
 	}
