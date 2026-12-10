@@ -231,6 +231,45 @@ func TestCSVDrawsEveryColumnOfNumbersAlongTheFirst(t *testing.T) {
 	}
 }
 
+// A line drawn without its points' symbols has symbol "none", which the
+// legend draws as a plain line: showSymbol false left a ring on each
+// swatch (t176). A line labelled at every point keeps them, since its
+// labels hang on them: a stack's numbers were written and none drawn.
+func TestCSVLineWithoutSymbolsHasNoneInTheLegend(t *testing.T) {
+	var long strings.Builder
+	long.WriteString("day,a,b\n")
+	for d := range 30 {
+		fmt.Fprintf(&long, "2026-01-%02d,%d,%d\n", d+1, 10+d%7, 5+d%5)
+	}
+	short := "m,a,b\nJan,10,5\nFeb,11,6\nMar,12,7\nApr,13,5\n"
+	for _, c := range []struct {
+		what, csv string
+		args      []string
+		want      string
+	}{
+		{"a long line", long.String(), nil, `"none" <nil>`},
+		{"a short one", short, nil, `<nil> true`},
+		{"a stack", short, []string{"--type", "line-stacked"}, `"none" <nil>`},
+		{"a stack labelled at each point", short, []string{"--type", "line-stacked", "--labels", "all"}, `<nil> true`},
+	} {
+		o := optionOf(t, csvIn(c.csv, c.args...))
+		for i := range 2 {
+			s := path(t, o, "series", i).(map[string]any)
+			if got := fmt.Sprintf("%s %v", jsonOrNil(s["symbol"]), s["showSymbol"]); got != c.want {
+				t.Errorf("%s, series %d: symbol and showSymbol %s, want %s", c.what, i, got, c.want)
+			}
+		}
+	}
+}
+
+// jsonOrNil is v as JSON, or <nil> when it is not there.
+func jsonOrNil(v any) string {
+	if v == nil {
+		return "<nil>"
+	}
+	return jsonOf(v)
+}
+
 // The option reads as the examples do: a key a line, in their order, each
 // series on its own line.
 func TestCSVWritesTheOptionAsTheExamplesAre(t *testing.T) {

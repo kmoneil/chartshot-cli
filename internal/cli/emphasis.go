@@ -186,6 +186,11 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 		}
 		return s, data
 	}
+	if lineKind(p.kind) {
+		// A line's labels hang on its points' symbols: with none, as a
+		// stack has, its numbers were written and none drawn (t176).
+		s = setKey(s.without("symbol"), "showSymbol", true)
+	}
 	label := obj{{"show", true}, {"position", p.labelPosition()}}
 	if at := slices.IndexFunc(s, func(e kv) bool { return e.k == "label" }); at >= 0 {
 		label, s = slices.Clone(s[at].v.(obj)), s.without("label")

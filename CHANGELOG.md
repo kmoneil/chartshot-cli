@@ -78,6 +78,13 @@ notes, and will not publish a version without one (RELEASING.md).
   region, as a spreadsheet's export often is. It was said only of a
   wide one.
 
+- `chartshot csv`'s long lines and stacks drew their points with no
+  symbol, and the legend still drew a ring on each line's swatch, a
+  symbol the line does not have. They are `symbol: "none"` now, and the
+  legend draws plain lines. `--type line-stacked --labels all` wrote a
+  number at each point and none was drawn, since a line's labels hang
+  on its symbols: those points keep them now.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
