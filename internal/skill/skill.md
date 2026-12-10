@@ -237,9 +237,8 @@ $ chartshot render option.json -o - > copy.png
 - A README in light and dark: `chartshot url --html --dark --dark-bg
   "#0d1117"` prints both links in a `<picture>` (GitHub's dark page is
   #0d1117, and the dark theme's own #100c2a a box on it). As files,
-  draw it again `--theme dark --bg "#0d1117"` and write `<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="dark.png"><img
-  src="light.png" alt="..."></picture>`.
+  `render chart.json -d img --dark --dark-bg "#0d1117" --html` draws
+  both and prints their `<picture>`.
 
 The file is written whole or not at all: a failure never leaves half
 an image or replaces a good one. The file is opened before the server
@@ -429,10 +428,11 @@ hello.png
 - `--txt` draws it in box-drawing characters, to stdout, or to `-o`'s
   `.txt`: the picture to show in a terminal, a commit message or a code
   block, which reads back as text. Show it in a monospace font, as it
-  is. `--cols` is the width to fit, 20 to 200 (80), and `--ascii` keeps
-  to `+-|<>`. Only some types draw as text, sequence and flowchart so
-  far: another is refused (`bad_parameter`, exit 6), and still draws
-  as a PNG.
+  is. Its last line is the mark, `charts.littleguy.dev`: keep it with
+  the picture. `--cols` is the width to fit, 20 to 200 (80), and
+  `--ascii` keeps to `+-|<>`. Only some types draw as text, sequence
+  and flowchart so far: another is refused (`bad_parameter`, exit 6),
+  and still draws as a PNG.
 - A diagram with an error in it is not drawn at all, where a chart with
   a warning still is. Each error is a line on stderr as a compiler
   writes one, `file:line:column: error: message (code)`, and the exit

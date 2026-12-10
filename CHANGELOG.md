@@ -40,6 +40,14 @@ notes, and will not publish a version without one (RELEASING.md).
   so before, without a word; `-w` wider, or `--labels` left off, clears
   them.
 
+- The help and the guide say what runs looked for: `help csv` lists
+  `--dpr` among the settings the file carries, and says `--highlight`
+  picks out a sankey's names and their flows; `help render` and `skill
+  diagram` say a diagram as text ends with the mark; and `skill render`
+  gives a README's light and dark images as files as one `render -d
+  --dark --html`, where it said to draw the dark one again and write
+  the `<picture>` by hand.
+
 ### Fixed
 
 - `chartshot csv --name` given twice kept only the last, without a

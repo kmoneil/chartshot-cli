@@ -18,6 +18,7 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/skill"
 )
 
 const bars = `{"xAxis":{"type":"category","data":["a","b","c"]},"yAxis":{},"series":[{"type":"bar","data":[3,1,2]}]}`
@@ -638,5 +639,33 @@ func TestRenderHelpSaysHowToAskForIt(t *testing.T) {
 	}
 	if got := chartshot("render", "--help"); got != r {
 		t.Errorf("render --help differs from help render")
+	}
+}
+
+// What runs looked for in the help and the guide and did not find, or
+// found said otherwise (t177).
+func TestHelpSaysWhatRunsLookedFor(t *testing.T) {
+	csv, render := chartshot("help", "csv").stdout, chartshot("help", "render").stdout
+	readme, _ := skill.Topic("render")
+	diagram, _ := skill.Topic("diagram")
+	for _, c := range []struct{ where, text, part string }{
+		// --dpr is carried as -w and -h are, and its own line says so.
+		{"help csv", csv, "Settings the file carries (--locale, -w, -h, --dpr):"},
+		// A sankey's names are highlighted, and the run that tried it
+		// nearly did not.
+		{"help csv", csv, "on a sankey, those names and their flows"},
+		{"help csv", csv, "--highlight checkout\ndraws that name and the flows into and out of it"},
+		// The last line of a diagram as text is the mark.
+		{"help render", render, "its last line is the mark, charts.littleguy.dev"},
+		{"skill diagram", diagram, "Its last line is the mark, `charts.littleguy.dev`"},
+		// A README's pair as files is one render, not a second by hand.
+		{"skill render", readme, "`render chart.json -d img --dark --dark-bg \"#0d1117\" --html` draws\n  both and prints their `<picture>`"},
+	} {
+		if !strings.Contains(c.text, c.part) {
+			t.Errorf("%s lacks %q", c.where, c.part)
+		}
+	}
+	if strings.Contains(readme, "draw it again `--theme dark") {
+		t.Error("skill render still has the pair drawn twice by hand")
 	}
 }

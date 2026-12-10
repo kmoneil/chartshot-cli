@@ -171,9 +171,10 @@ var csvCommand = Command{
 		"--over chart.json -o chart.json keeps the edits and draws the new rows.\n" +
 		"--title and --subtitle win over the file's title.\n" +
 		"\n" +
-		"Settings the file carries (--locale, -w, -h):\n" +
-		"--locale de, -w and -h are written into the file beside the option, as\n" +
-		"the server's body, so render, validate and url draw it so with no flag;\n" +
+		"Settings the file carries (--locale, -w, -h, --dpr):\n" +
+		"--locale de, -w, -h and --dpr are written into the file beside the\n" +
+		"option, as the server's body, so render, validate and url draw it so\n" +
+		"with no flag (--dpr 2 as its pixelRatio);\n" +
 		"--slide writes the 800 by 450 it lays a chart out for, or by the\n" +
 		"height panels or many bars ask for. --over a body keeps its settings,\n" +
 		"but for those given.\n" +
@@ -211,7 +212,9 @@ var csvCommand = Command{
 		"the column the flows start at, --to the one they end at (the first of\n" +
 		"names besides x), -y their sizes (the one column of numbers). Rows\n" +
 		"between the same two names are added up, and flows that run in a\n" +
-		"circle are refused: a sankey's run one way.",
+		"circle are refused: a sankey's run one way. --highlight checkout\n" +
+		"draws that name and the flows into and out of it in colour, and the\n" +
+		"rest faded.",
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
 		var y, name, ratio, highlight, order, ranges listFlag
@@ -229,7 +232,7 @@ var csvCommand = Command{
 		fs.Var(&ratio, "ratio", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests), or --ratio again")
 		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc")
 		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
-		fs.Var(&highlight, "highlight", "draw the series `NAMES` names in colour and the rest grey, comma-separated, or --highlight again; with one series drawn, the bars or slices of those names along x")
+		fs.Var(&highlight, "highlight", "draw the series `NAMES` names in colour and the rest grey, comma-separated, or --highlight again; with one series drawn, the bars or slices of those names along x; on a sankey, those names and their flows")
 		var marked marks
 		fs.Var(&marked, "mark", "a line at a place along x and a name by it, `WHEN=LABEL`: a date as the file writes one, or a name; START/END=LABEL is a band; more after commas, or --mark again")
 		var labels labelsFlag

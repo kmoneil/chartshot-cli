@@ -66,10 +66,12 @@ var renderCommand = Command{
 		"neutral, dark, forest, base) and --bg are a chart's, and -h is not a\n" +
 		"diagram's. --txt draws it as text, in box-drawing characters, which reads\n" +
 		"in a terminal or a code block: to stdout when there is no -o, or to -o's\n" +
-		".txt; --cols is the width to fit, and --ascii keeps to plain ASCII. Only\n" +
-		"some types draw as text (`chartshot capabilities` lists each type's\n" +
-		"formats). A diagram with an error in it is not drawn: each error is a line\n" +
-		"on stderr, `file:line:column: error: message (code)`, and the exit is 3.\n" +
+		".txt; its last line is the mark, charts.littleguy.dev, as an image\n" +
+		"carries it in a corner. --cols is the width to fit, and --ascii keeps\n" +
+		"to plain ASCII. Only some types draw as text (`chartshot capabilities`\n" +
+		"lists each type's formats). A diagram with an error in it is not drawn:\n" +
+		"each error is a line on stderr, `file:line:column: error: message\n" +
+		"(code)`, and the exit is 3.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
 	Bind: bindRender,
