@@ -125,6 +125,14 @@ notes, and will not publish a version without one (RELEASING.md).
   each csv. Its label now says both, in the flow's direction:
   `checkout  420,000 → 605,000`.
 
+- `chartshot csv --mark` at a gap that one series has, as the gap note
+  suggests, drew its line across every series, so it read as an event
+  for all, where only West had no figure. A mark at a gap that some
+  series have and not all is drawn on those alone: a hollow point where
+  the line breaks, in its colour, named `West: no figure`; under
+  `--split`, its line in their panels. stderr says so. A band, and a gap
+  every series has, are across them all as before.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

@@ -152,7 +152,10 @@ var csvCommand = Command{
 		"minute on a chart of hours (2026-11-30T14:00/2026-11-30T16:30); on an\n" +
 		"axis of names it is a name (--mark Mar=launch, Apr/May=freeze). Give\n" +
 		"more after commas, or --mark again; =LABEL may be left off. For a line\n" +
-		"or bars that stand, not --type bar-horizontal, pie or scatter.\n" +
+		"or bars that stand, not --type bar-horizontal, pie or scatter. A mark\n" +
+		"at a gap that some series have and not all is drawn on those alone: a\n" +
+		"point where the line breaks, West: no figure, or the line in their\n" +
+		"panels under --split.\n" +
 		"\n" +
 		"Emphasis (--highlight, --labels, --unit, --slide):\n" +
 		"--highlight checkout draws that series in its colour and the rest grey;\n" +

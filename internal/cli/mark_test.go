@@ -266,7 +266,7 @@ func TestCSVMarkMistakes(t *testing.T) {
 func TestCSVSaysAMarkWritesWhyAGapIsThere(t *testing.T) {
 	const wide = "Monat;Umsatz\n01.2026;10\n02.2026;n.v.\n03.2026;12\n"
 	const said = "chartshot csv: Umsatz: line 3's n.v. is no value, drawn as a gap\n" +
-		"chartshot csv: --mark 02.2026=WORDS draws a line at the gap with WORDS over it, to say on the chart why it is there\n"
+		"chartshot csv: --mark 02.2026=WORDS writes WORDS at the gap, to say on the chart why it is there\n"
 	if r := csvIn(wide); r.code != 0 || !strings.Contains(r.stderr, said) {
 		t.Errorf("a line: %+v", r)
 	}
@@ -277,14 +277,14 @@ func TestCSVSaysAMarkWritesWhyAGapIsThere(t *testing.T) {
 	}
 	// A row for each month and region: the place is the row's month.
 	long := "Monat;Region;Umsatz\n2026-01;Nord;10\n2026-01;West;11\n2026-02;Nord;12\n2026-02;West;#DIV/0!\n"
-	if r := csvIn(long, "--by", "Region", "-y", "Umsatz"); !strings.Contains(r.stderr, "chartshot csv: --mark 2026-02=WORDS draws a line at the gap") {
+	if r := csvIn(long, "--by", "Region", "-y", "Umsatz"); !strings.Contains(r.stderr, "chartshot csv: --mark 2026-02=WORDS writes WORDS at the gap") {
 		t.Errorf("a long table: %+v", r)
 	}
 	// The first of several, across the columns drawn; a name with a space in quotes.
-	if r := csvIn("q,a,b\nQ1 2026,1,2\nQ2 2026,3,NA\nQ3 2026,NA,4\n", "--type", "bar"); !strings.Contains(r.stderr, "chartshot csv: --mark 'Q2 2026=WORDS' draws a line at the gap") {
+	if r := csvIn("q,a,b\nQ1 2026,1,2\nQ2 2026,3,NA\nQ3 2026,NA,4\n", "--type", "bar"); !strings.Contains(r.stderr, "chartshot csv: --mark 'Q2 2026=WORDS' writes WORDS at the gap") {
 		t.Errorf("two columns: %+v", r)
 	}
-	if r := csvIn("d,a\n2026-01-05,1\n2026-01-06,1O\n2026-01-07,3\n", "--gaps"); !strings.Contains(r.stderr, "chartshot csv: --mark 2026-01-06=WORDS draws") {
+	if r := csvIn("d,a\n2026-01-05,1\n2026-01-06,1O\n2026-01-07,3\n", "--gaps"); !strings.Contains(r.stderr, "chartshot csv: --mark 2026-01-06=WORDS writes") {
 		t.Errorf("--gaps: %+v", r)
 	}
 	for name, args := range map[string][]string{
@@ -304,5 +304,41 @@ func TestCSVSaysAMarkWritesWhyAGapIsThere(t *testing.T) {
 	// A place --mark would read as two, or as a band, is not offered.
 	if r := csvIn("d,a\n01/2026,1\n02/2026,NA\n", "--type", "bar"); strings.Contains(r.stderr, "WORDS") {
 		t.Errorf("a slash: %+v", r)
+	}
+}
+
+// A mark at a gap that one series has, of several, is drawn on that one
+// alone (t182): its line across every region read as an event for all,
+// where only West had no figure. On a line chart it is a point where
+// West's line breaks, halfway between its numbers either side, named
+// for West; in --split's panels, the line in West's alone.
+func TestCSVMarksOneSeriesGapOnThatSeries(t *testing.T) {
+	const regions = "Monat,Nord,West,Ost\n2026-01,10,20,30\n2026-02,12,,31\n2026-03,14,24,32\n"
+	r := csvIn(regions, "--mark", "2026-02=no figure")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 1, "markPoint", "data")); got != `[{"coord":[1769904000000,22],"name":"West: no figure"}]` {
+		t.Errorf("West's point: %s", got)
+	}
+	for _, n := range []int{0, 2} {
+		s := path(t, o, "series", n).(map[string]any)
+		if s["markLine"] != nil || s["markPoint"] != nil {
+			t.Errorf("series %d is marked: %s", n, jsonOf(s))
+		}
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: --mark 2026-02 is a gap in West alone: drawn there, a point by its line where it breaks, and not across Nord and Ost\n") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+	// In panels, the line in West's, named there.
+	o = optionOf(t, csvIn(regions, "--mark", "2026-02=no figure", "--split"))
+	if got := jsonOf(path(t, o, "series", 1, "markLine", "data")); !strings.Contains(got, `"name":"no figure"`) || path(t, o, "series", 0, "markLine") != nil || path(t, o, "series", 2, "markLine") != nil {
+		t.Errorf("panels: %s", jsonOf(path(t, o, "series")))
+	}
+	// A gap every series has, or a band, is across them all as before.
+	o = optionOf(t, csvIn("Monat,Nord,West\n2026-01,10,20\n2026-02,,\n2026-03,14,24\n", "--mark", "2026-02=closed"))
+	if path(t, o, "series", 0, "markLine") == nil || path(t, o, "series", 1, "markPoint") != nil {
+		t.Errorf("a gap in all: %s", jsonOf(path(t, o, "series")))
+	}
+	if o := optionOf(t, csvIn(regions, "--mark", "2026-02/2026-03=freeze")); path(t, o, "series", 0, "markArea") == nil {
+		t.Errorf("a band: %s", jsonOf(path(t, o, "series")))
 	}
 }

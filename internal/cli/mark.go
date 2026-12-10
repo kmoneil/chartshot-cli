@@ -125,7 +125,7 @@ func (a csvAsk) gapNote(at, kind string) string {
 	if strings.ContainsAny(at, " \t") {
 		value = "'" + value + "'"
 	}
-	return fmt.Sprintf("--mark %s draws a line at the gap with WORDS over it, to say on the chart why it is there", value)
+	return fmt.Sprintf("--mark %s writes WORDS at the gap, to say on the chart why it is there", value)
 }
 
 // stand is where a mark stands along x: what its xAxis is given, a
@@ -312,13 +312,136 @@ func (p csvPlot) draw() (obj, []string, *report.Report) {
 		}
 		at, notes = append(at, on), append(notes, nonEmpty([]string{note})...)
 	}
+	// A mark at a gap that some series have and not all is drawn on
+	// those alone (t182): its line across every one read as an event for
+	// all, where only one had no figure.
+	at, scoped, more := p.scopedMarks(at, axis.dates)
+	notes = append(notes, more...)
 	series := slices.Clone(keyOf(o, "series").([]any))
 	for n := range series {
 		if n == 0 || p.split {
 			series[n] = p.withMarks(series[n].(obj), at, axis.first, n == 0)
 		}
+		if len(scoped[n]) > 0 {
+			series[n] = p.withGapMarks(series[n].(obj), scoped[n], axis.first)
+		}
 	}
 	return setKey(o, "series", series), notes, nil
+}
+
+// gapMark is a mark at a gap in one series: where it stands, and the
+// level the series' line would pass there.
+type gapMark struct {
+	placed
+	level float64
+}
+
+// scopedMarks is at less the marks drawn on some series alone, those
+// by series, and a note of each: a line's mark (not a band) at a place
+// where some of several series drawn have a gap and the rest a number.
+// On a line chart each is a point where its series' line breaks; in
+// --split's panels, the line in its panels alone.
+func (p csvPlot) scopedMarks(at []placed, dates bool) ([]placed, map[int][]gapMark, []string) {
+	if len(p.ys) < 2 || !(p.kind == "line" || p.split) {
+		return at, nil, nil
+	}
+	var kept []placed
+	scoped := map[int][]gapMark{}
+	var notes []string
+	for _, m := range at {
+		gaps := map[int]float64{}
+		if !m.band {
+			gaps = p.gapsAt(m.from, dates)
+		}
+		if len(gaps) == 0 || len(gaps) == len(p.ys) {
+			kept = append(kept, m)
+			continue
+		}
+		var in, out []string
+		for c, i := range p.ys {
+			if level, gap := gaps[c]; gap {
+				scoped[c] = append(scoped[c], gapMark{m, level})
+				in = append(in, p.t.header[i])
+			} else {
+				out = append(out, p.t.header[i])
+			}
+		}
+		how := "a point by its line where it breaks"
+		if p.split {
+			how = "its line in that panel"
+		}
+		notes = append(notes, fmt.Sprintf("--mark %s is a gap in %s alone: drawn there, %s, and not across %s",
+			m.at, listed(in), how, listed(out)))
+	}
+	return kept, scoped, notes
+}
+
+// gapsAt is the series of p, by their place in ys, with a gap at the
+// place at, each with the level its line would pass there: halfway
+// between the numbers either side, or the one there is. A series with
+// no number at all is left out, as is a place no row stands at.
+func (p csvPlot) gapsAt(at stand, dates bool) map[int]float64 {
+	// The rows in their order along x.
+	rows := make([]int, len(p.t.rows))
+	order := make([]int64, len(p.t.rows))
+	for r, row := range p.t.rows {
+		rows[r], order[r] = r, int64(r)
+		if dates {
+			order[r], _ = when(strings.TrimSpace(row[p.xi]))
+		}
+	}
+	slices.SortStableFunc(rows, func(a, b int) int { return int(min(max(order[a]-order[b], -1), 1)) })
+	gaps := map[int]float64{}
+	for c, i := range p.ys {
+		var before, after *float64
+		gap, here := true, false
+		for _, r := range rows {
+			v, blank, _ := p.t.cell(i, p.t.rows[r][i])
+			switch {
+			case order[r] == at.order:
+				here, gap = true, gap && blank
+			case blank:
+			case order[r] < at.order:
+				before = &v
+			case after == nil:
+				after = &v
+			}
+		}
+		switch {
+		case !here || !gap:
+		case before != nil && after != nil:
+			gaps[c] = (*before + *after) / 2
+		case before != nil:
+			gaps[c] = *before
+		case after != nil:
+			gaps[c] = *after
+		}
+	}
+	return gaps
+}
+
+// withGapMarks is the series s with marks at its own gaps: under
+// --split its panel's line, named beside it; else a hollow point where
+// its line breaks, in its colour, with the series' name and the mark's,
+// West: no figure, so that whose gap it is reads in any theme.
+func (p csvPlot) withGapMarks(s obj, at []gapMark, first stand) obj {
+	if p.split {
+		lines := make([]placed, len(at))
+		for n, m := range at {
+			lines[n] = m.placed
+		}
+		return p.withMarks(s, lines, first, true)
+	}
+	var points []any
+	for _, m := range at {
+		name := keyOf(s, "name").(string)
+		if m.label != "" {
+			name += ": " + m.label
+		}
+		points = append(points, obj{{"name", name}, {"coord", []any{m.from.x, m.level}}})
+	}
+	return append(slices.Clone(s), kv{"markPoint", obj{{"silent", true}, {"symbol", "emptyCircle"}, {"symbolSize", 10},
+		{"label", obj{{"show", true}, {"formatter", "{b}"}, {"position", "top"}}}, {"data", points}}})
 }
 
 // withMarks is the series s with the marks at on it, their names written
