@@ -75,7 +75,9 @@ var csvCommand = Command{
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +
 		"title, a date) and under the data (a total, a source) are left out,\n" +
-		"and stderr names them. A file that is not UTF-8 is read as\n" +
+		"and stderr names them; a total is checked against what its column's\n" +
+		"cells add up to, and stderr says where they differ, and which cell\n" +
+		"drawn as a gap may hold it. A file that is not UTF-8 is read as\n" +
 		"Windows-1252, as Excel on Windows writes a CSV, and stderr says so with\n" +
 		"a cell to check. UTF-16 is read by its byte order mark.\n" +
 		"\n" +
@@ -625,11 +627,13 @@ func csvRecords(shown string, comma rune, width int, records [][]string, lines [
 }
 
 // leftRow is a row csv left out around the table: its line, its first
-// cell filled, and whether it is a total.
+// cell filled, and whether it is a total, with a total's cells, which
+// are checked against the columns' (totalNotes).
 type leftRow struct {
-	line  int
-	text  string
-	total bool
+	line   int
+	text   string
+	total  bool
+	record []string
 }
 
 // filled is how many of a record's cells hold more than spaces.
@@ -689,7 +693,11 @@ func (t *csvTable) footer(xi int) *report.Report {
 			(&csvTable{rows: [][]string{row}}).xKind(xi) == kind {
 			break
 		}
-		t.below = append(t.below, leftRow{line: t.lines[cut-1], text: firstFilled(row), total: total})
+		left := leftRow{line: t.lines[cut-1], text: firstFilled(row), total: total}
+		if total {
+			left.record = row
+		}
+		t.below = append(t.below, left)
 	}
 	// Found from the end, so in the file's order backwards: each put
 	// first as it came took a copy of all found before it (t92).

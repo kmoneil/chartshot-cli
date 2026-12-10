@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv` checks the total it leaves out under an export's rows
+  against what the column's cells add up to, to the places the total
+  is written to, and says where they differ and by how much, naming a
+  cell drawn as a gap that may hold it (`line 3's n.v.`). A run found a
+  total 117,285.60 over its cells only with a script of its own. A row
+  named Total that holds the mean is left as it is.
 - `chartshot csv` draws a column named for percents (`uptime_pct`,
   `error_percent`, `Share (%)`) in %, where its cells carry no unit,
   and stderr says so: a run drew one as plain numbers and drew it

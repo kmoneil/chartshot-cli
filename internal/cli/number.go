@@ -584,7 +584,7 @@ func (t *csvTable) numberNotes(ys []int) []string {
 				t.header[i], c.gapped, c.firstGapped.line, c.firstGapped.text))
 		}
 	}
-	return notes
+	return append(notes, t.totalNotes(ys)...)
 }
 
 // gapPlace is where along column xi the first gap lies that the notes
