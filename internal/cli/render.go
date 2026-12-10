@@ -46,7 +46,9 @@ var renderCommand = Command{
 		"--changed skips an input whose image is newer than it. --sheet also writes\n" +
 		"index.html in -d's directory, its path stdout's last line: every image on\n" +
 		"one page, with its input and its warnings, to look at them as a set (a\n" +
-		"transparent one on a light and a dark ground).\n" +
+		"transparent one on a light and a dark ground, and --dark's light and dark\n" +
+		"image side by side, each on its own); under --html, whose tags stdout is,\n" +
+		"its path is on stderr.\n" +
 		"--dark draws each FILE a second time under the dark theme, into NAME-dark\n" +
 		"beside NAME (--dark-bg is its background, to match the page's), and --html\n" +
 		"prints each image's <img> with its width and height, a <picture> of the\n" +

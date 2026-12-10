@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
 // --sheet writes a page of every input of the run: its image, linked by
@@ -49,6 +50,77 @@ func TestSheetShowsEachInputWithItsWarnings(t *testing.T) {
 	o := parseObject(t, "--json", srv.chartshot("render", "a.json", "-d", "out", "--sheet", "--json"))
 	if !strings.Contains(o.raw, `"sheet":`+jsonString(native("out/index.html"))) {
 		t.Errorf("--json: %s", o.raw)
+	}
+}
+
+// Under --dark an input's two images are one tile: the light one on the
+// light ground and the dark one on the dark, where each was put on both
+// and a light tile's text was all but gone on the dark (t173). Under
+// --html, whose tags stdout is, the sheet's path is on stderr.
+func TestSheetShowsADarkPairEachOnItsGround(t *testing.T) {
+	warned := strings.Replace(bars, `"yAxis":{}`, `"yAxis":{},"warn":1`, 1)
+	inTempDir(t, map[string]string{"a.json": bars, "w.json": warned})
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	r := srv.chartshot("render", "a.json", "w.json", "-d", "out", "--dark", "--sheet")
+	if r.code != exitcode.Warnings.Int() || r.stdout != native("out/a.png\nout/a-dark.png\nout/w.png\nout/w-dark.png\nout/index.html\n") {
+		t.Fatalf("%+v", r)
+	}
+	page := read(t, "out/index.html")
+	for _, part := range []string{
+		`<title>out: 2 charts</title>`,
+		`<div class="ground light"><a href="./a.png"><img src="./a.png"`,
+		`<div class="ground dark"><a href="./a-dark.png"><img src="./a-dark.png"`,
+		`<span class="name">a.json</span> <a href="./a.png">a.png</a> <a href="./a-dark.png">a-dark.png</a>`,
+	} {
+		if !strings.Contains(page, part) {
+			t.Errorf("the sheet lacks %q:\n%s", part, page)
+		}
+	}
+	if strings.Contains(page, `ground dark"><a href="./a.png"`) || strings.Contains(page, `ground light"><a href="./a-dark.png"`) || strings.Count(page, `<figure class="pair">`) != 2 {
+		t.Errorf("each image on its own ground, a pair a tile:\n%s", page)
+	}
+	// The warning both images have is said once, of neither.
+	if n := strings.Count(page, `<li class="warning"><b>warning</b> <code>series[0].itemStyle.color</code>`); n != 1 {
+		t.Errorf("the shared warning %d times:\n%s", n, page)
+	}
+
+	r = srv.chartshot("render", "a.json", "-d", "out2", "--dark", "--html", "--sheet")
+	if r.code != 0 || !strings.HasPrefix(r.stdout, "<picture>") || strings.Contains(r.stdout, "index.html") ||
+		!strings.Contains(r.stderr, "chartshot render: the sheet is "+native("out2/index.html")+"\n") {
+		t.Errorf("--html: %+v", r)
+	}
+	if _, err := os.Stat("out2/index.html"); err != nil {
+		t.Error(err)
+	}
+}
+
+// A pair's warnings are said once where both images have them, and of
+// its theme where one has; an error is of its theme; and the pair is
+// redrawn where either image was.
+func TestSheetPairSaysWhichImageEachWarningIsOf(t *testing.T) {
+	w := func(path string) report.Warning {
+		return report.Warning{Severity: "warning", Path: path, Message: path + " is wrong"}
+	}
+	light := report.Input{Input: "a.json", Output: "out/a.png", Result: report.ResultUnchanged, Warnings: []report.Warning{w("both"), w("light only")}}
+	darkBoth := w("both")
+	darkBoth.Message = darkSaid + darkBoth.Message
+	dark := report.Input{Input: "a.json", Result: report.ResultFailed, Warnings: []report.Warning{w("dark only"), darkBoth},
+		Error: &report.Error{Title: "The server refused it", Detail: "too dark"}}
+	got := pairTile(light, dark, report.Report{}, report.Report{}, true)
+	var said []string
+	for _, x := range got.Warnings {
+		said = append(said, x.Path+"/"+x.Theme)
+	}
+	if strings.Join(said, " ") != "both/ light only/light dark only/dark" {
+		t.Errorf("warnings: %v", said)
+	}
+	if len(got.Errors) != 1 || got.Errors[0].Theme != "dark" || len(got.Shots) != 1 || got.Shots[0].Ground != "light" || got.Mark != "unchanged" {
+		t.Errorf("%+v", got)
+	}
+	dark.Result, dark.Output, dark.Error = report.ResultDrawn, "out/a-dark.png", nil
+	if got := pairTile(light, dark, report.Report{}, report.Report{}, true); got.Mark != "redrawn" || !got.Pair() || got.Shots[1].Href != "./a-dark.png" {
+		t.Errorf("redrawn: %+v", got)
 	}
 }
 

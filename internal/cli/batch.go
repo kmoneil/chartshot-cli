@@ -199,7 +199,7 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	wg.Wait()
 	rep := batchReport(rows, drawn)
 	if b.sheet {
-		sheet, err := writeSheet(b.dir, rows, drawn, b.changed)
+		sheet, err := writeSheet(b.dir, jobs, rows, drawn, b.changed)
 		if err != nil {
 			rep.Exit = exitcode.Worst(rep.Exit, exitcode.File)
 			e := &report.Error{
@@ -226,6 +226,12 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 			rep.HTML = imageTable(jobs, rows, drawn, b.alt)
 		}
 		rep.Text = rep.HTML
+		// stdout is the tags, so the sheet's path, its last line
+		// elsewhere, is said with the notes: under --html it was said
+		// nowhere (t173).
+		if rep.Sheet != "" {
+			rep.Aside += fmt.Sprintf("chartshot %s: the sheet is %s\n", inv.Command.Name, rep.Sheet)
+		}
 	}
 	return rep
 }

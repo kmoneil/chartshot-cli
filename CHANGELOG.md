@@ -57,6 +57,14 @@ notes, and will not publish a version without one (RELEASING.md).
   labels will crowd. `make warncheck`'s sixteen warnings of slide panels
   are gone.
 
+- `chartshot render --dark --sheet` put each image on a light and a dark
+  ground, the light one on the dark ground too, where a transparent
+  tile's dark text all but vanished and a good pair looked broken. An
+  input's two images are now one entry, the light one on the light
+  ground and the dark one on the dark, and a warning both have is listed
+  once. Under `--html`, whose tags stdout is, the sheet's path was said
+  nowhere; it is on stderr now.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
