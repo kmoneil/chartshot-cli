@@ -409,9 +409,11 @@ func (s said) Write(p []byte) (int, error) {
 // own tools use: `severity path: message`, or with several inputs
 // `severity input path: message`, always one line. A diagram's is as a
 // compiler writes one, which an editor reads and jumps to:
-// `file:line:column: severity: message (code)`.
+// `file:line:column: severity: message (code)`; and one of the whole
+// diagram, at no line (its text too wide for the columns asked, t212),
+// `file: severity: message (code)`.
 func WarningLine(w Warning) string {
-	if w.Line > 0 {
+	if w.Line > 0 || w.File != "" {
 		return diagramLine(w)
 	}
 	head := oneLine(w.Severity)
@@ -431,10 +433,16 @@ func diagramLine(w Warning) string {
 		file = w.Input
 	}
 	var b strings.Builder
-	if file != "" {
+	switch {
+	case file != "" && w.Line > 0:
 		b.WriteString(oneLine(file) + ":")
+	case file != "":
+		b.WriteString(oneLine(file) + ": ")
 	}
-	fmt.Fprintf(&b, "%d:%d: %s: %s", w.Line, max(w.Column, 1), oneLine(w.Severity), oneLine(w.Message))
+	if w.Line > 0 {
+		fmt.Fprintf(&b, "%d:%d: ", w.Line, max(w.Column, 1))
+	}
+	fmt.Fprintf(&b, "%s: %s", oneLine(w.Severity), oneLine(w.Message))
 	if w.Code != "" {
 		b.WriteString(" (" + oneLine(w.Code) + ")")
 	}

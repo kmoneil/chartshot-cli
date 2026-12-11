@@ -1,0 +1,5 @@
+HTTP 200
+cache-control: no-store
+content-type: application/json
+
+{"ok":true,"warnings":[{"severity":"warning","message":"the text is 52 columns wide, not the 40 asked for; its labels are wrapped as far as they go: this is the narrowest it is drawn","code":"W0123"}]}

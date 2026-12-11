@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -44,6 +45,8 @@ var validateCommand = Command{
 		"with --mermaid: each thing wrong with it is a line on stderr as a compiler\n" +
 		"writes one, `file:line:column: error: message (code)`. A diagram with an\n" +
 		"error is not drawn, so `not ok` and exit 3 mean render would refuse it.\n" +
+		"--txt checks it as text is drawn, at --cols and with --ascii: the server\n" +
+		"lays the text out, and warns when it cannot fit the columns asked.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help validate`.",
 	Bind: bindValidate,
@@ -52,7 +55,7 @@ var validateCommand = Command{
 func bindValidate(fs *flag.FlagSet) Run {
 	strict := fs.Bool("strict", false, "exit 5 when the server finds any warning")
 	svg := fs.Bool("svg", false, "check as an SVG is drawn, not a PNG")
-	txt := fs.Bool("txt", false, "check a chart as text is drawn, at --cols and --rows")
+	txt := fs.Bool("txt", false, "check as text is drawn, at --cols and --rows (a diagram's at --cols)")
 	ansi := fs.Bool("ansi", false, "check a chart as text in colour is drawn")
 	var diagram diagramOptions
 	diagram.bindMermaid(fs)
@@ -74,8 +77,10 @@ func bindValidate(fs *flag.FlagSet) Run {
 		text := api.IsText(asked) || chart.cols.v != nil || chart.rows.v != nil || chart.ascii
 		switch {
 		case bad != "":
+		case isDiagram && asked == "ansi":
+			bad = fmt.Sprintf("--ansi checks a chart as text in colour is drawn, and %s is a diagram, whose text has none: give --txt", shownInput(input))
 		case isDiagram && text:
-			bad = fmt.Sprintf("--txt, --ansi, --cols, --rows and --ascii check a chart as text is drawn, and %s is a diagram, which is checked as it is written", shownInput(input))
+			bad = cmp.Or(chart.textMistake(asked, true, input), chartOnlyOptions(input, chart))
 		case isDiagram:
 			bad = chartOnlyOptions(input, chart)
 		default:
@@ -93,7 +98,7 @@ func bindValidate(fs *flag.FlagSet) Run {
 			if rep != nil {
 				return *rep
 			}
-			return validateDiagram(ctx, c, diagram.request(chart, source, ""), input, *strict)
+			return validateDiagram(ctx, c, diagram.request(chart, source, asked), input, *strict)
 		}
 		f, rep := readChart(ctx, inv, input)
 		if rep != nil {

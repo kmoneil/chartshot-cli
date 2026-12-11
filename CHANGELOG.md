@@ -219,6 +219,12 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot validate --txt` checks a diagram as text, sending `--cols`
+  and `--ascii`, so the server's warning that the text cannot fit the
+  columns asked comes before a render does: a diagram given any text
+  option was refused. `url --txt`'s check of a diagram's link sends them
+  too. A diagram's warning at no line is written `file: warning: message
+  (code)`, where the file and the code were left off.
 - `chartshot csv --mark` draws its lines under a line chart's series
   (`"z": 1`), not through the peak a mark explains, now the server
   reads a mark line's `z`. Bars and stacked areas keep theirs over

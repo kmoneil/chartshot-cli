@@ -144,6 +144,28 @@ func TestValidateChecksADiagram(t *testing.T) {
 	}
 }
 
+// Checked as text, a diagram is sent with --cols and --ascii, and the
+// server lays it out and warns when it cannot fit the width (t212): it
+// was refused as a usage error, so a script writing into 40 columns
+// learned only once it drew. --svg is a draw's, and is not sent.
+func TestValidateChecksADiagramAsText(t *testing.T) {
+	inTempDir(t, map[string]string{"four.mmd": "sequenceDiagram\n    Client->>Gateway: request\n    Gateway->>Service: forward\n    Service->>Database: query\n"})
+	srv := serveRecorded(t, "validate_diagram_narrow", "validate_diagram_clean")
+	r := srv.chartshot("validate", "four.mmd", "--txt", "--cols", "40", "--ascii")
+	if r.code != exitcode.Warnings.Int() || r.stdout != "ok, 1 warning\n" ||
+		r.stderr != "four.mmd: warning: the text is 52 columns wide, not the 40 asked for; its labels are wrapped as far as they go: this is the narrowest it is drawn (W0123)\n"+
+			"the diagram draws, but not as asked: each warning says how\n" {
+		t.Errorf("%+v", r)
+	}
+	if sent := srv.requests()[0]; !strings.HasSuffix(sent.body, `"format":"txt","columns":40,"ascii":true}`) {
+		t.Errorf("sent %s", sent.body)
+	}
+	srv.chartshot("validate", "four.mmd", "--svg")
+	if sent := srv.requests()[1]; strings.Contains(sent.body, `"format"`) {
+		t.Errorf("--svg sent %s", sent.body)
+	}
+}
+
 // What is wrong with how a diagram was asked for is said before anything
 // is sent; and a diagram given where an option is read says how one is
 // given.
@@ -169,7 +191,9 @@ func TestDiagramMistakesSayWhatIsWrong(t *testing.T) {
 		"render - --mermaid":                       "a diagram read from stdin needs `-o FILE`, or `-o -` for the image on stdout",
 		"render hello.mmd -d out --txt --sheet":    "--sheet is a page of images, and hello.mmd would be drawn as text",
 		"validate hello.mmd -h 200":                "-h sets a chart's height, and hello.mmd is a diagram",
-		"validate hello.mmd --txt --cols 40":       "--txt, --ansi, --cols, --rows and --ascii check a chart as text is drawn, and hello.mmd is a diagram",
+		"validate hello.mmd --ansi":                "--ansi checks a chart as text in colour is drawn, and hello.mmd is a diagram, whose text has none: give --txt",
+		"validate hello.mmd --txt --rows 20":       "--rows is a chart's height as text, and hello.mmd is a diagram, whose height follows its columns",
+		"validate hello.mmd --cols 40":             "--cols, --rows and --ascii are of a drawing as text: give --txt or --ansi",
 		"validate option.json --svg --txt":         "--svg and --txt each name the format it is checked as: give one",
 		"validate option.json --cols 40":           "--cols, --rows and --ascii are of a drawing as text: give --txt or --ansi",
 		"examples --kind graph":                    "--kind is chart or diagram, and was given `graph`",

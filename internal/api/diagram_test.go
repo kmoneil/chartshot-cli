@@ -57,11 +57,13 @@ func TestADiagramWithAnErrorIsRefusedWithWhereItIs(t *testing.T) {
 	}
 }
 
-// Validate sends the source and what scales it, never the format or the
-// text form's options, which are a draw's.
+// Validate sends the source and what scales it, never a picture's
+// format, which is a draw's; as text, the format and the text form's
+// options, which the server lays the text out with to warn of a width
+// it cannot fit (t212).
 func TestValidateDiagram(t *testing.T) {
-	f := serve(t, "validate_diagram_clean", "validate_diagram_error")
-	v, err := f.client.ValidateDiagram(ctx, DiagramRequest{Source: []byte(hello), Format: "txt", Columns: intp(40), ASCII: true, Theme: "forest"})
+	f := serve(t, "validate_diagram_clean", "validate_diagram_error", "validate_diagram_clean")
+	v, err := f.client.ValidateDiagram(ctx, DiagramRequest{Source: []byte(hello), Format: "svg", Columns: intp(40), ASCII: true, Theme: "forest"})
 	if err != nil || !v.OK || len(v.Warnings) != 0 {
 		t.Fatalf("clean: %+v, %v", v, err)
 	}
@@ -71,6 +73,12 @@ func TestValidateDiagram(t *testing.T) {
 	v, err = f.client.ValidateDiagram(ctx, DiagramRequest{Source: []byte("sequenceDiagram\n    Alice->>: Hello\n")})
 	if err != nil || v.OK || len(v.Warnings) != 1 || v.Warnings[0].Line != 2 || v.Warnings[0].Column != 13 || v.Warnings[0].Code != "E0100" {
 		t.Errorf("with an error: %+v, %v", v, err)
+	}
+	if _, err = f.client.ValidateDiagram(ctx, DiagramRequest{Source: []byte(hello), Format: "txt", Columns: intp(40), ASCII: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := f.seen[2].body, `{"source":"sequenceDiagram\n    Alice->>Bob: Hello\n    Bob-->>Alice: Hi\n","format":"txt","columns":40,"ascii":true}`; got != want {
+		t.Errorf("as text: sent %s, want %s", got, want)
 	}
 }
 

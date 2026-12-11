@@ -164,10 +164,15 @@ func (c *Client) RenderDiagram(ctx context.Context, r DiagramRequest) (*DiagramA
 }
 
 // ValidateDiagram checks a diagram and draws nothing: POST /v1/validate
-// with its source. The format and the text form's options are a draw's,
-// and are not sent.
+// with its source. Checked as text, format txt, with the text form's
+// columns and ASCII, the server lays the text out and warns when it
+// cannot fit the columns asked (W0123), as a script writing into a
+// place so wide wants to learn before it draws (t212); any other format
+// is a draw's, and is not sent.
 func (c *Client) ValidateDiagram(ctx context.Context, r DiagramRequest) (*Validation, error) {
-	r.Format, r.Columns, r.ASCII = "", nil, false
+	if r.Format != "txt" {
+		r.Format, r.Columns, r.ASCII = "", nil, false
+	}
 	var v Validation
 	if _, err := c.call(ctx, http.MethodPost, "/v1/validate", r.body(), &v); err != nil {
 		return nil, err

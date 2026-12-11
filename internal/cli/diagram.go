@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -144,6 +145,16 @@ const mermaidHint = "if it is a diagram in Mermaid, name the file .mmd or give -
 // drawn with them, as warningsHint follows a chart's.
 const diagramHint = "the diagram draws, but not as asked where each warning points; fix each there\n"
 
+// diagramHintFor is diagramHint, or for warnings of the whole diagram,
+// at no line in it (its text too wide for --cols, t212), a hint that
+// does not send the reader looking for a place.
+func diagramHintFor(ws []report.Warning) string {
+	if slices.ContainsFunc(ws, func(w report.Warning) bool { return w.Line > 0 }) {
+		return diagramHint
+	}
+	return "the diagram draws, but not as asked: each warning says how\n"
+}
+
 // diagnosticsOf is the server's findings in a diagram as the report
 // carries them, each naming the file it was read from.
 func diagnosticsOf(ws []api.Warning, input string) []report.Warning {
@@ -270,7 +281,7 @@ func validateDiagram(ctx context.Context, c *api.Client, r api.DiagramRequest, i
 		}
 	case len(warnings) > 0:
 		rep.Exit = exitcode.Warnings
-		rep.Aside = diagramHint
+		rep.Aside = diagramHintFor(warnings)
 	}
 	return rep
 }

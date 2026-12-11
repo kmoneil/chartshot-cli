@@ -125,6 +125,10 @@ record diagram_txt     /v1/diagram  "{\"source\":\"$hello\",\"format\":\"txt\"}"
 record diagram_invalid /v1/diagram  "{\"source\":\"$broken\",\"format\":\"png\"}"
 record validate_diagram_clean /v1/validate "{\"source\":\"$hello\"}"
 record validate_diagram_error /v1/validate "{\"source\":\"$broken\"}"
+# Four participants as text in 40 columns, which it cannot fit: checked
+# as text, the server lays it out and warns of the width it is drawn at.
+four='sequenceDiagram\n    Client->>Gateway: request\n    Gateway->>Service: forward\n    Service->>Database: query\n'
+record validate_diagram_narrow /v1/validate "{\"source\":\"$four\",\"format\":\"txt\",\"columns\":40}"
 
 record bad_parameter    /v1/chart "{\"option\":$bars,\"width\":99999}"
 record invalid_json     /v1/chart '{"option":{"series":[}}'
