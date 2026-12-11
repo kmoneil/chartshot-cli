@@ -463,7 +463,7 @@ var csvCommand = Command{
 				if dest, bad = draw.destination(inv.Args[0], *out, *dir, inv.JSON); bad != "" {
 					return inv.usagef("%s", bad)
 				}
-			} else if bad := draw.optionOnly(fs); bad != "" {
+			} else if bad := draw.optionOnly(fs, csvName); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := printMistake(*kind, *out, *dir, drawn); *print && bad != "" {

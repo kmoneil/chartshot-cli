@@ -88,9 +88,9 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// 45,750 since csv --print (t256), 46,400 since the loop opens with a
 	// CSV drawn in one call and what stands in place of a script (t261),
 	// 46,550 since render --crop (t257), 46,700 since csv reads JSON
-	// rows (t259).
-	if len(Text) > 46_700 {
-		t.Errorf("the guide is %d bytes, past its 46,700", len(Text))
+	// rows (t259), 47,150 since panels (t258).
+	if len(Text) > 47_150 {
+		t.Errorf("the guide is %d bytes, past its 47,150", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

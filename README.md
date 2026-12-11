@@ -107,6 +107,12 @@ rows into one a name, `--every month` its dates into months, and
 `--mark START/END=outage` a band. `chartshot help csv` has the rest,
 a part at a time: `chartshot help csv dates`.
 
+Several charts in one image are one more call: `chartshot panels
+sales.json costs.json mix.json --title "Q3" -o q3.png` lays the charts
+of the files side by side, each in a cell of a grid, whatever their
+kinds (csv's, an example's, one written by hand), and `-o q3.json`
+writes the figure's option, to check, edit and draw as any other.
+
 A status page of small images is three commands. `--type sparkline -d
 tiles` writes a sparkline of each column of numbers into `tiles/`,
 `--type number -d tiles` a tile of each one's total (or `--mean`'s, or
@@ -136,6 +142,7 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 | `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html`, and `--dark` for a light and dark pair |
 | `chartshot examples` | a working option for each type of chart, and a diagram of each type, to start from |
 | `chartshot csv` | an option from a CSV file, its columns as series or its rows counted, added up or averaged by name, ready to check and draw, or drawn in the same call where `-o` names an image; with `-d`, a sparkline or a number tile for each column |
+| `chartshot panels` | several charts' options side by side as one figure, each moved into a cell of a grid: one option, or drawn in the same call where `-o` names an image |
 | `chartshot thin` | an option with its long lines cut to fewer points, every peak kept, to fit the 64 KB limit |
 | `chartshot capabilities` | what the server draws, what it does not, each plan's limits |
 | `chartshot skill` | the guide for AI agents, built in |

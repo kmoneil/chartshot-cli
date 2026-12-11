@@ -60,6 +60,8 @@ In place of a script (`chartshot skill csv` has each):
 - what a table says, its counts, means and largest: `csv FILE --print`,
   with `--count`, `--mean`, `--by` or `--every`;
 - a key of an option changed: `--set series[].smooth=true`;
+- charts side by side in one image: `chartshot panels a.json b.json -o
+  figure.png`;
 - rows put into months, a share of a column, the top 5: `--every`,
   `--ratio`, `--top`.
 
@@ -189,6 +191,8 @@ upgrade: do, since this guide is the installed one's.
 - `chartshot examples [NAME]`: the examples, or one's option or diagram.
 - `chartshot csv FILE`: a CSV's columns as a chart: `-o` its `.png`, or
   its option, `.json`.
+- `chartshot panels FILE FILE...`: the files' charts side by side as
+  one figure: its option, or `-o` its `.png`.
 - `chartshot thin FILE`: its long lines cut to fit 64 KB, peaks kept.
 - `chartshot capabilities`: what the server draws and its limits.
 - `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
@@ -723,7 +727,11 @@ An option is a JSON object. Most charts need only these keys:
   `"markArea": {"data": [[{"name": "outage", "xAxis": X1}, {"xAxis":
   X2}]]}` a band. X is a label, or a date on a time axis.
   `"label": {"formatter": "{b}"}` names a line.
-- Several charts in one image, a dashboard, are one option. `grid` is
+- Several charts in one image, a dashboard, are one option, and
+  `chartshot panels a.json b.json c.json --title T -o figure.json`
+  writes it from a file a chart (csv's, an example's, your own), each
+  moved into a cell of a grid (`--across 3`; `-w`, `-h` the figure's
+  size), with no arithmetic. By hand: `grid` is
   a list of boxes (`left`, `top`, `width`, `height`, pixels or `"50%"`);
   an axis names its box by `gridIndex`, a series its axes by
   `xAxisIndex` and `yAxisIndex`. A pie or a gauge is placed by `center`

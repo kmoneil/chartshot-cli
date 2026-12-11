@@ -53,9 +53,9 @@ func slicesContainsFold(list []string, s string) bool {
 	return false
 }
 
-// optionOnly is what is wrong with a drawing's options given where csv
-// writes the option alone, or "".
-func (d *csvDraw) optionOnly(fs *flag.FlagSet) string {
+// optionOnly is what is wrong with a drawing's options given where the
+// command, csv or panels, writes the option alone, or "".
+func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 	var given []string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
@@ -70,7 +70,7 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet) string {
 	if len(given) > 1 {
 		verb = "are"
 	}
-	return strings.Join(given, ", ") + " " + verb + " of a drawing, and csv writes the option here: name -o's file .png or .svg, or give --txt"
+	return strings.Join(given, ", ") + " " + verb + " of a drawing, and " + command + " writes the option here: name -o's file .png or .svg, or give --txt"
 }
 
 // destination is where csv's drawing of the CSV in input goes, given -o,

@@ -140,6 +140,7 @@ var table = []Command{
 	urlCommand,
 	examplesCommand,
 	csvCommand,
+	panelsCommand,
 	thinCommand,
 	capabilitiesCommand,
 	skillCommand,

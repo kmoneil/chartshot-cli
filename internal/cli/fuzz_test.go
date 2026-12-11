@@ -8,6 +8,8 @@ import (
 	"errors"
 	"maps"
 	"math"
+	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -729,6 +731,89 @@ func FuzzOver(f *testing.F) {
 		}
 		if len(got.Series) < 3 || jsonOf(got.Series[0].Data) != `[1210,1342,1503]` {
 			t.Errorf("csv's numbers lost: %s", text)
+		}
+	})
+}
+
+// panels on any bytes beside a chart (t258): the figure or a refusal,
+// never a panic. Exit 0, 1 for sizes no figure has, or 3; done, stdout
+// is one JSON object, the server's body with a size the server draws,
+// the chart beside keeps its series and their numbers at its end of the
+// figure's, and each line of stderr is panels'; refused, stdout is empty
+// and stderr says why.
+func FuzzPanels(f *testing.F) {
+	beside := filepath.Join(f.TempDir(), "beside.json")
+	if err := os.WriteFile(beside, []byte(panelLines), 0o600); err != nil {
+		f.Fatal(err)
+	}
+	for _, s := range []string{
+		panelLines, panelPie, panelHeat,
+		`{"option": ` + panelPie + `, "width": 9000, "height": 5, "theme": "dark"}`,
+		`{"grid": {"left": "NaN%", "right": "Inf%", "top": 1e400, "bottom": -1e308}, "xAxis": {"gridIndex": -5}, "yAxis": [{}, {"gridIndex": 99}], "series": [{"type": "line", "xAxisIndex": -2, "yAxisIndex": 7}]}`,
+		`{"series": [{"type": "pie", "radius": ["1e308%", "x"], "center": ["50%"]}, {"type": "gauge", "radius": "-5%"}, {"type": "sunburst"}, {"type": "chord"}]}`,
+		`{"title": [{"text": "a\nb\u0000", "left": "center", "top": "middle", "subtext": "s", "textStyle": {"fontSize": -3}}, {"left": "right", "top": "bottom"}], "legend": {"left": "center", "orient": "vertical", "data": [1, {"name": "x"}, null]}}`,
+		`{"visualMap": [{"seriesIndex": [-1, 99, "x"], "orient": "horizontal", "left": "center", "text": [3, null]}, {"type": "piecewise", "top": "middle"}], "series": {"type": "heatmap"}}`,
+		`{"graphic": {"elements": [{"type": "group", "left": "center", "children": [{"type": "text", "left": "center", "style": {"text": 5}}]}, {"type": "rect", "position": ["a"], "x": "9"}, {"id": 4}, {"id": "footnote"}]}}`,
+		`{"dataZoom": [{"type": "inside", "xAxisIndex": [0, "all"]}, {"type": "inside", "yAxisIndex": "none"}], "dataset": [{"fromDatasetIndex": -1}, {"source": 1}], "xAxis": {}, "yAxis": {}, "series": [{"datasetIndex": 1e99}]}`,
+		`{"polar": [{"radius": ["10%", 1e9]}, {"center": [1, 2, 3]}], "angleAxis": {"polarIndex": 1}, "radar": {"radius": [1, 2, 3]}, "series": [{"type": "radar", "radarIndex": 1.5}, {"type": "funnel", "left": "center", "width": "50%"}]}`,
+		`{"color": ["#111", 5, null], "legend": {}, "series": [{"type": "pie", "data": [1, null, {"name": 7}, {"itemStyle": 3}]}, {"type": "line", "name": "pro", "lineStyle": "x", "itemStyle": []}, {"type": "themeRiver", "data": [[1, 2, "a"], [1], "x"]}, {"type": "graph", "categories": {}}]}`,
+		`{"aria": {"label": {"description": 5}}, "backgroundColor": {}, "timeline": null, "series": [null, 7]}`,
+		`{"title": "t", "series": []}`, `{"option": [1]}`, `{"option": {"option": {}}}`,
+		"[1, 2]", "{}", "", "\xef\xbb\xbf{\"series\":[]}", `{"series":1,"series":[{"type":"pie"}]}`,
+	} {
+		for _, first := range []bool{true, false} {
+			f.Add([]byte(s), first, uint8(0))
+		}
+	}
+	f.Add([]byte(panelHeat), true, uint8(7))
+	// A key with a newline in it, named in a note (found by FuzzPanels).
+	f.Add([]byte("{\"option\":{\"\\n\":{}}}"), true, uint8(0))
+	f.Fuzz(func(t *testing.T, option []byte, first bool, shape uint8) {
+		args := []string{"panels", beside, "-"}
+		if first {
+			args = []string{"panels", "-", beside}
+		}
+		if shape > 0 {
+			args = append(args, "--across", strconv.Itoa(int(shape%3)), "--gap", strconv.Itoa(int(shape/3)), "--title", "T")
+		}
+		var out, errb bytes.Buffer
+		code := run(context.Background(), args, Env{
+			Stdin: bytes.NewReader(option), Stdout: &out, Stderr: &errb,
+			Getenv: func(string) string { return "" },
+		}, table)
+		stdout, stderr := out.String(), errb.String()
+		if code != exitOK {
+			if (code != exitUsage && code != 3) || stdout != "" || stderr == "" {
+				t.Fatalf("panels %q of %q: exit %d, stdout %q, stderr %q", args, option, code, stdout, stderr)
+			}
+			return
+		}
+		// A series is read as a map: a struct's field takes a key of any
+		// case, and "nAme" is no name.
+		var got struct {
+			Option struct {
+				Series []map[string]any `json:"series"`
+			} `json:"option"`
+			Width  float64 `json:"width"`
+			Height float64 `json:"height"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			t.Fatalf("panels %q of %q printed no body of an option: %v\n%s", args, option, err, stdout)
+		}
+		if got.Width < 2*minCellWidth || got.Width > maxFigureSide || got.Height < minCellHeight || got.Height > maxFigureSide {
+			t.Errorf("panels %q of %q: a figure %v by %v", args, option, got.Width, got.Height)
+		}
+		series := got.Option.Series
+		if first && len(series) >= 2 {
+			series = series[len(series)-2:]
+		}
+		if len(series) < 2 || series[0]["name"] != "pro" || jsonOf(series[0]["data"]) != `[1,2]` || series[1]["name"] != "free" || jsonOf(series[1]["data"]) != `[3,4]` {
+			t.Errorf("panels %q of %q: the chart beside lost its series:\n%s", args, option, stdout)
+		}
+		for line := range strings.Lines(stderr) {
+			if !strings.HasPrefix(line, "chartshot panels: ") {
+				t.Errorf("panels %q of %q: stderr %q", args, option, stderr)
+			}
 		}
 	})
 }

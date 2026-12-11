@@ -8,6 +8,24 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot panels FILE FILE...` lays several charts side by side as
+  one figure, in one option: `chartshot panels sales.json costs.json
+  mix.json --title "Q3" -o q3.png`. Each file is a chart as csv, an
+  example or a hand wrote it, of any kind, moved into a cell of a grid
+  (`--across`; `-w` and `-h` for the figure's size, and else each cell
+  as large as its file is drawn alone; `--gap`). Agents built such
+  figures by hand, 22 options and 56 patches of the scripts that wrote
+  them in two rounds, most of it grid arithmetic, where `csv --split`
+  lays out only one table's series. Every place a chart names is
+  written in the figure's pixels, and a part that names none is given
+  the place the server gives one by itself, so a chart is drawn in its
+  cell as it is alone; axes, series and colour scales count from the
+  figure's; a file's own `color` list is written on its series; and
+  one legend stands for the figure where every chart has the same
+  names in the same colours. What is written is the server's body with
+  the figure's size, and `-o` naming an image draws it in the call.
+  A file with a timeline or a slider, or a part whose place is not
+  known (a chord, a word cloud), is refused with what to give it.
 - `chartshot csv` reads a table that is not a CSV: JSON (a list of
   objects, a row each; a list of lists under a header; an object whose
   one list is either, as an API's `{"data": [...]}`), an object a line
