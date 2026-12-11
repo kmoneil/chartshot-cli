@@ -193,6 +193,15 @@ notes, and will not publish a version without one (RELEASING.md).
   5,029 bytes compact draw. `csv` and `thin` give the compact size, and
   `thin` cuts nothing of an option that fits written so. `chartshot
   mcp`'s tools send theirs compact too.
+- `chartshot csv` finds a name with a comma in it, as a spreadsheet
+  writes `"Boise, ID"` in a header or a cell, given to `-y`,
+  `--highlight`, `--order`, `--name`, `--mark`, `--scale` and
+  `--ratio`: each split its value at every comma, so `--highlight
+  "Boise, ID"` looked for `Boise` and was refused with what was typed
+  as the suggestion. A value is read against the file's own names, so
+  nothing need be quoted, and such names go in a list after commas as
+  others do (`-y "Boise, ID,Detroit, MI"`). A name mistyped is still
+  split, and the suggestion says to give it whole.
 - `chartshot mcp`'s `render_chart` answers an option with an error in
   it, or one that draws nothing, as a tool error (`isError`) with the
   server's findings and no image: it sent a blank picture as a success,

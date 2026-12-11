@@ -35,7 +35,7 @@ func (t *csvTable) scaled(pairs string) ([]string, *report.Report) {
 		return nil, nil
 	}
 	var notes []string
-	for _, pair := range strings.Split(pairs, ",") {
+	for _, pair := range splitList(pairs) {
 		column, factor, ok := strings.Cut(pair, "=")
 		column, factor = strings.TrimSpace(column), strings.TrimSpace(factor)
 		by, err := strconv.ParseFloat(factor, 64)

@@ -62,7 +62,7 @@ type mark struct{ at, label string }
 func marksOf(values []string) ([]mark, string) {
 	var out []mark
 	for _, v := range values {
-		parts := strings.Split(v, ",")
+		parts := splitList(v)
 		named := 0
 		for _, part := range parts {
 			if strings.Contains(part, "=") {
@@ -70,7 +70,7 @@ func marksOf(values []string) ([]mark, string) {
 			}
 		}
 		if named != 0 && named != len(parts) {
-			parts = []string{v}
+			parts = []string{strings.ReplaceAll(v, nameComma, ",")}
 		}
 		for _, part := range parts {
 			at, label, _ := strings.Cut(part, "=")

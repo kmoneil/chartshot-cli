@@ -369,9 +369,17 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			ask := csvAsk{x: *x, y: y.String(), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(order.String()), name: name.String(), subtitle: *subtitle, ratio: ratio.String(), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(highlight.String()), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero,
-				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: scales.String()}
+			// A name with a comma in it is read whole where the file has
+			// it (t220).
+			commas := table.commaNames()
+			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
+			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
+			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
+				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero,
+				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales)}
+			for i, m := range marked {
+				marked[i] = pairs(listFlag{m})
+			}
 			ask.marks, ask.markBad = marksOf(marked)
 			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
 			if bad := ask.likertMistake(); bad != "" {
@@ -1374,7 +1382,7 @@ func (t *csvTable) columns(xi int, y string) (ys []int, leftOut []report.Warning
 // not named before, and of numbers.
 func (t *csvTable) named(y string, xi int) ([]int, *report.Report) {
 	var ys []int
-	for _, name := range strings.Split(y, ",") {
+	for _, name := range splitList(y) {
 		i, bad := t.column("-y", strings.TrimSpace(name))
 		switch {
 		case bad != nil:

@@ -72,7 +72,7 @@ func (t *csvTable) ratioColumns(pairs string) ([]ratio, string, *report.Report) 
 		return len(names) - 1
 	}
 	var ratios []ratio
-	for _, pair := range strings.Split(pairs, ",") {
+	for _, pair := range splitList(pairs) {
 		of, per, ok := strings.Cut(pair, "/")
 		of, per = strings.TrimSpace(of), strings.TrimSpace(per)
 		switch {
@@ -87,6 +87,9 @@ func (t *csvTable) ratioColumns(pairs string) ([]ratio, string, *report.Report) 
 			}
 		}
 		ratios = append(ratios, ratio{place(of), place(per)})
+	}
+	for i, name := range names {
+		names[i] = keepCommas(name)
 	}
 	return ratios, strings.Join(names, ","), nil
 }

@@ -82,7 +82,7 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 	}
 	plan.column = true
 	if ask.y != "" {
-		return plan, ask.y + "," + given, nil
+		return plan, ask.y + "," + keepCommas(given), nil
 	}
 	var others []string
 	for i := range t.header {

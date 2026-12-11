@@ -12,7 +12,7 @@ import (
 // splitNames is --order's names: what lies between its commas, trimmed.
 func splitNames(list string) []string {
 	var names []string
-	for _, n := range strings.Split(list, ",") {
+	for _, n := range splitList(list) {
 		if n = strings.TrimSpace(n); n != "" {
 			names = append(names, n)
 		}

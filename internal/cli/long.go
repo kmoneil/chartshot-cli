@@ -168,7 +168,7 @@ func (g *grouping) renamed(t *csvTable, xi int, pairs string) (*grouping, *csvTa
 	out := &grouping{by: g.by, names: slices.Clone(g.names), measures: slices.Clone(g.measures)}
 	given := map[string]string{}
 	var rest []string
-	for _, pair := range strings.Split(pairs, ",") {
+	for _, pair := range splitList(pairs) {
 		column, name, _ := strings.Cut(pair, "=")
 		column, name = strings.TrimSpace(column), strings.TrimSpace(name)
 		k, n := slices.Index(g.measures, column), slices.Index(g.names, column)
@@ -196,6 +196,9 @@ func (g *grouping) renamed(t *csvTable, xi int, pairs string) (*grouping, *csvTa
 		if n, k := g.of(h); n >= 0 {
 			wide.header[i] = groupHeader(out.measures[k], out.names[n])
 		}
+	}
+	for i, pair := range rest {
+		rest[i] = keepCommas(pair)
 	}
 	return out, &wide, strings.Join(rest, ","), nil
 }

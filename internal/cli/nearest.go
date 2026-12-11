@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -56,11 +57,17 @@ func didYouMean(names []string) string {
 	for i, n := range names {
 		quoted[i] = "`" + n + "`"
 	}
+	// A name with a comma in it is found where it is given whole: the
+	// pieces of one are what a mistyped one is split into (t220).
+	whole := ""
+	if slices.ContainsFunc(names, func(n string) bool { return strings.Contains(n, ",") }) {
+		whole = " (given whole, its comma and all)"
+	}
 	last := quoted[len(quoted)-1]
 	if len(quoted) == 1 {
-		return "; did you mean " + last + "?"
+		return "; did you mean " + last + whole + "?"
 	}
-	return "; did you mean " + strings.Join(quoted[:len(quoted)-1], ", ") + " or " + last + "?"
+	return "; did you mean " + strings.Join(quoted[:len(quoted)-1], ", ") + " or " + last + whole + "?"
 }
 
 // distance is the number of single-character insertions, deletions and

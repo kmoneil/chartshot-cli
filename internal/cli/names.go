@@ -27,7 +27,7 @@ func (t *csvTable) renamed(x int, ys []int, pairs string) (*csvTable, *report.Re
 		ys = append(slices.Clone(ys), x)
 	}
 	given := map[int]string{}
-	for _, pair := range strings.Split(pairs, ",") {
+	for _, pair := range splitList(pairs) {
 		column, name, ok := strings.Cut(pair, "=")
 		column, name = strings.TrimSpace(column), strings.TrimSpace(name)
 		if !ok || column == "" || name == "" {
