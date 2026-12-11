@@ -440,7 +440,7 @@ func (g target) marks(valueAxis string, sideways bool) obj {
 // whether the axis starts at 0, as bars' does.
 func (p csvPlot) reaching(o obj, valueAxis string, fromZero bool) obj {
 	g := *p.target
-	if g.column {
+	if g.column || p.logs("y") {
 		return o
 	}
 	least, most := math.Inf(1), math.Inf(-1)

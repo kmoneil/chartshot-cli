@@ -1,0 +1,177 @@
+package cli
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// Numbers along x (t235). A model's loss at steps 0, 100, 200 and 1,000
+// was drawn with its steps evenly spaced, as labels, with no word of it,
+// though the steps were numbers; only a scatter put them on an axis of
+// numbers. A line along a column of numbers is now drawn on one, each
+// point spaced by its size, and bars along numbers spaced unevenly say
+// that they are drawn as labels, and how to have the line. --log draws
+// an axis on a log scale, for a loss that falls from 2.3 to 0.01.
+
+// valueX is whether x is an axis of numbers: a line along a column of
+// numbers, not --split's panels, which are drawn along names.
+func (p csvPlot) valueX() bool {
+	return p.xKind == "numbers" && p.kind == "line" && !p.split && p.groups == nil
+}
+
+// numberPairs is column i's numbers beside x's, each point [x, y].
+func (t *csvTable) numberPairs(xi, i int) compact {
+	var data compact
+	for _, row := range t.rows {
+		x, _, _ := t.cell(xi, strings.TrimSpace(row[xi]))
+		data = append(data, compact{x, t.value(i, row[i])})
+	}
+	return data
+}
+
+// numbersAxis is an axis of numbers, for --mark: a mark on it is a
+// number, and its ends are the least and the largest of the cells.
+func (p csvPlot) numbersAxis(cells []string) markedAxis {
+	t, xi := p.t, p.xi
+	at := func(v float64) stand { return stand{v, int64(math.Round(v * 1e6))} }
+	a := markedAxis{find: func(s string) (stand, bool) {
+		v, gap, ok := t.cell(xi, strings.TrimSpace(s))
+		return at(v), ok && !gap
+	}}
+	for r, cell := range cells {
+		v, _, _ := t.cell(xi, cell)
+		if r == 0 || v < a.first.x.(float64) {
+			a.first, a.low = at(v), cell
+		}
+		if r == 0 || v > a.last.x.(float64) {
+			a.last, a.high = at(v), cell
+		}
+	}
+	return a
+}
+
+// inLineOrder is t with its rows in the order of x's numbers, for a line
+// along them, which joins its points in the file's order: one out of
+// order was drawn back over itself. The note says where the file was
+// out of order; none when it was not.
+func (t *csvTable) inLineOrder(xi int) (*csvTable, []string) {
+	at := func(r int) float64 {
+		v, _, _ := t.cell(xi, strings.TrimSpace(t.rows[r][xi]))
+		return v
+	}
+	first := 0
+	for r := 1; r < len(t.rows) && first == 0; r++ {
+		if at(r) < at(r-1) {
+			first = r
+		}
+	}
+	if first == 0 {
+		return t, nil
+	}
+	note := fmt.Sprintf("the rows are drawn in %s's order, as a line along numbers is: in the file, line %d's %s comes after line %d's %s",
+		t.header[xi], t.lines[first], strings.TrimSpace(t.rows[first][xi]), t.lines[first-1], strings.TrimSpace(t.rows[first-1][xi]))
+	ordered := *t
+	ordered.rows, ordered.lines = slices.Clone(t.rows), slices.Clone(t.lines)
+	ordered.inNumberOrder(xi)
+	return &ordered, []string{note}
+}
+
+// unevenNote says that bars along numbers in order, spaced unevenly,
+// are drawn evenly, as labels, and how to have them spaced by their
+// size; "" for any other chart.
+func (p csvPlot) unevenNote() string {
+	t := p.t
+	if p.xKind != "numbers" || !p.bars() || p.split || len(t.rows) < 3 {
+		return ""
+	}
+	xs := make([]float64, len(t.rows))
+	for r, row := range t.rows {
+		xs[r], _, _ = t.cell(p.xi, strings.TrimSpace(row[p.xi]))
+	}
+	step := xs[1] - xs[0]
+	even := true
+	for r := 1; r < len(xs); r++ {
+		if xs[r] <= xs[r-1] {
+			return ""
+		}
+		even = even && math.Abs(xs[r]-xs[r-1]-step) <= math.Abs(step)*1e-9
+	}
+	if even {
+		return ""
+	}
+	return fmt.Sprintf("%s's numbers, %s to %s, are drawn evenly spaced, as names under bars: --type line draws them along an axis of numbers, each at its place",
+		t.header[p.xi], formatNumber(xs[0]), formatNumber(xs[len(xs)-1]))
+}
+
+// logs is whether --log draws axis, x or y, on a log scale.
+func (p csvPlot) logs(axis string) bool { return strings.Contains(p.log, axis) }
+
+// logMistake is what is wrong with --log as it was given, or "".
+func (a csvAsk) logMistake() string {
+	switch {
+	case a.log == "":
+	case a.log != "x" && a.log != "y" && a.log != "xy" && a.log != "yx":
+		return fmt.Sprintf("--log names the axes drawn on a log scale, y, x or xy, and was given %q", a.log)
+	case a.kind != "" && a.kind != "line" && a.kind != "scatter":
+		return "--log draws a line's or a scatter's axes on a log scale, and --type " + a.kind + " is neither: a bar's length is its number from 0, which a log axis has not"
+	case a.fromZero && strings.Contains(a.log, "y"):
+		return "--from-zero keeps the y axis at 0, and a log axis has no 0: give one"
+	case a.bounds.bottom != nil && *a.bounds.bottom <= 0 && strings.Contains(a.log, "y"):
+		return fmt.Sprintf("--min %s is no place on a log axis, which has nothing at 0 or under", formatNumber(*a.bounds.bottom))
+	}
+	return ""
+}
+
+// logProblem is what keeps --log from drawing p: bars, an x of names or
+// dates, or a number at 0 or under on an axis drawn on a log scale,
+// which has no place for it.
+func (p csvPlot) logProblem() *report.Report {
+	if p.log == "" {
+		return nil
+	}
+	t := p.t
+	switch {
+	case p.bars() || p.split:
+		return csvUsage("--log draws a line's or a scatter's axes on a log scale, and these are drawn as %s: --type line", map[bool]string{true: "--split's panels", false: "bars, whose lengths are their numbers from 0, which a log axis has not"}[p.split])
+	case p.logs("x") && !p.valueX() && p.kind != "scatter":
+		return csvUsage("--log x draws numbers along x on a log scale, and %s's %s holds %s: --log y", t.shown, t.header[p.xi], map[string]string{"dates": "dates", "time": "months, years or quarters", "labels": "names", "numbers": "numbers drawn as names"}[p.xKind])
+	}
+	var axes []int
+	if p.logs("x") {
+		axes = append(axes, p.xi)
+	}
+	if p.logs("y") {
+		axes = append(axes, p.ys...)
+	}
+	for _, i := range axes {
+		for r, row := range t.rows {
+			if v, gap, ok := t.cell(i, strings.TrimSpace(row[i])); ok && !gap && v <= 0 {
+				return csvUsage("--log draws %s on a log scale, which has no place for 0 or under, and it has %s on line %d of %s: leave out --log, or those rows",
+					t.header[i], strings.TrimSpace(row[i]), t.lines[r], t.shown)
+			}
+		}
+	}
+	return nil
+}
+
+// logged is o with the axes --log names on a log scale: each axis of
+// numbers on that side, every panel's.
+func (p csvPlot) logged(o obj) obj {
+	for _, side := range []string{"x", "y"} {
+		key := side + "Axis"
+		if !p.logs(side) || index(o, key) < 0 {
+			continue
+		}
+		o = setKey(o, key, eachAxis(keyOf(o, key), func(axis obj) obj {
+			if keyOf(axis, "type") != "value" {
+				return axis
+			}
+			return setKey(axis.without("scale"), "type", "log")
+		}))
+	}
+	return o
+}

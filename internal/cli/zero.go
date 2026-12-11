@@ -20,7 +20,7 @@ import (
 // number, or a line flat at one, stays from 0. Not with --from-zero or
 // --min, which says where it starts, and only for --type line.
 func (p csvPlot) offZero(ys []int) bool {
-	if p.kind != "line" || p.fromZero || p.bounds.bottom != nil {
+	if p.kind != "line" || p.fromZero || p.bounds.bottom != nil || p.logs("y") {
 		return false
 	}
 	least, most, sign := math.Inf(1), 0.0, 0.0

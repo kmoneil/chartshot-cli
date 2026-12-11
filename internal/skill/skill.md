@@ -519,7 +519,8 @@ needs no shell redirect, which command checks may stop.
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` stay under (`2,8` within): misses in red; a log of
   dates is a line, stretches named.
-- A line far from 0 is drawn about its numbers; `--from-zero` keeps 0.
+- A line far from 0 is drawn about its numbers; `--from-zero` keeps 0,
+  `--log y` (x, xy) a log scale.
 - A decimal comma's file: `--locale de` (es, fr, pt-br) writes the
   locale into the file, for 80.000 on the axis; `-w`, `-h`, `--dpr`
   and `--slide`'s size go there too.
@@ -528,18 +529,17 @@ needs no shell redirect, which command checks may stop.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
   day first, `05.01.2026`, `01.2026`, with slashes as a day past 12 says
   or `--dates month-first`; zoned times in UTC or `--tz Europe/Berlin`) put a
-  line or bars on a time axis, in date order. Anything else along x is
-  a label, in the file's order.
+  line or bars on a time axis, in date order. Else x is labels, in
+  the file's order.
 - A long table, a row for each x and name, draws a series for each
   name: `--by` names that column (found by itself when one fits), `-y`
   the column drawn, or 2 to 4 in a panel for each name. Rows above the
   header, and a total or source under it, are left out and named.
-- Cells are divided by commas, semicolons or tabs; a number may be
+- Cells part at commas, semicolons or tabs; a number may be
   written `1.234,5`, `$1,234.50`, `(12)` or `45%`. Its decimal mark is
   the file's (a comma between semicolons, else a point), or `--decimal
   comma` or `point`. An empty cell, `NA`, `-` or `#N/A` is a gap.
-- One series is titled for its column (`count by role`): `--title`
-  says what to see.
+- One series is titled for its column: `--title` says what to see.
 - stderr says what was read and drawn as what, and when series on one
   axis differ in unit (%, $), or one under a tenth of another reads
   flat. `--split` then puts each in its own panel, with its own axis

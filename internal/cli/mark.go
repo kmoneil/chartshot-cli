@@ -159,6 +159,9 @@ func (p csvPlot) markAxis() markedAxis {
 	if p.timeAxis() {
 		return datesAxis(cells)
 	}
+	if p.valueX() {
+		return p.numbersAxis(cells)
+	}
 	// A mark stands at a name as it is drawn, with -n's line under it,
 	// and is found and said by the name alone.
 	drawn, names := p.xNames(), p.plainNames()
@@ -241,9 +244,13 @@ type placed struct {
 // first, since a name along x may have a slash in it, and then as two
 // with a slash between them.
 func (a markedAxis) place(m mark) (placed, string, *report.Report) {
+	drawn := "dates"
+	if !a.dates && a.names == nil {
+		drawn = "numbers" // numbersAxis's
+	}
 	if at, ok := a.find(m.at); ok {
 		if at.order < a.first.order || at.order > a.last.order {
-			return placed{}, "", csvUsage("--mark's %s is not among the dates drawn, %s to %s", m.at, a.low, a.high)
+			return placed{}, "", csvUsage("--mark's %s is not among the %s drawn, %s to %s", m.at, drawn, a.low, a.high)
 		}
 		return placed{mark: m, from: at}, "", nil
 	}
@@ -261,7 +268,7 @@ func (a markedAxis) place(m mark) (placed, string, *report.Report) {
 	case to.order <= from.order:
 		return placed{}, "", csvUsage("--mark's band %s ends at or before its start: it is START/END, and one place alone is a line", m.at)
 	case to.order < a.first.order || from.order > a.last.order:
-		return placed{}, "", csvUsage("--mark's band %s is not among the dates drawn, %s to %s", m.at, a.low, a.high)
+		return placed{}, "", csvUsage("--mark's band %s is not among the %s drawn, %s to %s", m.at, drawn, a.low, a.high)
 	}
 	note := ""
 	if from.order < a.first.order || to.order > a.last.order {
@@ -301,12 +308,16 @@ func (a markedAxis) miss(text string) *report.Report {
 // on it: lines and bands on its first series, and on each panel's under
 // --split, named in the first; and a note of each band cut to the axis.
 func (p csvPlot) draw() (obj, []string, *report.Report) {
+	if bad := p.logProblem(); bad != nil {
+		return nil, nil, bad
+	}
 	o, notes, bad := p.unmarked()
 	if bad != nil {
 		return nil, nil, bad
 	}
 	notes = labelledSign(o, notes)
 	o, past, bad := p.bounded(o)
+	o = p.logged(o)
 	if notes = append(notes, past...); bad != nil || len(p.marks) == 0 {
 		return o, notes, bad
 	}

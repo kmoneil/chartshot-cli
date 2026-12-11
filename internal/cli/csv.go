@@ -36,7 +36,7 @@ const csvName = "csv"
 // heading's options here.
 const csvTasks = "By task, each told of under its heading after the options:\n" +
 	"  how the file is read: its delimiter, dates, numbers and gaps\n" +
-	"  the value axis's ends, as a score's scale     --max, --min, --from-zero\n" +
+	"  the value axis's ends, as a score's scale     --max, --min, --from-zero, --log\n" +
 	"  a column multiplied, a rate made a count      --scale\n" +
 	"  what each column holds, nothing drawn         --columns\n" +
 	"  rows of one thing, counted or added by name   --count, --sum, --mean, -n, --ranges\n" +
@@ -113,6 +113,10 @@ var csvCommand = Command{
 		"every panel's: --max 10 for the means of a score out of 10, which\n" +
 		"would end at the largest. Under bars --min is 0 or under, as a bar's\n" +
 		"length is its number from 0; stderr names a number past either.\n" +
+		"--log y draws a line's or a scatter's y axis on a log scale, for\n" +
+		"numbers that span powers of ten (a loss of 2.3 to 0.01); --log x or xy\n" +
+		"its x, where that holds numbers. A line along a column of numbers (a\n" +
+		"step, a size) draws each at its place on an axis of numbers.\n" +
 		"--scale requests_per_min=5 multiplies a column as it is read: a rate\n" +
 		"a minute in rows 5 minutes apart, added up, is then the requests.\n" +
 		"stderr says where a column named for a rate (per_min, /s, rps) or in\n" +
@@ -298,6 +302,7 @@ var csvCommand = Command{
 		dir := fs.String("d", "", "with --type sparkline or number, write one for each column into `DIR` (made if it is not there), each named as its column")
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
+		logAxes := fs.String("log", "", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01)")
 		var top, bottom optFloat
 		fs.Var(&top, "max", "the value axis's top, a `NUMBER`: 10 for the means of a score out of 10, where the axis would end at the largest drawn")
 		fs.Var(&bottom, "min", "the value axis's bottom, a `NUMBER`: under bars, 0 or under, as a bar's length is its number from 0")
@@ -388,7 +393,7 @@ var csvCommand = Command{
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero,
+				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales)}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
@@ -429,7 +434,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep := fromCSV(table, ask)
@@ -1216,6 +1221,8 @@ type csvAsk struct {
 	fromZero bool
 	// bounds is --max and --min, the value axis's ends.
 	bounds bounds
+	// log is --log's axes: y, x or xy.
+	log string
 	// n is -n: each name's count of rows under it (xNames).
 	n bool
 	// totals is --totals: a Likert chart's sides' totals (sideTotals).
@@ -1335,7 +1342,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1440,6 +1447,11 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 	if xKind == "dates" {
 		var more []string
 		t, more = t.inDateOrder(xi)
+		notes = append(notes, more...)
+	}
+	if xKind == "numbers" && ask.kind == "line" && !ask.split && ask.sort == "" && !ask.grouped() {
+		var more []string
+		t, more = t.inLineOrder(xi)
 		notes = append(notes, more...)
 	}
 	t, more, bad := t.nameOrder(xi, xKind, ask)
@@ -1795,6 +1807,8 @@ type csvPlot struct {
 	fromZero bool
 	// bounds is --max and --min, set on the value axes (bounded).
 	bounds bounds
+	// log is --log's axes, y, x or xy, drawn on a log scale (logged).
+	log string
 	// wholes is whether each stack is a whole of 100 (--share's,
 	// stacked), whose value axis ends at 100 unless --max says.
 	wholes bool
@@ -1875,6 +1889,9 @@ func (p csvPlot) pointValue(pair compact) any {
 // dataOf is column i's cells as p's series draws them (seriesData),
 // each pair turned [number, date] where the dates are up the side.
 func (p csvPlot) dataOf(i int) compact {
+	if p.valueX() {
+		return p.t.numberPairs(p.xi, i)
+	}
 	data := p.t.seriesData(p.xi, i, p.timeAxis())
 	if !p.sideways() {
 		return data
@@ -1998,6 +2015,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	}
 	notes = append(notes, p.t.unitNotes(p.ys, p.split)...)
 	notes = append(notes, p.offZeroNotes()...)
+	notes = append(notes, nonEmpty([]string{p.unevenNote()})...)
 	if p.target != nil && lineKind(p.kind) {
 		option, more := p.targetLine()
 		return option, append(notes, more...), nil
@@ -2035,6 +2053,9 @@ func (p csvPlot) along() string {
 		return "numbers"
 	}
 	axis := "labels"
+	if p.valueX() {
+		axis = "numbers, each at its place"
+	}
 	if p.timeAxis() {
 		axis = "dates, on a time axis"
 		if _, labels := p.t.ticks(p.xi); labels != "" && p.kind != "sparkline" {
@@ -2597,7 +2618,7 @@ func (p csvPlot) rightEdge() int {
 		// the plot: 3,500,000 was cut.
 		return min(max(24, 4*(p.t.labelChars(p.ys)+p.t.unitChars(p.ys))+4), 80)
 	}
-	if !lineKind(p.kind) || p.timeAxis() || len(p.t.rows) == 0 {
+	if !lineKind(p.kind) || p.timeAxis() || p.valueX() || len(p.t.rows) == 0 {
 		return max(24, p.endRoom())
 	}
 	last := strings.TrimSpace(p.t.rows[len(p.t.rows)-1][p.xi])
@@ -2633,6 +2654,11 @@ func (p csvPlot) axisOption() obj {
 		o = append(o, kv{"xAxis", values}, kv{"yAxis", y})
 	case p.timeAxis():
 		o = append(o, kv{"xAxis", p.dateAxis()}, kv{"yAxis", values})
+	case p.valueX():
+		// About its numbers, as a scatter's: steps from 100 to 1,000
+		// are not drawn from 0.
+		x := obj{{"type", "value"}, {"scale", true}, {"name", cmp.Or(p.xName, t.header[p.xi])}, {"nameLocation", "middle"}, {"nameGap", 30}}
+		o = append(o, kv{"xAxis", x}, kv{"yAxis", values})
 	case kind == "bar-horizontal":
 		o = append(o, kv{"xAxis", values}, kv{"yAxis", category})
 	default:

@@ -219,6 +219,14 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `csv --type line` along a column of numbers (a step, a size) draws
+  each point at its place on an axis of numbers, its rows in their
+  order, where the numbers were spaced evenly as labels with no word of
+  it; bars along numbers spaced unevenly say so on stderr, and how to
+  have the line. `--log y` (`x`, `xy`) draws a line's or a scatter's
+  axis on a log scale, for numbers that span powers of ten; it refuses
+  bars, and names a cell at 0 or under. `--mark` takes a number on an
+  axis of numbers.
 - `csv --target` and `--limit` along more than 31 dates (a log of
   readings) draw a line on its time axis, the limit a dashed line
   across and each stretch past it a red band, named on stderr with when

@@ -247,7 +247,7 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 	under := make([]bool, len(data))
 	// On a time axis a point is [date, number], all of which {c} prints:
 	// each bar's is written on it.
-	same := !p.timeAxis()
+	same := !p.timeAxis() && !p.valueX()
 	for r, v := range data {
 		if pair, ok := v.(compact); ok && len(pair) == 2 {
 			v = p.pointValue(pair)
