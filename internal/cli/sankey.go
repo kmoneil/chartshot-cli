@@ -68,10 +68,11 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	// taken off the numbers: the bands alone say neither how much nor of
 	// what. The server's {c} is empty on a sankey, so the amount is
 	// worked out here and written whole.
-	unit, unitNote := t.axisUnit(vi)
-	if ask.unit != "" {
-		unit, unitNote = unitTemplate(ask.unit), ""
+	t, _, bad = t.withUnits([]int{vi}, ask, false)
+	if bad != nil {
+		return *bad
 	}
+	unit, unitNote := t.axisUnit(vi)
 	if unit == "" {
 		unit = "{value}"
 	}

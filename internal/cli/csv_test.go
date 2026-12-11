@@ -3935,3 +3935,43 @@ func TestCSVNamesEveryBadRowAndCellAtOnce(t *testing.T) {
 		t.Errorf("no -y: %s", r.stderr)
 	}
 }
+
+// --unit COLUMN=UNIT gives a column its own unit (t233): under --split,
+// revenue in Mio. € and headcount each took --unit's one, and the
+// headcount panel read 96 Mio. €. A plain --unit there names the panels
+// it went on.
+func TestCSVUnitForEachColumn(t *testing.T) {
+	const offices = "q,Umsatz,Beschäftigte\nQ1 2026,82,96\nQ2 2026,88,99\n"
+	o := optionOf(t, csvIn(offices, "--split", "--labels", "all", "--unit", "Umsatz=Mio. €", "--unit", "beschäftigte=people"))
+	if a, b := path(t, o, "yAxis", 0, "axisLabel", "formatter"), path(t, o, "yAxis", 1, "axisLabel", "formatter"); a != "{value} Mio. €" || b != "{value} people" {
+		t.Errorf("axes: %v, %v", a, b)
+	}
+	o = optionOf(t, csvIn(offices, "--split", "--unit", "Umsatz=Mio. €"))
+	if b := path(t, o, "yAxis", 1).(map[string]any)["axisLabel"]; b != nil {
+		t.Errorf("the panel not named: %v", b)
+	}
+	if r := csvIn(offices, "--split", "--unit", "Mio. €"); !strings.Contains(r.stderr, "--unit Mio. € is on every panel, Umsatz and Beschäftigte: --unit COLUMN=UNIT gives one its own\n") {
+		t.Errorf("one for all: %s", r.stderr)
+	}
+	if r := csvIn(offices, "--unit", "Mio. €"); strings.Contains(r.stderr, "every panel") {
+		t.Errorf("no panels: %s", r.stderr)
+	}
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--unit", "Umsat=€"}, "--unit names `Umsat`, and no column drawn is called that; did you mean `Umsatz`?"},
+		{[]string{"--unit", "Umsatz=€", "--unit", "ms"}, "and was given `ms`"},
+		{[]string{"--unit", "€", "--unit", "ms"}, "--unit is given twice"},
+		{[]string{"--unit", "Umsatz=€,umsatz=$"}, "names `Umsatz` twice"},
+	} {
+		if r := csvIn(offices, c.args...); r.code != exitUsage || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%v: exit %d, %s", c.args, r.code, r.stderr)
+		}
+	}
+	// A sankey's amounts, by its column of numbers.
+	o = optionOf(t, csvIn("a,b,n\nx,y,5\n", "--type", "sankey", "--unit", "n=kWh"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 0, "label", "formatter")); !strings.Contains(got, "5 kWh") {
+		t.Errorf("sankey: %s", jsonOf(path(t, o, "series", 0, "data")))
+	}
+}

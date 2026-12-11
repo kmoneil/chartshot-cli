@@ -505,7 +505,7 @@ needs no shell redirect, which command checks may stop.
   `--order Low,Medium,High` orders the names; a survey's scale orders
   itself.
 - `--name COLUMN=NAME,...` names series; `--subtitle TEXT`; `--unit
-  ms`, the unit where the cells have none.
+  ms`, the unit where the cells have none (`COLUMN=UNIT,...`, each its own).
 - `--highlight NAME` draws a series, or one series' bar, in colour and
   the rest grey; `--labels` writes numbers on bars and at a line's end
   (with `--limit`, how far each miss is over), `--labels all` at every

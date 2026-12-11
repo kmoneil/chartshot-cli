@@ -183,10 +183,11 @@ func btoi(b bool) int {
 	return 0
 }
 
-// derived is t as --ratio, --sort and --name leave it, once its rows
-// are arranged: the ratios in place of the columns they are of, the
-// rows in the order of the first series, and the series named, a long
-// table's measures and panels by group (t191).
+// derived is t as --ratio, --sort, --name and --unit leave it, once its
+// rows are arranged: the ratios in place of the columns they are of, the
+// rows in the order of the first series, the series named, a long
+// table's measures and panels by group (t191), and their units, found
+// by the names they are drawn with (t233).
 func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group *grouping, ask csvAsk) (*csvTable, []int, *grouping, []string, *report.Report) {
 	var notes []string
 	if ratios != nil {
@@ -198,7 +199,7 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		}
 		t = t.sorted(ys[0], ask.sort == "desc")
 	}
-	if ask.unit == "" {
+	if ask.unit == "" || ask.units != nil {
 		var said string
 		t, said = t.percentNamed(ys, ask.held)
 		notes = append(notes, nonEmpty([]string{said})...)
@@ -207,6 +208,9 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 	if bad != nil {
 		return nil, nil, nil, nil, bad
 	}
-	t, bad = t.renamed(xi, ys, names)
-	return t, ys, group, notes, bad
+	if t, bad = t.renamed(xi, ys, names); bad != nil {
+		return nil, nil, nil, nil, bad
+	}
+	t, more, bad := t.withUnits(ys, ask, ask.split)
+	return t, ys, group, append(notes, more...), bad
 }

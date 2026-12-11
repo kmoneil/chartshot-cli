@@ -267,6 +267,8 @@ var csvCommand = Command{
 		"with its own axis: for series whose sizes differ so much that one\n" +
 		"would read flat beside another, which stderr says when it sees it, as\n" +
 		"it does series on one axis written in different units (%, $, none).\n" +
+		"--unit COLUMN=UNIT gives a panel its unit where the cells have none\n" +
+		"(--unit 'revenue=Mio. €'); a plain --unit goes on every panel.\n" +
 		"--same-scale gives the panels one y scale, for series of one measure\n" +
 		"(revenue by region). Where csv's -w and -h, or --slide's 800 by 450,\n" +
 		"are short of the stack and wide, the panels are side by side, four\n" +
@@ -305,7 +307,8 @@ var csvCommand = Command{
 		fs.Var(&marked, "mark", "a line at a place along x and a name by it, `WHEN=LABEL`: a date as the file writes one, or a name; START/END=LABEL is a band; more after commas, or --mark again")
 		var labels labelsFlag
 		fs.Var(&labels, "labels", "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it; --labels all, every point's number too, up to 24 along a line")
-		unit := fs.String("unit", "", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers, or % from a name such as uptime_pct, when not given)")
+		var unit listFlag
+		fs.Var(&unit, "unit", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers, or % from a name such as uptime_pct, when not given); COLUMN=UNIT gives one column its own, as panels in other units want, more after commas or --unit again")
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450, or taller for panels)")
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
 		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow")
@@ -378,11 +381,21 @@ var csvCommand = Command{
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: *unit, slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero,
+				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales)}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
 			}
+			for i, u := range unit {
+				if strings.Contains(u, "=") {
+					unit[i] = pairs(listFlag{u})
+				}
+			}
+			units, unitBad := unitPairs(unit)
+			if unitBad != "" {
+				return inv.usagef("%s", unitBad)
+			}
+			ask.units = units
 			ask.marks, ask.markBad = marksOf(marked)
 			for i := range ask.marks {
 				ask.marks[i].at = isoMark(ask.marks[i].at, table.slashOrder)
@@ -1168,8 +1181,11 @@ type csvAsk struct {
 	labels  bool
 	// everyPoint is --labels all: a number at every point, a line's too.
 	everyPoint bool
-	unit       string
-	slide      bool
+	// unit is --unit as given, every occurrence after commas; units its
+	// COLUMN=UNIT pairs, or nil for one unit for every column (t233).
+	unit  string
+	units []unitPair
+	slide bool
 	// over is --over's option, laid over csv's last, or nil.
 	over *overlay
 	// overTitled is whether the title is --over's file's, --title not
@@ -1301,7 +1317,6 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	rowNotes = append(rowNotes, more...)
-	t = t.withAskedUnit(ys, unitTemplate(ask.unit))
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")

@@ -219,6 +219,11 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot csv --unit COLUMN=UNIT` gives a column its own unit, more
+  after commas or `--unit` again, as panels in other units want: under
+  `--split`, `--unit "Mio. €"` went on every panel, and a headcount
+  panel read `96 Mio. €`. A plain `--unit` under `--split` names the
+  panels it went on.
 - `chartshot csv` names every row of another length than the header's,
   and every cell of a column drawn that is not a number, in one run, up
   to six and then how many more: it named the first and stopped, so a
