@@ -2238,10 +2238,10 @@ func (p csvPlot) dateAxis(keys ...kv) obj {
 
 // fromMonth is the time axis x drawn from the start of the month of its
 // first date, where the server writes its own labels (ticks gives none)
-// and the date falls a little past that start, a tenth of the axis or
-// less: weeks from 5 January read Feb to Jun, the server labelling the
-// months that start inside the dates, and January, a third of the plot
-// under it, was named nowhere (t159). And where the dates lie in one
+// and the date falls a little past that start (monthStart): weeks from
+// 5 January read Feb to Jun, the server labelling the months that start
+// inside the dates, and January, a third of the plot under it, was named
+// nowhere (t159). And where the dates lie in one
 // year and the axis starts on its first day, that day's label is its
 // month's, Jan, where the server writes the year: '2026, Feb, Mar' was
 // taken for a mistake (t81), and the axis is named for the year
@@ -2253,8 +2253,7 @@ func (p csvPlot) fromMonth(x obj) obj {
 		return x
 	}
 	first, last := span(stamps)
-	start := time.Date(first.Year(), first.Month(), 1, 0, 0, 0, 0, first.Location())
-	if gap := first.Sub(start); gap > 0 && gap*10 <= last.Sub(start) {
+	if start, ok := monthStart(first, last); ok {
 		x, first = append(x, kv{"min", start.UnixMilli()}), start
 	}
 	if first.Year() == last.Year() && first.YearDay() == 1 && first.Equal(first.Truncate(24*time.Hour)) {
@@ -2263,10 +2262,45 @@ func (p csvPlot) fromMonth(x obj) obj {
 	return x
 }
 
+// monthStart is the start of the month of first, where a time axis from
+// first to last is drawn from it (fromMonth): first falls past it by a
+// week or less, and a tenth of the axis or less. Further, the axis had
+// an empty strip before its data, which read as data missing, and
+// still no month named: from 10 September the server's first label was
+// a lone 2 (t230).
+func monthStart(first, last time.Time) (time.Time, bool) {
+	start := time.Date(first.Year(), first.Month(), 1, 0, 0, 0, 0, first.Location())
+	gap := first.Sub(start)
+	return start, gap > 0 && gap <= 7*24*time.Hour && gap*10 <= last.Sub(start)
+}
+
+// spanName is a time axis's name where it starts at its data, past the
+// start of a month (monthStart does not move it there), and the server
+// writes its labels: the first it writes is a day's (17) or the next
+// month's, so the dates are named, 10 Sep – 8 Dec 2026, and with them
+// the first month (t230). "" where yearName's reasons for none hold, and
+// where the axis starts on a month's first day, which is labelled.
+func (p csvPlot) spanName() string {
+	stamps := p.t.stamps(p.xi)
+	if !p.timeAxis() || p.split || len(stamps) == 0 || p.kind == "sparkline" {
+		return ""
+	}
+	if _, labels := p.t.ticks(p.xi); labels != "" {
+		return ""
+	}
+	first, last := span(stamps)
+	if _, moved := monthStart(first, last); moved || first.Day() == 1 ||
+		strings.Contains(p.title+" "+p.subtitle, strconv.Itoa(first.Year())) {
+		return ""
+	}
+	return datesName(first, last, p.locale)
+}
+
 // yearNamed is the x axis x named for the year of its dates, centred
-// under its labels, where yearName gives one.
+// under its labels, where yearName gives one; or for its dates, where
+// weekName or spanName does.
 func (p csvPlot) yearNamed(x obj) obj {
-	year := cmp.Or(p.weekName(), p.yearName())
+	year := cmp.Or(p.weekName(), p.spanName(), p.yearName())
 	if year == "" {
 		return x
 	}

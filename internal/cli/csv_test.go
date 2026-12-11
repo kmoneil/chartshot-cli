@@ -94,7 +94,11 @@ func TestCSVNamesTheYearOfItsDates(t *testing.T) {
 		args []string
 		want any
 	}{
-		"weeks from the 5th":       {"w,n\n2026-01-05,1\n2026-01-12,2\n2026-02-02,3\n", nil, "2026"},
+		// Its first label is a day's, 5: named for its dates, January
+		// with them (t230).
+		"weeks from the 5th":       {"w,n\n2026-01-05,1\n2026-01-12,2\n2026-02-02,3\n", nil, "5 Jan – 2 Feb 2026"},
+		"from 10 September":        {days("2026-09-10", 90), []string{"-y", "visits"}, "10 Sep – 8 Dec 2026"},
+		"from 10 September, de":    {days("2026-09-10", 90), []string{"-y", "visits", "--locale", "de"}, "10 Sep – 8 Dez 2026"},
 		"months as names, a limit": {"m,n\n2026-01,1\n2026-02,9\n", []string{"--limit", "5"}, "2026"},
 		// A week, labelled by weekday, is named for its dates (t205).
 		"a week of hours": {"t,n\n2026-03-28 00:00,1\n2026-04-04 00:00,2\n", nil, "28 Mar – 4 Apr 2026"},
@@ -156,6 +160,9 @@ func TestCSVLabelsTheFirstMonthOfATimeAxis(t *testing.T) {
 		{"over two years", weeks("2025-11-03", 20), nil, `{"min":1761955200000,"minInterval":86400000,"type":"time"}`},
 		// The month's start a fifth of the axis before: the server's own.
 		{"from 20 January", days("2026-01-20", 70), []string{"-y", "visits"}, `{"minInterval":86400000,"type":"time"}`},
+		// Nine days before: an empty strip before the data, and the
+		// server's first label a lone 2 (t230).
+		{"from 10 September", days("2026-09-10", 90), []string{"-y", "visits"}, `{"minInterval":86400000,"type":"time"}`},
 		{"from 1 March", days("2026-03-01", 70), []string{"-y", "visits"}, `{"minInterval":86400000,"type":"time"}`},
 		// Months keep {MMM} from their first, and a slide too.
 		{"months", "m,n\n2026-01,1\n2026-02,2\n", nil, `{"axisLabel":{"formatter":"{MMM}"},"minInterval":2419200000,"type":"time"}`},
@@ -3459,9 +3466,9 @@ func TestCSVOverOnTheSameDataDrawsTheSavedChart(t *testing.T) {
 	if r.code != 0 || path(t, optionOf(t, r), "title", "text") != "Downloads" || path(t, optionOf(t, r), "title", "subtext") != "January to March 2026" {
 		t.Errorf("--subtitle under the file's title: exit %d %s", r.code, r.stderr)
 	}
-	// A file with no title has the year named along x, as csv drew it.
+	// A file with no title has its dates named along x, as csv drew it.
 	keep(csvIn(weeks))
-	if got := path(t, optionOf(t, csvIn(weeks, "--over", saved)), "xAxis", "name"); got != "2026" {
+	if got := path(t, optionOf(t, csvIn(weeks, "--over", saved)), "xAxis", "name"); got != "5 Jan – 2 Feb 2026" {
 		t.Errorf("no title: x named %v", got)
 	}
 	// Where the file's title names the axes, the note says whose it is.

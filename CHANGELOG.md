@@ -219,6 +219,13 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot csv` starts a time axis at its data unless the first date
+  is within a week of its month's start: from 10 September the axis
+  began on the 1st, an empty strip read as missing data, and the
+  server's first label was a lone `2` with no month. An axis that
+  starts past a month's start, where the server writes its labels, is
+  named for its dates, `10 Sep – 8 Dec 2026`, so its first month is
+  named, where it was named for the year.
 - `chartshot csv --share` with stacked bars or areas ends the value
   axis at 100%, as each stack is a whole: shares written to add up to
   100 can add up to a hair over it as the server sums them (`7.7`,
