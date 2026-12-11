@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -117,10 +118,12 @@ func TestRenderDrawsSeveralChartsAsText(t *testing.T) {
 	srv := serveRecorded(t, "render_txt")
 	text := recordedText(t, "render_txt").Text
 	r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--txt")
-	if r.code != 0 || r.stdout != "out/a.txt\nout/b.txt\n" {
+	// The paths are this system's: out\a.txt on Windows.
+	a, b := filepath.Join("out", "a.txt"), filepath.Join("out", "b.txt")
+	if r.code != 0 || r.stdout != a+"\n"+b+"\n" {
 		t.Errorf("%+v", r)
 	}
-	for _, name := range []string{"out/a.txt", "out/b.txt"} {
+	for _, name := range []string{a, b} {
 		if got, _ := os.ReadFile(name); string(got) != text {
 			t.Errorf("%s holds %q", name, got)
 		}
