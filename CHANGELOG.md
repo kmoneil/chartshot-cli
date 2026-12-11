@@ -231,6 +231,14 @@ notes, and will not publish a version without one (RELEASING.md).
   the value axis, on bars, lines and scatters), works out a print size
   (174 mm at 300 dpi is `-w 685 --dpr 3`, its 12 px text 8.6 pt), and
   lists `-d`, `--dark` and `--dark-bg` for diagrams.
+- The guide says how several charts go in one image (a list of grids,
+  each axis and series naming its own, a gauge or a pie placed by its
+  centre, headings as a list of titles, a big number as graphic text);
+  how an option written as JavaScript is brought over (JSON, a template
+  or a point's own text for a formatter function, graphic shapes for a
+  custom series, a tile map for a map); and that Mermaid's init line,
+  front matter config and a gantt's `excludes`, `todayMarker`, `crit`
+  and `milestone` are taken as written.
 - `csv --type heatmap` colours a cell for each number, its key under
   it: from 0, or red and blue about 0 where the numbers lie both sides.
   A file that is the grid (a cohort's weeks, a confusion matrix) is

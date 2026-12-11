@@ -450,6 +450,11 @@ hello.png
   picture. `--cols` is the width to fit, 20 to 200 (80), and
   `--ascii` keeps to `+-|<>`. Sequence and flowchart draw as text so
   far: another type is refused (`bad_parameter`, exit 6).
+- Mermaid's own syntax and config carry: a `%%{init: {...}}%%` line or
+  front matter's `config:`, a gantt's `excludes`, `todayMarker`, `crit`
+  and `milestone`. A warning names a config key with no effect, and
+  `themeVariables` under a theme other than `base`; a `click`'s link is
+  not written.
 - A diagram with an error in it is not drawn at all, where a chart with
   a warning still is. Each error is a line on stderr as a compiler
   writes one, `file:line:column: error: message (code)`, and the exit
@@ -663,6 +668,14 @@ An option is a JSON object. Most charts need only these keys:
   `"markArea": {"data": [[{"name": "outage", "xAxis": X1}, {"xAxis":
   X2}]]}` a band. X is a label, or a date on a time axis.
   `"label": {"formatter": "{b}"}` names a line.
+- Several charts in one image, a dashboard, are one option. `grid` is
+  a list of boxes (`left`, `top`, `width`, `height`, pixels or `"50%"`);
+  an axis names its box by `gridIndex`, a series its axes by
+  `xAxisIndex` and `yAxisIndex`. A pie or a gauge is placed by `center`
+  and `radius`; a heatmap's `visualMap` names it by `seriesIndex`;
+  `title` is a list, a heading a box; and a big number is `graphic`
+  text, `{"type": "text", "left": 150, "top": 300, "style": {"text":
+  "1,204", "fontSize": 44}}`. Draw it at the screen's size.
 
 A theme is not a key of the option: it is `--theme NAME` on render,
 validate and url (`dark` among ten; `chartshot capabilities` lists
@@ -681,6 +694,17 @@ function (a template string such as `"{b}: {c}"` works, and in a label
 PNG, characters the font lacks, CJK and emoji among them: boxes, and a
 warning (an SVG draws them in its viewer's fonts; `validate --svg` checks
 as for one).
+
+An option written as JavaScript for the reference: make it JSON
+(`JSON.stringify(option)`: quoted keys, no comments, trailing commas or
+functions), and its keys carry as they are. `validate` names each key
+not read by its path, which is also how to learn what a series, a
+label or a `markPoint` takes. A formatter function becomes a template
+(`"{b}: {c}"`; an axis's `"${value}"`, a time axis's `"{d} {MMM}"`), or
+on one point its text: `{"value": 1200, "label": {"show": true,
+"formatter": "1,200"}}`. A custom series becomes `graphic` shapes
+(`rect`, `circle`, `line`, `polygon`) or a `markArea`; a map, a tile
+map (`heatmap-tiles`) or `lines`.
 
 Without an account an option holds up to 10,000 values, more than 600
 pixels can show: sum or sample them first.
