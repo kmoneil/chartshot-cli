@@ -28,9 +28,11 @@ func msOf(date string) int64 {
 // --mark draws an event on a chart of dates: a line at a date with its
 // name over it, and a band between two, in a grey that is no series'
 // colour, on the first series alone (t144). It took an --over file with
-// the dates in milliseconds.
+// the dates in milliseconds. On a line, the line is drawn under the
+// series, z 1, not through the peak it explains (t208); not on bars,
+// nor a stack's areas, which would hide it.
 func TestCSVMarksADateAndAWindow(t *testing.T) {
-	const style = `"label":{"formatter":"{b}","position":"end"},"lineStyle":{"color":"#8a93a3","type":"solid","width":1},"silent":true,"symbol":"none"}`
+	const style = `"label":{"formatter":"{b}","position":"end"},"lineStyle":{"color":"#8a93a3","type":"solid","width":1},"silent":true,"symbol":"none","z":1}`
 	r := csvIn(weekly, "--mark", "2026-01-12=v1.0", "--mark", "2026-01-19/2026-01-26=outage")
 	o := optionOf(t, r)
 	wantLine := fmt.Sprintf(`{"data":[{"name":"v1.0","xAxis":%d}],`, msOf("2026-01-12")) + style
@@ -46,6 +48,11 @@ func TestCSVMarksADateAndAWindow(t *testing.T) {
 		s := path(t, o, "series", n).(map[string]any)
 		if s["markLine"] != nil || s["markArea"] != nil {
 			t.Errorf("series %d is marked too: %s", n, jsonOf(s))
+		}
+	}
+	for _, kind := range []string{"bar", "line-stacked"} {
+		if z := path(t, optionOf(t, csvIn(weekly, "--mark", "2026-01-12=v1.0", "--type", kind)), "series", 0, "markLine").(map[string]any)["z"]; z != nil {
+			t.Errorf("%s: z %v", kind, z)
 		}
 	}
 	if r.stderr != "chartshot csv: line of linux, macos, windows by week (dates, on a time axis), 5 rows\n" {

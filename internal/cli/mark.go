@@ -536,6 +536,11 @@ func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
 	case len(lines) == 0:
 	case beside:
 		s = setKey(s, "markLine", setKey(was, "data", slices.Concat(keyOf(was, "data").([]any), lines)))
+	case p.kind == "line":
+		// Under the line, z 1 to its 3, not through the peak it
+		// explains (t176, t208); not under an area's fill, which hides
+		// it, nor a bar's.
+		s = append(s, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"z", 1}, {"lineStyle", line}, {"label", name(over)}, {"data", lines}}})
 	default:
 		s = append(s, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", name(over)}, {"data", lines}}})
 	}

@@ -219,6 +219,10 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot csv --mark` draws its lines under a line chart's series
+  (`"z": 1`), not through the peak a mark explains, now the server
+  reads a mark line's `z`. Bars and stacked areas keep theirs over
+  them, which would hide a line under.
 - `chartshot csv --unit COLUMN=UNIT` gives a column its own unit, more
   after commas or `--unit` again, as panels in other units want: under
   `--split`, `--unit "Mio. €"` went on every panel, and a headcount
