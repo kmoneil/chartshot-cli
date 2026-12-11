@@ -145,6 +145,19 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 		case "title":
 			v = lay(keyOf(o, "title"), withoutAsked(v, ask), e.k, &kept)
 			laid = append(laid, e.k)
+		case "graphic":
+			// The file's footnote is csv's now (footnoted), and the rest
+			// of its graphics are added to csv's, not laid over them by
+			// place.
+			var all []any
+			for _, g := range listOf(keyOf(o, "graphic")) {
+				all = append(all, g)
+			}
+			if all = append(all, withoutFootnote(listOf(v))...); len(all) == 0 {
+				continue
+			}
+			v = all
+			laid = append(laid, e.k)
 		default:
 			v = lay(keyOf(o, e.k), v, e.k, &kept)
 			laid = append(laid, e.k)

@@ -219,6 +219,12 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `csv --footnote TEXT` writes a line small at the chart's bottom left,
+  a source or a note, wrapped short of the watermark, with the plot (or
+  a Likert chart's legend, or a sankey) raised over it. `--over`'s file
+  carries it to the next chart, and `--footnote` replaces it; the file's
+  own graphics are kept beside it. `help csv` says how to write one by
+  hand.
 - `csv --type line` along a column of numbers (a step, a size) draws
   each point at its place on an axis of numbers, its rows in their
   order, where the numbers were spaced evenly as labels with no word of

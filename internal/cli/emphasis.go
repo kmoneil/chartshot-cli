@@ -679,8 +679,12 @@ func dressed(o obj, ask csvAsk) (obj, []string, *report.Report) {
 	if ask.slide {
 		o = forSlide(o)
 	}
-	o, notes := laidOver(o, ask.over, ask)
-	return o, notes, nil
+	o = footnoted(o, ask)
+	laid, notes := laidOver(o, ask.over, ask)
+	if ask.footnote != "" {
+		laid = keptOver(laid, o)
+	}
+	return laid, notes, nil
 }
 
 // forSlide is o with --slide's larger text, and room made for it: what

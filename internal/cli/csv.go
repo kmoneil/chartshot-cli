@@ -45,7 +45,7 @@ const csvTasks = "By task, each told of under its heading after the options:\n" 
 	"  a survey's answers as shares                  --type likert, --totals\n" +
 	"  against a target, or under a limit            --target, --limit\n" +
 	"  a release or an outage on the chart           --mark\n" +
-	"  a series named, a title and a subtitle        --name, --title, --subtitle\n" +
+	"  a series named, a title and a subtitle        --name, --title, --subtitle, --footnote\n" +
 	"  one column as a percent of another, an order  --ratio, --sort\n" +
 	"  one series stood out, numbers on the bars     --highlight, --labels, --unit, --slide\n" +
 	"  a panel for each series                       --split\n" +
@@ -160,13 +160,19 @@ var csvCommand = Command{
 		"period of the dates along x, leaving out a part period at either end;\n" +
 		"--mean averages instead.\n" +
 		"\n" +
-		"Names (--name, --title, --subtitle):\n" +
+		"Names (--name, --title, --subtitle, --footnote):\n" +
 		"A series is named for its column, and the chart for its one series.\n" +
 		"--name p50_ms=p50,p95_ms=p95 names series for the legend, --title the\n" +
 		"chart, and --subtitle puts a line under the title. Rows put into one\n" +
 		"are titled by how (mean score by years); where --title takes that\n" +
 		"place, the axes say it, named for the columns, and --name names x's\n" +
 		"column too (--name years=\"Years of experience\").\n" +
+		"--footnote \"Source: city ledger\" writes a line small at the bottom\n" +
+		"left, under the chart: a source, or a note (Fiscal year starts in\n" +
+		"April). It wraps short of the watermark at the right, and the plot is\n" +
+		"raised over it. By hand, it is a graphic text: {\"graphic\": [{\"type\":\n" +
+		"\"text\", \"left\": 16, \"bottom\": 8, \"style\": {\"text\": \"Source: ...\",\n" +
+		"\"fontSize\": 11}}]}, with the grid's bottom raised by 20 for it.\n" +
 		"\n" +
 		"A percent of another column (--ratio), and --sort:\n" +
 		"--ratio errors/requests draws errors as a percent of requests, in\n" +
@@ -238,7 +244,8 @@ var csvCommand = Command{
 		"csv's. The numbers stay csv's (a series' data, an axis's labels), so\n" +
 		"last month's option, edited by hand, can be given whole: csv new.csv\n" +
 		"--over chart.json -o chart.json keeps the edits and draws the new rows.\n" +
-		"--title and --subtitle win over the file's title.\n" +
+		"--title and --subtitle win over the file's title, and --footnote over\n" +
+		"its footnote, which is drawn again where it is not given.\n" +
 		"\n" +
 		"Settings the file carries (--locale, -w, -h, --dpr):\n" +
 		"--locale de, -w, -h and --dpr are written into the file beside the\n" +
@@ -302,6 +309,7 @@ var csvCommand = Command{
 		dir := fs.String("d", "", "with --type sparkline or number, write one for each column into `DIR` (made if it is not there), each named as its column")
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
+		footnote := fs.String("footnote", "", "write `TEXT` small at the chart's bottom left, its source or a note (Fiscal year starts in April); --over's file carries it")
 		logAxes := fs.String("log", "", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01)")
 		var top, bottom optFloat
 		fs.Var(&top, "max", "the value axis's top, a `NUMBER`: 10 for the means of a score out of 10, where the axis would end at the largest drawn")
@@ -393,7 +401,7 @@ var csvCommand = Command{
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes,
+				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales)}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
@@ -413,6 +421,7 @@ var csvCommand = Command{
 				ask.marks[i].at = zonedMark(isoMark(ask.marks[i].at, table.slashOrder), table.clock)
 			}
 			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
+			ask.footnote = over.footnoted(ask.footnote)
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
@@ -434,7 +443,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep := fromCSV(table, ask)
@@ -1223,6 +1232,9 @@ type csvAsk struct {
 	bounds bounds
 	// log is --log's axes: y, x or xy.
 	log string
+	// footnote is --footnote's line under the chart, or --over's file's
+	// (footnoted).
+	footnote string
 	// n is -n: each name's count of rows under it (xNames).
 	n bool
 	// totals is --totals: a Likert chart's sides' totals (sideTotals).

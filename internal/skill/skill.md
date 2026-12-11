@@ -441,13 +441,12 @@ hello.png
   a width, and its height follows (`-h` is a usage error). `--theme` is
   `default`, `neutral`, `dark`, `forest` or `base`, not a chart's.
 - `--txt` draws it in box-drawing characters, to stdout, or to `-o`'s
-  `.txt`: a picture for a terminal, a commit message or a code block,
-  that reads back as text, in a monospace font.
+  `.txt`: a picture for a terminal or a code block, read back as text,
+  in a monospace font.
   Its last line is the mark, `charts.littleguy.dev`: keep it with the
   picture. `--cols` is the width to fit, 20 to 200 (80), and
-  `--ascii` keeps to `+-|<>`. Only some types draw as text, sequence
-  and flowchart so far: another is refused (`bad_parameter`, exit 6),
-  and still draws as a PNG.
+  `--ascii` keeps to `+-|<>`. Sequence and flowchart draw as text so
+  far: another type is refused (`bad_parameter`, exit 6).
 - A diagram with an error in it is not drawn at all, where a chart with
   a warning still is. Each error is a line on stderr as a compiler
   writes one, `file:line:column: error: message (code)`, and the exit
@@ -470,8 +469,8 @@ A chart or a diagram: numbers to compare are a chart; steps, messages,
 states, tables or structure, with no number to plot, are a diagram.
 Mermaid has charts of its own (`pie`, `xychart-beta`, `sankey-beta`),
 plainer than an option's: use them when the source must stay Mermaid.
-A report often wants both, a chart of what was measured and a diagram
-of how it works; draw each from its own file.
+A report may want both, what was measured and how it works: draw
+each from its own file.
 
 ## A CSV's columns as an option: chartshot csv
 
@@ -481,7 +480,7 @@ chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--by COLUMN] [--type TYPE] [--ti
 ```
 
 `chartshot csv data.csv -o data.json` writes an option with the
-CSV's columns as its series, styled as the example of its type, with
+CSV's columns as its series, styled as its type's example, with
 no network. FILE `-` is stdin. Without `-o` it goes to stdout; `-o`
 needs no shell redirect, which command checks may stop.
 
@@ -504,7 +503,9 @@ needs no shell redirect, which command checks may stop.
   counts as percents.
   `--order Low,Medium,High` orders the names; a survey's scale orders
   itself.
-- `--name COLUMN=NAME,...` names series; `--subtitle TEXT`; `--unit
+- `--name COLUMN=NAME,...` names series; `--subtitle TEXT`;
+  `--footnote TEXT` a source line at the bottom (by hand, a `graphic`
+  text at `bottom` 8, the grid raised); `--unit
   ms`, the unit where the cells have none (`COLUMN=UNIT,...`, each its own).
 - `--highlight NAME` draws a series, or one series' bar, in colour and
   the rest grey; `--labels` writes numbers on bars and at a line's end
@@ -546,7 +547,7 @@ needs no shell redirect, which command checks may stop.
   (line or bar, 2 to 4), side by side if csv's `-w` and `-h` (or
   `--slide`) are wide; `--same-scale` gives them one scale.
 - `--every week` (`day`, `month`, `quarter`, `year`) sums each column
-  over each period, leaving out a part one at either end;
+  over each period, a part one at either end left out;
   `--mean` averages. An option past 16 KB is refused without an
   account: stderr says so.
 
