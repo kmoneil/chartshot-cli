@@ -592,7 +592,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		notes = append(notes, fmt.Sprintf("--sort %s orders the bars by the share of answers for less the share against, the %s first: %s", ask.sort, first, said[0]))
 	}
 	if tall > 0 {
-		if note := tallNote(fmt.Sprintf("%d %s", len(qs), by.bars(len(qs))), "for each bar", tall, ask.slideSized(), ask.givenHeight()); note != "" {
+		if note := tallNote(fmt.Sprintf("%d %s", len(qs), by.bars(len(qs))), "for each bar", tall, tall, ask.slideSized(), ask.givenHeight()); note != "" {
 			notes = append(notes, note)
 		}
 	}

@@ -280,12 +280,13 @@ func (a csvAsk) givenHeight() int {
 // it is laid out for where the file carries it, else the -h to draw it
 // at, and where -h gives less, that it does and the labels crowd (a run
 // drew three panels at 450 and found them piled up, t174). Nothing where
-// -h gives enough.
-func tallNote(what, each string, height int, carried bool, given int) string {
+// -h gives need, the least with room: height is need rounded up, and
+// -h 540 was called short of a 550 where 502 had room (t246).
+func tallNote(what, each string, height, need int, carried bool, given int) string {
 	switch {
 	case carried:
 		return fmt.Sprintf("%s: laid out %d high, for room %s", what, height, each)
-	case given >= height:
+	case given >= need:
 		return ""
 	case given > 0:
 		return fmt.Sprintf("%s: -h %d is short of the %d they need, and their labels crowd: -h %d or taller gives room %s", what, given, height, height, each)

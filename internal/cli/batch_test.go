@@ -632,6 +632,15 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 	if r = srv.chartshot("render", "sales.json", "--html"); !strings.HasPrefix(r.stdout, `<img src="sales.png" width="`) || strings.Contains(r.stdout, "picture") {
 		t.Errorf("--html alone: %+v", r)
 	}
+	// --src names the images as a page finds them: one in -d's
+	// directory, a site that serves them from a path of its own (t246).
+	if r = srv.chartshot("render", "sales.json", "-d", "img", "--dark", "--html", "--src", "."); !strings.HasPrefix(r.stdout,
+		`<picture><source media="(prefers-color-scheme: dark)" srcset="sales-dark.png"><img src="sales.png" width="`) {
+		t.Errorf("--html --src .: %+v", r)
+	}
+	if r = srv.chartshot("render", "sales.json", "-d", "img", "--html", "--src", "/img/charts/"); !strings.HasPrefix(r.stdout, `<img src="/img/charts/sales.png" width="`) {
+		t.Errorf("--html --src /img/charts/: %+v", r)
+	}
 	// With no --alt the text is the option's title, and a file that
 	// carries its settings has its option a level down (t142): every
 	// one csv wrote with a size or a locale was Chart.
@@ -643,6 +652,7 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 
 	for argv, want := range map[string]string{
 		"render sales.json --dark-bg #000":           "--dark-bg is the background of --dark's image: give --dark with it",
+		"render sales.json --src img":                "--src is where --html's tags find the images: give --html with it",
 		"render sales.json --alt x":                  "--alt is the text of --html's image: give --html with it",
 		"render sales.json --dark -o -":              "--dark and --html are of image files",
 		"render hello.mmd --txt --dark":              "--txt and --ansi draw text",

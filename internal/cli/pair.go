@@ -10,7 +10,7 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
-// pairMistake is what is wrong with --dark, --dark-bg, --html and --alt
+// pairMistake is what is wrong with --dark, --dark-bg, --html, --src and --alt
 // as they were given with the rest, or "".
 func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 	stdin := slices.Contains(inputs, "-")
@@ -19,6 +19,8 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 		return "--dark-bg is the background of --dark's image: give --dark with it"
 	case b.alt != "" && !b.html:
 		return "--alt is the text of --html's image: give --html with it"
+	case b.src.given && !b.html:
+		return "--src is where --html's tags find the images: give --html with it"
 	case b.table && !b.html:
 		return "--table lays --html's tags out in a table: give --html with it"
 	case b.alt != "" && len(inputs) > 1:
@@ -36,9 +38,9 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 }
 
 // imageTags is an HTML tag for each input drawn, a line each (tagsOf).
-func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt string) string {
+func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag) string {
 	var b strings.Builder
-	for _, tag := range tagsOf(jobs, rows, drawn, alt) {
+	for _, tag := range tagsOf(jobs, rows, drawn, alt, src) {
 		if tag != "" {
 			b.WriteString(tag + "\n")
 		}
@@ -49,8 +51,9 @@ func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt strin
 // tagsOf is the HTML tag of each job's image, by its index: an <img>
 // with the size it is shown at, and where --dark drew a second, a
 // <picture> that gives a reader whose page is dark that one. --dark's
-// second drawing, and an image that was not drawn, have "".
-func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string) []string {
+// second drawing, and an image that was not drawn, have "". An image is
+// named as it was written, or as src names it.
+func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag) []string {
 	tags := make([]string, len(jobs))
 	for i, j := range jobs {
 		if j.dark || rows[i].Output == "" {
@@ -60,11 +63,10 @@ func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string) 
 		if out := drawn[i].Outputs; len(out) > 0 && out[0].Width > 0 && out[0].Height > 0 {
 			size = `" width="` + strconv.Itoa(out[0].Width) + `" height="` + strconv.Itoa(out[0].Height)
 		}
-		// A page's paths have forward slashes, whatever this system's.
-		img := `<img src="` + htmlText(filepath.ToSlash(rows[i].Output)) + size + `" alt="` + htmlText(altOf(j, alt)) + `">`
+		img := `<img src="` + htmlText(src.of(rows[i].Output)) + size + `" alt="` + htmlText(altOf(j, alt)) + `">`
 		dark := ""
 		if i+1 < len(jobs) && jobs[i+1].dark {
-			dark = filepath.ToSlash(rows[i+1].Output)
+			dark = src.of(rows[i+1].Output)
 		}
 		tags[i] = picture(dark, img)
 	}
@@ -91,4 +93,35 @@ func altOf(j job, alt string) string {
 		data = file.option
 	}
 	return altText("", data)
+}
+
+// srcFlag is --src: where a page finds the images --html's tags name.
+// A tag's src is else the path its image was written to, -d's directory
+// and all: right for a page beside that directory, and wrong for one in
+// it, or for a site that serves the images from another path (t246).
+type srcFlag struct {
+	given bool
+	dir   string
+}
+
+func (s *srcFlag) String() string { return s.dir }
+
+func (s *srcFlag) Set(v string) error {
+	s.given, s.dir = true, v
+	return nil
+}
+
+// of is the src of the image written to file: as it was written, or its
+// name under --src's directory, which "" and "." leave bare. A page's
+// paths have forward slashes, whatever this system's.
+func (s srcFlag) of(file string) string {
+	file = filepath.ToSlash(file)
+	if !s.given {
+		return file
+	}
+	name := file[strings.LastIndex(file, "/")+1:]
+	if s.dir == "" || s.dir == "." {
+		return name
+	}
+	return strings.TrimSuffix(s.dir, "/") + "/" + name
 }

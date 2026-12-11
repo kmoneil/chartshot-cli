@@ -338,7 +338,7 @@ func TestCSVPutsDatesOnATimeAxis(t *testing.T) {
 	// writes each bar's number on it, and --highlight greys the point it
 	// does not name.
 	o = optionOf(t, csvIn("month,n\n2026-01,1200\n2026-02,2400\n", "--type", "bar", "--labels", "--highlight", "2026-02"))
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"itemStyle":{"color":"rgba(138,147,163,0.55)"},"label":{"formatter":"1,200"},"value":[1767225600000,1200]},`+
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"itemStyle":{"color":"rgba(96,104,118,0.72)"},"label":{"formatter":"1,200"},"value":[1767225600000,1200]},`+
 		`{"label":{"formatter":"2,400"},"value":[1769904000000,2400]}]` {
 		t.Errorf("labels and highlight: %s", got)
 	}
@@ -3128,19 +3128,19 @@ func TestCSVHighlightGreysTheRest(t *testing.T) {
 	// Bars of one series: by their names along x, in any case.
 	o = optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--highlight", "feb,MAR"))
 	if jsonOf(path(t, o, "series", 0, "itemStyle")) != `{"borderRadius":[4,4,0,0]}` ||
-		jsonOf(path(t, o, "series", 0, "data")) != `[{"itemStyle":{"color":"rgba(138,147,163,0.55)"},"value":1210},1342,1503]` {
+		jsonOf(path(t, o, "series", 0, "data")) != `[{"itemStyle":{"color":"rgba(96,104,118,0.72)"},"value":1210},1342,1503]` {
 		t.Errorf("bars: %s", jsonOf(path(t, o, "series", 0)))
 	}
 	// A pie's slices named take the series' colour, as one bar does.
 	o = optionOf(t, csvIn("plan,users\nFree,482\nPro,121\nTeam,39\n", "--type", "pie", "--highlight", "Pro"))
 	if o["color"] != nil || path(t, o, "series", 0, "colorBy") != "series" ||
-		jsonOf(path(t, o, "series", 0, "data")) != `[{"itemStyle":{"color":"rgba(138,147,163,0.55)"},"name":"Free","value":482},{"name":"Pro","value":121},`+
-			`{"itemStyle":{"color":"rgba(138,147,163,0.55)"},"name":"Team","value":39}]` {
+		jsonOf(path(t, o, "series", 0, "data")) != `[{"itemStyle":{"color":"rgba(96,104,118,0.72)"},"name":"Free","value":482},{"name":"Pro","value":121},`+
+			`{"itemStyle":{"color":"rgba(96,104,118,0.72)"},"name":"Team","value":39}]` {
 		t.Errorf("a pie: %s", jsonOf(o))
 	}
 	// A sankey: the name, and the flows into and out of it.
 	o = optionOf(t, csvIn("from,to,n\nweb,gateway,10\ngateway,checkout,4\ngateway,search,6\ncheckout,billing,3\n", "--type", "sankey", "--highlight", "checkout"))
-	if jsonOf(path(t, o, "color")) != `["rgba(138,147,163,0.55)"]` || jsonOf(path(t, o, "series", 0, "data", 2, "itemStyle")) != `{"color":"#075fc9"}` ||
+	if jsonOf(path(t, o, "color")) != `["rgba(96,104,118,0.72)"]` || jsonOf(path(t, o, "series", 0, "data", 2, "itemStyle")) != `{"color":"#075fc9"}` ||
 		path(t, o, "series", 0, "links", 0, "lineStyle") != nil || jsonOf(path(t, o, "series", 0, "links", 1, "lineStyle")) != `{"color":"#075fc9"}` ||
 		jsonOf(path(t, o, "series", 0, "links", 3, "lineStyle")) != `{"color":"#075fc9"}` {
 		t.Errorf("a sankey: %s", jsonOf(o))
@@ -3392,6 +3392,16 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 	}
 	if r := csvIn(signupsCSV, "--split", "-h", "450"); !strings.Contains(r.stderr, "side by side") || strings.Contains(r.stderr, "3 panels") {
 		t.Errorf("panels, -h 450: %q", r.stderr)
+	}
+	// Two titled panels need 502 and are laid out for 550, the next
+	// fifty: -h 540 has room and was called short of the 550 (t246).
+	two := "month,Berlin,Lyon\nJan,10,2000\nFeb,12,2100\nMar,9,1900\n"
+	if r := csvIn(two, "--split", "--title", "Two offices", "--subtitle", "by month", "-h", "540"); strings.Contains(r.stderr, "2 panels") {
+		t.Errorf("two panels, -h 540: %q", r.stderr)
+	}
+	if r := csvIn(two, "--split", "--title", "Two offices", "--subtitle", "by month", "-h", "500"); !strings.Contains(r.stderr,
+		"chartshot csv: 2 panels: -h 500 is short of the 550 they need, and their labels crowd: -h 550 or taller gives room in each") {
+		t.Errorf("two panels, -h 500: %q", r.stderr)
 	}
 	// Questions more than a slide's 450 has room for: their height too.
 	many := "id,q1,q2,q3,q4,q5,q6,q7\n1,Agree,Agree,Agree,Agree,Agree,Agree,Agree\n2,Disagree,Disagree,Disagree,Disagree,Disagree,Disagree,Disagree\n"

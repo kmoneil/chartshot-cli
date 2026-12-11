@@ -2104,7 +2104,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	option, layout := p.splitOption()
 	option = p.ends(option)
 	notes = append(notes, nonEmpty([]string{p.turnNote(option)})...)
-	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.height, p.sized, p.given); note != "" && layout.cols == 1 {
+	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.height, layout.need, p.sized, p.given); note != "" && layout.cols == 1 {
 		notes = append(notes, note+p.acrossHint())
 	}
 	if unit := unitNamed(p.t.unit(p.ys[0])); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return unitNamed(p.t.unit(i)) != unit }) {
@@ -2973,7 +2973,7 @@ func (p csvPlot) layout(left int) panels {
 	_, reach := p.nameTurn(nil)
 	stacked := layPanels(count, p.panelTop(), 44+max(0, reach-16))
 	width, height := p.box()
-	if height == 0 || stacked.height <= height || width*3 < height*4 {
+	if height == 0 || stacked.need <= height || width*3 < height*4 {
 		return stacked
 	}
 	// --slide's labels are a third wider, and their edges with them
@@ -3131,6 +3131,9 @@ func (p csvPlot) panelAxes(l panels) []any {
 // panels share the rest.
 type panels struct {
 	count, top, bottom, gap, panel, height int
+	// need is the least height a stack has room at: height is it rounded
+	// up to a fifty, and a -h between the two is no crowding (t246).
+	need int
 	// cols is how many panels are side by side, 1 for a stack; wide is
 	// each one's width, room its y labels' before it and right the room
 	// after it, in a canvas width wide.
@@ -3146,8 +3149,8 @@ const minPanelWidth = 100
 // its names and the mark.
 func layPanels(count, top, bottom int) panels {
 	l := panels{count: count, top: top, bottom: bottom, gap: 48, panel: 160, cols: 1}
-	l.height = max(400, l.top+l.bottom+(count-1)*l.gap+count*l.panel)
-	l.height = (l.height + 49) / 50 * 50
+	l.need = max(400, l.top+l.bottom+(count-1)*l.gap+count*l.panel)
+	l.height = (l.need + 49) / 50 * 50
 	l.panel = (l.height - l.top - l.bottom - (count-1)*l.gap) / count
 	return l
 }

@@ -138,6 +138,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `csv --highlight` draws the rest in a darker grey, still seen partly
+  through: 3 to 1 against a white page where it was under 2 to 1, with
+  less of the gridlines showing through the bars, and on a dark page
+  still behind the colour it sets off.
 - `chartshot csv` labels a time axis of a week or less, of days or of
   times over three days or more, by weekday, `Mon 30`, `Tue 1`, and
   names the axis for its dates, `30 Nov – 6 Dec 2026` (`7–13 Dec 2026`
@@ -195,6 +199,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `csv --split` no longer calls a `-h` short that has room: two titled
+  panels need 502 pixels and are laid out for 550, the next fifty, and
+  `-h 540` was said to crowd them. The note is for a height under what
+  they need, and a canvas that has it keeps them in a stack.
 - `chartshot render`, `validate` and `url` send the option compact,
   with no space between its parts (a string's own kept), as a link
   already had it: the server's 16 KB counted the file's indenting, so
@@ -232,6 +240,11 @@ notes, and will not publish a version without one (RELEASING.md).
   writes each cell's number, `--share` each row's as percents, and
   `--max`/`--min` set the scale's ends. `--share` keeps a blank cell
   blank, where it was written 0.
+- `render --html --src DIR` names each image in its tag as a page
+  finds it, `DIR` and the file's name, in place of the path it was
+  written to: `--src .` for a page in `-d`'s own directory, where the
+  path named that directory again, and `--src /img/charts` for a site
+  that serves the images from there.
 - `render --changed` skips an image drawn from just what would be sent
   now (the option or source and every setting that changes the image),
   by a hash of it kept beside the images in `.chartshot-drawn.json`.

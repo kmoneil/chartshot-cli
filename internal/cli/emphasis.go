@@ -19,7 +19,7 @@ import (
 // fadedColour is what --highlight draws the rest in: a grey seen half
 // through, so that it falls back on a white page and on a dark one. A
 // grey of its own was brighter than the blue beside it on a dark page.
-const fadedColour = "rgba(138,147,163,0.55)"
+const fadedColour = "rgba(96,104,118,0.72)"
 
 // labelsFlag is --labels: alone, the numbers csv picks (each bar's, a
 // line's last, how far a miss is), and --labels all, every point's

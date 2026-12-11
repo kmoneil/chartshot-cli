@@ -43,6 +43,9 @@ type batch struct {
 	darkBg string
 	html   bool
 	alt    string
+	// src is where a page finds the images, in place of the path each
+	// was written to.
+	src srcFlag
 	// table lays --html's tags out in a table, a row a name.
 	table bool
 	// sheet writes dir's index.html, a page of every image.
@@ -229,10 +232,10 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 // asTags is rep with stdout the images' tags, --html's, laid out in a
 // table with --table, and what is said of them as command.
 func (b batch) asTags(rep report.Report, jobs []job, rows []report.Input, drawn []report.Report, command string) report.Report {
-	rep.HTML = imageTags(jobs, rows, drawn, b.alt)
+	rep.HTML = imageTags(jobs, rows, drawn, b.alt, b.src)
 	if b.table {
 		var said []string
-		rep.HTML, said = imageTable(jobs, rows, drawn, b.alt)
+		rep.HTML, said = imageTable(jobs, rows, drawn, b.alt, b.src)
 		for _, n := range said {
 			rep.Notes = append(rep.Notes, n)
 			rep.Aside += fmt.Sprintf("chartshot %s: %s\n", command, n)

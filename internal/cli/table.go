@@ -35,8 +35,8 @@ type tableRow struct {
 // columns line up. Its first row heads the columns (headingOf); and the
 // rows from a directory csv -d wrote are in its order (inOrderFiles),
 // which said says where it moved them.
-func imageTable(jobs []job, rows []report.Input, drawn []report.Report, alt string) (table string, said []string) {
-	order, byKey, heads := imageRows(jobs, tagsOf(jobs, rows, drawn, alt))
+func imageTable(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag) (table string, said []string) {
+	order, byKey, heads := imageRows(jobs, tagsOf(jobs, rows, drawn, alt, src))
 	order, said = inOrderFiles(order)
 	var b strings.Builder
 	b.WriteString("<table>\n")

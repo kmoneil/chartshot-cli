@@ -68,7 +68,10 @@ var renderCommand = Command{
 		"--dark draws each FILE a second time under the dark theme, into NAME-dark\n" +
 		"beside NAME (--dark-bg is its background, to match the page's), and --html\n" +
 		"prints each image's <img> with its width and height, a <picture> of the\n" +
-		"two with --dark: what a README shown in two themes takes. --html --table\n" +
+		"two with --dark: what a README shown in two themes takes. A tag names its\n" +
+		"image by the path it was written to, right for a page beside -d's directory:\n" +
+		"--src DIR names it DIR and its file name (--src . for a page in that\n" +
+		"directory, --src /img/charts for a site that serves it there). --html --table\n" +
 		"prints them in a <table>, a row a name: csv -d's sparkline of a column\n" +
 		"and its number tile (NAME.json, NAME-number.json) in one row, named as\n" +
 		"the column, for a page of status tiles, under a row of headings (Trend,\n" +
@@ -108,6 +111,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.dark, "dark", false, "draw each FILE under the dark theme too, into NAME-dark beside NAME: a pair for a page with two themes")
 	fs.StringVar(&b.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
 	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
+	fs.Var(&b.src, "src", "with --html, where the page finds the images: each tag's src is `DIR` and the image's file name, in place of the path it was written to (--src . for a page in -d's directory, --src /img/charts for a site)")
 	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
 	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv's sparklines and tiles say their numbers), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
