@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -46,6 +47,79 @@ func TestSkillPrintsTheShortGuideATopicOrTheWhole(t *testing.T) {
 	o := parseObject(t, "skill --json url", chartshot("skill", "--json", "url"))
 	if !strings.Contains(o.raw, `"guide":"## Print a link: chartshot url\n`) {
 		t.Errorf("--json: %.200s", o.raw)
+	}
+}
+
+// skill diagram ends with what the server says of the Mermaid it follows,
+// the release and each place it draws otherwise, so that an agent reads a
+// difference as a choice and not a bug (t249). It is asked once and then
+// kept, as capabilities is; no other topic asks; and without an answer
+// the topic is printed alone, its own text pointing at capabilities.
+func TestSkillDiagramEndsWithTheServersMermaid(t *testing.T) {
+	aCacheOfItsOwn(t)
+	topic, _ := skill.Topic("diagram")
+	if !strings.Contains(topic, "`chartshot capabilities` names the\nrelease and each difference") {
+		t.Errorf("the topic does not point at capabilities")
+	}
+	srv := serveRecorded(t, "capabilities")
+	r := srv.chartshot("skill", "diagram")
+	if r.code != 0 || r.stderr != "" || !strings.HasPrefix(r.stdout, topic) {
+		t.Fatalf("%+v", r)
+	}
+	end := r.stdout[len(topic):]
+	for _, want := range []string{
+		"The server reads a source as Mermaid 12.4.1, and draws otherwise where:\n\n- Text is measured, not rendered:",
+		"\n- No clock: a Gantt chart draws no line for today, so one source always\n  draws the same picture.\n",
+	} {
+		if !strings.Contains(end, want) {
+			t.Errorf("no %q in:\n%s", want, end)
+		}
+	}
+	for line := range strings.Lines(end) {
+		if len(line) > 73 {
+			t.Errorf("a line of %d bytes: %q", len(line)-1, line)
+		}
+	}
+	if r := srv.chartshot("skill", "diagram"); r.stdout != topic+end {
+		t.Errorf("the kept copy says otherwise:\n%s", r.stdout)
+	}
+	for _, argv := range [][]string{{"skill"}, {"skill", "render"}, {"skill", "--all"}} {
+		srv.chartshot(argv...)
+	}
+	if got := srv.requests(); len(got) != 1 || got[0].path != "/v1/capabilities" {
+		t.Errorf("sent %+v", got)
+	}
+
+	// Another topic after it is set apart as one after any other is, and
+	// --json's guide is the text printed.
+	csv, _ := skill.Topic("csv")
+	if r := srv.chartshot("skill", "diagram", "csv"); r.stdout != topic+end+"\n"+csv {
+		t.Errorf("skill diagram csv:\n%s", r.stdout)
+	}
+	o := parseObject(t, "skill diagram --json", srv.chartshot("skill", "diagram", "--json"))
+	var got struct{ Guide string }
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || got.Guide != topic+end {
+		t.Errorf("--json's guide: %v %.200s", err, o.raw)
+	}
+
+	// No answer, or one with no Mermaid in it: the topic alone, and the
+	// run is no worse for it.
+	for _, answer := range []string{"not_found", "render_clean"} {
+		if r := serveRecorded(t, answer).chartshot("skill", "diagram"); r.code != 0 || r.stderr != "" || r.stdout != topic {
+			t.Errorf("%s: %+v", answer, r)
+		}
+	}
+}
+
+func TestWrappedBreaksAtSpacesAsTheGuideDoes(t *testing.T) {
+	for _, c := range []struct{ text, want string }{
+		{"one two three", "- one two\n  three\n"},
+		{"one", "- one\n"},
+		{"unbreakable-word two", "- unbreakable-word\n  two\n"},
+	} {
+		if got := wrapped(c.text, 10, "- ", "  "); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.text, got, c.want)
+		}
 	}
 }
 

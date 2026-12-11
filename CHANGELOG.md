@@ -20,6 +20,19 @@ notes, and will not publish a version without one (RELEASING.md).
   request is added: the release comes with answers the run asked for,
   and is kept in the cache directory. A build that is no release says
   nothing.
+- `chartshot skill diagram` ends with the release of Mermaid the server
+  reads a source as (12.4.1) and each place it draws otherwise on
+  purpose, so that a difference reads as a choice and anything else as
+  a bug. A session took Mermaid's own rule (a subgraph's `direction` is
+  passed over when a node in it links outside it) for chartshot's. The
+  topic asks the server as `capabilities` does, kept an hour, and
+  without an answer in 5 seconds prints its own text alone, which
+  points at `capabilities`. No other topic asks.
+
+### Changed
+
+- `chartshot capabilities` prints a list of sentences a line each, as
+  the diagrams' `differences`, which ran together joined by commas.
 
 ## [0.4.1] - 2026-12-11
 

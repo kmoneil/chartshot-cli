@@ -185,8 +185,8 @@ var notDrawnHere = map[string]bool{}
 // of its own, the plans' limits as a table, and what does not draw as a
 // list at the end. It reads the answer by its shapes and not a copy of
 // its fields, so a field the server adds is printed too: a list of
-// objects as a table, and an object holding either as a section of its
-// own, laid out the same way.
+// objects as a table, a list of sentences a line each, and an object
+// holding either as a section of its own, laid out the same way.
 func capabilitiesText(raw json.RawMessage) (string, error) {
 	fields, err := objectFields(raw)
 	if err != nil {
@@ -203,6 +203,11 @@ func capabilitiesText(raw json.RawMessage) (string, error) {
 		case f.name == "unsupported":
 			if err := json.Unmarshal(f.value, &sentence); err != nil {
 				return "", fmt.Errorf("unsupported: %w", err)
+			}
+		case sentencesOf(f.value) != nil:
+			tail.WriteString("\n  " + f.name + "\n")
+			for _, s := range sentencesOf(f.value) {
+				tail.WriteString("    - " + s + "\n")
 			}
 		case isTable(f.value):
 			table, err := tableOf(f.name, f.value)
@@ -254,6 +259,23 @@ func sectionText(name string, raw json.RawMessage) (string, error) {
 		b.WriteString(line)
 	}
 	return b.String(), nil
+}
+
+// sentencesOf is a value that is a list of sentences, each a string with
+// a space in it that ends with a full stop, and nil for any other: the
+// diagrams' differences (t249), which joined with commas, as a list of
+// names is, ran together into one line.
+func sentencesOf(raw json.RawMessage) []string {
+	var list []string
+	if json.Unmarshal(raw, &list) != nil || len(list) == 0 {
+		return nil
+	}
+	for _, s := range list {
+		if !strings.Contains(s, " ") || !strings.HasSuffix(s, ".") {
+			return nil
+		}
+	}
+	return list
 }
 
 // isTable is whether a value prints as a table: an object whose values

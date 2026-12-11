@@ -92,7 +92,10 @@ func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 	// render and validate draw and check diagrams, so the text has them:
 	// each type with the formats it draws as, which is where to read
 	// whether one draws as text.
-	for _, want := range []string{"\n  diagrams\n", "sequence      sequenceDiagram     png, svg, txt\n", "themes    default, neutral, dark, forest, base\n"} {
+	// Where it draws otherwise than Mermaid, a sentence each, is a line
+	// each and not one line joined with commas (t249).
+	for _, want := range []string{"\n  diagrams\n", "sequence      sequenceDiagram     png, svg, txt\n", "themes    default, neutral, dark, forest, base\n",
+		"    mermaid   12.4.1\n", "\n    differences\n      - Text is measured, not rendered:", " fonts.\n      - Labels are plain text:"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in:\n%s", want, text)
 		}
@@ -104,10 +107,11 @@ func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 		`{"name":"flowchart","keyword":"flowchart","formats":["svg"]}],` +
 		`"themes":["default","neutral","dark","forest","base"],` +
 		`"defaults":{"width":null,"format":"svg","pixelRatio":1,"theme":"default","background":"auto"},` +
+		`"differences":["One look: the classic.","No clock: no line for today."],` +
 		`"plans":{"anonymous":{"sourceBytes":50000,"nodes":2000,"edges":500},` +
 		`"free":{"sourceBytes":50000,"nodes":2000,"edges":500},` +
 		`"paid":{"sourceBytes":50000,"nodes":2000,"edges":500}}}`
-	answer := `{"renderer":"abc","drawings":` + diagrams + `,"empty":[],"none":{}}`
+	answer := `{"renderer":"abc","drawings":` + diagrams + `,"empty":[],"none":{},"mixed":["A sentence.","word"]}`
 	text, err = capabilitiesText(json.RawMessage(answer))
 	if err != nil {
 		t.Fatal(err)
@@ -115,6 +119,7 @@ func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 	want := "  renderer  abc\n" +
 		"  empty     \n" +
 		"  none      \n" +
+		"  mixed     A sentence., word\n" +
 		"\n" +
 		"  drawings\n" +
 		"    renderer  ceab14f\n" +
@@ -125,6 +130,10 @@ func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 		"    pie        pie              svg\n" +
 		"    sequence   sequenceDiagram  svg\n" +
 		"    flowchart  flowchart        svg\n" +
+		"\n" +
+		"    differences\n" +
+		"      - One look: the classic.\n" +
+		"      - No clock: no line for today.\n" +
 		"\n" +
 		"    limits       anonymous  free   paid\n" +
 		"    sourceBytes  50000      50000  50000\n" +

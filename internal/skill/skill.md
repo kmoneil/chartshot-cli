@@ -491,6 +491,13 @@ plainer than an option's: use them when the source must stay Mermaid.
 A report may want both, what was measured and how it works: draw
 each from its own file.
 
+A source is read and laid out as one release of Mermaid would, and
+drawn otherwise only on purpose: `chartshot capabilities` names the
+release and each difference (under `diagrams`), and `chartshot skill
+diagram` ends with them. What that release does is no bug here: a
+subgraph's `direction` is passed over when a node in it links outside
+it, in Mermaid too. Anything else drawn otherwise is one to report.
+
 ## A CSV's columns as an option: chartshot csv
 
 ```
