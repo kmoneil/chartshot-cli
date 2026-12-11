@@ -512,7 +512,8 @@ needs no shell redirect, which command checks may stop.
   `bar-horizontal`, `scatter`, `pie`, `sankey`, `likert`, `sparkline` or `number`: `line` along
   dates, months, years, quarters or times of day; else `bar`. A scatter
   needs numbers along x, and a pie draws one column. A sankey reads a
-  row a flow: from, to, value (`-x`, `--to`, `-y`).
+  row a flow: from, to, value (`-x`, `--to`, `-y`); a colour is a
+  branch's, and a tree is drawn in its order.
 - A row a thing (an answer, an order): `--count` draws how many rows
   each name along x has (`--by COLUMN`, a series for each name in a
   second column); `--sum` adds up each name's rows, `--mean` averages.

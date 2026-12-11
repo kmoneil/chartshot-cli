@@ -248,6 +248,20 @@ notes, and will not publish a version without one (RELEASING.md).
   writes each cell's number, `--share` each row's as percents, and
   `--max`/`--min` set the scale's ends. `--share` keeps a blank cell
   blank, where it was written 0.
+- `csv --type sankey` colours a sankey by its branches, and draws a
+  tree in its order. A colour a name told names apart and no more: three
+  alike fell in different branches, and a budget's items were drawn
+  between another part's, their bands crossing. Now a name that flows
+  from nowhere begins a branch, and a name reached from one name alone
+  has its colour, as has the flow into it; the one name all flows leave
+  is grey, its children the branches. A name reached from several is
+  grey, the flows into it their sources', and branches begin again after
+  it where a colour is left unused for each: a colour used twice read
+  as one branch, so else those names are grey, and stderr says so. Flows
+  that are a tree (no name reached from two) are written in its order,
+  each name's children under it, with `layoutIterations` 0, which keeps
+  it. The option has no `color` list, each name and flow its own colour;
+  `--highlight` is as it was.
 - `chartshot render`, `validate` and `url` take `--style FILE`: one look
   for a set of charts written by hand, an option or a part of one laid
   under each chart as it is sent (a link carries it). It fills in what

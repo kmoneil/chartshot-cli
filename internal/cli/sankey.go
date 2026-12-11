@@ -100,32 +100,23 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		}
 	}
 	top := 20
-	// Without the palette's red, its last: a name drawn red reads as
-	// the one in trouble, and a sankey's colours only tell names apart.
-	calm := palette[:len(palette)-1]
-	o := obj{{"color", anys(calm[:min(len(names), len(calm))])}}
+	o := obj{}
 	if ask.title != "" {
 		o = append(o, kv{"title", obj{{"text", ask.title}, {"left", 16}, {"top", 12}}})
 		top = 52
 	}
 	room := sankeyRoom(flows, names, labels, ends, ask)
 	notes = append(notes, nonEmpty([]string{room.note})...)
-	data := room.nodes(names, labels)
-	var links []any
-	for _, f := range flows {
-		links = append(links, obj{{"source", f.from}, {"target", f.to}, {"value", f.value}})
-	}
-	colours, data, links, bad := litSankey(names, ask.highlight, data, links, flows)
+	colours, series, said, bad := room.series(names, flows, labels, ask.highlight)
 	if bad != nil {
 		return *bad
 	}
+	notes = append(notes, said...)
 	if colours != nil {
-		o[0].v = colours
+		o = append(obj{{"color", colours}}, o...)
 	}
-	o = append(o, kv{"series", []any{obj{
-		{"type", "sankey"}, {"left", max(16, room.left)}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}, {"nodeWidth", sankeyNodeWidth}, {"nodeGap", 14}, {"nodeAlign", "left"},
-		{"lineStyle", obj{{"color", "gradient"}, {"opacity", 0.35}}}, {"data", data}, {"links", links},
-	}}})
+	o = append(o, kv{"series", []any{slices.Concat(
+		obj{{"type", "sankey"}, {"left", max(16, room.left)}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}}, series)}})
 
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
@@ -297,6 +288,177 @@ func loopIn(flows []flow) []string {
 	return nil
 }
 
+// sankeyNeutral is the grey of a name no one branch owns: the one name
+// all flows leave, and a name several flow into.
+const sankeyNeutral = "#8a93a3"
+
+// parentsOf is, for each name flows reach, the names they reach it from.
+func parentsOf(flows []flow) map[string][]string {
+	parents := map[string][]string{}
+	for _, f := range flows {
+		if !slices.Contains(parents[f.to], f.from) {
+			parents[f.to] = append(parents[f.to], f.from)
+		}
+	}
+	return parents
+}
+
+// treeOrder is names in the order a tree is read, each name followed by
+// those its flows reach, in the file's order, and whether the flows are
+// a tree, or several: no name reached from two. The file's order drew
+// Marketing's items between Infrastruktur's, their bands crossing, where
+// a tree's never need to (t188). Flows that are no tree keep the file's
+// order, and the server places them.
+func treeOrder(names []string, flows []flow) ([]string, bool) {
+	parents := parentsOf(flows)
+	for _, from := range parents {
+		if len(from) > 1 {
+			return names, false
+		}
+	}
+	var out []string
+	var visit func(n string)
+	visit = func(n string) {
+		out = append(out, n)
+		for _, f := range flows {
+			if f.from == n {
+				visit(f.to)
+			}
+		}
+	}
+	for _, n := range names {
+		if parents[n] == nil {
+			visit(n)
+		}
+	}
+	return out, true
+}
+
+// branchColours is the colour of each name, by its branch (t188), and
+// what stderr says of them. A colour a name, as they were, told names
+// apart and nothing more, and three alike fell in different branches. A
+// branch begins at a name that flows from nowhere, and takes the
+// palette's next colour; a name reached from one name alone is of its
+// branch and has its colour. Grey, sankeyNeutral, are the one name all
+// flows leave, whose children are the branches, and a name reached from
+// several, which is no one branch's. By its parent's colour alone, a
+// budget's four parts were all the budget's, and each a different
+// colour from its own items.
+//
+// After a name reached from several, the branches begin again, each
+// name it alone flows to in a colour not yet used, where there is one
+// for each of them: a colour used twice read as one branch, the traffic
+// from ios as going to auth. Else they are grey, and what follows them.
+//
+// The palette is without its red, its last: a name drawn red reads as
+// the one in trouble.
+func branchColours(names []string, flows []flow) (map[string]string, []string) {
+	parents := parentsOf(flows)
+	roots, order := byColumn(names, flows, parents)
+	b := branches{calm: palette[:len(palette)-1], colour: map[string]string{}}
+	// begins are the grey names after which branches begin.
+	begins := map[string]bool{}
+	for _, n := range order {
+		from := parents[n]
+		switch {
+		case b.colour[n] != "":
+		case len(from) > 1, from == nil && len(roots) == 1:
+			b.colour[n], begins[n] = sankeyNeutral, true
+		case from == nil:
+			b.begin(roots, "")
+		case begins[from[0]]:
+			after := from[0]
+			if b.used == 0 {
+				// The children of the one name all flows leave.
+				after = ""
+			}
+			b.begin(onlyFrom(names, parents, from[0]), after)
+		default:
+			b.colour[n] = b.colour[from[0]]
+		}
+	}
+	return b.colour, b.notes
+}
+
+// byColumn is the names nothing flows into, and every name after those
+// that reach it: by its column, and the file's order within one.
+func byColumn(names []string, flows []flow, parents map[string][]string) (roots, order []string) {
+	depth := map[string]int{}
+	for _, n := range names {
+		if parents[n] == nil {
+			roots = append(roots, n)
+		}
+		for _, f := range flows {
+			depth[f.to] = max(depth[f.to], depth[f.from]+1)
+		}
+	}
+	order = slices.Clone(names)
+	slices.SortStableFunc(order, func(a, b string) int { return depth[a] - depth[b] })
+	return roots, order
+}
+
+// onlyFrom is the names reached from the name of alone.
+func onlyFrom(names []string, parents map[string][]string, of string) []string {
+	var group []string
+	for _, n := range names {
+		if len(parents[n]) == 1 && parents[n][0] == of {
+			group = append(group, n)
+		}
+	}
+	return group
+}
+
+// branches are a sankey's colours as they are given out: the palette
+// they come from, each name's, how many are used, and what stderr says.
+type branches struct {
+	calm   []string
+	colour map[string]string
+	used   int
+	notes  []string
+}
+
+// begin gives each of group, names where branches begin, a colour: the
+// first names whatever their number, the colours repeating past the
+// palette's, and those after a grey name, after, where a colour is left
+// unused for each; else they are grey.
+func (b *branches) begin(group []string, after string) {
+	switch {
+	case after != "" && b.used+len(group) > len(b.calm):
+		for _, n := range group {
+			b.colour[n] = sankeyNeutral
+		}
+		b.notes = append(b.notes, fmt.Sprintf("the names after %s, %s, are grey with what flows on from them: a colour is one branch's, and %d of the %d are the branches' before it",
+			after, listed(firstFew(group, 3)), min(b.used, len(b.calm)), len(b.calm)))
+		return
+	case len(group) > len(b.calm):
+		b.notes = append(b.notes, fmt.Sprintf("%d branches, %s, and %d colours, which repeat", len(group), listed(firstFew(group, 3)), len(b.calm)))
+	}
+	for _, n := range group {
+		b.colour[n] = b.calm[b.used%len(b.calm)]
+		b.used++
+	}
+}
+
+// branchColoured is a sankey's nodes and links in their branches'
+// colours, and branchColours' notes: each name its own, and each flow
+// the colour of the end that has one, which is where it goes, or where
+// it comes from when it runs into a grey name.
+func branchColoured(names []string, flows []flow, data, links []any) (nodes, bands []any, notes []string) {
+	colour, notes := branchColours(names, flows)
+	nodes, bands = slices.Clone(data), slices.Clone(links)
+	for n, name := range names {
+		nodes[n] = append(nodes[n].(obj), kv{"itemStyle", obj{{"color", colour[name]}}})
+	}
+	for n, f := range flows {
+		c := colour[f.to]
+		if c == sankeyNeutral {
+			c = colour[f.from]
+		}
+		bands[n] = append(bands[n].(obj), kv{"lineStyle", obj{{"color", c}}})
+	}
+	return nodes, bands, notes
+}
+
 // sankeyNodeWidth is the width of a name's bar, and sankeyNodeGap the
 // pixels between it and its name.
 const sankeyNodeWidth, sankeyNodeGap = 14, 5
@@ -371,6 +533,37 @@ func (space sankeySpace) nodes(names []string, labels map[string]string) []any {
 		data = append(data, obj{{"name", n}, {"label", label}})
 	}
 	return data
+}
+
+// series is a sankey's series less its place, with the notes of its
+// colours: its names and flows in their branches' colours, or with
+// --highlight's picked out of the rest, whose grey colours is then.
+func (space sankeySpace) series(names []string, flows []flow, labels map[string]string, picked []string) (colours []any, series obj, notes []string, bad *report.Report) {
+	// A tree's names in the order of its branches, each one's children
+	// under it, and the flows in theirs: no band then crosses another.
+	drawn, tree := treeOrder(names, flows)
+	if tree {
+		slices.SortStableFunc(flows, func(a, b flow) int { return slices.Index(drawn, a.to) - slices.Index(drawn, b.to) })
+	}
+	data := space.nodes(drawn, labels)
+	var links []any
+	for _, f := range flows {
+		links = append(links, obj{{"source", f.from}, {"target", f.to}, {"value", f.value}})
+	}
+	colours, data, links, bad = litSankey(drawn, picked, data, links, flows)
+	if bad != nil {
+		return nil, nil, nil, bad
+	}
+	if colours == nil {
+		data, links, notes = branchColoured(drawn, flows, data, links)
+	}
+	series = obj{{"nodeWidth", sankeyNodeWidth}, {"nodeGap", 14}, {"nodeAlign", "left"}}
+	if tree {
+		// The server would else move the names about to shorten the
+		// bands, which a tree in its own order does not need.
+		series = append(series, kv{"layoutIterations", 0})
+	}
+	return colours, append(series, kv{"lineStyle", obj{{"color", "gradient"}, {"opacity", 0.35}}}, kv{"data", data}, kv{"links", links}), notes, nil
 }
 
 // firstFew is names, the first n and how many more.

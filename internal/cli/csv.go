@@ -330,9 +330,15 @@ var csvCommand = Command{
 		"the column the flows start at, --to the one they end at (the first of\n" +
 		"names besides x), -y their sizes (the one column of numbers). Rows\n" +
 		"between the same two names are added up, and flows that run in a\n" +
-		"circle are refused: a sankey's run one way. --highlight checkout\n" +
-		"draws that name and the flows into and out of it in colour, and the\n" +
-		"rest faded.",
+		"circle are refused: a sankey's run one way. A colour is a branch's: a\n" +
+		"name that flows from nowhere begins one, and a name reached from one\n" +
+		"name alone has its colour; the one name all flows leave is grey, and\n" +
+		"its children the branches. A name reached from several is grey too,\n" +
+		"and branches begin again after it where a colour is left unused for\n" +
+		"each (else they are grey, and stderr says so). Flows that are a tree\n" +
+		"are drawn in its order, each name's children under it, so no band\n" +
+		"crosses another. --highlight checkout draws that name and the flows\n" +
+		"into and out of it in colour, and the rest faded.",
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
 		var y, name, ratio, highlight, order, ranges listFlag

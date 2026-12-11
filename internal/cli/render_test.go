@@ -673,7 +673,7 @@ func TestHelpSaysWhatRunsLookedFor(t *testing.T) {
 		// A sankey's names are highlighted, and the run that tried it
 		// nearly did not.
 		{"help csv", csv, "on a sankey, those names and their flows"},
-		{"help csv", csv, "--highlight checkout\ndraws that name and the flows into and out of it"},
+		{"help csv", csv, "--highlight checkout draws that name and the flows\ninto and out of it"},
 		// The last line of a diagram as text is the mark.
 		{"help render", render, "its last line is the mark, charts.littleguy.dev"},
 		{"skill diagram", diagram, "Its last line is the mark, `charts.littleguy.dev`"},
