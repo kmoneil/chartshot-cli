@@ -39,7 +39,7 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal,
 	if bad != nil {
 		return *bad
 	}
-	t, bad := readCSV(ctx, inv, inv.Args[0], dates)
+	t, bad := readCSV(ctx, inv, inv.Args[0], dates, "")
 	if bad != nil {
 		return *bad
 	}

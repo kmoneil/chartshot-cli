@@ -2065,7 +2065,7 @@ func TestCSVLeavesRoomForTheWidestLabel(t *testing.T) {
 	} {
 		in := "x,n\nP," + strings.ReplaceAll(c.column, "\n", "\nQ,") + "\n"
 		r := csvIn(in)
-		tbl, rep := readCSV(context.Background(), &Invocation{Env: Env{Stdin: strings.NewReader(in)}}, "-", "")
+		tbl, rep := readCSV(context.Background(), &Invocation{Env: Env{Stdin: strings.NewReader(in)}}, "-", "", "")
 		if rep != nil {
 			t.Fatalf("%q: %+v", in, rep)
 		}
@@ -3973,5 +3973,59 @@ func TestCSVUnitForEachColumn(t *testing.T) {
 	o = optionOf(t, csvIn("a,b,n\nx,y,5\n", "--type", "sankey", "--unit", "n=kWh"))
 	if got := jsonOf(path(t, o, "series", 0, "data", 0, "label", "formatter")); !strings.Contains(got, "5 kWh") {
 		t.Errorf("sankey: %s", jsonOf(path(t, o, "series", 0, "data")))
+	}
+}
+
+// Times written with their zone are drawn in UTC, as the server writes a
+// time axis, and stderr says so; --tz draws them on a clock of its own,
+// a zone's name or an offset, --mark's too, and names each change of
+// that clock among them (t232): a logger's UTC file for a room in Berlin
+// drew midnight at 22:00, and nothing said why.
+func TestCSVTimeZones(t *testing.T) {
+	const logger = "at,temp\n2026-10-24T22:00:00Z,4.1\n2026-10-25T00:30:00Z,4.2\n2026-10-25T01:30:00Z,4.4\n2026-10-25T02:30:00Z,4.0\n"
+	r := csvIn(logger)
+	if !strings.Contains(r.stderr, "at's times are written with their zone, and drawn on a clock of UTC, as the server writes a time axis: --tz Europe/Berlin, or +02:00, draws them on that clock\n") {
+		t.Errorf("UTC unsaid: %s", r.stderr)
+	}
+	ms := func(s string) float64 {
+		at, _ := time.Parse("2006-01-02T15:04", s)
+		return float64(at.UnixMilli())
+	}
+	r = csvIn(logger, "--tz", "Europe/Berlin", "--mark", "2026-10-25T00:30:00Z=door")
+	o := optionOf(t, r)
+	data := path(t, o, "series", 0, "data").([]any)
+	// 22:00Z is midnight in Berlin (+02:00); 00:30Z 02:30 and 01:30Z
+	// 02:30 again, an hour after, past 03:00 summer time, now +01:00.
+	for n, want := range []string{"2026-10-25T00:00", "2026-10-25T02:30", "2026-10-25T02:30", "2026-10-25T03:30"} {
+		if got := data[n].([]any)[0]; got != ms(want) {
+			t.Errorf("row %d at %v, want %s", n, got, want)
+		}
+	}
+	if got := path(t, o, "series", 0, "markLine", "data", 0, "xAxis"); got != ms("2026-10-25T02:30") {
+		t.Errorf("--mark at %v", got)
+	}
+	for _, want := range []string{
+		"the clocks of Europe/Berlin went back 1 hour on 25 Oct 2026, at line 4: 02:00 to 02:59 comes twice on the axis, once either side of the change\n",
+		"at's times are drawn on the clock of Europe/Berlin (--tz)\n",
+		"2026-10-25T02:30:00 is on lines 3 and 4",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr wants %q:\n%s", want, r.stderr)
+		}
+	}
+	spring := "at,n\n2026-03-29T00:30:00+00:00,1\n2026-03-29T01:30:00+00:00,2\n"
+	if r := csvIn(spring, "--tz", "Europe/Berlin"); !strings.Contains(r.stderr, "the clocks of Europe/Berlin went forward 1 hour on 29 Mar 2026, at line 3: 02:00 to 02:59 has no times on the axis\n") {
+		t.Errorf("spring: %s", r.stderr)
+	}
+	if got := path(t, optionOf(t, csvIn(logger, "--tz", "-05:00")), "series", 0, "data", 0).([]any)[0]; got != ms("2026-10-24T17:00") {
+		t.Errorf("an offset: %v", got)
+	}
+	if r := csvIn("at,n\n2026-10-25T00:30:00,1\n2026-10-25T01:30:00,2\n", "--tz", "Europe/Berlin"); !strings.Contains(r.stderr, "no column holds them: the times are drawn as written") {
+		t.Errorf("no zone: %s", r.stderr)
+	}
+	for _, bad := range []string{"Europe/Berlinn", "Local", "+25:00"} {
+		if r := csvIn(logger, "--tz", bad); r.code != exitUsage || !strings.Contains(r.stderr, "--tz takes a zone's name") {
+			t.Errorf("--tz %s: %+v", bad, r)
+		}
 	}
 }

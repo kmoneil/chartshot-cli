@@ -92,6 +92,9 @@ var csvCommand = Command{
 		"render's --locale; a week or less of days or hours is labelled by\n" +
 		"weekday, Mon 30, Tue 1, and the axis named for its dates, 30 Nov –\n" +
 		"6 Dec 2026. Anything else is a label, in the file's order.\n" +
+		"A time with no zone is drawn as written. One with its zone\n" +
+		"(2026-10-25T00:00:00Z, +02:00) is drawn in UTC, or on --tz's clock,\n" +
+		"Europe/Berlin or +02:00, a change of that clock among them said.\n" +
 		"Months drawn as labels (--type pie, --target and --limit) are written\n" +
 		"by name, in --locale's language: Mrz with de.\n" +
 		"\n" +
@@ -336,6 +339,7 @@ var csvCommand = Command{
 		columns := fs.Bool("columns", false, "print each column as csv reads it, what it holds (dates, numbers and their unit, labels, answers on a scale) and its blanks, and draw nothing")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
 		dates := fs.String("dates", "", "how dates written with slashes are read where no cell says (a number past 12 does): `ORDER` is month-first, 11/30/2026 as the US writes it, or day-first, 30/11/2026")
+		tz := fs.String("tz", "", "draw times written with their zone (Z, +02:00) on the clock of `ZONE`, Europe/Berlin or +02:00, and --mark's too; in UTC when not given")
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
 			case 1:
@@ -367,7 +371,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			table, bad := readCSV(ctx, inv, inv.Args[0], *dates)
+			table, bad := readCSV(ctx, inv, inv.Args[0], *dates, *tz)
 			if bad != nil {
 				return *bad
 			}
@@ -398,7 +402,7 @@ var csvCommand = Command{
 			ask.units = units
 			ask.marks, ask.markBad = marksOf(marked)
 			for i := range ask.marks {
-				ask.marks[i].at = isoMark(ask.marks[i].at, table.slashOrder)
+				ask.marks[i].at = zonedMark(isoMark(ask.marks[i].at, table.slashOrder), table.clock)
 			}
 			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
 			if bad := ask.likertMistake(); bad != "" {
@@ -520,10 +524,12 @@ type csvTable struct {
 	// Windows-1252, and "" of one that is.
 	readAs string
 	// readDates is the notes of columns of dates written with slashes,
-	// read as ISO 8601 or left as labels (readSlashedDates), and
-	// slashOrder the order one was read in, "" for none.
+	// read as ISO 8601 or left as labels (readSlashedDates), and of times
+	// written with their zone (onClock); slashOrder the order one was
+	// read in, "" for none; and clock --tz's, nil for none.
 	readDates  []string
 	slashOrder string
+	clock      *time.Location
 	// comma is what the file's cells are divided by: a comma, a semicolon
 	// or a tab.
 	comma  rune
@@ -557,7 +563,11 @@ type csvTable struct {
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
 // is returned in its place when it cannot be read (exit 2) or is not a
 // table (exit 3).
-func readCSV(ctx context.Context, inv *Invocation, name, dates string) (*csvTable, *report.Report) {
+func readCSV(ctx context.Context, inv *Invocation, name, dates, tz string) (*csvTable, *report.Report) {
+	clock, bad := zoneNamed(tz)
+	if bad != nil {
+		return nil, bad
+	}
 	order, bad := datesOrder(dates)
 	if bad != nil {
 		return nil, bad
@@ -632,6 +642,8 @@ func readCSV(ctx context.Context, inv *Invocation, name, dates string) (*csvTabl
 	if t.readDates, bad = t.readSlashedDates(order); bad != nil {
 		return nil, bad
 	}
+	t.clock = clock
+	t.readDates = append(t.readDates, t.onClock(clock, strings.TrimSpace(tz))...)
 	return t, nil
 }
 

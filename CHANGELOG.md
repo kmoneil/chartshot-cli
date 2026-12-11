@@ -219,6 +219,13 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot csv --tz ZONE` draws times written with their zone (`Z`,
+  `+02:00`) on that clock, a zone's name (`Europe/Berlin`) or an offset,
+  `--mark`'s times too, and names each change of the clock among them
+  (`went back 1 hour on 25 Oct 2026, at line 8,402: 02:00 to 02:59
+  comes twice`). Without it, stderr says such times are drawn in UTC:
+  midnight in Berlin was drawn at 22:00, and nothing said why. The
+  zones' rules are in the binary.
 - `chartshot validate --txt` checks a diagram as text, sending `--cols`
   and `--ascii`, so the server's warning that the text cannot fit the
   columns asked comes before a render does: a diagram given any text
