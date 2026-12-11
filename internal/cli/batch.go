@@ -50,6 +50,8 @@ type batch struct {
 	table bool
 	// sheet writes dir's index.html, a page of every image.
 	sheet bool
+	// sets is --set's settings, put into each chart's option.
+	sets []setting
 	// style is --style's file as read, laid under each chart, or nil.
 	style *overlay
 }
@@ -377,7 +379,7 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 			rep, asked = crashed(v), true
 		}
 	}()
-	data, set, kept, bad := j.read(r.ctx, r.inv, r.b.style)
+	data, set, kept, bad := j.read(r.ctx, r.inv, r.b.style, r.b.sets)
 	if bad != nil {
 		return *bad, true, "", ""
 	}

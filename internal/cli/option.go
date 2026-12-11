@@ -46,6 +46,8 @@ type chartOptions struct {
 	ascii      bool
 	// style is --style's file, an option laid under each chart's.
 	style string
+	// sets is --set's, each a key put into the option (parseSets).
+	sets setFlag
 }
 
 // bindText declares the text form's options, a chart's and a diagram's:
@@ -87,6 +89,7 @@ func bindChart(fs *flag.FlagSet) *chartOptions {
 // file: render, validate and url. A tool has no file to name.
 func (o *chartOptions) bindStyle(fs *flag.FlagSet) {
 	fs.StringVar(&o.style, "style", "", "lay the option in `FILE`, or a part of one, under each chart's: a set's colours, text sizes, grid and title placement in one file; a key the chart sets is the chart's, and stderr names each that differs")
+	fs.Var(&o.sets, "set", setHelp)
 }
 
 // checkColorsHelp is --check-colors' line in the help, and the MCP tools'

@@ -53,7 +53,7 @@ const csvTasks = "By task, each told of in a part of its own, listed after the o
 	"  a panel for each series                       --split\n" +
 	"  flows from one name to another                --type sankey\n" +
 	"  sparklines and number tiles, one a column     --type sparkline, --type number, -d\n" +
-	"  edits of one's own kept on new data           --over\n" +
+	"  one key set, edits of one's own on new data   --set, --over\n" +
 	"  another language's numbers, a size kept       --locale, -w, -h, --dpr\n" +
 	"  the image or its text, in the one call        -o, --txt, --ansi, --theme, --bg"
 
@@ -273,7 +273,16 @@ var csvCommand = Command{
 		"a third larger, for a chart drawn -w 800 -h 450, or taller where it\n" +
 		"is in panels or has many bars.\n" +
 		"\n" +
-		"Edits of one's own (--over):\n" +
+		"Edits of one's own (--set, --over):\n" +
+		"--set PATH=VALUE puts one key into the option csv made, with no file\n" +
+		"and no script: --set series[].smooth=true, each of a list; --set\n" +
+		"grid[0].top=118, one by its place from 0; --set\n" +
+		"series[pro].lineStyle.width=4, the entry of that name. A key that is\n" +
+		"not there is added, and a list entry that is not there is a mistake,\n" +
+		"said with what the list has. VALUE is JSON where it reads as JSON (26,\n" +
+		"true, [\"#111\",\"#e33\"]) and else text as it stands; a text of digits\n" +
+		"takes quotes of its own, --set 'title.text=\"2026\"'. More are --set\n" +
+		"again. render, validate and url take it too, on a file's option.\n" +
 		"--over mine.json lays an option of one's own over csv's: its objects\n" +
 		"merged key by key, its series by name, and anything else in place of\n" +
 		"csv's. The numbers stay csv's (a series' data, an axis's labels), so\n" +
@@ -359,6 +368,8 @@ var csvCommand = Command{
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, or as text .txt (.ansi in colour)")
 		draw := bindCSVDraw(fs)
+		var setKeys setFlag
+		fs.Var(&setKeys, "set", setHelp)
 		dir := fs.String("d", "", "with --type sparkline or number, write one for each column into `DIR` (made if it is not there), each named as its column")
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
@@ -452,6 +463,10 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
+			sets, setBad := parseSets(setKeys)
+			if setBad != "" {
+				return inv.usagef("%s", setBad)
+			}
 			table, bad := readCSV(ctx, inv, inv.Args[0], *dates, *tz)
 			if bad != nil {
 				return *bad
@@ -511,7 +526,10 @@ var csvCommand = Command{
 			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			rep := fromCSV(table, ask)
+			rep, setBad := setInReport(fromCSV(table, ask), sets)
+			if setBad != "" {
+				return inv.usagef("%s", setBad)
+			}
 			switch {
 			case rep.Error != nil:
 				return rep

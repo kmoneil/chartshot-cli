@@ -130,6 +130,10 @@ func bindRender(fs *flag.FlagSet) Run {
 		if bad := b.pairMistake(inv.Args, chart); bad != "" {
 			return inv.usagef("%s", bad)
 		}
+		var bad string
+		if b.sets, bad = parseSets(chart.sets); bad != "" {
+			return inv.usagef("%s", bad)
+		}
 		var said []string
 		var unread *report.Report
 		if b.style, said, unread = readStyle(ctx, inv, chart.style, inv.Args); unread != nil {
@@ -145,7 +149,6 @@ func bindRender(fs *flag.FlagSet) Run {
 			b.out = "-"
 		}
 		j := job{input: input}
-		var bad string
 		if j.dest, bad = destinationOf(input, b, chart, inv.JSON); bad != "" {
 			return inv.usagef("%s", bad)
 		}
@@ -153,7 +156,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		data, set, kept, rep := j.read(ctx, inv, b.style)
+		data, set, kept, rep := j.read(ctx, inv, b.style, b.sets)
 		if rep != nil {
 			return *rep
 		}
@@ -166,7 +169,7 @@ func bindRender(fs *flag.FlagSet) Run {
 // source. The image's format is the one its file's name says, or a
 // flag's, and not a body's: -o names it. A chart is read with --style's
 // file laid under it, and kept is the note of what it keeps (styled).
-func (j job) read(ctx context.Context, inv *Invocation, style *overlay) (data []byte, set settings, kept []string, bad *report.Report) {
+func (j job) read(ctx context.Context, inv *Invocation, style *overlay, sets []setting) (data []byte, set settings, kept []string, bad *report.Report) {
 	if j.dest.diagram {
 		source, bad := readSource(ctx, inv, j.input)
 		return source, settings{}, nil, bad
@@ -176,6 +179,11 @@ func (j job) read(ctx context.Context, inv *Invocation, style *overlay) (data []
 		return nil, settings{}, nil, bad
 	}
 	f, kept = styled(f, style, j.input)
+	if len(sets) > 0 {
+		if f, bad = f.edited(sets, inv.Command.Name, j.input); bad != nil {
+			return nil, settings{}, nil, bad
+		}
+	}
 	return f.option, f.set, kept, nil
 }
 

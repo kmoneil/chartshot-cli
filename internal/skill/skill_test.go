@@ -84,9 +84,9 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// over from JavaScript and Mermaid's own config (t226), 44,400 since
 	// --style (t224), 44,650 since a newer chartshot said (t252), 45,050
 	// since what the server draws otherwise than Mermaid (t249), 45,250
-	// since csv draws in the one call (t255).
-	if len(Text) > 45_250 {
-		t.Errorf("the guide is %d bytes, past its 45,250", len(Text))
+	// since csv draws in the one call (t255), 45,500 since --set (t260).
+	if len(Text) > 45_500 {
+		t.Errorf("the guide is %d bytes, past its 45,500", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

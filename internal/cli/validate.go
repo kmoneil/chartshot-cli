@@ -110,6 +110,9 @@ func bindValidate(fs *flag.FlagSet) Run {
 			return *rep
 		}
 		f, kept := styled(f, style, input)
+		if f, rep = chart.withSets(f, inv.Command.Name, input); rep != nil {
+			return *rep
+		}
 		format := f.set.format
 		if asked != "" {
 			format = asked

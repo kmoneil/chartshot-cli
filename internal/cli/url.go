@@ -175,6 +175,9 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	// The link carries the option as --style leaves it: it draws alike
 	// wherever it is opened, with no file beside it.
 	f, kept := styled(f, style, input)
+	if f, rep = chart.withSets(f, inv.Command.Name, input); rep != nil {
+		return *rep
+	}
 	if ask.format() == "" && f.set.format != "" {
 		format = f.set.format
 	}

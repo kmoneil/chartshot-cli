@@ -599,7 +599,10 @@ ok
 ```
 
 Then add what a table cannot say (a band over an outage, a note on
-one point) and render it. `csv new.csv --over chart.json -o
+one point) and render it. One key needs no edit of the file, nor a
+script: `--set series[].smooth=true` (each), `--set grid[0].top=118`,
+`--set series[pro].lineStyle.width=4` (by name), on csv, render,
+validate and url; the value is JSON, else text. `csv new.csv --over chart.json -o
 chart.json` draws new rows and keeps those edits: objects merged,
 series by name, the numbers csv's.
 

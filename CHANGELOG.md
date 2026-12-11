@@ -8,6 +8,18 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `--set PATH=VALUE` on `csv`, `render`, `validate` and `url` puts one
+  key into the option before it is written or sent: `--set
+  title.text=Sales`, `--set series[].smooth=true` for each of a list,
+  `--set grid[0].top=118` for one by its place, `--set
+  series[pro].lineStyle.width=4` for the entry of that name. Agents
+  changed one to three keys of an option csv had made with a `jq`
+  program or a script each time (a panel's top, a sankey's node gap, one
+  bar's colour). The value is JSON where it reads as JSON and else the
+  text as it stands; a key that is not there is added, and a list entry
+  that is not there is refused with what the list has. `--set` again
+  sets more, and csv's file is written as csv writes it, the set keys
+  in it.
 - `chartshot csv` draws the chart in the one call: `chartshot csv
   sales.csv -o sales.png` (or `.svg`) sends the option it makes to the
   server as `render` does and writes the image, and `--txt` or `--ansi`
