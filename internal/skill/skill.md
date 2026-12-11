@@ -42,6 +42,27 @@ $ chartshot render option.json -o chart.png
 chart.png
 ```
 
+Numbers in hand, or a CSV, take one call, with no JSON and no script:
+
+```console
+$ chartshot csv - --title "Signups rose each month" -o signups.png <<'EOF'
+month,free,pro
+Jan,1210,184
+Feb,1342,201
+Mar,1503,233
+EOF
+signups.png
+chartshot csv: line of free, pro by month (labels), 3 rows
+```
+
+In place of a script (`chartshot skill csv` has each):
+
+- what a table says, its counts, means and largest: `csv FILE --print`,
+  with `--count`, `--mean`, `--by` or `--every`;
+- a key of an option changed: `--set series[].smooth=true`;
+- rows put into months, a share of a column, the top 5: `--every`,
+  `--ratio`, `--top`.
+
 1. `chartshot examples` lists the examples, one a line with the type of
    chart it draws. `chartshot examples NAME` prints one option. Start
    from the nearest one rather than from memory: its keys are ones the

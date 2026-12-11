@@ -31,6 +31,10 @@ notes, and will not publish a version without one (RELEASING.md).
   that is not there is refused with what the list has. `--set` again
   sets more, and csv's file is written as csv writes it, the set keys
   in it.
+- The guide's loop (`chartshot skill`) opens with a CSV drawn in one
+  call from stdin, and lists what stands in place of a script: `csv
+  --print` for what a table says, `--set` for a key of an option,
+  `--every`, `--ratio` and `--top` for rows reshaped.
 - `chartshot csv` draws the chart in the one call: `chartshot csv
   sales.csv -o sales.png` (or `.svg`) sends the option it makes to the
   server as `render` does and writes the image, and `--txt` or `--ansi`
