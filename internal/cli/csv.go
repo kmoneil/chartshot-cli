@@ -1237,7 +1237,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1679,6 +1679,9 @@ type csvPlot struct {
 	fromZero bool
 	// bounds is --max and --min, set on the value axes (bounded).
 	bounds bounds
+	// wholes is whether each stack is a whole of 100 (--share's,
+	// stacked), whose value axis ends at 100 unless --max says.
+	wholes bool
 	// n is -n: each name along x has under it how many rows its mean
 	// is of.
 	n bool

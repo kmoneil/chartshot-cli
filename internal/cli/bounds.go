@@ -65,6 +65,14 @@ func (p csvPlot) bars() bool {
 // under bars.
 func (p csvPlot) bounded(o obj) (obj, []string, *report.Report) {
 	b := p.bounds
+	if p.wholes && b.top == nil {
+		// Each stack is 100%: where its shares, rounded, add up to
+		// 100.00000000000001 (7.7 + 76.9 + 15.4) the server's axis ran to
+		// 120% (t234). pastNotes goes by --max's alone, so a stack's
+		// last digit is no number past it.
+		hundred := 100.0
+		b.top = &hundred
+	}
 	if !b.given() {
 		return o, nil, nil
 	}

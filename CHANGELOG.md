@@ -193,6 +193,11 @@ notes, and will not publish a version without one (RELEASING.md).
   5,029 bytes compact draw. `csv` and `thin` give the compact size, and
   `thin` cuts nothing of an option that fits written so. `chartshot
   mcp`'s tools send theirs compact too.
+- `chartshot csv --share` with stacked bars or areas ends the value
+  axis at 100%, as each stack is a whole: shares written to add up to
+  100 can add up to a hair over it as the server sums them (`7.7`,
+  `76.9` and `15.4`), and the axis ran to 120% with a fifth of the
+  chart empty. `--max` still sets another.
 - `chartshot csv --sum`, `--mean` and `--every` keep the unit a column's
   cells are written in: `$45` and `$50` averaged drew as `47.5` on an
   axis of plain numbers, while stderr said the column is in `$`. A

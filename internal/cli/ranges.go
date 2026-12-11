@@ -284,7 +284,7 @@ func (t *csvTable) asShares(ys []int, kind string, ask csvAsk) (*csvTable, []str
 	if !ask.share {
 		return t, nil
 	}
-	stacked := len(ys) > 1 && (kind == "stacked-bars" || kind == "line-stacked")
+	stacked := stackedShares(ys, kind, ask)
 	wholes := shareWholes(len(t.rows), len(ys), stacked)
 	shares, least := t.sharesOf(ys, wholes)
 	places := min(max(1, -magnitude(least)), 6)
@@ -312,6 +312,12 @@ func (t *csvTable) asShares(ys []int, kind string, ask csvAsk) (*csvTable, []str
 		what = "the rows of its series, so that each series is a whole"
 	}
 	return out.withAskedUnit(ys, "{value}%"), []string{"each count is drawn as a percent of " + what}
+}
+
+// stackedShares is whether --share makes each stack a whole: several
+// series, stacked.
+func stackedShares(ys []int, kind string, ask csvAsk) bool {
+	return ask.share && len(ys) > 1 && (kind == "stacked-bars" || kind == "line-stacked")
 }
 
 // shareWholes is the cells of each whole --share's percents are of, as

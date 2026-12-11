@@ -3706,6 +3706,23 @@ func TestCSVShareDrawsCountsAsPercents(t *testing.T) {
 	if jsonOf(path(t, o, "series", 0, "data")) != `[66.7,0,100]` || jsonOf(path(t, o, "series", 1, "data")) != `[33.3,100,0]` {
 		t.Errorf("of each bar: %s", jsonOf(path(t, o, "series")))
 	}
+	// Each stack is a whole, so the axis ends at 100: shares that add up
+	// to 100.00000000000001 as floats (7.7 + 76.9 + 15.4) took the
+	// server's to 120% (t234). --max says otherwise, and nothing is said
+	// past it of a stack's last digit; a series that is its own whole
+	// sets no end.
+	thirteen := "who,kind\n" + strings.Repeat("a,x\n", 1) + strings.Repeat("a,y\n", 10) + strings.Repeat("a,z\n", 2)
+	r = csvIn(thirteen, "-x", "who", "--count", "--by", "kind", "--share", "--type", "stacked-bars")
+	o = optionOf(t, r)
+	if path(t, o, "yAxis", "max") != 100.0 || strings.Contains(r.stderr, "--max") {
+		t.Errorf("stacked: yAxis %s\n%s", jsonOf(path(t, o, "yAxis")), r.stderr)
+	}
+	if o := optionOf(t, csvIn(thirteen, "-x", "who", "--count", "--by", "kind", "--share", "--type", "stacked-bars", "--max", "80")); path(t, o, "yAxis", "max") != 80.0 {
+		t.Errorf("--max 80: yAxis %s", jsonOf(path(t, o, "yAxis")))
+	}
+	if o := optionOf(t, csvIn(people, "-x", "role", "--count", "--by", "site", "--share")); path(t, o, "yAxis", "max") != nil {
+		t.Errorf("not stacked: yAxis %s", jsonOf(path(t, o, "yAxis")))
+	}
 	// A share under a tenth is not written 0.
 	var rare strings.Builder
 	rare.WriteString("role,n\nops,1\n")
