@@ -373,6 +373,13 @@ type call struct {
 func (s *Server) start(ctx context.Context, req request) {
 	key := idKey(req.ID)
 	s.mu.Lock()
+	if ctx.Err() != nil {
+		// Read as the session ended: dropped as one waiting is. Asked
+		// under the lock, since the calls under way end with the session
+		// and free their turns, and this one would take a turn and start.
+		s.mu.Unlock()
+		return
+	}
 	if _, taken := s.calls[key]; taken {
 		s.mu.Unlock()
 		s.fail(req.ID, codeInvalidRequest, "id "+key+" is a call's not yet answered: give each request an id of its own", nil)
@@ -384,7 +391,7 @@ func (s *Server) start(ctx context.Context, req request) {
 	s.running.Add(1)
 	if s.active < MaxCalls {
 		s.active++
-		go s.run(c)
+		go s.run(ctx, c)
 	} else {
 		s.waiting = append(s.waiting, c)
 	}
@@ -394,8 +401,11 @@ func (s *Server) start(ctx context.Context, req request) {
 // run answers a call, unless the client cancelled it, and gives its turn
 // to the first call waiting. One whose session ended while it waited is
 // dropped, unanswered: the calls under way end with the session, and
-// hand their turns down the line until none waits.
-func (s *Server) run(c *call) {
+// hand their turns down the line until none waits. The session's own
+// context (ctx) says it ended, not the waiting call's: a cancel reaches
+// the calls one after another, and the first to end found the next in
+// line not yet told, and started it.
+func (s *Server) run(ctx context.Context, c *call) {
 	for c != nil {
 		r := s.respond(c.ctx, c.req)
 		if !errors.Is(context.Cause(c.ctx), errCancelled) {
@@ -408,7 +418,7 @@ func (s *Server) run(c *call) {
 		c = nil
 		for c == nil && len(s.waiting) > 0 {
 			c, s.waiting = s.waiting[0], s.waiting[1:]
-			if c.ctx.Err() != nil {
+			if ctx.Err() != nil || c.ctx.Err() != nil {
 				s.drop(c)
 				c = nil
 			}

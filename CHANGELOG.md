@@ -201,6 +201,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot mcp` drops every call still waiting its turn when the
+  session ends. One could start in that moment, where the calls under
+  way had ended and the one next in line had not yet been told, or was
+  read just then: it ran its tool with nobody left to answer.
 - `csv --split` no longer calls a `-h` short that has room: two titled
   panels need 502 pixels and are laid out for 550, the next fifty, and
   `-h 540` was said to crowd them. The note is for a height under what
