@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -141,6 +142,27 @@ func TestThinLeavesBarsAndSaysSo(t *testing.T) {
 		!strings.Contains(r.stderr, "chartshot thin: xAxis[0]'s 3000 rows are left as they are: series[0] on it is a bar, and thin cuts only lines\n") ||
 		!strings.Contains(r.stderr, "no line here can be cut") {
 		t.Errorf("%+v", r)
+	}
+}
+
+// The size thin goes by is the option's compact, as render sends it: an
+// option indented past 16 KB that fits written compact is cut nothing
+// (t236), and is printed as it is.
+func TestThinMeasuresTheOptionCompact(t *testing.T) {
+	var data []string
+	for i := range 1000 {
+		data = append(data, "\n                "+strconv.Itoa(1000+i))
+	}
+	indented := "{\n    \"xAxis\": {\n        \"type\": \"category\"\n    },\n    \"yAxis\": {},\n    \"series\": [\n        {\n            \"type\": \"line\",\n            \"data\": [" +
+		strings.Join(data, ",") + "\n            ]\n        }\n    ]\n}\n"
+	if len(indented) <= freeOption {
+		t.Fatalf("the option is %d bytes, which does not test it", len(indented))
+	}
+	inTempDir(t, map[string]string{"indented.json": indented})
+	r := chartshot("thin", "indented.json")
+	want := fmt.Sprintf("chartshot thin: the option is %d bytes, within the 16 KB the server takes without an account: nothing cut\n", len(api.Compact([]byte(indented))))
+	if r != (result{0, indented, want}) {
+		t.Errorf("exit %d, %d bytes out\n%s", r.code, len(r.stdout), r.stderr)
 	}
 }
 

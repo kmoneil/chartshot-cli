@@ -21,6 +21,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -3012,20 +3013,21 @@ func anys(ss []string) []any {
 }
 
 // compact is a series' data or an axis's labels, written with no space
-// after each comma: a year of days in two series then fits the 16 KB the
-// server takes without an account, which with the spaces it does not.
+// after each comma, so a year of days stays a line of the file and not a
+// screen of it.
 type compact []any
 
 // freeOption is the largest option the server draws without an account,
 // as the guide's Limits say: 16 KB. The server measures the option's own
-// bytes as they are sent, its spaces too; the request around it has 4 KB
-// of room of its own (checked live, 2026-12-06: 16,384 bytes drew with
-// every request field set, and 16,385 were refused).
+// bytes as they are sent, its spaces too, and render, validate and url
+// send it compact; the request around it has 4 KB of room of its own
+// (checked live, 2026-12-06: 16,384 bytes drew with every request field
+// set, and 16,385 were refused).
 const freeOption = 16 << 10
 
-// sentSize is the size of an option as render sends it, without the space
-// at its ends: what the server holds to freeOption.
-func sentSize(text string) int { return len(strings.TrimSpace(text)) }
+// sentSize is the size of an option as render sends it, compact: what the
+// server holds to freeOption.
+func sentSize(text string) int { return len(api.Compact([]byte(text))) }
 
 // obj is a JSON object whose keys keep the order they were written in, so
 // an option reads as the examples do: colours, title, legend, grid, axes,

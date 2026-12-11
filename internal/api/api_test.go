@@ -69,8 +69,10 @@ var ctx = context.Background()
 
 func TestRenderSendsWhatWasAskedAndReadsTheImage(t *testing.T) {
 	f := serve(t, "render_clean")
-	// Written oddly on purpose: the option goes as it stands.
-	option := "  {\"series\" : [ {\"type\":\"bar\",\n\t\"data\":[3,1,2]} ] }\n"
+	// Written oddly on purpose: the option goes compact, the space between
+	// its parts taken out and a string's own kept, and nothing else touched
+	// (t236: indenting by 4 had put 420 points past the server's 16 KB).
+	option := "  {\"series\" : [ {\"type\":\"bar\", \"name\": \"a  b\",\n\t\"data\":[3,1,2.50]} ] }\n"
 	a, err := f.client.Render(ctx, Request{Option: []byte(option), Width: intp(160), Height: intp(100)})
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +90,7 @@ func TestRenderSendsWhatWasAskedAndReadsTheImage(t *testing.T) {
 	if got.method != "POST" || got.path != "/v1/chart" {
 		t.Errorf("sent %s %s", got.method, got.path)
 	}
-	want := `{"option":` + strings.TrimSpace(option) + `,"width":160,"height":100}`
+	want := `{"option":{"series":[{"type":"bar","name":"a  b","data":[3,1,2.50]}]},"width":160,"height":100}`
 	if got.body != want {
 		t.Errorf("body:\n%s\nwant:\n%s", got.body, want)
 	}
@@ -170,6 +172,7 @@ func TestBody(t *testing.T) {
 		{"a ratio with a fraction", Request{Option: []byte(`{}`), PixelRatio: floatp(1.5)}, `{"option":{},"pixelRatio":1.5}`},
 		{"a name is quoted as JSON", Request{Option: []byte(`{}`), Theme: `da"rk`, Background: "#1e293b"}, `{"option":{},"theme":"da\"rk","background":"#1e293b"}`},
 		{"no option at all is still JSON", Request{Option: []byte(" \n")}, `{"option":null}`},
+		{"indenting is not sent", Request{Option: []byte("{\n    \"a\": [\n        1,\n        2\n    ]\n}\n")}, `{"option":{"a":[1,2]}}`},
 	}
 	for _, c := range cases {
 		if got := string(c.r.body()); got != c.want {

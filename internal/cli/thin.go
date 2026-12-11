@@ -41,9 +41,10 @@ var thinCommand = Command{
 		"would be other bars, so sum them into fewer (for a CSV, csv --every).\n" +
 		"\n" +
 		"With no -n, each line keeps the most points that fit 16 KB; an option\n" +
-		"that fits already is printed as it is. The output is the option with each\n" +
-		"top-level key on a line and its value written compact, as its size is the\n" +
-		"point. -o writes it to a file, whole or not at all.",
+		"that fits already is printed as it is. The size is the option's written\n" +
+		"compact, with no space between its parts, as render, validate and url\n" +
+		"send it. The output is the option with each top-level key on a line and\n" +
+		"its value written compact. -o writes it to a file, whole or not at all.",
 	Bind: bindThin,
 }
 
@@ -304,9 +305,6 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 	if !asked {
 		if size := sentSize(string(option)); size <= freeOption {
 			return string(option), append(left, fmt.Sprintf("the option is %d bytes, within the 16 KB the server takes without an account: nothing cut", size))
-		}
-		if text := o.text(o.cut(groups, most)); sentSize(text) <= freeOption {
-			return text, append(left, fmt.Sprintf("nothing cut: written compact, the option is %d bytes, within the 16 KB the server takes without an account", sentSize(text)))
 		}
 		var fits bool
 		if n, fits = o.fit(groups, most); !fits {

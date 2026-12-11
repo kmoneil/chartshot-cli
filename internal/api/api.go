@@ -152,9 +152,11 @@ func ResolveBaseURL(fromEnv string) (string, error) {
 // Request is one chart to draw or check.
 type Request struct {
 	// Option is the chart as JSON, in the bytes the user wrote. It is put
-	// in the request as it stands and is not decoded and encoded again, so
-	// the server sees, and its warnings point into, what was written. The
-	// caller has checked that it is JSON.
+	// in the request compact (Compact: the whitespace between its tokens
+	// taken out, as a link has it) and is not decoded and encoded again, so
+	// the server sees, and its warnings point into, what was written, and
+	// its size limit counts the chart and not its indenting. The caller has
+	// checked that it is JSON.
 	Option []byte
 	// The rest are sent only when set, so that what is not asked for is
 	// the server's default and not a copy of it kept here.
@@ -193,7 +195,7 @@ func IsText(format string) bool {
 func (r Request) body() []byte {
 	var b bytes.Buffer
 	b.WriteString(`{"option":`)
-	if option := bytes.TrimSpace(r.Option); len(option) > 0 {
+	if option := Compact(r.Option); len(option) > 0 {
 		b.Write(option)
 	} else {
 		b.WriteString("null")

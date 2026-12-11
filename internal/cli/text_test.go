@@ -151,12 +151,14 @@ func TestURLLinksToAChartAsText(t *testing.T) {
 	inTempDir(t, map[string]string{"bars.json": bars})
 	srv := serveRecorded(t, "validate_clean")
 	c := "c=" + api.QueryEscape(string(api.Compact([]byte(bars))))
-	for argv, want := range map[string]string{
-		"url bars.json --txt --cols 60 --rows 20 --ascii --dpr 2": srv.url + "/v1/chart.txt?w=600&h=400&cols=60&rows=20&ascii=1&" + c + "\n",
-		"url bars.json --ansi --theme dark":                       srv.url + "/v1/chart.txt?f=ansi&w=600&h=400&theme=dark&" + c + "\n",
+	// In this order, as the first request is read below: a map's would
+	// change from run to run.
+	for _, tc := range []struct{ argv, want string }{
+		{"url bars.json --txt --cols 60 --rows 20 --ascii --dpr 2", srv.url + "/v1/chart.txt?w=600&h=400&cols=60&rows=20&ascii=1&" + c + "\n"},
+		{"url bars.json --ansi --theme dark", srv.url + "/v1/chart.txt?f=ansi&w=600&h=400&theme=dark&" + c + "\n"},
 	} {
-		if r := srv.chartshot(strings.Fields(argv)...); r != (result{0, want, ""}) {
-			t.Errorf("%s: %+v\nwant %s", argv, r, want)
+		if r := srv.chartshot(strings.Fields(tc.argv)...); r != (result{0, tc.want, ""}) {
+			t.Errorf("%s: %+v\nwant %s", tc.argv, r, tc.want)
 		}
 	}
 	if body := srv.requests()[0].body; !strings.Contains(body, `"format":"txt","columns":60,"rows":20,"ascii":true}`) {

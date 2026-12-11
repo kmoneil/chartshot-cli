@@ -186,6 +186,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot render`, `validate` and `url` send the option compact,
+  with no space between its parts (a string's own kept), as a link
+  already had it: the server's 16 KB counted the file's indenting, so
+  420 points indented by 4 were refused at 17,761 bytes, and their
+  5,029 bytes compact draw. `csv` and `thin` give the compact size, and
+  `thin` cuts nothing of an option that fits written so. `chartshot
+  mcp`'s tools send theirs compact too.
 - `chartshot csv --sum`, `--mean` and `--every` keep the unit a column's
   cells are written in: `$45` and `$50` averaged drew as `47.5` on an
   axis of plain numbers, while stderr said the column is in `$`. A
