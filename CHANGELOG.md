@@ -219,6 +219,13 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot csv --target` and `--limit` write the label of a bar that
+  stops just short of the line inside the bar's end, across where it
+  fits and else up the bar: a miss's `-2.9 pts` past the end of 77.1
+  under a target of 80 was drawn under the dashed line, and the server
+  warned of it, so `csv` then `render --strict` failed a build. Under
+  `--type bar-horizontal` the line's own `target 80` is written across
+  at its top, where it was written sideways.
 - `chartshot csv` finds a total under the rows by its cell in `-x`'s
   column as well as by its first: cloc's table ends `3340,SUM,...`, its
   files counted first, and `-x language` drew SUM as the longest bar

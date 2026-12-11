@@ -393,3 +393,37 @@ func TestCSVMarksOneSeriesGapOnThatSeries(t *testing.T) {
 		t.Errorf("a band: %s", jsonOf(path(t, o, "series")))
 	}
 }
+
+// A miss's label past the end of a bar that stops just short of the
+// target's line was drawn under the line, and the server warned, so csv
+// then render --strict failed (t228): it is written inside the bar's
+// end, across where it fits and else up the bar. One far short keeps
+// its place past the end. Lying along x, inside its right end; and the
+// line's own label there reads across, at its top.
+func TestCSVTargetWritesANearMissInsideItsBar(t *testing.T) {
+	cov := "pkg,coverage\nstore,94.6\nrender,82.3\ncodec,77.1\ncli,36.9\n"
+	o := optionOf(t, csvIn(cov, "--target", "80", "--labels", "--unit", "%"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 2, "label")); got != `{"align":"right","formatter":"-2.9 pts","position":"insideTop","rotate":90,"show":true,"verticalAlign":"middle"}` {
+		t.Errorf("up the bar: %s", got)
+	}
+	if got := path(t, o, "series", 0, "data", 3, "label", "position"); got != "top" {
+		t.Errorf("far short: %v", got)
+	}
+	o = optionOf(t, csvIn("pkg,n\na,94\nb,77\n", "--target", "80", "--labels"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"formatter":"-3","position":"insideTop","show":true}` {
+		t.Errorf("across: %s", got)
+	}
+	o = optionOf(t, csvIn(cov, "--target", "80", "--labels", "--unit", "%", "--type", "bar-horizontal"))
+	if got := path(t, o, "series", 0, "data", 2, "label", "position"); got != "insideRight" {
+		t.Errorf("lying: %v", got)
+	}
+	if got := path(t, o, "series", 0, "markLine", "label", "position"); got != "start" {
+		t.Errorf("the line's label lying: %v", got)
+	}
+	// Under a limit, a bar that holds it just under the line, with its
+	// number: --labels all.
+	o = optionOf(t, csvIn("pkg,n\na,94.6\nb,79.1\n", "--limit", "80", "--labels", "all"))
+	if got := path(t, o, "series", 0, "data", 1, "label", "position"); got != "insideTop" {
+		t.Errorf("under a limit: %s", jsonOf(path(t, o, "series", 0, "data")))
+	}
+}

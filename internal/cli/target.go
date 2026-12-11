@@ -98,9 +98,10 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 }
 
 // held is the column drawn as it stands against its target: each
-// number, with those that miss it in red; the names of those; and the
-// least and the largest of the numbers and their targets.
-func (p csvPlot) held() (data []any, missed []string, low, high float64) {
+// number, with those that miss it in red; the names of those; the least
+// and the largest of the numbers and their targets; and the labelled
+// bars that stop just short of their target's line (shortOfLine).
+func (p csvPlot) held() (data []any, missed []string, low, high float64, short []int) {
 	t, g, vi := p.t, *p.target, p.ys[0]
 	low, high = math.Inf(1), math.Inf(-1)
 	// With --labels, each miss says how far it misses by, to as many
@@ -121,6 +122,12 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64) {
 		return obj{{"value", v}, label(p.written(vi, v, places, unit))}
 	}
 	names := p.xNames()
+	type end struct {
+		at       int
+		v, line  float64
+		labelled bool
+	}
+	var ends []end
 	for r, row := range t.rows {
 		v, gap, _ := t.cell(vi, row[vi])
 		if gap {
@@ -148,12 +155,67 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64) {
 			case p.labels:
 				miss = append(miss, label(by))
 			}
+			ends = append(ends, end{len(data), v, aim, p.everyPoint || p.labels})
 			data = append(data, miss)
 			continue
 		}
+		ends = append(ends, end{len(data), v, aim, p.everyPoint})
 		data = append(data, plain(v))
 	}
-	return data, missed, low, high
+	for _, e := range ends {
+		if e.labelled && shortOfLine(e.v, e.line, high) {
+			short = append(short, e.at)
+		}
+	}
+	return data, missed, low, high, short
+}
+
+// shortOfLine is whether a bar of v stops short of a line at line by so
+// little, a tenth of the axis's top or less, that a label past its end
+// is drawn under the line: the dashed line ran through a miss's -2.9
+// pts, 77.1 under 80, and the server warned of it, so csv then render
+// --strict failed (t228). A bar that short of a tenth itself has no room
+// inside for one, and keeps it past its end.
+func shortOfLine(v, line, top float64) bool {
+	tenth := top / 10
+	return v > 0 && v < line && line-v <= tenth && v >= tenth
+}
+
+// inside is data with the label of each bar at short written inside its
+// end, under the line it stops short of: insideTop on standing bars,
+// across where it fits the bar's width and else up it, as a bar of a
+// year's months is narrower than -2.9 pts, and white text past its edge
+// is lost on a white page; insideRight on bars lying along x. A label
+// that fits neither way stays past the end. top is the largest number
+// drawn: the axis ends a little past it.
+func (p csvPlot) inside(data []any, short []int, top float64) []any {
+	size := 12 * p.textScale()
+	plotW, plotH := float64(p.plotWidth(16, 24)-40), float64(p.canvasHeight()-120)
+	barW := min(40, 0.8*plotW/float64(max(len(data), 1)))
+	for _, at := range short {
+		item := slices.Clone(data[at].(obj))
+		v, _ := keyOf(item, "value").(float64)
+		for i, e := range item {
+			if e.k != "label" {
+				continue
+			}
+			label := slices.Clone(e.v.(obj))
+			text, _ := keyOf(label, "formatter").(string)
+			w, length := textWidth(text, size)+8, v/(top*1.2)
+			switch {
+			case p.kind == "bar-horizontal" && w <= length*plotW:
+				label = setKey(label, "position", "insideRight")
+			case p.kind == "bar-horizontal":
+			case w <= barW:
+				label = setKey(label, "position", "insideTop")
+			case w <= length*plotH:
+				label = append(setKey(label, "position", "insideTop"), kv{"rotate", 90}, kv{"align", "right"}, kv{"verticalAlign", "middle"})
+			}
+			item[i].v = label
+		}
+		data[at] = item
+	}
+	return data
 }
 
 // asPoints is a series of bars as points, and o's value axis on a
@@ -214,7 +276,7 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	if len(p.ys) != want {
 		return nil, nil, csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y", g.flag(), len(p.ys)-want+1)
 	}
-	data, missed, low, high := p.held()
+	data, missed, low, high, short := p.held()
 	notes := []string{p.missNote(missed)}
 
 	o := p.axisOption()
@@ -231,6 +293,8 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 		values = asPoints(o, values, valueAxis)
 		notes = append(notes, fmt.Sprintf("the numbers lie close together, %s to %s, so they are drawn as points on a scale about them: bars from 0 would all look alike",
 			strconv.FormatFloat(low, 'f', -1, 64), strconv.FormatFloat(high, 'f', -1, 64)))
+	} else {
+		values[len(values)-1].v = compact(p.inside(data, short, high))
 	}
 	// The target's line crosses the bars, and a grey one is lost on
 	// them: it is dashed over targetUnder, which shows on a bar of any
@@ -248,7 +312,14 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 			obj{{"name", t.header[p.ys[1]]}, {"type", "line"}, {"step", "middle"}, {"symbol", "none"},
 				{"lineStyle", line}, {"itemStyle", obj{{"color", targetColour}}}, data})
 	} else {
-		label := obj{{"formatter", g.word() + " " + strconv.FormatFloat(g.level, 'f', -1, 64)}, {"position", "insideEndTop"}}
+		// Along the line's end, over it; where the line stands upright,
+		// past its top, its start, so it reads across and not sideways
+		// (t228); its end is at the axis's labels.
+		position := "insideEndTop"
+		if p.kind == "bar-horizontal" {
+			position = "start"
+		}
+		label := obj{{"formatter", g.word() + " " + strconv.FormatFloat(g.level, 'f', -1, 64)}, {"position", position}}
 		out[0] = append(values, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", label},
 			{"data", []any{
 				obj{{valueAxis, g.level}, {"lineStyle", under}, {"label", obj{{"show", false}}}},
