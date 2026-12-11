@@ -113,6 +113,9 @@ record render_error      /v1/chart    '{"option":{"series":[{"type":"bar","data"
 record render_nothing    /v1/chart    '{"option":{},"width":160,"height":100}'
 # What the server draws and each plan's limits; counts toward no limit.
 get capabilities /v1/capabilities
+# The server's own MCP tools, which chartshot mcp's are kept beside
+# (t213): their names, schemas and words.
+record mcp_tools /mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 
 # A diagram in Mermaid, as a PNG, an SVG scaled to a width and as text;
 # one with an error in it, which is refused with where it is and costs

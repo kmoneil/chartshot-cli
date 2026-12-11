@@ -119,13 +119,13 @@ var chartSchema = json.RawMessage(fmt.Sprintf(`{
 	"type": "object",
 	"properties": {
 		"option": {"type": "object", "description": "The chart: its series, axes, title and the rest, as JSON. chart_reference gives a working one for each type, to start from."},
-		"format": {"type": "string", "description": "png, the default, for an image; or txt for the chart as text, which shows where no image does (a terminal, a code block) and can be read back: bars and areas as patterns, lines as braille, a series' points as markers, each told apart in the legend. Text leaves turned labels out, and says so."},
+		"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the chart as text, which shows where no image does (a terminal, a code block) and can be read back: bars and areas as patterns, lines as braille, a series' points as markers, each told apart in the legend. Text leaves turned labels out, and says so."},
 		"width": {"type": "integer", "description": "The width it is laid out at, in pixels: %d when not given."},
 		"height": {"type": "integer", "description": "The height it is laid out at, in pixels: %d when not given."},
 		"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
-		"theme": {"type": "string", "description": "The name of one of the server's themes, such as dark; its default when not given."},
-		"background": {"type": "string", "description": "The background where the option sets no backgroundColor: a CSS colour, or transparent; it wins over a theme's ground."},
-		"locale": {"type": "string", "description": "The language a value axis's numbers and a time axis's month names are written in: en, de (80.000), es, fr, ja, pt-br or zh; en when not given."},
+		"theme": {"type": "string", "enum": %s, "description": "The theme: %s; default when not given."},
+		"background": {"type": "string", "description": "The background where the option sets no backgroundColor: a CSS colour, or transparent; it wins over a theme's ground. Theme dark with transparent is the dark theme's light text and no ground, for a dark page."},
+		"locale": {"type": "string", "enum": %s, "description": "The language of month and weekday names, and how a value axis's numbers are written: %s; en when not given. de, es and pt-br write 1.234,5 and fr 1 234,5, where en, ja and zh write 1,234.5. A label's own value and {c} take the decimal mark and no grouping (1234,5 for de, beside an axis's 1.234,5), and a point's two values part with \"; \" where the mark is a comma (1500; 0,5). A category axis's labels are written as the option writes them: put dates on a time axis for month names."},
 		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given, when only text under 3:1, close to unreadable, is warned of."},
 		"columns": {"type": "integer", "description": "As text: its width in columns, 40 to 200: %d when not given."},
 		"rows": {"type": "integer", "description": "As text: its height in rows, 8 to 100. When not given, as many as keep the aspect of width by height, a row being twice as tall as a column is wide."},
@@ -133,7 +133,23 @@ var chartSchema = json.RawMessage(fmt.Sprintf(`{
 	},
 	"required": ["option"],
 	"additionalProperties": false
-}`, api.DefaultWidth, api.DefaultHeight, api.DefaultColumns))
+}`, api.DefaultWidth, api.DefaultHeight, enumOf(chartThemes), listedOr(chartThemes), enumOf(chartLocales), listedOr(chartLocales), api.DefaultColumns))
+
+// chartThemes and chartLocales are the server's, as its capabilities and
+// its own tools list them: named in the tools' schemas, as an enum and
+// in words, so that a model need not guess them (t213: a bot's host
+// found neither). A test holds them to the recorded capabilities.
+var (
+	chartThemes   = []string{"default", "dark", "paper", "pastel", "cool", "soft", "mint", "crimson", "vivid", "bold"}
+	chartLocales  = []string{"en", "de", "es", "fr", "ja", "pt-br", "zh"}
+	diagramThemes = []string{"default", "neutral", "dark", "forest", "base"}
+)
+
+// enumOf is a JSON array of names, for a schema's enum.
+func enumOf(names []string) string {
+	b, _ := json.Marshal(names)
+	return string(b)
+}
 
 var referenceSchema = json.RawMessage(`{
 	"type": "object",
@@ -148,10 +164,10 @@ var referenceSchema = json.RawMessage(`{
 // text form.
 const (
 	diagramSourceArg = `"source": {"type": "string", "description": "The diagram, in Mermaid: its first word names its type, as sequenceDiagram or flowchart."}`
-	diagramFormatArg = `"format": {"type": "string", "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence and flowchart diagrams are drawn so far."}`
+	diagramFormatArg = `"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence and flowchart diagrams are drawn so far."}`
 	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given."},
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
-	"theme": {"type": "string", "description": "The theme: default, neutral, dark, forest or base; default when not given."},
+	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base"], "description": "The theme: default, neutral, dark, forest or base; default when not given."},
 	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."}`
 	diagramTextArgs = `"columns": {"type": "integer", "description": "As text: the width to fit, in columns, 20 to 200: 80 when not given. Labels wrap to fit."},
 	"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (+-|<>) in place of box-drawing characters."}`
@@ -191,7 +207,12 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 			Title: "Draw a chart",
 			Description: "Draws a chart from its option and returns the PNG, or with format txt the chart as text, " +
 				"with each warning the server found: something in the option it did not draw as asked, at its path in the option. " +
-				"An option with an error in it, or one that draws nothing, is not drawn: the answer says where.",
+				"An option with an error in it, or one that draws nothing, is not drawn: the answer says where. " +
+				// What the server's instructions say, which a host may
+				// drop (t213).
+				"The option is JSON, its series, axes and title: start from chart_reference's working option for a type. " +
+				"It holds no functions: a formatter is a template string, such as \"{b}: {c}\". " +
+				"A PNG's font draws no CJK or emoji, and an option past 16 KB is refused without an account.",
 			InputSchema: chartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {

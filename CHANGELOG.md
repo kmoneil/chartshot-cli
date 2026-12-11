@@ -219,6 +219,13 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot mcp`'s chart tools describe `theme`, `background` and
+  `locale` in the server's words, naming each theme and language, and
+  `format`, `theme` and `locale` carry an enum, so a model need not guess
+  them. `render_chart`'s description carries what the server's
+  instructions say, which a host may drop: start from `chart_reference`,
+  no functions in an option, the font's and the size's limits. A test
+  holds every tool's words to the server's own MCP tools, as recorded.
 - `chartshot mcp`'s tools refuse in their own words: what to do next
   names their `width`, `height` and `pixelRatio`, not `-w`, `--dpr` or
   `chartshot thin`, and a refusal no longer begins `chartshot
