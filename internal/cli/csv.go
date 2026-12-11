@@ -2042,7 +2042,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		return option, append(notes, more...), bad
 	}
 	if !p.split {
-		option, crowd := p.crowding(p.ends(p.recoloured(p.axisOption())))
+		option, crowd := p.crowding(p.ends(p.apart(p.recoloured(p.axisOption()))))
 		option, parts := p.shortParts(option)
 		return option, append(notes, nonEmpty([]string{p.turnNote(option), crowd, parts})...), nil
 	}

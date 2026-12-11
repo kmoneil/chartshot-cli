@@ -219,6 +219,10 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `csv --labels` moves lines' end numbers apart where they would be
+  drawn over each other (two lines ending at 0.011 and 0.09 on an axis
+  to 2.5), each no further than it takes; the server warned of the
+  overlap, so `render --strict` failed.
 - `csv --target` and `--limit` against a column draw each month's
   target across its whole bar's band, where the stepped line ran from
   the middle of the first bar to the middle of the last and half of
