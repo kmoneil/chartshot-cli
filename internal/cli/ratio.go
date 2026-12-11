@@ -199,6 +199,16 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		}
 		t = t.sorted(ys[0], ask.sort == "desc")
 	}
+	if ask.top > 0 {
+		if group != nil {
+			return nil, nil, nil, nil, csvUsage("--top adds series into Other, and a long table's measures are drawn in a panel for each name: give -y one column")
+		}
+		topped, drawn, said, bad := t.topped(xi, ys, xKind, ask.top, ask.locale())
+		if bad != nil {
+			return nil, nil, nil, nil, bad
+		}
+		t, ys, notes = topped, drawn, append(notes, said)
+	}
 	if ask.unit == "" || ask.units != nil {
 		var said string
 		t, said = t.percentNamed(ys, ask.held)

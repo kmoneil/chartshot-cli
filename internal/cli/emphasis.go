@@ -498,6 +498,11 @@ func (p csvPlot) highlit(names []string) (*lit, *report.Report) {
 	}
 	l := &lit{series: map[int]bool{}, rows: map[int]bool{}}
 	for _, name := range names {
+		// --top's Other is named in English too, whatever the chart's
+		// language, as months are.
+		if strings.EqualFold(name, "Other") && matching(drawn, name) == nil && matching(along, name) == nil {
+			name = otherWord(p.locale)
+		}
 		if at := matching(drawn, name); at != nil && p.kind != "pie" {
 			l.series[at[0]] = true
 			continue

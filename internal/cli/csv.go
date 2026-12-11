@@ -48,6 +48,7 @@ const csvTasks = "By task, each told of in a part of its own, listed after the o
 	"  a release or an outage on the chart           --mark\n" +
 	"  a series named, a title and a subtitle        --name, --title, --subtitle, --footnote\n" +
 	"  one column as a percent of another, an order  --ratio, --sort\n" +
+	"  the largest kept, the rest added into Other   --top\n" +
 	"  one series stood out, numbers on the bars     --highlight, --labels, --unit, --slide\n" +
 	"  a panel for each series                       --split\n" +
 	"  flows from one name to another                --type sankey\n" +
@@ -74,7 +75,7 @@ var csvCommand = Command{
 		"no network.\n" +
 		"\n" +
 		csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "tiles", "split", "sankey"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "tiles", "split", "sankey"},
 	More: "The file:\n" +
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +
@@ -187,6 +188,15 @@ var csvCommand = Command{
 		"place of the columns themselves: with --sum, --mean or --every it is\n" +
 		"the ratio of the sums, not the sum of each row's. --sort desc puts\n" +
 		"the rows in the order of the first series drawn, largest first.\n" +
+		"\n" +
+		"The largest, and the rest as Other (--top):\n" +
+		"--top 5 keeps the 5 series whose numbers add up to the most, in the\n" +
+		"file's order, and adds the rest up, row by row, into one more series\n" +
+		"named Other in the chart's language (Sonstige with --locale de). With\n" +
+		"one series of bars or a pie, it keeps the 5 largest names along x and\n" +
+		"adds the rest into one, Other, last. stderr names what went into it;\n" +
+		"--highlight Other names it in any language. One left over is drawn\n" +
+		"as itself. Not with --mean or --ratio, whose numbers do not add up.\n" +
 		"\n" +
 		"A survey (--type likert):\n" +
 		"Each row is one person's answers and each column a question. Every\n" +
@@ -321,6 +331,7 @@ var csvCommand = Command{
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
 		footnote := fs.String("footnote", "", "write `TEXT` small at the chart's bottom left, its source or a note (Fiscal year starts in April); --over's file carries it")
 		logAxes := fs.String("log", "", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01)")
+		largest := fs.Int("top", 0, "keep the `N` largest series by their sum, and add the rest into one, Other (in the chart's language); with one series of bars or a pie, its N largest names along x")
 		rolling := fs.Int("rolling", 0, "draw each series as the mean of its row and the `N`-1 before it, a line, the numbers themselves faint behind: 7 for a week of days")
 		var top, bottom optFloat
 		fs.Var(&top, "max", "the value axis's top, a `NUMBER`: 10 for the means of a score out of 10, where the axis would end at the largest drawn")
@@ -412,7 +423,7 @@ var csvCommand = Command{
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: *rolling,
+				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: *rolling, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales)}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
@@ -454,7 +465,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep := fromCSV(table, ask)
@@ -1251,6 +1262,9 @@ type csvAsk struct {
 	footnote string
 	// rolling is --rolling's N, each series a mean of N rows (rolled).
 	rolling int
+	// top is --top's N, the largest kept and the rest added into Other
+	// (topped).
+	top int
 	// n is -n: each name's count of rows under it (xNames).
 	n bool
 	// totals is --totals: a Likert chart's sides' totals (sideTotals).
@@ -2155,7 +2169,7 @@ func (t *csvTable) sameDates(xi int, bars bool) []string {
 func (t *csvTable) advice(ys []int, kind string, split bool) []string {
 	var notes []string
 	if len(ys) > len(palette) {
-		notes = append(notes, fmt.Sprintf("%d series is more than the %d colours, which repeat: fold the smallest into Other, or draw several charts", len(ys), len(palette)))
+		notes = append(notes, fmt.Sprintf("%d series is more than the %d colours, which repeat: --top %d adds the smallest into Other, or draw several charts", len(ys), len(palette), len(palette)-1))
 	}
 	if split || (kind != "line" && kind != "bar" && kind != "bar-horizontal" && kind != "scatter") {
 		return notes
@@ -3262,7 +3276,7 @@ func (p csvPlot) pieOption() (obj, []string, *report.Report) {
 	)}})
 	var notes []string
 	if len(data) > 5 {
-		notes = append(notes, fmt.Sprintf("%d slices: past five, a pie is hard to read; --type bar compares them, or fold the smallest into Other", len(data)))
+		notes = append(notes, fmt.Sprintf("%d slices: past five, a pie is hard to read; --type bar compares them, or --top 4 adds the smallest into Other", len(data)))
 	}
 	return o, notes, nil
 }

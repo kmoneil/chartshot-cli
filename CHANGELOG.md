@@ -219,6 +219,13 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `csv --top N` keeps the N largest series by their sum and adds the
+  rest, row by row, into one named Other in the chart's language
+  (`Sonstige` with `--locale de`); with one series of bars or a pie,
+  the N largest names along x, Other last. stderr names what went into
+  it, `--highlight Other` names it in any language, and one left over
+  is drawn as itself. The notes on too many series and slices now name
+  it, where they said to fold the smallest by hand.
 - `csv --rolling N` draws each series as the mean of its row and the
   N-1 before it, named for it (`visits (7-day mean)`, or a 4-week or a
   7-point mean as the rows are apart), with the numbers themselves thin

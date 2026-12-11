@@ -614,8 +614,8 @@ Make it read well:
   and do not shade bars by their size: their length already says it.
 - When one series is the point, make it the colour and the rest grey:
   the `bar` example draws last year in grey and this year in blue.
-- Up to about seven series. Past that, fold the smallest into "Other",
-  or draw several small charts.
+- Up to about seven series. Past that, fold the smallest into "Other"
+  (`csv --top 6`), or draw several small charts.
 - For series colours, leave the option's `color` out. The server draws
   the site's palette, checked to stay apart for colour-blind readers,
   and the dark theme the same hues lifted for its ground; a `color`
