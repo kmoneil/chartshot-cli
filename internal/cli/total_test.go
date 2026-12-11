@@ -36,3 +36,28 @@ func TestCSVChecksATotalItLeavesOutAgainstTheRows(t *testing.T) {
 		}
 	}
 }
+
+// A total is found by its cell in x's column as well as by its first:
+// cloc's last row is 3340,SUM,..., its files counted first, and was drawn
+// as the longest bar, unsaid (t221). It is left out, named, and checked.
+func TestCSVFindsATotalByXsColumn(t *testing.T) {
+	cloc := "files,language,blank,comment,code\n120,Go,900,400,8000\n40,Zig,300,100,2500\n12,Shell,50,30,400\n172,SUM,1250,530,10900\n"
+	r := csvIn(cloc, "-x", "language", "-y", "code", "--type", "bar-horizontal")
+	o := optionOf(t, r)
+	if r.code != 0 || jsonOf(path(t, o, "yAxis", "data")) != `["Go","Zig","Shell"]` ||
+		!strings.Contains(r.stderr, "below the data, line 5 (SUM, a total)") || !strings.Contains(r.stderr, "3 rows") {
+		t.Errorf("exit %d, %s\n%s", r.code, jsonOf(path(t, o, "yAxis", "data")), r.stderr)
+	}
+	// Checked against its column as a first column's is.
+	r = csvIn(strings.Replace(cloc, "530,10900", "530,10901", 1), "-x", "language", "-y", "code")
+	if !strings.Contains(r.stderr, "code: line 5's total, 10,901, is 1 more than its cells add up to, 10,900") {
+		t.Errorf("checked: %s", r.stderr)
+	}
+	// Total in any case, in x, and not a name such as Summary.
+	if r := csvIn("n,team,points\n3,red,10\n4,blue,12\n7,Total,22\n", "-x", "team"); strings.Contains(r.stdout, `"Total"`) {
+		t.Errorf("Total: %s", r.stdout)
+	}
+	if r := csvIn("n,team,points\n3,red,10\n4,Summary,12\n", "-x", "team"); !strings.Contains(r.stdout, `"Summary"`) {
+		t.Errorf("Summary: %s", r.stdout)
+	}
+}

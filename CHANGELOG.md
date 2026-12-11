@@ -219,6 +219,11 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot csv` finds a total under the rows by its cell in `-x`'s
+  column as well as by its first: cloc's table ends `3340,SUM,...`, its
+  files counted first, and `-x language` drew SUM as the longest bar
+  with no word on stderr. It is left out, named and checked against its
+  column, as a first column's `Total` is.
 - `chartshot csv` starts a time axis at its data unless the first date
   is within a week of its month's start: from 10 September the axis
   began on the 1st, an empty strip read as missing data, and the

@@ -720,26 +720,37 @@ func fitted(record []string, n int) []string {
 var totalWord = regexp.MustCompile(`(?i)^(grand\s+)?(totals?|totaal|totale|totalt|sum|summe|summa|somme|suma|gesamt|gesamtsumme|insgesamt|i alt)\b`)
 
 // footer leaves out the rows at the end that are not data, as an export
-// has them under its table: a total (its first cell Summe, Total) and
-// notes of one cell (Quelle: ..., Source: ...), with blank rows between.
+// has them under its table: a total (its first cell Summe, Total, or its
+// cell in x: cloc's SUM is in its second column, after the files
+// counted, t221) and notes of one cell (Quelle: ..., Source: ...), with
+// blank rows between.
 // A row of one cell stays when the cell is in x and of x's kind, a date
 // among dates, a month to come with nothing yet. A row of another length
 // than the header's that stays is an error, as every one was.
 func (t *csvTable) footer(xi int) *report.Report {
+	totalIn := func(row []string) (string, bool) {
+		if x := strings.TrimSpace(row[xi]); totalWord.MatchString(x) {
+			return x, true
+		}
+		return firstFilled(row), totalWord.MatchString(firstFilled(row))
+	}
 	end := len(t.rows)
-	for end > 1 && (totalWord.MatchString(firstFilled(t.rows[end-1])) || filled(t.rows[end-1]) <= 1) {
+	for end > 1 {
+		if _, total := totalIn(t.rows[end-1]); !total && filled(t.rows[end-1]) > 1 {
+			break
+		}
 		end--
 	}
 	kind := (&csvTable{rows: t.rows[:end]}).xKind(xi)
 	cut := len(t.rows)
 	for ; cut > end; cut-- {
 		row := t.rows[cut-1]
-		total := totalWord.MatchString(firstFilled(row))
+		text, total := totalIn(row)
 		if !total && kind != "labels" && strings.TrimSpace(row[xi]) != "" &&
 			(&csvTable{rows: [][]string{row}}).xKind(xi) == kind {
 			break
 		}
-		left := leftRow{line: t.lines[cut-1], text: firstFilled(row), total: total}
+		left := leftRow{line: t.lines[cut-1], text: text, total: total}
 		if total {
 			left.record = row
 		}
