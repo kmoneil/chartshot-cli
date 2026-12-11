@@ -12,7 +12,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -55,28 +54,30 @@ const csvTasks = "By task, each told of in a part of its own, listed after the o
 	"  flows from one name to another                --type sankey\n" +
 	"  sparklines and number tiles, one a column     --type sparkline, --type number, -d\n" +
 	"  edits of one's own kept on new data           --over\n" +
-	"  another language's numbers, a size kept       --locale, -w, -h, --dpr"
+	"  another language's numbers, a size kept       --locale, -w, -h, --dpr\n" +
+	"  the image or its text, in the one call        -o, --txt, --ansi, --theme, --bg"
 
 var csvCommand = Command{
 	Name:    csvName,
 	Summary: "an option from a CSV file, its columns drawn or its rows counted, to check and draw",
 	Args:    "FILE [-x COLUMN] [-y COLUMNS] [--type TYPE] [--title TITLE] [-o FILE] [options]",
-	Help: "Prints an option on stdout with a CSV file's columns as its series,\n" +
-		"ready for validate and render, so a table of numbers never has to be\n" +
-		"typed out as JSON:\n" +
+	Help: "Makes a chart of a CSV file's columns, so a table of numbers never has\n" +
+		"to be typed out as JSON. -o's name says what is written: an image,\n" +
+		"drawn in the one call, or the option, .json, to check, edit and render\n" +
+		"(stdout with no -o):\n" +
 		"\n" +
+		"    chartshot csv sales.csv -x month -y revenue,costs --title Sales -o sales.png\n" +
 		"    chartshot csv sales.csv -x month -y revenue,costs --title Sales -o sales.json\n" +
-		"    chartshot render sales.json -o sales.png\n" +
 		"\n" +
 		"The header row names the columns. -x is the column along the x axis, the\n" +
 		"first when not given; -y the columns drawn, every one but x that holds\n" +
 		"numbers when not given. --type is line when x holds dates, months or\n" +
 		"years, and bar otherwise. Most charts need no more than these and -o.\n" +
-		"stderr says what was read and drawn as what. Nothing is sent: it needs\n" +
-		"no network.\n" +
+		"stderr says what was read and drawn as what. Unless it draws, nothing\n" +
+		"is sent: it needs no network.\n" +
 		"\n" +
 		csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "tiles", "split", "sankey"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "tiles", "split", "sankey", "draw"},
 	More: "The file:\n" +
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +
@@ -338,14 +339,26 @@ var csvCommand = Command{
 		"each (else they are grey, and stderr says so). Flows that are a tree\n" +
 		"are drawn in its order, each name's children under it, so no band\n" +
 		"crosses another. --highlight checkout draws that name and the flows\n" +
-		"into and out of it in colour, and the rest faded.",
+		"into and out of it in colour, and the rest faded.\n" +
+		"\n" +
+		"Drawn in the one call (-o, --txt, --ansi, --theme, --bg):\n" +
+		"-o chart.png or chart.svg sends the option to the server, as render\n" +
+		"does, and writes the image, its path on stdout; -o chart.txt, or --txt\n" +
+		"with no -o (stdout), its drawing as text, --ansi in colour, with\n" +
+		"--cols, --rows and --ascii as render takes them. -w, -h, --dpr and\n" +
+		"--locale are the size and the language it is drawn in, and --theme\n" +
+		"dark and --bg its theme and ground. The server's warnings follow\n" +
+		"csv's notes on stderr, and the exit is render's: 4 with a warning, 5\n" +
+		"and nothing written under --strict. The option is not kept: -o\n" +
+		"chart.json writes it, for render, url, an edit of one's own or --over.",
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
 		var y, name, ratio, highlight, order, ranges listFlag
 		fs.Var(&y, "y", "the `COLUMNS` to draw, comma-separated, or -y again (every one but x that holds numbers when not given)")
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise; line-stacked is filled areas, one on another)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
-		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout (-o - is stdout)")
+		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, or as text .txt (.ansi in colour)")
+		draw := bindCSVDraw(fs)
 		dir := fs.String("d", "", "with --type sparkline or number, write one for each column into `DIR` (made if it is not there), each named as its column")
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
@@ -411,6 +424,16 @@ var csvCommand = Command{
 			}
 			if rep := csvOutput(inv, inv.Args[0], *out); rep != nil {
 				return *rep
+			}
+			var dest destination
+			drawn := draw.asked(*out)
+			if drawn {
+				var bad string
+				if dest, bad = draw.destination(inv.Args[0], *out, *dir, inv.JSON); bad != "" {
+					return inv.usagef("%s", bad)
+				}
+			} else if bad := draw.optionOnly(fs); bad != "" {
+				return inv.usagef("%s", bad)
 			}
 			if *dir != "" && *out != "" {
 				return inv.usagef("-o names the one file written, and -d a directory for a file a column: give one of them")
@@ -492,6 +515,8 @@ var csvCommand = Command{
 			switch {
 			case rep.Error != nil:
 				return rep
+			case drawn:
+				return draw.draw(ctx, inv, rep, dest)
 			case *dir != "":
 				return writeEach(*dir, rep)
 			case *out == "" || *out == "-":
@@ -517,26 +542,17 @@ func decimalMark(name string) (rune, *report.Report) {
 	return 0, rep
 }
 
-// csvOutput refuses an -o that would overwrite the CSV, or that names an
-// image: what csv writes is the option, and render draws it.
+// csvOutput refuses an -o that would overwrite the CSV. One that names
+// an image is drawn (csvDraw).
 func csvOutput(inv *Invocation, in, out string) *report.Report {
-	if out == "" || out == "-" {
+	if out == "" || out == "-" || in == "-" {
 		return nil
 	}
-	switch strings.ToLower(filepath.Ext(out)) {
-	case ".png", ".svg":
-		rep := inv.usagef("-o %s names an image, and csv writes the option, which is JSON", out)
-		rep.Error.Hint = fmt.Sprintf("chartshot csv %s -o %s.json, then chartshot render %s.json -o %s",
-			in, strings.TrimSuffix(out, filepath.Ext(out)), strings.TrimSuffix(out, filepath.Ext(out)), out)
+	a, aerr := os.Stat(in)
+	b, berr := os.Stat(out)
+	if aerr == nil && berr == nil && os.SameFile(a, b) {
+		rep := inv.usagef("-o %s is the CSV it reads, and would be overwritten", out)
 		return &rep
-	}
-	if in != "-" {
-		a, aerr := os.Stat(in)
-		b, berr := os.Stat(out)
-		if aerr == nil && berr == nil && os.SameFile(a, b) {
-			rep := inv.usagef("-o %s is the CSV it reads, and would be overwritten", out)
-			return &rep
-		}
 	}
 	return nil
 }

@@ -46,8 +46,9 @@ chart.png
    chart it draws. `chartshot examples NAME` prints one option. Start
    from the nearest one rather than from memory: its keys are ones the
    server reads. When the data is a CSV, `chartshot csv data.csv -o
-   data.json` writes the option instead, its columns as the series, so
-   no table is typed out as JSON.
+   data.png` draws it in one call, its columns as the series (`-o
+   data.json` writes the option, to edit), so no table is typed out
+   as JSON.
 2. Put the data in the option: the `data` of each series, the axis
    labels, the title. Keep it in a file beside the image it draws,
    `signups.json` for `signups.png`, so the chart can be drawn again
@@ -163,7 +164,8 @@ upgrade: do, since this guide is the installed one's.
 - `chartshot validate FILE`: what is wrong with it, nothing drawn.
 - `chartshot url FILE`: the link that draws it, `--markdown`, `--html`.
 - `chartshot examples [NAME]`: the examples, or one's option or diagram.
-- `chartshot csv FILE`: an option with a CSV's columns as its series.
+- `chartshot csv FILE`: a CSV's columns as a chart: `-o` its `.png`, or
+  its option, `.json`.
 - `chartshot thin FILE`: its long lines cut to fit 64 KB, peaks kept.
 - `chartshot capabilities`: what the server draws and its limits.
 - `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
@@ -508,7 +510,9 @@ chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--by COLUMN] [--type TYPE] [--ti
 `chartshot csv data.csv -o data.json` writes an option with the
 CSV's columns as its series, styled as its type's example, with
 no network. FILE `-` is stdin. Without `-o` it goes to stdout; `-o`
-needs no shell redirect, which command checks may stop.
+needs no shell redirect, which command checks may stop. `-o data.png`,
+`.svg` or `.txt` (`--txt` alone: stdout) draws it in the same call, as
+render does; the option is then not kept.
 
 - `--columns` draws nothing: each column as csv reads it (dates,
   numbers and unit, labels, answers on a scale, blanks), to look first.

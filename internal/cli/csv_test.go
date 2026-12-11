@@ -1902,8 +1902,12 @@ func TestCSVOutputMistakes(t *testing.T) {
 		code int
 		want string
 	}{
-		{[]string{"-o", "chart.png"}, exitUsage, "-o chart.png names an image, and csv writes the option, which is JSON"},
-		{[]string{"-o", "chart.SVG"}, exitUsage, "chartshot csv signups.csv -o chart.json, then chartshot render chart.json -o chart.SVG"},
+		// A drawing's options, where the option is what is written (t255).
+		{[]string{"--theme", "dark"}, exitUsage, "--theme is of a drawing, and csv writes the option here: name -o's file .png or .svg, or give --txt"},
+		{[]string{"-o", "chart.json", "--strict", "--cols", "40"}, exitUsage, "--cols, --strict are of a drawing"},
+		{[]string{"-o", "chart.png", "--txt"}, exitUsage, "--txt asks for text, and `-o chart.png` names a PNG"},
+		{[]string{"-o", "chart.png", "--cols", "40"}, exitUsage, "--cols, --rows and --ascii are of a drawing as text"},
+		{[]string{"--type", "sparkline", "-d", "tiles", "-o", "chart.png"}, exitUsage, "-d writes an option for each column, and one call draws one chart"},
 		{[]string{"-o", "./signups.csv"}, exitUsage, "-o ./signups.csv is the CSV it reads, and would be overwritten"},
 		// Under a file, where no directory can be made (one that is not
 		// there yet is, t237).

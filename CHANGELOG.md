@@ -8,6 +8,18 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv` draws the chart in the one call: `chartshot csv
+  sales.csv -o sales.png` (or `.svg`) sends the option it makes to the
+  server as `render` does and writes the image, and `--txt` or `--ansi`
+  prints it as text, to stdout or to `-o`'s `.txt` or `.ansi`. It
+  refused an `-o` that named an image and said to run `render` after,
+  two commands and a file between for the plainest chart, and agents
+  wrote scripts around the pair. `--theme`, `--bg`, `--strict`,
+  `--cols`, `--rows`, `--ascii`, `--timeout` and `--no-retry` are
+  render's; `-w`, `-h`, `--dpr` and `--locale` are the size and
+  language it is drawn in. stderr has csv's notes and then the
+  server's warnings, and the exit is render's. The option is not kept:
+  `-o chart.json` writes it as before, with no network.
 - chartshot says when a newer release is out. A whole session ran on
   0.3.2 while 0.4.1 was out, and its built-in guide gave a limit the
   server had since raised fourfold. Once the server names the current
