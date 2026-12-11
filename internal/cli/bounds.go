@@ -84,7 +84,8 @@ func (p csvPlot) bounded(o obj) (obj, []string, *report.Report) {
 			continue // a scatter's x is a column's, not the one drawn
 		}
 		o = setKey(o, key, eachAxis(keyOf(o, key), func(axis obj) obj {
-			if keyOf(axis, "type") != "value" {
+			// Not a hidden axis's (bandedTargets), which is the bars'.
+			if keyOf(axis, "type") != "value" || keyOf(axis, "show") == false {
 				return axis
 			}
 			if b.top != nil {

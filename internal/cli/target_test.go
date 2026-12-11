@@ -115,3 +115,26 @@ func TestCSVTheAxisReachesTheTarget(t *testing.T) {
 		}
 	}
 }
+
+// A column of targets is drawn across each bar's whole band, on a
+// hidden axis of numbers (t185); sideways, up the side, inverse as the
+// names are. A file laid over with one x axis of its own, a category
+// one, is laid over the bars' axis and not the hidden one.
+func TestCSVTargetsSpanTheirBands(t *testing.T) {
+	const spend = "month,spend,plan\n2026-01,52,55\n2026-02,58,55\n2026-03,49,60\n"
+	o := optionOf(t, csvIn(spend, "--limit", "plan", "--type", "bar-horizontal"))
+	if got := jsonOf(path(t, o, "yAxis", 1)); got != `{"inverse":true,"max":2.5,"min":-0.5,"show":false,"type":"value"}` {
+		t.Errorf("sideways, the hidden axis: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 2, "data", 0)); got != `[55,-0.5]` || path(t, o, "series", 2, "yAxisIndex") != 1.0 {
+		t.Errorf("sideways, the plan: %s", jsonOf(path(t, o, "series", 2)))
+	}
+	inTempDir(t, map[string]string{"mine.json": `{"xAxis": {"type": "category", "axisLabel": {"color": "#333"}}}`})
+	o = optionOf(t, csvIn(spend, "--limit", "plan", "--over", "mine.json"))
+	if got := jsonOf(path(t, o, "xAxis", 1)); got != `{"max":2.5,"min":-0.5,"show":false,"type":"value"}` {
+		t.Errorf("laid over: %s", got)
+	}
+	if got := jsonOf(path(t, o, "xAxis", 0, "axisLabel")); got != `{"color":"#333"}` {
+		t.Errorf("the file's own axis: %s", jsonOf(path(t, o, "xAxis")))
+	}
+}

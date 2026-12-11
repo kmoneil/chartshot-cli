@@ -346,7 +346,7 @@ func (g target) word() string {
 // close together far from 0, points on a scale about them, since bars
 // from 0 would all look alike. A note names those that miss.
 func (p csvPlot) targetOption() (obj, []string, *report.Report) {
-	t, g := p.t, *p.target
+	g := *p.target
 	want := 1
 	if g.column {
 		want = 2
@@ -367,7 +367,8 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	values[len(values)-1].v = compact(data)
 	// Close together and far from 0: a tenth of the largest, or less,
 	// between the least and the largest.
-	if low > 0 && high-low <= high/10 {
+	points := low > 0 && high-low <= high/10
+	if points {
 		values = asPoints(o, values, valueAxis)
 		notes = append(notes, fmt.Sprintf("the numbers lie close together, %s to %s, so they are drawn as points on a scale about them: bars from 0 would all look alike",
 			strconv.FormatFloat(low, 'f', -1, 64), strconv.FormatFloat(high, 'f', -1, 64)))
@@ -381,13 +382,112 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	// across the page, with the line lost inside it.
 	out := []any{values}
 	if g.column {
-		out = append(out, steppedTargets(t.header[p.ys[1]], series[1].(obj))...)
+		var targets []any
+		o, targets = p.bandedTargets(o, series[1].(obj))
+		out = append(out, targets...)
 	} else {
 		out[0] = append(values, g.marks(valueAxis, p.kind == "bar-horizontal")...)
 		o = p.reaching(o, valueAxis, true)
 	}
+	if label := p.missLabel(len(missed)); label != "" {
+		out = append(out, obj{{"name", label}, {"type", "scatter"}, {"data", []any{}}, {"itemStyle", obj{{"color", missedColour}}}})
+		icon := map[bool]string{false: "rect", true: "circle"}[points]
+		o = setKey(o, "legend", setKey(keyOf(o, "legend").(obj), "data", p.legendData(label, icon)))
+	}
 	o[len(o)-1].v = out
 	return o, notes, nil
+}
+
+// missLabel is the legend's name for the red of a bar that misses (t185):
+// nothing said what red meant, and runs wrote it in a subtitle. It is
+// in the file's own words, the column's and the target's, and signs, so
+// it reads in any language: spend > plan, uptime < 99.9, spend < 2, > 8.
+// "" where none misses, and red is drawn nowhere.
+func (p csvPlot) missLabel(misses int) string {
+	if misses == 0 {
+		return ""
+	}
+	t, g := p.t, *p.target
+	name := t.header[p.ys[0]]
+	switch {
+	case g.ranged:
+		return fmt.Sprintf("%s < %s, > %s", name, formatNumber(g.low), formatNumber(g.level))
+	case g.column && g.atMost:
+		return name + " > " + t.header[p.ys[1]]
+	case g.column:
+		return name + " < " + t.header[p.ys[1]]
+	case g.atMost:
+		return name + " > " + formatNumber(g.level)
+	}
+	return name + " < " + formatNumber(g.level)
+}
+
+// legendNames is names, and the misses' label where there is one: the
+// legend is laid out for all it holds, beside the title or under it.
+func (p csvPlot) legendNames(names []string) []string {
+	if p.target == nil || lineKind(p.kind) {
+		return names
+	}
+	_, missed, _, _, _ := p.held()
+	if label := p.missLabel(len(missed)); label != "" {
+		return append(slices.Clone(names), label)
+	}
+	return names
+}
+
+// legendData is the legend's names, the series' and the misses' red
+// mark, drawn as icon, a bar's square or a point's circle: the bars'
+// series, the targets' column, and label.
+func (p csvPlot) legendData(label, icon string) []any {
+	var data []any
+	for _, i := range p.ys {
+		data = append(data, p.t.header[i])
+	}
+	return append(data, obj{{"name", label}, {"icon", icon}})
+}
+
+// bandedTargets is o with a column of targets drawn as a stepped line
+// across each bar's whole band (t185): on the bars' axis of names the
+// line ran from the middle of the first bar to the middle of the last,
+// and half of each end month had no plan. The line is on a second axis
+// of numbers, hidden, from -0.5 to n-0.5 over the same plot, each
+// target from its band's start to its end; and the value axis's line
+// and ticks are left off, which the server draws at that axis's 0,
+// through the first bar, where the other axis is one of numbers.
+func (p csvPlot) bandedTargets(o obj, aims obj) (obj, []any) {
+	sideways := p.kind == "bar-horizontal"
+	names, values := "xAxis", "yAxis"
+	if sideways {
+		names, values = "yAxis", "xAxis"
+	}
+	data, _ := keyOf(aims, "data").(compact)
+	var pairs []any
+	for r, v := range data {
+		if v == nil {
+			pairs = append(pairs, nil)
+			continue
+		}
+		from, to := float64(r)-0.5, float64(r)+0.5
+		if sideways {
+			pairs = append(pairs, compact{v, from}, compact{v, to})
+		} else {
+			pairs = append(pairs, compact{from, v}, compact{to, v})
+		}
+	}
+	hidden := obj{{"type", "value"}, {"min", -0.5}, {"max", float64(len(data)) - 0.5}, {"show", false}}
+	if sideways {
+		hidden = append(hidden, kv{"inverse", true})
+	}
+	o = setKey(o, names, []any{keyOf(o, names), hidden})
+	o = setKey(o, values, eachAxis(keyOf(o, values), func(axis obj) obj {
+		return append(axis, kv{"axisLine", obj{{"show", false}}}, kv{"axisTick", obj{{"show", false}}})
+	}))
+	targets := steppedTargets(p.t.header[p.ys[1]], setKey(aims, "data", compact(pairs)))
+	index := names[:1] + "AxisIndex"
+	for n, s := range targets {
+		targets[n] = append(s.(obj).without("step"), kv{index, 1})
+	}
+	return o, targets
 }
 
 // rangeBand is the band of a range the numbers are to stay within: the

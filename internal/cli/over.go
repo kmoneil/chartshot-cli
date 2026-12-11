@@ -229,6 +229,11 @@ func layObj(was any, over obj, path string, kept *[]string) any {
 	if list, ok := was.([]any); ok && slices.ContainsFunc(list, isObj) {
 		out := slices.Clone(list)
 		for n, e := range list {
+			// Not over a hidden axis of csv's (bandedTargets): a file's
+			// one x axis, a category one, is the bars' own.
+			if e, ok := e.(obj); ok && axisKey(path) && keyOf(e, "show") == false {
+				continue
+			}
 			out[n] = lay(e, over, fmt.Sprintf("%s[%d]", path, n), kept)
 		}
 		return out

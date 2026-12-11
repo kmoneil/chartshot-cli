@@ -34,7 +34,13 @@ func TestCSVNamesMonthsOnLabelsInTheChartsLanguage(t *testing.T) {
 		{"--every month in Chinese", days("2026-01-01", 90), []string{"--every", "month", "-y", "visits", "--limit", "1000", "--type", "bar-horizontal", "--locale", "zh"}, "yAxis", `["1月","2月","3月"]`},
 	} {
 		r := csvIn(c.csv, c.args...)
-		if got := jsonOf(path(t, chartOf(optionOf(t, r)), c.axis, "data")); got != c.want {
+		// The names' axis, the first where a column of targets has a
+		// hidden one beside it (bandedTargets).
+		axis := path(t, chartOf(optionOf(t, r)), c.axis)
+		if list, ok := axis.([]any); ok {
+			axis = list[0]
+		}
+		if got := jsonOf(path(t, axis, "data")); got != c.want {
 			t.Errorf("%s: %s, want %s\n%s", c.name, got, c.want, r.stderr)
 		}
 	}
@@ -49,7 +55,7 @@ func TestCSVNamesMonthsOnLabelsInTheChartsLanguage(t *testing.T) {
 	// The language --over's file carries is the chart's, where --locale
 	// gives none.
 	inTempDir(t, map[string]string{"march.json": `{"option": {"title": {"text": "March"}}, "locale": "de"}`})
-	if got := jsonOf(path(t, chartOf(optionOf(t, csvIn(monthly, "--limit", "plan", "--over", "march.json"))), "xAxis", "data")); got != `["Jan","Feb","Mrz"]` {
+	if got := jsonOf(path(t, chartOf(optionOf(t, csvIn(monthly, "--limit", "plan", "--over", "march.json"))), "xAxis", 0, "data")); got != `["Jan","Feb","Mrz"]` {
 		t.Errorf("--over's locale: %s", got)
 	}
 	// Named in any language, they are months still, as the English ones

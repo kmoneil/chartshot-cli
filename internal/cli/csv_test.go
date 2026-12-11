@@ -2864,14 +2864,30 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 	o = optionOf(t, r)
 	// The plan is drawn twice: white under, to show on the bars, and
 	// dashed; the white no wider than the dashes, or it is a white bar
-	// across a dark page (t142).
-	if path(t, o, "series", 0, "type") != "bar" || path(t, o, "series", 2, "type") != "line" || path(t, o, "series", 2, "step") != "middle" ||
-		jsonOf(path(t, o, "series", 2, "data")) != `[55,55,60]` || path(t, o, "series", 2, "name") != "plan" ||
-		jsonOf(path(t, o, "series", 1, "data")) != `[55,55,60]` ||
+	// across a dark page (t142). Each month's is across its whole band,
+	// on a hidden axis of numbers (t185), where it ran from the middle of
+	// the first bar to the middle of the last; and the legend says what
+	// the red is, in the file's words.
+	plan := `[[-0.5,55],[0.5,55],[0.5,55],[1.5,55],[1.5,60],[2.5,60]]`
+	if path(t, o, "series", 0, "type") != "bar" || path(t, o, "series", 2, "type") != "line" || path(t, o, "series", 2, "xAxisIndex") != 1.0 ||
+		jsonOf(path(t, o, "series", 2, "data")) != plan || path(t, o, "series", 2, "name") != "plan" ||
+		jsonOf(path(t, o, "series", 1, "data")) != plan ||
 		jsonOf(path(t, o, "series", 1, "lineStyle")) != `{"color":"rgba(0,0,0,0.25)","type":"solid","width":2}` ||
-		jsonOf(path(t, o, "series", 2, "lineStyle")) != `{"color":"#6b7280","type":"dashed","width":2}` {
+		jsonOf(path(t, o, "series", 2, "lineStyle")) != `{"color":"#6b7280","type":"dashed","width":2}` ||
+		jsonOf(path(t, o, "xAxis", 1)) != `{"max":2.5,"min":-0.5,"show":false,"type":"value"}` ||
+		jsonOf(path(t, o, "series", 3)) != `{"data":[],"itemStyle":{"color":"#d8312e"},"name":"spend \u003e plan","type":"scatter"}` ||
+		jsonOf(path(t, o, "legend", "data")) != `["spend","plan",{"icon":"rect","name":"spend \u003e plan"}]` {
 		t.Errorf("a column of limits: %s", jsonOf(o))
 	}
+	// A number's legend names it, and none is there when none misses.
+	o = optionOf(t, csvIn(spend, "-y", "spend", "--target", "50"))
+	if got := jsonOf(path(t, o, "legend", "data")); got != `["spend",{"icon":"rect","name":"spend \u003c 50"}]` {
+		t.Errorf("a number's legend: %s", got)
+	}
+	if o := optionOf(t, csvIn(spend, "-y", "spend", "--target", "40")); strings.Contains(jsonOf(o), "spend \\u003c 40") {
+		t.Errorf("none misses, and the legend names the red: %s", jsonOf(o))
+	}
+	o = optionOf(t, r)
 	// Its months are labels here, and the miss is named as it is drawn.
 	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[52,{"itemStyle":{"color":"#d8312e"},"value":58},49]` || !strings.Contains(r.stderr, "chartshot csv: 1 of 3 is over plan, drawn in red: Feb\n") {
 		t.Errorf("data: %s; %q", got, r.stderr)

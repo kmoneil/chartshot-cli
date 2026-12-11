@@ -219,6 +219,12 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `csv --target` and `--limit` against a column draw each month's
+  target across its whole bar's band, where the stepped line ran from
+  the middle of the first bar to the middle of the last and half of
+  each end month had none. The legend names the red of a miss in the
+  file's own words and signs, `spend > plan` or `uptime < 99.9`, so it
+  reads in any language; none is added where nothing misses.
 - `csv --footnote TEXT` writes a line small at the chart's bottom left,
   a source or a note, wrapped short of the watermark, with the plot (or
   a Likert chart's legend, or a sankey) raised over it. `--over`'s file

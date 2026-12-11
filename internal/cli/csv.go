@@ -198,7 +198,9 @@ var csvCommand = Command{
 		"Against a target (--target, --limit):\n" +
 		"--target draws the one column of numbers against what it should reach,\n" +
 		"a column of targets or a number (--target 99.9): bars, the target a\n" +
-		"dashed line, and those under it in red, named on stderr. --limit is\n" +
+		"dashed line (a column's across each bar's whole month), and those\n" +
+		"under it in red, named on stderr and in the legend in the file's own\n" +
+		"words (uptime < goal). --limit is\n" +
 		"the same for what it should stay under, a plan or a budget, with those\n" +
 		"over it marked; --limit 2,8 is a range to stay within, drawn as a band.\n" +
 		"Numbers that lie close together far from 0 (uptime of 99.2 to 99.99)\n" +
@@ -2639,7 +2641,7 @@ func (p csvPlot) rightEdge() int {
 
 func (p csvPlot) axisOption() obj {
 	t, ys, kind := p.t, p.ys, p.kind
-	o := p.frame(p.names(), p.title, p.rightEdge())
+	o := p.frame(p.legendNames(p.names()), p.title, p.rightEdge())
 	category := obj{{"type", "category"}}
 	if kind == "line" || kind == "line-stacked" {
 		category = append(category, kv{"boundaryGap", false})
