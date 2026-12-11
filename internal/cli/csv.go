@@ -79,6 +79,12 @@ var csvCommand = Command{
 		csvTasks,
 	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "draw"},
 	More: "The file:\n" +
+		"A table written another way is read too, and stderr says as what:\n" +
+		"JSON, a list of objects (a row each, their keys the columns), a list\n" +
+		"of lists under a header, or an object whose one list is either\n" +
+		"({\"data\": [...]}); an object a line (NDJSON); a Markdown table; and\n" +
+		"columns lined up with spaces, as a terminal prints one (two spaces or\n" +
+		"more between them where a cell holds one).\n" +
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +
 		"title, a date) and under the data (a total, a source) are left out,\n" +
@@ -714,6 +720,13 @@ func readCSV(ctx context.Context, inv *Invocation, name, dates, tz string) (*csv
 	if bad != nil {
 		return nil, bad
 	}
+	// A table written another way, JSON or lined up with spaces, is
+	// read as the CSV of its rows (asCSV), and a note says so.
+	data, shape, notTable := asCSV(data)
+	if notTable != "" {
+		return nil, invalidCSV(shown+" "+notTable, "")
+	}
+	readAs = strings.Join(nonEmpty([]string{readAs, shape}), "; ")
 
 	r := csv.NewReader(bytes.NewReader(data))
 	comma, width := delimiter(data)

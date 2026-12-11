@@ -532,7 +532,9 @@ chartshot csv FILE [-x COLUMN] [-y COLUMN,...] [--by COLUMN] [--type TYPE] [--ti
 
 `chartshot csv data.csv -o data.json` writes an option with the
 CSV's columns as its series, styled as its type's example, with
-no network. FILE `-` is stdin. Without `-o` it goes to stdout; `-o`
+no network. FILE `-` is stdin, and may be JSON rows (`[{"month":
+"Jan", "users": 120}, ...]`, or an object a line), a Markdown table or
+columns lined up with spaces: no script to make a CSV of them. Without `-o` it goes to stdout; `-o`
 needs no shell redirect, which command checks may stop. `-o data.png`,
 `.svg` or `.txt` (`--txt` alone: stdout) draws it in the same call, as
 render does; the option is then not kept.

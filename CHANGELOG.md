@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv` reads a table that is not a CSV: JSON (a list of
+  objects, a row each; a list of lists under a header; an object whose
+  one list is either, as an API's `{"data": [...]}`), an object a line
+  (NDJSON), a Markdown table, and columns lined up with spaces as a
+  terminal prints them. Agents wrote a script to turn each into a CSV
+  first. stderr says what the file was read as, and every option works
+  on it as on a CSV; JSON with no table in it is refused by name.
 - `chartshot render --crop X,Y,W,H` writes one region of the PNG, in the
   chart's pixels from its top left: `--crop 300,0,300,120 --dpr 3` is
   the top right of a 600 by 400 chart, large enough to read a legend or
