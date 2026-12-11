@@ -219,6 +219,10 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- The guide says how an `errorBar` is written (`[low, high]` pairs along
+  the value axis, on bars, lines and scatters), works out a print size
+  (174 mm at 300 dpi is `-w 685 --dpr 3`, its 12 px text 8.6 pt), and
+  lists `-d`, `--dark` and `--dark-bg` for diagrams.
 - `csv --type heatmap` colours a cell for each number, its key under
   it: from 0, or red and blue about 0 where the numbers lie both sides.
   A file that is the grid (a cohort's weeks, a confusion matrix) is

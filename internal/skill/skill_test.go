@@ -79,9 +79,9 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// the rest is saved to a file. Only skill --all prints the guide
 	// whole (the default is the short guide, and a topic is its part), so
 	// it may grow past that, slowly, when a change needs the bytes.
-	// 42,000 since --type heatmap (t222).
-	if len(Text) > 42_000 {
-		t.Errorf("the guide is %d bytes, past its 42,000", len(Text))
+	// 42,200 since errorBar and print sizes (t226).
+	if len(Text) > 42_200 {
+		t.Errorf("the guide is %d bytes, past its 42,200", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

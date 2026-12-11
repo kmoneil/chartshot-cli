@@ -223,9 +223,10 @@ $ chartshot render option.json -o - > copy.png
 - The image may have up to 4 million pixels without an account, width
   times height times the ratio squared: 2000 by 2000, or 1000 by 1000
   at `--dpr 2`. `chartshot capabilities` has each plan's limit.
-- For print or a poster, lay it out at about a screen's size and raise
-  `--dpr` (`-w 768 -h 576 --dpr 3`, the largest 4:3 without an
-  account), or draw an SVG, sharp at any size. Either carries the mark.
+- For print, lay it out at a screen's size and raise `--dpr`: `-w` is
+  mm ÷ 25.4 × dpi ÷ dpr (174 mm at 300 dpi: `-w 685 --dpr 3`), and
+  12 px text prints at 12 × dpr ÷ dpi × 72 pt (8.6). Or draw an SVG,
+  sharp at any size. Either carries the mark.
 - In Markdown an image is shown at its width in pixels (or the page's,
   if that is less), so a PNG drawn at `--dpr 2` shows twice as large.
   An HTML `<img>` with a width and height shows it at its size:
@@ -403,8 +404,8 @@ and `validate` read a FILE named `.mmd` or `.mermaid` as one, and any
 FILE, stdin too, with `--mermaid`.
 
 ```
-chartshot render FILE.mmd [-o OUT] [--svg | --txt] [-w PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
-                          [--cols COLUMNS] [--ascii] [--strict]
+chartshot render FILE.mmd... [-o OUT | -d DIR] [--svg | --txt] [-w PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
+                          [--dark [--dark-bg COLOUR]] [--cols COLUMNS] [--ascii] [--strict]
 chartshot validate FILE.mmd [-w PIXELS] [--dpr RATIO]
 chartshot url FILE.mmd [--markdown | --html] [--alt TEXT] [--svg | --txt]
 ```
@@ -651,6 +652,9 @@ An option is a JSON object. Most charts need only these keys:
 - `color`: the series colours, in order; one series' own is its
   `itemStyle.color`, or its own `color` on a line, bar, pie or scatter.
 - `visualMap`: the colour scale of a heatmap or a calendar.
+- `errorBar` on a bar, line or scatter series: `{"data": [[low, high],
+  ...]}`, a pair a point, along the value axis (`bar-error`). `--txt`
+  leaves them out.
 - A label on one point: write that point's value as an object,
   `{"value": 872, "label": {"show": true}}`, among the plain numbers.
 - A release or an outage (`csv --mark`): on the series,
