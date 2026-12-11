@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -356,13 +357,81 @@ func titleSize(o obj) (drawnSize, bool) {
 	return drawnSize{w, h, 5, 5}, text != "" || sub != ""
 }
 
+// titleBox are the keys that draw a title in a box, which a title for
+// each of its lines would draw as many.
+var titleBox = []string{"backgroundColor", "borderColor", "borderWidth", "padding"}
+
+// titleLines is a title as the titles to move in its place: itself, or
+// one for each of its lines, where it has more than one (a subtext
+// under its text, or a text of several) and the server centres it
+// across its chart by a word. The server centres each line of such a
+// title, and a title in a cell is held by its left, where its lines
+// would start as one: a subtext under a centred title stood 97 pixels
+// left of where it stands alone, until this. Each line is put where
+// the server draws it, measured on its SVG: a line of the text its
+// font's size under the one before, the subtext the text's size under
+// the top (one line's, whatever the text's lines) and the gap, and a
+// title that is a subtext alone the gap under its own top. cellH is its
+// cell's height, for a top in percent. A title held by its bottom or by
+// a word down its chart, or drawn in a box, is left whole.
+func titleLines(t obj, cellH float64) []obj {
+	text, _ := keyOf(t, "text").(string)
+	sub, _ := keyOf(t, "subtext").(string)
+	var texts, subs []string
+	if text != "" {
+		texts = strings.Split(text, "\n")
+	}
+	if sub != "" {
+		subs = strings.Split(sub, "\n")
+	}
+	left := keyOf(t, "left")
+	centred := left == "center" || (left == nil && keyOf(t, "right") == nil)
+	top, held := 15.0, keyOf(t, "top") == nil && keyOf(t, "bottom") == nil
+	if v := keyOf(t, "top"); v != nil {
+		top, held = lengthOf(v, cellH)
+	}
+	if len(texts)+len(subs) < 2 || !centred || !held || slices.ContainsFunc(titleBox, func(k string) bool { return keyOf(t, k) != nil }) {
+		return []obj{t}
+	}
+	line := func(without, key, text string, top float64) obj {
+		return setKey(setKey(setKey(t.without(without), key, text), "left", "center"), "top", pixels(top))
+	}
+	var out []obj
+	size := sizeIn(t, 18, "textStyle", "fontSize")
+	for i, s := range texts {
+		out = append(out, line("subtext", "text", s, top+float64(i)*size))
+	}
+	if len(texts) > 0 {
+		top += size
+	}
+	subSize := sizeIn(t, 12, "subtextStyle", "fontSize")
+	for i, s := range subs {
+		out = append(out, line("text", "subtext", s, top+float64(i)*subSize))
+	}
+	return out
+}
+
+// legendRoom is how wide a row of a legend may be in a chart whole wide
+// before the server starts another, measured on the server's SVG (rows
+// of chosen widths, to within 4 pixels): the width it names, and else
+// what its left and right leave of the chart, less 5 inside each end.
+func legendRoom(o obj, whole float64) float64 {
+	if w, ok := lengthOf(keyOf(o, "width"), whole); ok && w > 0 {
+		return w
+	}
+	left, _ := lengthOf(keyOf(o, "left"), whole)
+	right, _ := lengthOf(keyOf(o, "right"), whole)
+	return whole - left - right - 10
+}
+
 // legendSize is a legend's size as the server draws it, measured on the
 // server's SVG: each name after its mark, 30 wide with the room between,
 // a line's mark a pixel further in than a bar's, 8 between one name and
-// the next, and all of it 5 inside the legend's left and top. lines are
-// the names drawn as lines. One with no names written (data) has no
-// size known here.
-func legendSize(o obj, lines map[string]bool) (drawnSize, bool) {
+// the next, and all of it 5 inside the legend's left and top. A name
+// that would end past room starts a row, 8 under the last, each row
+// from the left of the widest. lines are the names drawn as lines. One
+// with no names written (data) has no size known here.
+func legendSize(o obj, lines map[string]bool, room float64) (drawnSize, bool) {
 	names := legendNames(o)
 	if len(names) == 0 {
 		return drawnSize{}, false
@@ -385,11 +454,20 @@ func legendSize(o obj, lines map[string]bool) (drawnSize, bool) {
 		}
 		return drawnSize{w, row*float64(len(names)) + (gap+2)*float64(len(names)-1), 5, 5}, true
 	}
-	w := gap * float64(len(names)-1)
-	for _, n := range names {
-		w += item(n)
+	rows, widest, along := 1, 0.0, 0.0
+	for i, n := range names {
+		w := item(n)
+		switch {
+		case i == 0:
+			along = w
+		case along+gap+w > room:
+			rows, along = rows+1, w
+		default:
+			along += gap + w
+		}
+		widest = max(widest, along)
 	}
-	return drawnSize{w, row, 5, 5}, true
+	return drawnSize{widest, row*float64(rows) + gap*float64(rows-1), 5, 5}, true
 }
 
 // legendNames is the names a legend's data lists, each a name or an

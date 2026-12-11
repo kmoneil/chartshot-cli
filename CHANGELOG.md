@@ -19,7 +19,10 @@ notes, and will not publish a version without one (RELEASING.md).
   lays out only one table's series. Every place a chart names is
   written in the figure's pixels, and a part that names none is given
   the place the server gives one by itself, so a chart is drawn in its
-  cell as it is alone; axes, series and colour scales count from the
+  cell as it is alone; what the server lays out against an image's
+  edges (a grid's labels kept inside it, a long legend's rows, the
+  lines of a centred title) is laid out against the cell's; axes,
+  series and colour scales count from the
   figure's; a file's own `color` list is written on its series; and
   one legend stands for the figure where every chart has the same
   names in the same colours. What is written is the server's body with

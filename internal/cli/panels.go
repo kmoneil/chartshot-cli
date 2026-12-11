@@ -61,7 +61,12 @@ var panelsCommand = Command{
 		"pixels, a percent being of the cell; a part that names none is given\n" +
 		"the place the server gives one by itself; and each axis, series and\n" +
 		"colour scale counts its grid, its axes or its series from the\n" +
-		"figure's. A file's own colours (color) are written on its series,\n" +
+		"figure's. What the server lays out against the image's edges it is\n" +
+		"told to lay out against the cell's: a grid's labels are kept inside\n" +
+		"its cell (outerBounds), a long legend's rows end at it (width), and\n" +
+		"a centred title of several lines is a title a line.\n" +
+		"\n" +
+		"A file's own colours (color) are written on its series,\n" +
 		"since a figure has one list; series of files with none take the\n" +
 		"figure's, a colour a name. One legend stands for the figure where\n" +
 		"every chart has the same names in the same colours, and else each\n" +

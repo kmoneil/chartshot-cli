@@ -766,6 +766,9 @@ func FuzzPanels(f *testing.F) {
 		}
 	}
 	f.Add([]byte(panelHeat), true, uint8(7))
+	// What is laid out against the cell: a centred title's lines, a long
+	// legend's rows, a grid's outer bounds.
+	f.Add([]byte(`{"title": {"text": "a\nb", "subtext": "c\n\nd", "top": "5%", "textStyle": {"fontSize": 1e9}}, "legend": [{"data": ["a", "b", "c"], "width": -4, "left": "200%"}, {"data": ["`+strings.Repeat("long name ", 30)+`", "b"], "itemGap": -50}], "grid": [{"outerBounds": {"left": "NaN%", "top": []}}, {"outerBounds": 7, "outerBoundsMode": 3}, {"containLabel": "yes"}], "xAxis": {}, "yAxis": {}}`), false, uint8(5))
 	// A key with a newline in it, named in a note (found by FuzzPanels).
 	f.Add([]byte("{\"option\":{\"\\n\":{}}}"), true, uint8(0))
 	f.Fuzz(func(t *testing.T, option []byte, first bool, shape uint8) {

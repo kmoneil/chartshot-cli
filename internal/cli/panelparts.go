@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 )
@@ -48,9 +49,10 @@ type listedPart struct {
 	refs   []indexRef
 }
 
-// serverGrid is where the server puts a grid that names no side, and
-// with containLabel the grid of an option that has none: measured on its
-// drawings, 2026-12-11.
+// serverGrid is where the server puts a grid that names no side, and the
+// grid of an option that has none: measured on its drawings, 2026-12-11
+// (a grid left out, these sides written, and these with outerBounds of 0
+// a side draw the same bytes).
 var serverGrid = obj{{"left", "15%"}, {"top", 65}, {"right", "10%"}, {"bottom", 80}}
 
 // panelParts are the parts panels moves, in the order the figure's
@@ -208,11 +210,10 @@ func unlisted(o obj) string {
 
 // withServerParts is o with the parts the server draws though the
 // option names none written: the grid of axes with none, at the place
-// and with the fitting to its labels the server gives it, and the polar
-// of an angle axis with none.
+// the server gives it, and the polar of an angle axis with none.
 func withServerParts(o obj) obj {
 	if keyOf(o, "grid") == nil && (keyOf(o, "xAxis") != nil || keyOf(o, "yAxis") != nil) {
-		o = setKey(o, "grid", append(slices.Clone(serverGrid), kv{"containLabel", true}))
+		o = setKey(o, "grid", slices.Clone(serverGrid))
 	}
 	if keyOf(o, "polar") == nil && (keyOf(o, "angleAxis") != nil || keyOf(o, "radiusAxis") != nil) {
 		o = setKey(o, "polar", obj{})
@@ -227,9 +228,25 @@ func (m *panelMove) moved(part listedPart, v any) ([]any, string) {
 	if part.key == "graphic" {
 		entries = graphicElements(v)
 	}
+	// whats is each entry as a message names it, a title's lines by the
+	// title they are of.
+	whats := make([]string, 0, len(entries))
+	for n := range entries {
+		whats = append(whats, m.named(part.key, n, len(entries)))
+	}
+	if part.key == "title" {
+		var lines []obj
+		var of []string
+		for n, e := range entries {
+			for _, line := range titleLines(e, m.cell.h) {
+				lines, of = append(lines, line), append(of, whats[n])
+			}
+		}
+		entries, whats = lines, of
+	}
 	out := make([]any, 0, len(entries))
 	for n, e := range entries {
-		what := m.named(part.key, n, len(entries))
+		what := whats[n]
 		var bad string
 		switch part.key {
 		case "series":
@@ -266,14 +283,65 @@ func (m *panelMove) placed(e obj, part listedPart, what string) (obj, string) {
 	switch {
 	case part.key == "legend":
 		rule := *part.box
-		rule.own = func(o obj) (drawnSize, bool) { return legendSize(o, m.file.lines) }
+		room := legendRoom(e, m.cell.w)
+		rule.own = func(o obj) (drawnSize, bool) { return legendSize(o, m.file.lines, room) }
+		if row, known := legendSize(e, m.file.lines, math.Inf(1)); known && row.w > room && keyOf(e, "width") == nil && keyOf(e, "orient") != "vertical" {
+			// Rows the server starts at its chart's edge would run to the
+			// figure's, over the next panel: they are given the room they
+			// had alone.
+			e = setKey(e, "width", pixels(room))
+		}
 		return m.boxed(e, rule, what)
+	case part.key == "grid":
+		e, bad := m.boxed(e, *part.box, what)
+		if bad != "" {
+			return nil, bad
+		}
+		return m.bounded(e, what)
 	case part.box != nil:
 		return m.boxed(e, *part.box, what)
 	case part.radial:
 		return m.cell.radial(e, part.unset, what)
 	}
 	return e, ""
+}
+
+// bounded is a grid with the bounds its labels are kept inside written
+// for its cell. The server keeps a grid's labels and its axes' names
+// inside the image, drawing the plot smaller where they would run past
+// its edge (measured: outerBounds of 0 a side draws as none written,
+// and of 5 a side 5 further in), and in a figure the image is every
+// chart's: each grid's bounds are its own cell's, so that it is fitted
+// as it is alone, and its labels never lie over the next panel. Bounds
+// a grid names are moved as its sides are. A grid that keeps its labels
+// inside its own sides (containLabel, outerBoundsMode same), or fits
+// nothing (none), is drawn alike wherever it stands.
+func (m *panelMove) bounded(grid obj, what string) (obj, string) {
+	mode, _ := keyOf(grid, "outerBoundsMode").(string)
+	if keyOf(grid, "containLabel") == true || mode == "same" || mode == "none" {
+		return grid, ""
+	}
+	own, c := objOf(keyOf(grid, "outerBounds")), m.cell
+	if keyOf(own, "width") != nil || keyOf(own, "height") != nil {
+		return nil, what + " gives its outerBounds a width or a height, which panels does not move: give them left, top, right and bottom"
+	}
+	bounds := obj{}
+	for _, side := range []struct {
+		key       string
+		at, whole float64
+	}{
+		{"left", c.x, c.w}, {"top", c.y, c.h}, {"right", c.figW - c.x - c.w, c.w}, {"bottom", c.figH - c.y - c.h, c.h},
+	} {
+		n := 0.0
+		if v := keyOf(own, side.key); v != nil {
+			var isLength bool
+			if n, isLength = lengthOf(v, side.whole); !isLength {
+				return nil, fmt.Sprintf("%s has the outerBounds %s %s, which is neither pixels nor a percent", what, side.key, shownValue(v))
+			}
+		}
+		bounds = append(bounds, kv{side.key, pixels(side.at + n)})
+	}
+	return setKey(grid, "outerBounds", bounds), ""
 }
 
 // boxed is e written for the cell by its sides, with a note where its

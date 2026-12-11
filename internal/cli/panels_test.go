@@ -63,7 +63,7 @@ func TestPanelsLayEachChartInACell(t *testing.T) {
 		{"a title centred in the second cell by its width", []any{"title", 1}, `{"left":869.99,"text":"Share","top":12}`},
 		{"a pie's centre and radius, percents of its cell", []any{"series", 2, "center"}, `[900,220]`},
 		{"its radius, of half the cell's shorter side", []any{"series", 2, "radius"}, `[76,124]`},
-		{"a grid in percents, in the third cell, down a row", []any{"grid", 1}, `{"bottom":56,"left":60,"right":630,"top":452}`},
+		{"a grid in percents, in the third cell, down a row, its labels kept inside that cell", []any{"grid", 1}, `{"bottom":56,"left":60,"outerBounds":{"bottom":0,"left":0,"right":600,"top":400},"right":630,"top":452}`},
 		{"its x axis counts the figure's grids", []any{"xAxis", 1, "gridIndex"}, `1`},
 		{"its series the figure's axes", []any{"series", 3, "xAxisIndex"}, `1`},
 		{"and its y axis", []any{"series", 3, "yAxisIndex"}, `1`},
@@ -109,7 +109,7 @@ func TestPanelsGiveAPartWithNoPlaceTheServers(t *testing.T) {
 		at   []any
 		want string
 	}{
-		{"a grid, fitted to its labels as the server fits one it places", []any{"grid", 1}, `{"bottom":480,"containLabel":true,"left":690,"right":60,"top":65}`},
+		{"a grid, its labels kept inside its cell as the server keeps them inside an image", []any{"grid", 1}, `{"bottom":480,"left":690,"outerBounds":{"bottom":400,"left":600,"right":0,"top":0},"right":60,"top":65}`},
 		{"a title, centred at the top", []any{"title", 0}, `{"left":876.5,"text":"Title","top":15}`},
 		{"a legend, centred at the bottom", []any{"legend", 0}, `{"bottom":415,"data":["pro"],"left":871.33}`},
 		{"a pie, at half the cell's shorter side", []any{"series", 2}, `{"center":[300,600],"data":[{"name":"a","value":1}],"radius":[0,100],"type":"pie"}`},
@@ -203,6 +203,75 @@ func TestPanelsOneLegendWhereNamesAndColoursAgree(t *testing.T) {
 		}
 		if name != "a chart with none" && (len(legends) != 2 || jsonOf(path(t, o, "legend", 1, "right")) != `16`) {
 			t.Errorf("%s: each keeps its own: %s", name, jsonOf(legends))
+		}
+	}
+}
+
+// What the server lays out against the image's edges is laid out
+// against the cell's, each measured on the server's drawings: a title
+// centred by a word has each line centred, so it becomes a title a
+// line, each centred by its own width (a subtext stood 97 pixels left
+// of its place alone, held by the title's left); a legend too long for
+// a row starts another at its chart's edge, so it is given the room it
+// had alone, and centred by its widest row; and a grid's labels are
+// kept inside the image, so its outer bounds are its cell, or its own
+// moved, unless it keeps them inside its own sides or fits nothing.
+func TestPanelsLayOutAgainstTheCellWhatTheServerLaysOutAgainstTheImage(t *testing.T) {
+	names := `"North America", "South America", "Western Europe", "Eastern Europe", "Middle East", "North Africa", "Southern Africa", "Central Asia"`
+	inTempDir(t, map[string]string{
+		"a.json": panelPie,
+		"lines.json": `{"title": [{"text": "Two\nlines here", "subtext": "by region\nand year", "textStyle": {"fontSize": 24}},
+				{"text": "Whole", "subtext": "held by its left", "left": 20, "top": 300}, {"text": "Boxed", "subtext": "in a box", "borderWidth": 1},
+				{"text": "Low", "subtext": "by its bottom", "bottom": 5}, {"subtext": "one line"}],
+			"legend": [{"top": 10, "data": [` + names + `]}, {"top": 80, "right": 16, "data": [` + names + `]},
+				{"top": 150, "left": "10%", "width": "50%", "data": [` + names + `]}, {"orient": "vertical", "left": 0, "top": 0, "data": [` + names + `]}],
+			"grid": [{"left": 50, "right": 50, "top": 50, "bottom": 50, "outerBounds": {"left": "5%", "top": 10}},
+				{"left": 50, "right": 50, "top": 50, "bottom": 50, "outerBoundsMode": "none"}, {"left": 50, "right": 50, "top": 50, "bottom": 50, "outerBoundsMode": "same"}],
+			"series": []}`,
+		"wide.json":  `{"grid": {"outerBounds": {"width": 300}}, "series": []}`,
+		"words.json": `{"grid": {"outerBounds": {"left": "auto"}}, "series": []}`,
+	})
+	o, _, _ := figureOf(t, chartshot("panels", "a.json", "lines.json"))
+	for _, c := range []struct {
+		name string
+		at   []any
+		want string
+	}{
+		{"a text's first line", []any{"title", 1}, `{"left":871,"text":"Two","textStyle":{"fontSize":24},"top":15}`},
+		{"its second, the font's size under it", []any{"title", 2}, `{"left":838.97,"text":"lines here","textStyle":{"fontSize":24},"top":39}`},
+		{"the subtext, a title of its own, the text's size under the top", []any{"title", 3}, `{"left":870.32,"subtext":"by region","textStyle":{"fontSize":24},"top":39}`},
+		{"its second line", []any{"title", 4}, `{"left":871.65,"subtext":"and year","textStyle":{"fontSize":24},"top":51}`},
+		{"a title held by its left stays whole", []any{"title", 5}, `{"left":620,"subtext":"held by its left","text":"Whole","top":300}`},
+		{"one drawn in a box", []any{"title", 6, "subtext"}, `"in a box"`},
+		{"one held by its bottom", []any{"title", 7, "subtext"}, `"by its bottom"`},
+		{"one of a line", []any{"title", 8}, `{"left":873.99,"subtext":"one line","top":15}`},
+		{"a legend's rows, started where its chart ends", []any{"legend", 0, "width"}, `590`},
+		{"and centred by the widest", []any{"legend", 0, "left"}, `605`},
+		{"held by its right", []any{"legend", 1, "width"}, `574`},
+		{"its right", []any{"legend", 1, "right"}, `16`},
+		{"a width of its own, in the cell's pixels", []any{"legend", 2, "width"}, `300`},
+		{"one down its chart has no rows", []any{"legend", 3, "width"}, `null`},
+		{"a grid's own bounds, moved", []any{"grid", 0, "outerBounds"}, `{"bottom":0,"left":630,"right":0,"top":10}`},
+		{"a grid that fits nothing", []any{"grid", 1, "outerBounds"}, `null`},
+		{"a grid that keeps its labels inside its sides", []any{"grid", 2, "outerBounds"}, `null`},
+	} {
+		at := c.at[:len(c.at)-1]
+		var got any = path(t, o, at...)
+		if last, isKey := c.at[len(c.at)-1].(string); isKey {
+			got = got.(map[string]any)[last]
+		} else {
+			got = path(t, o, c.at...)
+		}
+		if got := jsonOf(got); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	for file, want := range map[string]string{
+		"wide.json":  "wide.json's grid gives its outerBounds a width or a height, which panels does not move: give them left, top, right and bottom",
+		"words.json": `words.json's grid has the outerBounds left "auto", which is neither pixels nor a percent`,
+	} {
+		if r := chartshot("panels", "a.json", file); r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", file, r, want)
 		}
 	}
 }
