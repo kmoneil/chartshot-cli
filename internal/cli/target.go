@@ -19,7 +19,15 @@ type target struct {
 	column bool
 	level  float64
 	atMost bool
+	// ranged is --limit LOW,HIGH's: the numbers are to stay within low
+	// and level, a cold room's 2 to 8 C (t229).
+	ranged bool
+	low    float64
 }
+
+// maxTargetBars is the most dates drawn as bars against a target: a
+// month's days. Past it a run of dates is a line on its time axis.
+const maxTargetBars = 31
 
 // flag is the option the target was given with.
 func (g target) flag() string {
@@ -70,8 +78,18 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 		return nil, "", nil
 	}
 	if !slices.Contains(t.header, given) {
-		if level, err := strconv.ParseFloat(strings.TrimSpace(given), 64); err == nil && !math.IsInf(level, 0) && !math.IsNaN(level) {
+		if level, ok := finiteNumber(given); ok {
 			plan.level = level
+			return plan, "", nil
+		}
+		if low, high, ok := numberRange(given); ok {
+			switch {
+			case !plan.atMost:
+				return nil, "", csvUsage("--target %s is a range, which the numbers are to stay within: --limit %s", given, given)
+			case low >= high:
+				return nil, "", csvUsage("--limit %s is LOW,HIGH, the range the numbers are to stay within, and %s is not under %s", given, formatNumber(low), formatNumber(high))
+			}
+			plan.ranged, plan.low, plan.level = true, low, high
 			return plan, "", nil
 		}
 	}
@@ -95,6 +113,33 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 			plan.flag(), given, t.shown, len(others))
 	}
 	return plan, others[0] + "," + given, nil
+}
+
+// finiteNumber is s as a number, and false for what is none, or not a
+// finite one.
+func finiteNumber(s string) (float64, bool) {
+	v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	return v, err == nil && !math.IsInf(v, 0) && !math.IsNaN(v)
+}
+
+// numberRange is LOW,HIGH as two numbers, in the order given.
+func numberRange(s string) (low, high float64, ok bool) {
+	a, b, cut := strings.Cut(s, ",")
+	low, okLow := finiteNumber(a)
+	high, okHigh := finiteNumber(b)
+	return low, high, cut && okLow && okHigh
+}
+
+// past is whether v misses its aim, and the aim it misses: under a
+// target, over a limit, or outside a range, by its nearer end.
+func (g target) past(v, aim float64) (bool, float64) {
+	switch {
+	case g.ranged && v < g.low:
+		return true, g.low
+	case g.atMost:
+		return v > aim, aim
+	}
+	return v < aim, aim
 }
 
 // held is the column drawn as it stands against its target: each
@@ -146,7 +191,11 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, short [
 			continue
 		}
 		low, high = min(low, aim), max(high, aim)
-		if (g.atMost && v > aim) || (!g.atMost && v < aim) {
+		if g.ranged {
+			low = min(low, g.low)
+		}
+		if missing, at := g.past(v, aim); missing {
+			aim = at
 			missed = append(missed, names[r])
 			miss := obj{{"value", v}, {"itemStyle", obj{{"color", missedColour}}}}
 			switch by := missText(v, aim, places, t.mark(vi), unit); {
@@ -155,11 +204,11 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, short [
 			case p.labels:
 				miss = append(miss, label(by))
 			}
-			ends = append(ends, end{len(data), v, aim, p.everyPoint || p.labels})
+			ends = append(ends, end{len(data), v, aim, p.everyPoint || p.labels || p.selfLabelled()})
 			data = append(data, miss)
 			continue
 		}
-		ends = append(ends, end{len(data), v, aim, p.everyPoint})
+		ends = append(ends, end{len(data), v, aim, p.everyPoint || p.selfLabelled()})
 		data = append(data, plain(v))
 	}
 	for _, e := range ends {
@@ -193,14 +242,26 @@ func (p csvPlot) inside(data []any, short []int, top float64) []any {
 	plotW, plotH := float64(p.plotWidth(16, 24)-40), float64(p.canvasHeight()-120)
 	barW := min(40, 0.8*plotW/float64(max(len(data), 1)))
 	for _, at := range short {
-		item := slices.Clone(data[at].(obj))
+		item, ok := data[at].(obj)
+		if ok {
+			item = slices.Clone(item)
+		} else {
+			item = obj{{"value", data[at]}}
+		}
+		if index(item, "label") < 0 {
+			// Its label is the series' (selfLabelled), placed here.
+			item = append(item, kv{"label", obj{}})
+		}
 		v, _ := keyOf(item, "value").(float64)
 		for i, e := range item {
 			if e.k != "label" {
 				continue
 			}
 			label := slices.Clone(e.v.(obj))
-			text, _ := keyOf(label, "formatter").(string)
+			text, ok := keyOf(label, "formatter").(string)
+			if !ok {
+				text = formatNumber(v)
+			}
 			w, length := textWidth(text, size)+8, v/(top*1.2)
 			switch {
 			case p.kind == "bar-horizontal" && w <= length*plotW:
@@ -216,6 +277,13 @@ func (p csvPlot) inside(data []any, short []int, top float64) []any {
 		data[at] = item
 	}
 	return data
+}
+
+// selfLabelled is whether each bar writes its number past its end with
+// no --labels asked: one column's bars lying along x do (style), and one
+// just short of a limit had it under the line (t229).
+func (p csvPlot) selfLabelled() bool {
+	return p.kind == "bar-horizontal" && len(p.ys) == 1
 }
 
 // asPoints is a series of bars as points, and o's value axis on a
@@ -237,12 +305,8 @@ func asPoints(o, values obj, valueAxis string) obj {
 
 // missNote says which of the rows miss the target, up to six by name.
 func (p csvPlot) missNote(missed []string) string {
-	t, g := p.t, *p.target
-	how := map[bool]string{false: "under", true: "over"}[g.atMost]
-	what := t.header[p.ys[len(p.ys)-1]]
-	if !g.column {
-		what = "the " + g.word() + " of " + strconv.FormatFloat(g.level, 'f', -1, 64)
-	}
+	t := p.t
+	how, what := p.target.missWords(t.header[p.ys[len(p.ys)-1]])
 	n := len(missed)
 	if n == 0 {
 		return fmt.Sprintf("none of the %d is %s %s", len(t.rows), how, what)
@@ -252,6 +316,20 @@ func (p csvPlot) missNote(missed []string) string {
 		more = fmt.Sprintf(" and %d more", n-6)
 	}
 	return fmt.Sprintf("%d of %d %s %s %s, drawn in red: %s%s", n, len(t.rows), plural(n, "is", "are"), how, what, strings.Join(missed[:min(n, 6)], ", "), more)
+}
+
+// missWords is how a miss stands to the target, and what the target is
+// called: under the target of 80, over plan, outside 2 to 8. column is
+// the targets' column's name.
+func (g target) missWords(column string) (how, what string) {
+	how = map[bool]string{false: "under", true: "over"}[g.atMost]
+	switch {
+	case g.ranged:
+		return "outside", formatNumber(g.low) + " to " + formatNumber(g.level)
+	case g.column:
+		return how, column
+	}
+	return how, "the " + g.word() + " of " + strconv.FormatFloat(g.level, 'f', -1, 64)
 }
 
 // word is what the target is called: a target, or a limit.
@@ -301,30 +379,102 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	// colour, and grey enough to be read on a white page and a dark. The
 	// one under it is no wider than the line: wider, it was a band
 	// across the page, with the line lost inside it.
-	line := obj{{"type", "dashed"}, {"width", targetWidth}, {"color", targetColour}}
-	under := obj{{"type", "solid"}, {"width", targetWidth}, {"color", targetUnder}}
 	out := []any{values}
 	if g.column {
-		aims := series[1].(obj)
-		data := aims[len(aims)-1]
-		out = append(out,
-			obj{{"type", "line"}, {"step", "middle"}, {"symbol", "none"}, {"lineStyle", under}, data},
-			obj{{"name", t.header[p.ys[1]]}, {"type", "line"}, {"step", "middle"}, {"symbol", "none"},
-				{"lineStyle", line}, {"itemStyle", obj{{"color", targetColour}}}, data})
+		out = append(out, steppedTargets(t.header[p.ys[1]], series[1].(obj))...)
 	} else {
-		// Along the line's end, over it; where the line stands upright,
-		// past its top, its start, so it reads across and not sideways
-		// (t228); its end is at the axis's labels.
-		position := "insideEndTop"
-		if p.kind == "bar-horizontal" {
-			position = "start"
-		}
-		label := obj{{"formatter", g.word() + " " + strconv.FormatFloat(g.level, 'f', -1, 64)}, {"position", position}}
-		out[0] = append(values, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", label},
-			{"data", []any{
-				obj{{valueAxis, g.level}, {"lineStyle", under}, {"label", obj{{"show", false}}}},
-				obj{{valueAxis, g.level}}}}}})
+		out[0] = append(values, g.marks(valueAxis, p.kind == "bar-horizontal")...)
+		o = p.reaching(o, valueAxis, true)
 	}
 	o[len(o)-1].v = out
 	return o, notes, nil
+}
+
+// rangeBand is the band of a range the numbers are to stay within: the
+// target's grey, faint, so the bars and the line over it keep their
+// colours.
+const rangeBand = "rgba(107,114,128,0.12)"
+
+// marks is the keys that draw a target of one number on its series: a
+// dashed line at it, over targetUnder, written "limit 8"; for a range a
+// line at each end and a band between. Its label is along the line's
+// end, over it; where the line stands upright (sideways), past its top,
+// at its start, so it reads across and not sideways (t228); its end is
+// at the axis's labels.
+func (g target) marks(valueAxis string, sideways bool) obj {
+	line := obj{{"type", "dashed"}, {"width", targetWidth}, {"color", targetColour}}
+	under := obj{{"type", "solid"}, {"width", targetWidth}, {"color", targetUnder}}
+	position := "insideEndTop"
+	if sideways {
+		position = "start"
+	}
+	label := func(level float64) obj {
+		return obj{{"formatter", g.word() + " " + formatNumber(level)}, {"position", position}}
+	}
+	if !g.ranged {
+		return obj{{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", label(g.level)},
+			{"data", []any{
+				obj{{valueAxis, g.level}, {"lineStyle", under}, {"label", obj{{"show", false}}}},
+				obj{{valueAxis, g.level}}}}}}}
+	}
+	var data []any
+	for _, level := range []float64{g.low, g.level} {
+		data = append(data,
+			obj{{valueAxis, level}, {"lineStyle", under}, {"label", obj{{"show", false}}}},
+			obj{{valueAxis, level}, {"label", label(level)}})
+	}
+	return obj{
+		{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"data", data}}},
+		{"markArea", obj{{"silent", true}, {"itemStyle", obj{{"color", rangeBand}}},
+			{"data", []any{[]any{obj{{valueAxis, g.low}}, obj{{valueAxis, g.level}}}}}}},
+	}
+}
+
+// reaching is o with its value axis reaching the target's number where
+// the numbers drawn do not: the server's axis is the series', and a
+// limit of 8 over a cold room's 3 to 6.1 C, or a target of 100 over
+// bars of 50 to 61, was past its end and not drawn at all (t229). The
+// axis ends half a step past it, a step of the server's for the span,
+// room for its label; the bottom likewise, below a range's low end,
+// where the axis is about the numbers or goes under 0. fromZero is
+// whether the axis starts at 0, as bars' does.
+func (p csvPlot) reaching(o obj, valueAxis string, fromZero bool) obj {
+	g := *p.target
+	if g.column {
+		return o
+	}
+	least, most := math.Inf(1), math.Inf(-1)
+	for _, row := range p.t.rows {
+		if v, gap, ok := p.t.cell(p.ys[0], row[p.ys[0]]); ok && !gap {
+			least, most = min(least, v), max(most, v)
+		}
+	}
+	low := g.level
+	if g.ranged {
+		low = g.low
+	}
+	if math.IsInf(least, 0) || g.level <= most && low >= least {
+		return o
+	}
+	axis := keyOf(o, valueAxis).(obj)
+	scaled := keyOf(axis, "scale") == true
+	bottom := least
+	if fromZero || !scaled {
+		bottom = min(0, least)
+	}
+	lo, hi := min(bottom, low), max(most, g.level)
+	step := niceInterval((hi - lo) / 5)
+	if g.level > most {
+		axis = setKey(axis, "max", tidy(math.Ceil((g.level+step/2)/step)*step))
+	}
+	if low < least && (scaled || low < 0) {
+		axis = setKey(axis, "min", tidy(math.Floor((low-step/2)/step)*step))
+	}
+	return setKey(o, valueAxis, axis)
+}
+
+// tidy is v without the last digits a sum of steps leaves (1.4000000000000001).
+func tidy(v float64) float64 {
+	t, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 12, 64), 64)
+	return t
 }

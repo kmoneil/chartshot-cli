@@ -55,9 +55,9 @@ func end(named string) string {
 }
 
 // bars is whether p draws bars, whose lengths are from 0: --target's and
-// --limit's are bars too.
+// --limit's are bars too, but for a line along dates.
 func (p csvPlot) bars() bool {
-	return p.target != nil || slices.Contains([]string{"bar", "stacked-bars", "bar-horizontal"}, p.kind)
+	return p.target != nil && !lineKind(p.kind) || slices.Contains([]string{"bar", "stacked-bars", "bar-horizontal"}, p.kind)
 }
 
 // bounded is o with --max and --min on its value axes, every panel's, and

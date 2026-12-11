@@ -190,9 +190,12 @@ var csvCommand = Command{
 		"a column of targets or a number (--target 99.9): bars, the target a\n" +
 		"dashed line, and those under it in red, named on stderr. --limit is\n" +
 		"the same for what it should stay under, a plan or a budget, with those\n" +
-		"over it marked. Numbers that lie close together far from 0 (uptime of\n" +
-		"99.2 to 99.99) are drawn as points on a scale about them, where bars\n" +
-		"from 0 would all look alike.\n" +
+		"over it marked; --limit 2,8 is a range to stay within, drawn as a band.\n" +
+		"Numbers that lie close together far from 0 (uptime of 99.2 to 99.99)\n" +
+		"are drawn as points on a scale about them, where bars from 0 would all\n" +
+		"look alike. Along more than 31 dates (a log of readings), the numbers\n" +
+		"are a line on its time axis, each stretch past the limit a red band,\n" +
+		"named on stderr with when it began and ended and how long it lasted.\n" +
 		"\n" +
 		"Events (--mark):\n" +
 		"--mark 2026-03-02=v1.0 draws a grey line at that date and writes v1.0\n" +
@@ -301,7 +304,7 @@ var csvCommand = Command{
 		full := fs.Bool("full", false, "with --type number, write the number whole (2,646,517) where past a million it is written short (2.6M)")
 		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again; x's column too, for the title and an axis that names it")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
-		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget): those over it are marked")
+		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget), or LOW,HIGH to stay within: those past it are marked")
 		fs.Var(&ratio, "ratio", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests), or --ratio again")
 		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc")
 		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
@@ -1303,7 +1306,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		gapAt = t.gapPlace(xi, ys)
 	}
 	xKind := t.xKind(xi)
-	kind := ask.kindFor(xKind)
+	kind := ask.kindFor(xKind, len(t.rows))
 	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind)})...)
 	// Said here, of the file's own cells: --every's table of periods keeps
 	// their numbers and units, and not how else they were written.
@@ -1702,11 +1705,16 @@ func (t *csvTable) inDateOrder(xi int) (*csvTable, []string) {
 }
 
 // kindFor is the chart's type: --type's, or else a line along dates,
-// months or years, and bars along anything else.
-func (a csvAsk) kindFor(xKind string) string {
+// months or years, and bars along anything else. Against a target, bars,
+// but for a run of dates past maxTargetBars rows, which stays a line on
+// its time axis (t229): a cold room's minutes against its limit were
+// 20,160 bars that nothing could draw.
+func (a csvAsk) kindFor(xKind string, rows int) string {
 	switch {
 	case a.kind != "":
 		return a.kind
+	case (a.target != "" || a.limit != "") && xKind == "dates" && a.every == "" && rows > maxTargetBars:
+		return "line"
 	case a.target != "" || a.limit != "":
 		// Bars against a line of targets, whatever lies along x.
 		return "bar"
@@ -1738,7 +1746,7 @@ func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 // put in their numbers' order (--sort), which dates refuse. The names
 // are in the language of the locale the file carries.
 func (a csvAsk) namesMonths() monthsAs {
-	named := !onTimeAxis(a.kindFor("dates")) || a.target != "" || a.limit != "" || a.sort != ""
+	named := !onTimeAxis(a.kindFor("dates", 0)) || a.target != "" || a.limit != "" || a.sort != ""
 	return monthsAs{named: named, locale: a.locale()}
 }
 
@@ -1836,7 +1844,7 @@ func (p csvPlot) names() []string {
 // until its renderer 4e71943). Not bars against a target, whose data are
 // a category axis's.
 func (p csvPlot) timeAxis() bool {
-	if p.xKind != "dates" || p.target != nil {
+	if p.xKind != "dates" || p.target != nil && !lineKind(p.kind) {
 		return false
 	}
 	return onTimeAxis(p.kind)
@@ -1944,6 +1952,9 @@ func (p csvPlot) shapeProblem() *report.Report {
 	case p.split && len(names) > maxPanels:
 		return csvUsage("--split draws up to %d panels, and %d series are to be drawn (%s): give -y up to %d of them",
 			maxPanels, len(names), strings.Join(names, ", "), maxPanels)
+	case p.labels && !p.everyPoint && p.target != nil && lineKind(p.kind) && len(p.t.rows) > maxLabelled:
+		return csvUsage("--labels writes how far each miss is, and a line of %d rows marks each stretch past its %s in red, named on stderr: leave out --labels",
+			len(p.t.rows), p.target.word())
 	case p.everyPoint && (lineKind(p.kind) || p.target != nil) && len(p.t.rows) > maxLabelled:
 		alone := "each line's last"
 		if p.target != nil {
@@ -1987,6 +1998,10 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	}
 	notes = append(notes, p.t.unitNotes(p.ys, p.split)...)
 	notes = append(notes, p.offZeroNotes()...)
+	if p.target != nil && lineKind(p.kind) {
+		option, more := p.targetLine()
+		return option, append(notes, more...), nil
+	}
 	if p.target != nil {
 		option, more, bad := p.targetOption()
 		if bad == nil {

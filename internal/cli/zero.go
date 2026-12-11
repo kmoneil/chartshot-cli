@@ -81,8 +81,8 @@ func maxOf(vs []int) int {
 func (a csvAsk) fromZeroMistake() string {
 	switch {
 	case !a.fromZero:
-	case a.target != "" || a.limit != "":
-		return "--from-zero keeps a line's y axis at 0, and --target and --limit draw bars, which start there"
+	case (a.target != "" || a.limit != "") && a.kind != "line":
+		return "--from-zero keeps a line's y axis at 0, and --target and --limit draw bars, which start there; a line along dates, with --type line"
 	case a.kind != "" && a.kind != "line":
 		return "--from-zero keeps a line's y axis at 0, and is not --type " + a.kind + "'s"
 	}

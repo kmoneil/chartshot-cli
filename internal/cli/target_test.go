@@ -1,0 +1,117 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+// minutes is a cold room's readings a minute from 01:00, each v(i).
+func minutes(n int, v func(i int) float64) string {
+	var b strings.Builder
+	b.WriteString("time,temp_c\n")
+	start := time.Date(2026, 10, 28, 1, 0, 0, 0, time.UTC)
+	for i := range n {
+		fmt.Fprintf(&b, "%s,%g\n", start.Add(time.Duration(i)*time.Minute).Format("2006-01-02 15:04"), v(i))
+	}
+	return b.String()
+}
+
+// A run of dates against a limit stays a line on its time axis (t229):
+// a minute log was bars, one a reading, that nothing could draw. The
+// limit is a dashed line across, each stretch past it a red band from
+// its first reading past to the first back within, and the note names
+// each with how long it lasted. A month's days or fewer are bars still.
+func TestCSVALimitAlongDatesIsALine(t *testing.T) {
+	room := minutes(40, func(i int) float64 {
+		switch {
+		case i >= 10 && i < 15, i >= 38:
+			return 9
+		}
+		return 4 + float64(i%3)/2
+	})
+	r := csvIn(room, "--limit", "8")
+	o := optionOf(t, r)
+	if path(t, o, "xAxis", "type") != "time" || path(t, o, "series", 0, "type") != "line" {
+		t.Fatalf("not a line on a time axis: %s", r.stdout)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data", 1)); got != `{"yAxis":8}` {
+		t.Errorf("the limit: %s", got)
+	}
+	start := time.Date(2026, 10, 28, 1, 0, 0, 0, time.UTC).UnixMilli()
+	at := func(i int) int64 { return start + int64(i)*60_000 }
+	want := fmt.Sprintf(`[[{"itemStyle":{"color":"rgba(216,49,46,0.18)"},"xAxis":%d},{"xAxis":%d}],[{"itemStyle":{"color":"rgba(216,49,46,0.18)"},"xAxis":%d},{"xAxis":%d}]]`,
+		at(10), at(15), at(38), at(39))
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != want {
+		t.Errorf("the stretches:\n got %s\nwant %s", got, want)
+	}
+	note := "2 stretches over the limit of 8, 7 of 40 rows, marked in red: 2026-10-28 01:10 to 01:15 (5 minutes); 2026-10-28 01:38 to 01:39, the last row (1 minute or more)"
+	if !strings.Contains(r.stderr, note) {
+		t.Errorf("the note: %s", r.stderr)
+	}
+
+	// A range is a band, and a stretch under it is past it too.
+	cold := minutes(40, func(i int) float64 {
+		if i >= 20 && i < 22 {
+			return 1.5
+		}
+		return 4
+	})
+	r = csvIn(cold, "--limit", "2,8")
+	o = optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data", 0)); got != `[{"yAxis":2},{"yAxis":8}]` {
+		t.Errorf("the range's band: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); !strings.Contains(got, `"formatter":"limit 2"`) || !strings.Contains(got, `"formatter":"limit 8"`) {
+		t.Errorf("the range's lines: %s", got)
+	}
+	// The axis reaches the limit of 8, past the numbers' 4.
+	if top, _ := path(t, o, "yAxis", "max").(float64); top < 8 {
+		t.Errorf("the axis ends at %v, under the limit: %s", path(t, o, "yAxis"), r.stdout)
+	}
+	if !strings.Contains(r.stderr, "1 stretch outside 2 to 8, 2 of 40 rows, marked in red: 2026-10-28 01:20 to 01:22 (2 minutes)") {
+		t.Errorf("under the range: %s", r.stderr)
+	}
+
+	// --labels has nothing to write on a long line, and says so.
+	if r := csvIn(room, "--limit", "8", "--labels"); r.code != exitUsage || !strings.Contains(r.stderr, "a line of 40 rows marks each stretch past its limit in red") {
+		t.Errorf("--labels: %+v", r)
+	}
+	// A month's days are bars still.
+	if o := optionOf(t, csvIn(minutes(maxTargetBars, func(int) float64 { return 4 }), "--limit", "8")); path(t, o, "series", 0, "type") != "bar" {
+		t.Errorf("%d rows: not bars", maxTargetBars)
+	}
+}
+
+// A target past every number drawn is on the axis: the server's axis
+// ends at the numbers', and a target of 100 over bars of 50 to 61 was
+// past its end, not drawn at all (t229). A range on bars is a band, the
+// bars outside it red.
+func TestCSVTheAxisReachesTheTarget(t *testing.T) {
+	const teams = "team,spend\nA,52\nB,50\nC,61\n"
+	o := optionOf(t, csvIn(teams, "--target", "100"))
+	if got := path(t, o, "yAxis", "max"); got != 120.0 {
+		t.Errorf("the axis's top: %v", got)
+	}
+	r := csvIn(teams, "--limit", "51,60")
+	o = optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[52,{"itemStyle":{"color":"#d8312e"},"value":50},{"itemStyle":{"color":"#d8312e"},"value":61}]` {
+		t.Errorf("outside the range: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != `[[{"yAxis":51},{"yAxis":60}]]` {
+		t.Errorf("the band: %s", got)
+	}
+	if !strings.Contains(r.stderr, "2 of 3 are outside 51 to 60, drawn in red: B, C") {
+		t.Errorf("the note: %s", r.stderr)
+	}
+	// Bars lying along x write their numbers past their ends unasked,
+	// and one just short of a line has its number inside its end, not
+	// under the line: a miss, and a bar within a limit alike.
+	for _, limit := range []string{"51,60", "51"} {
+		o = optionOf(t, csvIn(teams, "--limit", limit, "--type", "bar-horizontal"))
+		if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"position":"insideRight"}` {
+			t.Errorf("--limit %s, sideways: B's label %s", limit, got)
+		}
+	}
+}

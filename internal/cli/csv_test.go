@@ -2894,7 +2894,9 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 		"no such column":      {spend, []string{"--target", "plam"}, "--target names `plam`"},
 		"two columns to draw": {"m,a,b,plan\nJan,1,2,3\n", []string{"--target", "plan"}, "--target holds one column of numbers against plan, and stdin has 2 besides it: name the one with -y"},
 		"a number, two drawn": {"m,a,b\nJan,1,2\n", []string{"--target", "3"}, "--target holds one column of numbers against its target, and 2 are drawn: name the one with -y"},
-		"a line":              {spend, []string{"--target", "plan", "--type", "line"}, "--type bar or bar-horizontal, or none"},
+		"a pie":               {spend, []string{"--target", "plan", "--type", "pie"}, "--type bar, bar-horizontal or line, or none"},
+		"a target's range":    {spend, []string{"--target", "2,8", "-y", "spend"}, "--target 2,8 is a range, which the numbers are to stay within: --limit 2,8"},
+		"a range upside down": {spend, []string{"--limit", "8,2", "-y", "spend"}, "--limit 8,2 is LOW,HIGH, the range the numbers are to stay within, and 8 is not under 2"},
 		"with --split":        {spend, []string{"--target", "plan", "--split"}, "leave out --ratio, --split, --by and --count"},
 	} {
 		if r := csvIn(c.csv, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {

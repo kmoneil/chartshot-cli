@@ -493,8 +493,8 @@ needs no shell redirect, which command checks may stop.
   A column of numbers left out for a cell that is not one (`1O`) is a
   warning, and exit 4; `--gaps` draws such cells as gaps.
 - `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
-  `bar-horizontal`, `scatter`, `pie`, `sankey`, `likert`, `sparkline` or `number`: `line` when x holds
-  dates, months, years, quarters or times of day, and `bar` otherwise. A scatter
+  `bar-horizontal`, `scatter`, `pie`, `sankey`, `likert`, `sparkline` or `number`: `line` along
+  dates, months, years, quarters or times of day; else `bar`. A scatter
   needs numbers along x, and a pie draws one column. A sankey reads a
   row a flow: from, to, value (`-x`, `--to`, `-y`).
 - A row a thing (an answer, an order): `--count` draws how many rows
@@ -508,7 +508,7 @@ needs no shell redirect, which command checks may stop.
   ms`, the unit where the cells have none (`COLUMN=UNIT,...`, each its own).
 - `--highlight NAME` draws a series, or one series' bar, in colour and
   the rest grey; `--labels` writes numbers on bars and at a line's end
-  (with `--limit`, how far each miss is over), `--labels all` at every
+  (a miss, by how much), `--labels all` at every
   point; `--slide`, larger text for `-w 800 -h 450` (taller for
   panels), the size the file carries.
 - `--mark 2026-03-02=v1.0` draws a line at a date or name along x,
@@ -517,7 +517,8 @@ needs no shell redirect, which command checks may stop.
   question) as bars of shares about the middle answer; `-y Q --by
   role`, one question with a bar a role.
 - `--target COLUMN|NUMBER` holds one column against what it should
-  reach, `--limit` against what it should stay under: misses in red.
+  reach, `--limit` stay under (`2,8` within): misses in red; a log of
+  dates is a line, stretches named.
 - A line far from 0 is drawn about its numbers; `--from-zero` keeps 0.
 - A decimal comma's file: `--locale de` (es, fr, pt-br) writes the
   locale into the file, for 80.000 on the axis; `-w`, `-h`, `--dpr`

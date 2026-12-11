@@ -219,6 +219,17 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `csv --target` and `--limit` along more than 31 dates (a log of
+  readings) draw a line on its time axis, the limit a dashed line
+  across and each stretch past it a red band, named on stderr with when
+  it began and ended and how long it lasted: a minute log was 20,160
+  bars that `thin` left alone and `render` refused. `--type line` is
+  taken with them; a line short enough to show its points has those
+  that miss in red. `--limit 2,8` is a range to stay within, drawn as a
+  band, with what lies outside it marked. A target or limit past every
+  number drawn is on the axis now, where the axis ended at the numbers
+  and the line was not drawn at all; and a bar lying along x just short
+  of the line writes its number inside its end, not under the line.
 - `chartshot mcp` runs calls side by side, four at a time, the rest in
   the order they came, and answers each when it is drawn: a quick call
   or a ping is no longer held behind a slow one. A call the host cancels
