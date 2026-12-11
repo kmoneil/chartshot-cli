@@ -1,0 +1,66 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+)
+
+// --rolling N draws each series as the mean of its row and the N-1
+// before it, named for it, with the numbers themselves faint behind in
+// the same colour (t223): named alike, the server colours the two as
+// one and the legend has one name.
+func TestCSVRollingMeans(t *testing.T) {
+	const loss = "step,loss\n1,2.3\n2,1.9\n3,2.1\n4,1.4\n5,1.6\n6,1.1\n"
+	r := csvIn(loss, "--rolling", "3")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[[1,null],[2,null],[3,2.1],[4,1.8],[5,1.7],[6,1.367]]` || path(t, o, "series", 0, "name") != "loss (3-point mean)" {
+		t.Errorf("the mean: %s", jsonOf(path(t, o, "series", 0)))
+	}
+	if got := jsonOf(path(t, o, "series", 1)); got != `{"data":[[1,2.3],[2,1.9],[3,2.1],[4,1.4],[5,1.6],[6,1.1]],"lineStyle":{"opacity":0.4,"width":1},"name":"loss (3-point mean)","showSymbol":false,"type":"line","z":1}` {
+		t.Errorf("the numbers behind: %s", got)
+	}
+	// The axis is about the numbers, which reach past their means.
+	if !strings.Contains(r.stderr, "--rolling 3: each point is the mean of its row and the 2 before it, the first 2 left out") ||
+		!strings.Contains(r.stderr, "about the numbers, 1.1 to 2.3,") {
+		t.Errorf("stderr:\n%s", r.stderr)
+	}
+	// Named for the dates' step, a gap left out of its window, and a
+	// window of gaps one.
+	days := "day,visits\n2026-01-01,10\n2026-01-02,20\n2026-01-03,\n2026-01-04,\n2026-01-05,40\n"
+	o = optionOf(t, csvIn(days, "--rolling", "2"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); !strings.HasSuffix(got, `,null],[1767312000000,15],[1767398400000,20],[1767484800000,null],[1767571200000,40]]`) || path(t, o, "series", 0, "name") != "visits (2-day mean)" {
+		t.Errorf("days: %s %s", path(t, o, "series", 0, "name"), got)
+	}
+	uneven := "day,visits\n2026-01-01,10\n2026-01-02,20\n2026-01-05,40\n"
+	if r := csvIn(uneven, "--rolling", "2"); !strings.Contains(r.stderr, "the dates are not evenly apart, so each mean's 2 rows are no one length of time") ||
+		!strings.Contains(r.stderr, "its row and the one before it, the first left out") {
+		t.Errorf("uneven:\n%s", r.stderr)
+	}
+	// --highlight names a column, and fades a mean and its numbers both.
+	two := "step,train,val\n1,2.3,2.4\n2,1.9,2.2\n3,2.1,2.0\n"
+	o = optionOf(t, csvIn(two, "--rolling", "2", "--highlight", "val"))
+	if path(t, o, "series", 0, "itemStyle", "color") != fadedColour || path(t, o, "series", 2, "itemStyle", "color") != fadedColour || path(t, o, "series", 3, "itemStyle") != nil {
+		t.Errorf("highlighted: %s", jsonOf(path(t, o, "series")))
+	}
+	// Laid over its own option again, the numbers stay faint and the
+	// mean bold: the second series of a name is laid over the second.
+	inTempDir(t, map[string]string{"mine.json": jsonOf(optionOf(t, csvIn(two, "--rolling", "2")))})
+	o = optionOf(t, csvIn(two, "--rolling", "2", "--over", "mine.json"))
+	if path(t, o, "series", 0, "lineStyle", "opacity") != nil || path(t, o, "series", 2, "lineStyle", "opacity") != 0.4 {
+		t.Errorf("laid over: %s", jsonOf(path(t, o, "series")))
+	}
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--rolling", "1"}, "so N is 2 or more, and was given 1"},
+		{[]string{"--rolling", "2", "--type", "bar"}, "--type bar is not a line"},
+		{[]string{"--rolling", "2", "--target", "2"}, "--rolling draws means, and --target"},
+		{[]string{"--rolling", "2", "--split"}, "--split puts each series in a panel"},
+		{[]string{"--rolling", "9"}, "--rolling 9 is a mean of 9 rows, and stdin has 3"},
+	} {
+		if r := csvIn(two, c.args...); r.code != exitUsage || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%v: exit %d\n%s", c.args, r.code, r.stderr)
+		}
+	}
+}

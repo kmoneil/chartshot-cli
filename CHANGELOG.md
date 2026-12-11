@@ -219,6 +219,13 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `csv --rolling N` draws each series as the mean of its row and the
+  N-1 before it, named for it (`visits (7-day mean)`, or a 4-week or a
+  7-point mean as the rows are apart), with the numbers themselves thin
+  and faint behind it in its colour. The first N-1 rows have no mean. It
+  draws a line, and is refused with `--target`, `--limit` and `--split`.
+- `csv --over` lays a file's second series of a name over csv's second
+  of it, where it laid both over the first.
 - `help csv` prints its usage, tasks and options and then a list of its
   parts, where it printed all of them, 316 lines; `help csv dates` (or
   `csv --help dates`) prints one part, and `help csv all` the whole.

@@ -42,6 +42,7 @@ const csvTasks = "By task, each told of in a part of its own, listed after the o
 	"  rows of one thing, counted or added by name   --count, --sum, --mean, -n, --ranges\n" +
 	"  a series for each name in a long table        --by\n" +
 	"  dates put into months, weeks or days          --every\n" +
+	"  a noisy series as its rolling mean            --rolling\n" +
 	"  a survey's answers as shares                  --type likert, --totals\n" +
 	"  against a target, or under a limit            --target, --limit\n" +
 	"  a release or an outage on the chart           --mark\n" +
@@ -156,10 +157,16 @@ var csvCommand = Command{
 		"draws --count's counts as percents of the rows: with --by, of each\n" +
 		"series' rows, and with --type stacked-bars, of each bar's.\n" +
 		"\n" +
-		"Periods (--every):\n" +
+		"Periods and rolling means (--every, --rolling):\n" +
 		"--every week (or day, month, quarter, year) sums each column over each\n" +
 		"period of the dates along x, leaving out a part period at either end;\n" +
 		"--mean averages instead.\n" +
+		"--rolling 7 draws each series as a line of the mean of each row and\n" +
+		"the 6 before it, named for it, visits (7-day mean), and the numbers\n" +
+		"themselves thin and faint behind it in its colour; the first 6 have\n" +
+		"no mean. Days a day apart make it a 7-day mean, and so for hours,\n" +
+		"weeks and months (--every week --rolling 4: a 4-week mean); other\n" +
+		"rows a 7-point mean. A gap in a window is left out of its mean.\n" +
 		"\n" +
 		"Names (--name, --title, --subtitle, --footnote):\n" +
 		"A series is named for its column, and the chart for its one series.\n" +
@@ -314,6 +321,7 @@ var csvCommand = Command{
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
 		footnote := fs.String("footnote", "", "write `TEXT` small at the chart's bottom left, its source or a note (Fiscal year starts in April); --over's file carries it")
 		logAxes := fs.String("log", "", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01)")
+		rolling := fs.Int("rolling", 0, "draw each series as the mean of its row and the `N`-1 before it, a line, the numbers themselves faint behind: 7 for a week of days")
 		var top, bottom optFloat
 		fs.Var(&top, "max", "the value axis's top, a `NUMBER`: 10 for the means of a score out of 10, where the axis would end at the largest drawn")
 		fs.Var(&bottom, "min", "the value axis's bottom, a `NUMBER`: under bars, 0 or under, as a bar's length is its number from 0")
@@ -404,7 +412,7 @@ var csvCommand = Command{
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote,
+				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: *rolling,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales)}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
@@ -446,7 +454,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep := fromCSV(table, ask)
@@ -552,9 +560,12 @@ type csvTable struct {
 	clock      *time.Location
 	// comma is what the file's cells are divided by: a comma, a semicolon
 	// or a tab.
-	comma  rune
-	header []string
-	rows   [][]string
+	comma rune
+	// unrolled is the table --rolling made this one's means from, whose
+	// numbers are drawn faint behind them; nil for any other.
+	unrolled *csvTable
+	header   []string
+	rows     [][]string
 	// lines is the line each row starts on, for an error to point at.
 	lines []int
 	// numbers is what each column's cells show of how its numbers are
@@ -1238,6 +1249,8 @@ type csvAsk struct {
 	// footnote is --footnote's line under the chart, or --over's file's
 	// (footnoted).
 	footnote string
+	// rolling is --rolling's N, each series a mean of N rows (rolled).
+	rolling int
 	// n is -n: each name's count of rows under it (xNames).
 	n bool
 	// totals is --totals: a Likert chart's sides' totals (sideTotals).
@@ -1740,6 +1753,8 @@ func (a csvAsk) kindFor(xKind string, rows int) string {
 	switch {
 	case a.kind != "":
 		return a.kind
+	case a.rolling > 0:
+		return "line"
 	case (a.target != "" || a.limit != "") && xKind == "dates" && a.every == "" && rows > maxTargetBars:
 		return "line"
 	case a.target != "" || a.limit != "":
@@ -2696,7 +2711,7 @@ func (p csvPlot) axisOption() obj {
 		data = p.litBars(data)
 		series = append(series, append(s, kv{"data", data}))
 	}
-	return append(o, kv{"series", series})
+	return append(o, kv{"series", append(series, p.rawSeries()...)})
 }
 
 // labels is column xi's cells as a category axis's data.

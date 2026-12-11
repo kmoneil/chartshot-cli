@@ -24,9 +24,10 @@ func (p csvPlot) offZero(ys []int) bool {
 		return false
 	}
 	least, most, sign := math.Inf(1), 0.0, 0.0
+	t := p.spanned()
 	for _, i := range ys {
-		for _, row := range p.t.rows {
-			v, gap, ok := p.t.cell(i, row[i])
+		for _, row := range t.rows {
+			v, gap, ok := t.cell(i, row[i])
 			switch {
 			case !ok || gap:
 				continue
@@ -53,15 +54,16 @@ func (p csvPlot) offZeroed(y obj, ys []int) (obj, bool) {
 // columns ys, their range, and how to have 0.
 func (p csvPlot) offZeroNote(ys []int) string {
 	least, most := math.Inf(1), math.Inf(-1)
+	t := p.spanned()
 	for _, i := range ys {
-		for _, row := range p.t.rows {
-			if v, gap, ok := p.t.cell(i, row[i]); ok && !gap {
+		for _, row := range t.rows {
+			if v, gap, ok := t.cell(i, row[i]); ok && !gap {
 				least, most = min(least, v), max(most, v)
 			}
 		}
 	}
-	unit, _ := p.t.axisUnit(ys...)
-	places, mark := maxOf(p.t.places(ys)), p.t.mark(ys[0])
+	unit, _ := t.axisUnit(ys...)
+	places, mark := maxOf(t.places(ys)), t.mark(ys[0])
 	return fmt.Sprintf("the y axis runs about the numbers, %s to %s, not from 0, where a third of the plot or more lay empty under the line: --from-zero draws it from 0",
 		labelText(least, places, mark, unit), labelText(most, places, mark, unit))
 }

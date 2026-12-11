@@ -212,5 +212,9 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		return nil, nil, nil, nil, bad
 	}
 	t, more, bad := t.withUnits(ys, ask, ask.split)
-	return t, ys, group, append(notes, more...), bad
+	if bad != nil || ask.rolling == 0 {
+		return t, ys, group, append(notes, more...), bad
+	}
+	t, rolling, bad := t.rolled(xi, ys, xKind, ask.rolling, group != nil)
+	return t, ys, group, slices.Concat(notes, more, []string{rolling}), bad
 }

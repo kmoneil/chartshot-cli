@@ -315,6 +315,9 @@ func laySeries(was, over any, kept *[]string) (any, seriesLaid) {
 		names = append(names, name)
 	}
 	var sl seriesLaid
+	// The second series of a name is laid over the second of it:
+	// --rolling's mean and its faint numbers are named alike.
+	used := map[string]int{}
 	for n, e := range list {
 		s, isS := e.(obj)
 		if !isS {
@@ -325,8 +328,9 @@ func laySeries(was, over any, kept *[]string) (any, seriesLaid) {
 		at := n
 		if name != "" {
 			at = -1
-			if m := matching(names, name); m != nil {
-				at = m[0]
+			if m := matching(names, name); len(m) > used[name] {
+				at = m[used[name]]
+				used[name]++
 			}
 		}
 		if at < 0 || at >= len(out) {

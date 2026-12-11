@@ -486,6 +486,12 @@ func (p csvPlot) highlit(names []string) (*lit, *report.Report) {
 		return nil, nil
 	}
 	drawn := p.names()
+	if raw := p.t.unrolled; raw != nil {
+		// A column's name, visits, and not its mean's.
+		q := p
+		q.t = raw
+		drawn = q.names()
+	}
 	along := []string(nil)
 	for _, l := range p.t.labels(p.xi) {
 		along = append(along, l.(string))
@@ -558,8 +564,13 @@ func (p csvPlot) recoloured(o obj) obj {
 			continue
 		}
 		series := slices.Clone(e.v.([]any))
-		for c := range min(len(series), len(p.ys)) {
-			if !p.lit.series[c] {
+		// --rolling's faint series after the means, each as its mean.
+		drawn := len(p.ys)
+		if p.t.unrolled != nil {
+			drawn *= 2
+		}
+		for c := range min(len(series), drawn) {
+			if !p.lit.series[c%len(p.ys)] {
 				s := series[c].(obj)
 				series[c] = setKey(s, "itemStyle", setKey(objOf(keyOf(s, "itemStyle")), "color", fadedColour))
 			}

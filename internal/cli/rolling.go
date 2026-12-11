@@ -1,0 +1,162 @@
+package cli
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// rawOpacity is how faint a series' own numbers are drawn behind its
+// rolling mean: read on a white page and a dark one.
+const rawOpacity = 0.4
+
+// rollingMistake is what is wrong with --rolling as it was given, or "".
+func (a csvAsk) rollingMistake() string {
+	switch {
+	case a.rolling == 0:
+	case a.rolling < 2:
+		return fmt.Sprintf("--rolling N draws each point as the mean of its row and the N-1 before it, so N is 2 or more, and was given %d", a.rolling)
+	case a.kind != "" && a.kind != "line":
+		return "--rolling draws each series as a line of its means, and --type " + a.kind + " is not a line: give --type line, or leave --type out"
+	case a.target != "" || a.limit != "":
+		return "--rolling draws means, and --target and --limit mark the numbers that miss, which a mean is not: draw the target without --rolling"
+	case a.split:
+		return "--rolling draws the means on one chart, and --split puts each series in a panel: leave one out"
+	}
+	return ""
+}
+
+// rolled is t with each of the columns ys the mean of its last n rows
+// (t223), named for it, visits (7-day mean), and the table it was made
+// from kept as unrolled, whose numbers are drawn faint behind. The first
+// n-1 rows have no mean, which a mean of fewer would pass off as one;
+// within a window a gap is left out of the mean, and a window of gaps is
+// one. Three runs of fourteen smoothed a noisy series in a script first:
+// daily actives with the week's rhythm, a loss by step, a stock's price.
+func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*csvTable, string, *report.Report) {
+	if split {
+		return nil, "", csvUsage("--rolling draws the means on one chart, and a long table's measures are drawn in a panel for each name: give -y one column")
+	}
+	if n > len(t.rows) {
+		return nil, "", csvUsage("--rolling %d is a mean of %d rows, and %s has %d", n, n, t.shown, len(t.rows))
+	}
+	out := *t
+	out.unrolled = t
+	out.header = slices.Clone(t.header)
+	out.numbers = make([]columnNumbers, len(t.header))
+	copy(out.numbers, t.numbers)
+	out.rows = make([][]string, len(t.rows))
+	for r, row := range t.rows {
+		out.rows[r] = slices.Clone(row)
+	}
+	unit := t.rollingUnit(xi, xKind)
+	places := t.places(ys)
+	for c, i := range ys {
+		for r := range t.rows {
+			out.rows[r][i] = t.windowMean(i, r, n, places[c])
+		}
+		out.header[i] = fmt.Sprintf("%s (%d-%s mean)", t.header[i], n, unit)
+		// Written with a point and scaled already.
+		read := out.numbers[i]
+		read.mark, read.scale, read.fixed = '.', 0, false
+		out.numbers[i] = read
+	}
+	row := "row"
+	if unit != "point" {
+		row = unit
+	}
+	before, first := fmt.Sprintf("the %d before it", n-1), fmt.Sprintf("the first %d", n-1)
+	if n == 2 {
+		before, first = "the one before it", "the first"
+	}
+	note := fmt.Sprintf("--rolling %d: each point is the mean of its %s and %s, %s left out, and the numbers themselves are drawn faint behind",
+		n, row, before, first)
+	if unit == "point" && xKind == "dates" {
+		note += "; the dates are not evenly apart, so each mean's " + strconv.Itoa(n) + " rows are no one length of time"
+	}
+	return &out, note, nil
+}
+
+// windowMean is the cell of column i's mean at row r over its last n
+// rows, as every writes a mean: four figures, or places, whichever keeps
+// more; "" for one of the first n-1, or a window of gaps.
+func (t *csvTable) windowMean(i, r, n, places int) string {
+	if r < n-1 {
+		return ""
+	}
+	sum, count := 0.0, 0
+	for k := r - n + 1; k <= r; k++ {
+		if v, gap, ok := t.cell(i, t.rows[k][i]); ok && !gap {
+			sum, count = sum+v, count+1
+		}
+	}
+	if count == 0 {
+		return ""
+	}
+	v := sum / float64(count)
+	text := strconv.FormatFloat(roundTo(v, max(places, 3-magnitude(v))), 'f', -1, 64)
+	if i < len(t.numbers) && t.numbers[i].percent {
+		text += "%"
+	}
+	return text
+}
+
+// rollingUnit is what one row along x is, as a mean of n of them is
+// named: day where each date is a day after the last, and so hour,
+// week, month, quarter and year; point where x holds no dates, or dates
+// unevenly apart, whose n rows are no one length of time.
+func (t *csvTable) rollingUnit(xi int, xKind string) string {
+	if xKind != "dates" {
+		return "point"
+	}
+	const day = 24 * time.Hour
+	stamps := t.stamps(xi)
+	for _, u := range []struct {
+		name     string
+		low, top time.Duration
+	}{{"hour", time.Hour, time.Hour}, {"day", day, day}, {"week", 7 * day, 7 * day}, {"month", 28 * day, 31 * day}, {"quarter", 89 * day, 92 * day}, {"year", 365 * day, 366 * day}} {
+		even := len(stamps) > 1
+		for k := 1; k < len(stamps) && even; k++ {
+			step := stamps[k].Sub(stamps[k-1])
+			even = step >= u.low && step <= u.top
+		}
+		if even {
+			return u.name
+		}
+	}
+	return "point"
+}
+
+// spanned is the table whose numbers the value axis spans: under
+// --rolling the numbers themselves, drawn faint, which reach past their
+// means either way; else p's own.
+func (p csvPlot) spanned() *csvTable {
+	if p.t.unrolled != nil {
+		return p.t.unrolled
+	}
+	return p.t
+}
+
+// rawSeries is the series of p's numbers as the file has them, before
+// --rolling made them means: a thin line each, faint, under its mean and
+// named as it is, so that the server colours it as its mean and the
+// legend has the one name for both. nil without --rolling.
+func (p csvPlot) rawSeries() []any {
+	raw := p.t.unrolled
+	if raw == nil {
+		return nil
+	}
+	q := p
+	q.t = raw
+	var series []any
+	for _, i := range p.ys {
+		series = append(series, obj{
+			{"name", p.t.header[i]}, {"type", "line"}, {"showSymbol", false},
+			{"lineStyle", obj{{"width", 1}, {"opacity", rawOpacity}}}, {"z", 1}, {"data", q.dataOf(i)},
+		})
+	}
+	return series
+}

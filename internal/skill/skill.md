@@ -548,7 +548,8 @@ needs no shell redirect, which command checks may stop.
   `--slide`) are wide; `--same-scale` gives them one scale.
 - `--every week` (`day`, `month`, `quarter`, `year`) sums each column
   over each period, a part one at either end left out;
-  `--mean` averages. An option past 16 KB is refused without an
+  `--mean` averages. `--rolling 7` draws a 7-day mean, the numbers
+  faint behind it. An option past 16 KB is refused without an
   account: stderr says so.
 
 ```console
