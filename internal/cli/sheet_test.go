@@ -171,7 +171,9 @@ func TestAnUnwritableSheetIsSaid(t *testing.T) {
 	srv := serveLimited(t)
 	sheetFailed := "chartshot render: The sheet could not be written: " + filepath.Join("out", "index.html") + " could not be written: "
 	r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed", "--sheet")
-	if r.code != exitcode.File.Int() || !strings.HasPrefix(r.stderr, sheetFailed) || !strings.HasSuffix(r.stderr, "chartshot render: drew 0 of 2; 2 unchanged\n") {
+	// The record of what drew them cannot be written either, and is said.
+	if r.code != exitcode.File.Int() || !strings.HasPrefix(r.stderr, sheetFailed) || !strings.Contains(r.stderr, "chartshot render: drew 0 of 2; 2 unchanged by file time, with no record yet of what drew them\n") ||
+		!strings.Contains(r.stderr, "the record of what drew each image could not be written, so the next --changed goes by file time: "+filepath.Join("out", ".chartshot-drawn.json")+": ") {
 		t.Errorf("%+v", r)
 	}
 	r = srv.chartshot("render", "a.json", "bad.json", "-d", "out", "--changed", "--sheet")

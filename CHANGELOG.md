@@ -219,6 +219,14 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `render --changed` skips an image drawn from just what would be sent
+  now (the option or source and every setting that changes the image),
+  by a hash of it kept beside the images in `.chartshot-drawn.json`.
+  By file time alone, a fresh checkout, every file's time the
+  checkout's, redrew all or nothing, so a CI build could not use it.
+  With no record of an image it goes by file time as before, and
+  records it; stderr says which were skipped which way, and `--json`'s
+  input rows carry `why`.
 - `csv --top N` keeps the N largest series by their sum and adds the
   rest, row by row, into one named Other in the chart's language
   (`Sonstige` with `--locale de`); with one series of bars or a pie,

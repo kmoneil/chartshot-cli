@@ -39,6 +39,9 @@ type DiagramRequest struct {
 	ASCII   bool
 }
 
+// Body is the request as it is sent, as Request's is.
+func (r DiagramRequest) Body() []byte { return r.body() }
+
 // body is the request as the server reads it: {"source": "...", ...}.
 func (r DiagramRequest) body() []byte {
 	var b bytes.Buffer

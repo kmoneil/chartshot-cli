@@ -434,32 +434,81 @@ func TestTheDaysChartsRunningOutStopsTheRun(t *testing.T) {
 	}
 }
 
-func TestChangedSkipsWhatIsNewerThanItsInput(t *testing.T) {
+// --changed skips an image drawn from what would be sent now, by a hash
+// of it kept beside the images (t242): a fresh checkout gives every file
+// one time, and by file time alone it redrew all or nothing. With no
+// record of an image, it goes by file time, and keeps one.
+func TestChangedSkipsWhatIsDrawnAsBefore(t *testing.T) {
 	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars})
 	aCacheOfItsOwn(t)
 	srv := serveLimited(t)
-	if r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed"); r.code != 0 || r.stdout != native("out/a.png\nout/b.png\n") {
+	run := func(more ...string) result {
+		return srv.chartshot(append([]string{"render", "a.json", "b.json", "-d", "out", "--changed"}, more...)...)
+	}
+	if r := run(); r.code != 0 || r.stdout != native("out/a.png\nout/b.png\n") {
 		t.Fatalf("first: %+v", r)
 	}
-	// An image older than its input, as after the option was edited.
-	earlier := time.Now().Add(-time.Hour)
-	if err := os.Chtimes("out/a.png", earlier, earlier); err != nil {
+	record, err := os.ReadFile(filepath.Join("out", ".chartshot-drawn.json"))
+	if err != nil || !strings.Contains(string(record), `"a.png": "sha256:`) || !strings.Contains(string(record), `"about": "what chartshot render --changed drew each image here from`) {
+		t.Fatalf("the record: %s %v", record, err)
+	}
+	// Every input newer than its image, as in a fresh checkout: none
+	// is drawn, as what would be sent is what drew each.
+	later := time.Now().Add(time.Hour)
+	for _, in := range []string{"a.json", "b.json"} {
+		if err := os.Chtimes(in, later, later); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r := run(); r != (result{0, "", "chartshot render: drew 0 of 2; 2 unchanged, sent as when drawn\n"}) {
+		t.Errorf("a checkout: %+v", r)
+	}
+	// An input edited, and a setting that changes the image: drawn.
+	if err := os.WriteFile("a.json", []byte(strings.Replace(bars, "[", "[ ", 1)+" "), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed")
-	if r != (result{0, native("out/a.png\n"), "chartshot render: drew 1 of 2; 1 unchanged\n"}) {
-		t.Errorf("second: %+v", r)
+	if r := run(); r != (result{0, "", "chartshot render: drew 0 of 2; 2 unchanged, sent as when drawn\n"}) {
+		t.Errorf("space alone is no change to what is sent: %+v", r)
 	}
-	o := parseObject(t, "--json", srv.chartshot("render", "a.json", "b.json", "-d", "out", "--changed", "--json"))
-	if o.Exit != 0 || len(o.Outputs) != 0 || o.Inputs[0].Result != report.ResultUnchanged || o.Inputs[1].Output != native("out/b.png") {
-		t.Errorf("third: %s", o.raw)
+	if err := os.WriteFile("a.json", []byte(strings.Replace(bars, `"bar"`, `"line"`, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := run(); r != (result{0, native("out/a.png\n"), "chartshot render: drew 1 of 2; 1 unchanged, sent as when drawn\n"}) {
+		t.Errorf("edited: %+v", r)
+	}
+	if r := run("-w", "800"); r.stdout != native("out/a.png\nout/b.png\n") {
+		t.Errorf("wider: %+v", r)
+	}
+	// An image gone is drawn.
+	if err := os.Remove(filepath.Join("out", "b.png")); err != nil {
+		t.Fatal(err)
+	}
+	o := parseObject(t, "--json", run("-w", "800", "--json"))
+	if o.Exit != 0 || len(o.Outputs) != 1 || o.Inputs[0].Result != report.ResultUnchanged || o.Inputs[0].Why != report.UnchangedSent || o.Inputs[1].Output != native("out/b.png") {
+		t.Errorf("gone: %s", o.raw)
+	}
+	// With no record, by file time, and the record is made.
+	if err := os.Remove(filepath.Join("out", ".chartshot-drawn.json")); err != nil {
+		t.Fatal(err)
+	}
+	earlier := time.Now().Add(-time.Hour)
+	for _, in := range []string{"a.json", "b.json"} {
+		if err := os.Chtimes(in, earlier, earlier); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r := run("-w", "800"); r != (result{0, "", "chartshot render: drew 0 of 2; 2 unchanged by file time, with no record yet of what drew them\n"}) {
+		t.Errorf("no record: %+v", r)
+	}
+	if r := run("-w", "800"); r != (result{0, "", "chartshot render: drew 0 of 2; 2 unchanged, sent as when drawn\n"}) {
+		t.Errorf("recorded: %+v", r)
 	}
 	// One input, with -o, as a Makefile's rule would ask.
 	srv.chartshot("render", "b.json", "-o", "b.png", "--changed")
 	if r := srv.chartshot("render", "b.json", "-o", "b.png", "--changed"); r.code != 0 || r.stdout != "" {
 		t.Errorf("one: %+v", r)
 	}
-	if charts, _, _ := srv.counts(); charts != 4 {
+	if charts, _, _ := srv.counts(); charts != 7 {
 		t.Errorf("%d drawn", charts)
 	}
 }

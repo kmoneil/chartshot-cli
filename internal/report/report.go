@@ -162,9 +162,13 @@ type Input struct {
 	// Exit is this input's exit status, as if it had been drawn alone;
 	// for one not asked for, the exit of the failure that stopped the run.
 	Exit exitcode.Code `json:"exit"`
-	// Output is the image's file: written (drawn), or there and newer
-	// than the input (unchanged), "" otherwise.
+	// Output is the image's file: written (drawn), or there and not
+	// drawn again (unchanged), "" otherwise.
 	Output string `json:"output"`
+	// Why is why an unchanged one was not drawn again: what is sent is
+	// as it was when it was drawn, or, with no record of that, its image
+	// is newer than it. "" for any other.
+	Why string `json:"why,omitempty"`
 	// Warnings is what the server found in this option. Never null.
 	Warnings []Warning `json:"warnings"`
 	// Error is why it was not drawn, null when it was.
@@ -175,9 +179,13 @@ type Input struct {
 const (
 	// ResultDrawn: the image was written, with or without warnings.
 	ResultDrawn = "drawn"
-	// ResultUnchanged: --changed, and the image is newer than its input,
+	// ResultUnchanged: --changed, and what would be sent for the image is
+	// what drew it, or with no record of that it is newer than its input,
 	// so it was not asked for again.
 	ResultUnchanged = "unchanged"
+	// UnchangedSent and UnchangedNewer are an unchanged one's Why.
+	UnchangedSent  = "sent as when drawn"
+	UnchangedNewer = "newer by file time"
 	// ResultFailed: asked for, or read, and not drawn.
 	ResultFailed = "failed"
 	// ResultNotAsked: the run stopped before it came to this one.
@@ -456,6 +464,8 @@ func diagramLine(w Warning) string {
 func Tally(command string, inputs []Input) string {
 	var drawn, warned int
 	var unchanged, failed, notAsked []string
+	// Unchanged by what is sent, and by file time with no record of it.
+	sent, byTime := 0, 0
 	for _, in := range inputs {
 		switch in.Result {
 		case ResultDrawn:
@@ -465,6 +475,12 @@ func Tally(command string, inputs []Input) string {
 			}
 		case ResultUnchanged:
 			unchanged = append(unchanged, in.Input)
+			switch in.Why {
+			case UnchangedSent:
+				sent++
+			case UnchangedNewer:
+				byTime++
+			}
 		case ResultFailed:
 			failed = append(failed, in.Input)
 		default:
@@ -479,7 +495,16 @@ func Tally(command string, inputs []Input) string {
 		parts[0] += fmt.Sprintf(", %d with warnings", warned)
 	}
 	if len(unchanged) > 0 {
-		parts = append(parts, fmt.Sprintf("%d unchanged", len(unchanged)))
+		part := fmt.Sprintf("%d unchanged", len(unchanged))
+		switch {
+		case sent > 0 && byTime > 0:
+			part += fmt.Sprintf(", %d sent as when drawn and %d by file time, with no record yet of what drew them", sent, byTime)
+		case byTime == len(unchanged):
+			part += " by file time, with no record yet of what drew them"
+		case sent == len(unchanged):
+			part += ", sent as when drawn"
+		}
+		parts = append(parts, part)
 	}
 	for _, g := range []struct {
 		what  string

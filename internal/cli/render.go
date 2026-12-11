@@ -55,7 +55,11 @@ var renderCommand = Command{
 		"has just spent it). One that fails does not stop the rest, unless\n" +
 		"--fail-fast; a failure every other would meet too (the day's charts spent,\n" +
 		"the server out of reach) does, and the rest are listed as not asked for.\n" +
-		"--changed skips an input whose image is newer than it. --sheet also writes\n" +
+		"--changed skips an input whose image was drawn from just what would be sent\n" +
+		"now (the option or source, size, theme, format), by a record it keeps\n" +
+		"beside the images, .chartshot-drawn.json: commit it with them, and a fresh\n" +
+		"checkout or a CI build redraws only what changed. With no record of an\n" +
+		"image, it skips one newer than its input, and records it. --sheet also writes\n" +
 		"index.html in -d's directory, its path stdout's last line: every image on\n" +
 		"one page, with its input and its warnings, to look at them as a set (a\n" +
 		"transparent one on a light and a dark ground, and --dark's light and dark\n" +
@@ -100,7 +104,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.StringVar(&b.dir, "d", "", "draw each FILE into `dir`, named as its input")
 	fs.IntVar(&b.jobs, "jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
 	fs.BoolVar(&b.failFast, "fail-fast", false, "of several FILEs, stop at the first that is not drawn")
-	fs.BoolVar(&b.changed, "changed", false, "skip a FILE whose image is newer than it")
+	fs.BoolVar(&b.changed, "changed", false, "skip a FILE whose image was drawn from what would be sent now (recorded in .chartshot-drawn.json beside the images), or with no record, is newer than it")
 	fs.BoolVar(&b.dark, "dark", false, "draw each FILE under the dark theme too, into NAME-dark beside NAME: a pair for a page with two themes")
 	fs.StringVar(&b.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
 	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
@@ -163,15 +167,32 @@ func (j job) read(ctx context.Context, inv *Invocation) ([]byte, settings, *repo
 // draw asks the server to draw a job's input, as read, to its
 // destination: a chart from its option, or a diagram from its source.
 func (b batch) draw(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, data []byte) report.Report {
-	if j.dark {
-		dark := *chart
-		dark.theme, dark.bg = "dark", b.darkBg
-		chart = &dark
-	}
+	chart = b.darkened(chart, j)
 	if j.dest.diagram {
 		return renderDiagram(ctx, inv, c, b.diagramOptions.request(chart, data, j.dest.format), j.input, j.dest, b.strict)
 	}
 	return render(ctx, inv, c, chart.request(data, j.dest.format), j.dest, b.strict)
+}
+
+// darkened is chart as a job draws it: under --dark's second drawing,
+// in the dark theme on --dark-bg.
+func (b batch) darkened(chart *chartOptions, j job) *chartOptions {
+	if !j.dark {
+		return chart
+	}
+	dark := *chart
+	dark.theme, dark.bg = "dark", b.darkBg
+	return &dark
+}
+
+// sent is what draw sends for a job, and where: a diagram's request
+// body or a chart's (sentHash).
+func (b batch) sent(chart *chartOptions, j job, data []byte) (string, []byte) {
+	chart = b.darkened(chart, j)
+	if j.dest.diagram {
+		return "diagram", b.diagramOptions.request(chart, data, j.dest.format).Body()
+	}
+	return "chart", chart.request(data, j.dest.format).Body()
 }
 
 // format is the format the options ask for, "" when none does, with

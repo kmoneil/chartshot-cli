@@ -275,8 +275,9 @@ charts/visits.png
 - One that fails does not stop the rest; `--fail-fast` does. A failure
   every other would meet too (the day's charts spent, a key refused,
   the server out of reach) stops the run, and the rest are `not_asked`.
-- `--changed` skips an input whose image is newer than it, so a
-  rebuild asks only for what changed.
+- `--changed` skips an input whose image was drawn from what would be
+  sent now, by `.chartshot-drawn.json` beside the images (commit it
+  with them): a fresh checkout redraws only what changed.
 - `--sheet` also writes `DIR/index.html`: every image on one page, with
   its input and warnings, to check them as a set (one palette, one
   title style); a transparent one on light and dark.
@@ -769,7 +770,8 @@ column it left out; `csv --columns` adds `columns`.
 
 A `render` of several adds `inputs`, a row for each in the order given:
 `input`, `result` (`drawn`, `unchanged`, `failed` or `not_asked`),
-`exit` (its own), `output` (the image's file, or ""), `warnings` and
+`exit` (its own), `output` (the image's file, or ""), `why` (if
+unchanged), `warnings` and
 `error`. Each of `outputs` and `warnings` has its `input` too, and
 `error` is the worst input's, its detail led by the input's name.
 `--sheet` adds `sheet`, the page's path.

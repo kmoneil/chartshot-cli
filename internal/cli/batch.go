@@ -161,14 +161,10 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	}
 	rows := make([]report.Input, len(jobs))
 	drawn := make([]report.Report, len(jobs))
-	var todo []int
+	todo := make([]int, len(jobs))
 	for i, j := range jobs {
 		rows[i] = report.Input{Input: j.input, Warnings: []report.Warning{}}
-		if b.changed && newer(j.dest.path, j.input) {
-			rows[i].Result, rows[i].Output = report.ResultUnchanged, j.dest.path
-			continue
-		}
-		todo = append(todo, i)
+		todo[i] = i
 	}
 	// The pace is found when the first input has been read and is about
 	// to be sent, so a run in which none can be read asks nothing. Until
@@ -182,7 +178,7 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	})
 	heedTheServer(c, &paced)
 
-	run := &batchRun{ctx: ctx, inv: inv, c: c, chart: chart, b: b, jobs: jobs, pace: pace, rows: rows, drawn: drawn}
+	run := &batchRun{ctx: ctx, inv: inv, c: c, chart: chart, b: b, jobs: jobs, pace: pace, rows: rows, drawn: drawn, record: &drawnRecord{}}
 	work := make(chan int)
 	var wg sync.WaitGroup
 	for range min(b.jobs, len(todo)) {
@@ -198,6 +194,10 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	close(work)
 	wg.Wait()
 	rep := batchReport(rows, drawn)
+	if note := run.record.save(); note != "" {
+		rep.Notes = append(rep.Notes, note)
+		rep.Aside += fmt.Sprintf("chartshot %s: %s\n", inv.Command.Name, note)
+	}
 	if b.sheet {
 		sheet, err := writeSheet(b.dir, jobs, rows, drawn, b.changed)
 		if err != nil {
@@ -262,6 +262,8 @@ type batchRun struct {
 	rows  []report.Input
 	drawn []report.Report
 	stop  runStop
+	// record is --changed's, of what drew each image (drawnFile).
+	record *drawnRecord
 }
 
 // draw is one worker's turn at input i: drawn, or not asked when the run
@@ -330,9 +332,12 @@ func (s *runStop) set(i int, row *report.Input, input string) {
 // drawOne reads one input and draws it, as render does one alone; false
 // when send said no once its turn came, and nothing was sent.
 func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report, bool) {
-	rep, asked := r.drawReport(j, send)
+	rep, asked, hash, why := r.drawReport(j, send)
 	if !asked {
 		return report.Input{}, report.Report{}, false
+	}
+	if why != "" {
+		return report.Input{Input: j.input, Result: report.ResultUnchanged, Output: j.dest.path, Why: why, Warnings: []report.Warning{}}, report.Report{}, true
 	}
 	row := report.Input{Input: j.input, Exit: rep.Exit, Warnings: []report.Warning{}}
 	for _, w := range rep.Warnings {
@@ -346,6 +351,9 @@ func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report
 	}
 	if rep.Exit == exitcode.OK || rep.Exit == exitcode.Warnings {
 		row.Result, row.Output = report.ResultDrawn, j.dest.path
+		if r.b.changed {
+			r.record.keep(j.dest.path, hash)
+		}
 	} else {
 		row.Result, row.Error = report.ResultFailed, rep.Error
 	}
@@ -353,10 +361,12 @@ func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report
 }
 
 // drawReport is drawOne's report, and false when send said no after the
-// pace's wait. It runs on a worker's goroutine, where dispatch's recover
-// cannot reach, so a panic here is the report of one, and the input's
-// row says so.
-func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked bool) {
+// pace's wait; with --changed, the hash of what is sent, and why it was
+// not, where its image need not be drawn again (unchanged), before the
+// pace is asked. It runs on a worker's goroutine, where dispatch's
+// recover cannot reach, so a panic here is the report of one, and the
+// input's row says so.
+func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked bool, hash, why string) {
 	defer func() {
 		if v := recover(); v != nil {
 			rep, asked = crashed(v), true
@@ -364,15 +374,22 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 	}()
 	data, set, bad := j.read(r.ctx, r.inv)
 	if bad != nil {
-		return *bad, true
+		return *bad, true, "", ""
+	}
+	chart := r.chart.with(set)
+	if r.b.changed {
+		hash = sentHash(r.b.sent(chart, j, data))
+		if why = r.record.unchanged(j.dest.path, j.input, hash); why != "" {
+			return report.Report{}, true, hash, why
+		}
 	}
 	if err := r.pace().wait(r.ctx); err != nil {
-		return failure(err, r.c.BaseURL), true
+		return failure(err, r.c.BaseURL), true, hash, ""
 	}
 	if !send() {
-		return report.Report{}, false
+		return report.Report{}, false, hash, ""
 	}
-	return r.b.draw(r.ctx, r.inv, r.c, r.chart.with(set), j, data), true
+	return r.b.draw(r.ctx, r.inv, r.c, chart, j, data), true, hash, ""
 }
 
 // stopsTheRun is whether a failure is one every input after it would
@@ -502,14 +519,4 @@ func batchPace(ctx context.Context, inv *Invocation, c *api.Client, n int) *pace
 		_ = p.wait(ctx)
 	}
 	return p
-}
-
-// newer is whether the image at path is there and no older than input.
-func newer(path, input string) bool {
-	img, err := os.Stat(path)
-	if err != nil {
-		return false
-	}
-	in, err := os.Stat(input)
-	return err == nil && !img.ModTime().Before(in.ModTime())
 }

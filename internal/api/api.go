@@ -190,6 +190,10 @@ func IsText(format string) bool {
 	return format == "txt" || format == "ansi"
 }
 
+// Body is the request as it is sent, for what is sent to be compared
+// with what was (render --changed).
+func (r Request) Body() []byte { return r.body() }
+
 // body is the request as the server reads it:
 // {"option": {...}, "width": 600, ...}.
 func (r Request) body() []byte {
