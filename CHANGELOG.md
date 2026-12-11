@@ -6,6 +6,21 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- chartshot says when a newer release is out. A whole session ran on
+  0.3.2 while 0.4.1 was out, and its built-in guide gave a limit the
+  server had since raised fourfold. Once the server names the current
+  release (in a header of each answer), a line on stderr says so once
+  a day, `chartshot 0.4.1 is out, and this is 0.3.2: brew upgrade
+  chartshot`, with the upgrade for the way it was installed (Homebrew,
+  Scoop, `go install`, or the release page). `--json` has the `newer`
+  field instead, `chartshot skill` opens its guide by saying it is an
+  older release's, and `chartshot version` says it each time. No
+  request is added: the release comes with answers the run asked for,
+  and is kept in the cache directory. A build that is no release says
+  nothing.
+
 ## [0.4.1] - 2026-12-11
 
 ### Added

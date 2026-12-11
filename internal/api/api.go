@@ -34,6 +34,10 @@ const DefaultBaseURL = "https://charts.littleguy.dev"
 // another server: a dev server (http://127.0.0.1:4000) or a test's.
 const EnvBaseURL = "CHARTSHOT_URL"
 
+// HeaderRelease is the header in which the server names the current
+// release of chartshot, the command line, as "0.4.1" (t252).
+const HeaderRelease = "Chartshot-Cli-Release"
+
 const (
 	// DefaultTimeout is how long one try at a request may take, start to
 	// finish; a retry after a wait the server asked for gets its own. The
@@ -73,6 +77,10 @@ type Client struct {
 	// says of the server's limits, a refusal's included and before the
 	// wait it asks for. An answer with none tells it nothing.
 	OnRateLimits func([]RateLimit)
+	// OnRelease, when set, is told the release of chartshot the server
+	// names as current (HeaderRelease), from each answer that names one,
+	// a refusal's included. What it is told is the header as it came.
+	OnRelease func(string)
 	// Authorize, when set, is called with each request before it is sent
 	// and may add the caller's key to it. It returns where the key came
 	// from ("" for no key), which a refusal carries as KeyFrom. An error
@@ -411,6 +419,9 @@ func (c *Client) call(ctx context.Context, method, path string, body []byte, out
 		header, err := c.once(ctx, method, path, body, out)
 		if limits := RateLimits(header); len(limits) > 0 && c.OnRateLimits != nil {
 			c.OnRateLimits(limits)
+		}
+		if v := header.Get(HeaderRelease); v != "" && c.OnRelease != nil {
+			c.OnRelease(v)
 		}
 		var p *Problem
 		if !errors.As(err, &p) || try >= c.Retries || !p.shortWait() {

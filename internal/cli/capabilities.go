@@ -156,16 +156,23 @@ func keep(base string, a answer, body []byte, until, now time.Time) {
 	if path == "" || !until.After(now) {
 		return
 	}
-	data, err := json.Marshal(keptCopy{Server: base, Until: until.UTC(), Answer: string(body)})
+	writeKept(path, keptCopy{Server: base, Until: until.UTC(), Answer: string(body)})
+}
+
+// writeKept writes v to path as JSON, whole or not at all, and makes the
+// directory it goes in. It says only whether it was written: what is kept
+// is a convenience, and a failure is not reported.
+func writeKept(path string, v any) bool {
+	data, err := json.Marshal(v)
 	if err != nil || os.MkdirAll(filepath.Dir(path), 0o700) != nil {
-		return
+		return false
 	}
 	file, err := create(path)
 	if err != nil {
-		return
+		return false
 	}
 	defer file.discard()
-	_ = file.commit(append(data, '\n'))
+	return file.commit(append(data, '\n')) == nil
 }
 
 // notDrawnHere names the fields of the server's answer that are about

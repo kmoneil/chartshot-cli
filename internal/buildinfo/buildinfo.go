@@ -38,6 +38,18 @@ func Version() string {
 	return v
 }
 
+// GoInstalled is whether the version is the Go toolchain's and not the
+// linker's: a build of `go install ...@v0.4.1`, which the release
+// archives, Homebrew and Scoop are not.
+func GoInstalled() bool {
+	info, _ := debug.ReadBuildInfo()
+	return goInstalled(version, info)
+}
+
+func goInstalled(version string, info *debug.BuildInfo) bool {
+	return version == "" && info != nil && tagged(info.Main.Version)
+}
+
 func line(version, commit string, info *debug.BuildInfo) string {
 	v, c, modified := resolve(version, commit, info)
 	switch {

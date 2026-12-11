@@ -57,6 +57,28 @@ func TestLineOfThisBuildIsOneLine(t *testing.T) {
 	}
 }
 
+func TestGoInstalledIsTheToolchainsVersion(t *testing.T) {
+	const rev = "abc1234def5678abc1234def5678abc1234def56"
+	cases := []struct {
+		name    string
+		version string
+		info    *debug.BuildInfo
+		want    bool
+	}{
+		{"go install of a tag", "", info("v0.4.1"), true},
+		{"a release archive, linked", "0.4.1", info("(devel)", "vcs.revision", rev), false},
+		{"linked, the toolchain's tag too", "0.4.1", info("v0.4.1"), false},
+		{"go build in a checkout", "", info("(devel)", "vcs.revision", rev), false},
+		{"no tag yet", "", info("v0.0.0-20261202123952-d09535df5613+dirty"), false},
+		{"nothing known", "", nil, false},
+	}
+	for _, c := range cases {
+		if got := goInstalled(c.version, c.info); got != c.want {
+			t.Errorf("%s: got %t, want %t", c.name, got, c.want)
+		}
+	}
+}
+
 func TestModifiedIsSaidInPartsWhereverItCameFrom(t *testing.T) {
 	const rev = "abc1234def5678abc1234def5678abc1234def56"
 	cases := []struct {

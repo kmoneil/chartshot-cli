@@ -22,6 +22,8 @@ var skillCommand = Command{
 		"always the guide to the chartshot installed. With no topic, the short\n" +
 		"guide: what chartshot is, the loop, warnings, exit statuses, limits, and\n" +
 		"a line on each topic. With topics, each one whole. --all prints it all.\n" +
+		"When the server has named a newer chartshot, the guide opens by saying\n" +
+		"that it is an older release's, and how to upgrade.\n" +
 		"\n" +
 		"--install DIR writes DIR/chartshot/SKILL.md, for an agent's skills\n" +
 		"directory (~/.claude/skills). It has the agent run `chartshot skill`,\n" +
@@ -40,9 +42,9 @@ var skillCommand = Command{
 			case *all && len(inv.Args) > 0:
 				return inv.usagef("--all prints every topic: give it, or the topics, not both")
 			case *all:
-				return report.Report{Guide: skill.Text, Text: skill.Text}
+				return inv.guide(skill.Text)
 			case len(inv.Args) == 0:
-				return report.Report{Guide: skill.Short(), Text: skill.Short()}
+				return inv.guide(skill.Short())
 			}
 			var b strings.Builder
 			for _, name := range inv.Args {
@@ -57,9 +59,27 @@ var skillCommand = Command{
 				}
 				b.WriteString(text)
 			}
-			return report.Report{Guide: b.String(), Text: b.String()}
+			return inv.guide(b.String())
 		}
 	},
+}
+
+// guide is the report of the guide, or a part of it, printed. When the
+// server has named a newer chartshot, the text opens by saying that this
+// guide is an older one's, and the report has the newer field; the guide
+// field is the guide alone. It asks no server (t252).
+func (inv *Invocation) guide(text string) report.Report {
+	rep := report.Report{Guide: text, Text: text}
+	if n := inv.releaseNews(); n.newer != nil {
+		how := "with `" + n.newer.Upgrade + "`"
+		if strings.HasPrefix(n.newer.Upgrade, "https://") {
+			how = "from " + n.newer.Upgrade
+		}
+		rep.Newer = n.newer
+		rep.Text = fmt.Sprintf("This guide is chartshot %s's, and %s is out: what it says of limits, options and commands may be out of date. Upgrade %s, then run `chartshot skill` again.\n\n",
+			n.this, n.newer.Version, how) + text
+	}
+	return rep
 }
 
 // installSkill writes the stub into DIR/chartshot/SKILL.md, whole or not

@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
@@ -94,6 +95,10 @@ type Invocation struct {
 	JSON bool
 	// Table is every command, for `help`.
 	Table []Command
+	// heard is the release of chartshot the server named in the last
+	// answer that named one, nil for none: set by the run's client, from
+	// any of its requests at once (t252).
+	heard atomic.Pointer[string]
 }
 
 // crashed is the report of a panic: chartshot failed of itself. Its exit
@@ -219,7 +224,9 @@ func dispatch(ctx context.Context, argv []string, env Env, table []Command) (rep
 		rep = commandHelp(cmd, part)
 	default:
 		asJSON = leading || *b.json
-		rep = b.run(ctx, &Invocation{Env: env, Command: cmd, Args: args, JSON: asJSON, Table: table})
+		inv := &Invocation{Env: env, Command: cmd, Args: args, JSON: asJSON, Table: table}
+		rep = b.run(ctx, inv)
+		inv.tellNewer(&rep)
 	}
 	rep.Command = cmd.Name
 	return rep, asJSON

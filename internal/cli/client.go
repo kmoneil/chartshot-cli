@@ -84,6 +84,7 @@ func (o *netOptions) client(inv *Invocation) (*api.Client, *report.Report) {
 		req.Header.Set("Authorization", found.Key.Header())
 		return found.From, nil
 	}
+	c.OnRelease = func(v string) { inv.heard.Store(&v) }
 	if !inv.JSON {
 		// The one thing said before the end: a wait would otherwise look
 		// like a hang. Under --json the object is all there is, and the

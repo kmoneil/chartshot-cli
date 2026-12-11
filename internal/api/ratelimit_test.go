@@ -84,3 +84,32 @@ func TestTheClientSaysWhatEachAnswerSaysOfTheLimits(t *testing.T) {
 		t.Errorf("heard %q, want %q", heard, want)
 	}
 }
+
+// The release the server names is told from each answer that names one,
+// a refusal's too, as it came; an answer that names none tells nothing
+// (t252).
+func TestTheClientSaysTheReleaseTheServerNames(t *testing.T) {
+	refused, drawn := apitest.Load(t, "rate_limited"), apitest.Load(t, "render_clean")
+	refused.Header = refused.Header.Clone()
+	refused.Header.Set(HeaderRelease, "0.4.1")
+	n := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if n++; n == 1 {
+			refused.Write(w)
+		} else {
+			drawn.Write(w)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	c := New(srv.URL, UserAgent("test"))
+	c.Sleep = func(context.Context, time.Duration) error { return nil }
+	var heard []string
+	c.OnRelease = func(v string) { heard = append(heard, v) }
+	if _, err := c.Render(ctx, Request{Option: []byte(bars)}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"0.4.1"}; !reflect.DeepEqual(heard, want) {
+		t.Errorf("heard %q, want %q", heard, want)
+	}
+}

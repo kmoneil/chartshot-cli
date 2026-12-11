@@ -252,6 +252,12 @@ nothing on stderr. Seven fields are always there:
 Branch on `error.code`: `chartshot skill errors` lists each code and
 what to change.
 
+When the server names a newer chartshot than the one that ran, the
+object has `newer`, its `version` and `upgrade` (the command for the
+way this one was installed, or the release page). Without `--json`, a
+line on stderr says it once a day; `chartshot version` says it each
+time.
+
 ## Limits
 
 Without an account, charts carry a small mark and have limits a minute

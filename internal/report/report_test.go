@@ -153,6 +153,26 @@ func TestAStackIsTextOnly(t *testing.T) {
 	}
 }
 
+// That a newer chartshot is out is stderr's last line, after warnings and
+// the error, and in the object it is the newer field alone (t252).
+func TestANewerReleaseIsSaidLast(t *testing.T) {
+	r := Report{Command: "validate", Exit: exitcode.Warnings,
+		Warnings: []Warning{{Severity: "warning", Path: "bogus", Message: "unknown key ignored"}},
+		Newer:    &Newer{Version: "0.4.1", Upgrade: "brew upgrade chartshot"},
+		Notice:   "chartshot 0.4.1 is out, and this is 0.3.2: brew upgrade chartshot\n"}
+	if out, errb := write(false, r); out != "" || errb != "warning bogus: unknown key ignored\n"+r.Notice {
+		t.Errorf("stdout %q, stderr %q", out, errb)
+	}
+	out, _ := write(true, r)
+	if !strings.Contains(out, `"newer":{"version":"0.4.1","upgrade":"brew upgrade chartshot"}`) || strings.Contains(out, "is out") {
+		t.Errorf("the object: %s", out)
+	}
+	r.Newer = nil
+	if out, _ := write(true, r); strings.Contains(out, "newer") {
+		t.Errorf("no newer release, and the object says one: %s", out)
+	}
+}
+
 // A run of several whose inputs did not fail, and which failed of its
 // own (its sheet not written), says its error: before, text said only
 // the tally, and --json the error (t95).

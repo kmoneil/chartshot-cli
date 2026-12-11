@@ -82,9 +82,9 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// 42,200 since errorBar and print sizes (t226), 42,300 since --src
 	// (t246), 43,800 since a dashboard in one option, an option brought
 	// over from JavaScript and Mermaid's own config (t226), 44,400 since
-	// --style (t224).
-	if len(Text) > 44_400 {
-		t.Errorf("the guide is %d bytes, past its 44,400", len(Text))
+	// --style (t224), 44,650 since a newer chartshot said (t252).
+	if len(Text) > 44_650 {
+		t.Errorf("the guide is %d bytes, past its 44,650", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

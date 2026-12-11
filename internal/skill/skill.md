@@ -153,7 +153,9 @@ the command line, and an error never prints it.
 
 Every command takes `--json`, for one JSON object on stdout and nothing
 on stderr (`chartshot skill json`). Options may stand before or after
-the file. `chartshot help COMMAND` lists a command's options.
+the file. `chartshot help COMMAND` lists a command's options. When a
+newer chartshot is out, a line on stderr says so once a day, and how to
+upgrade: do, since this guide is the installed one's.
 
 - `chartshot render FILE -o chart.png`: draw it to a file, PNG or SVG;
   `--txt` prints it as text; `render FILE... -d DIR` draws several. A
@@ -807,7 +809,9 @@ adds `capabilities`, the server's answer as it came; `skill` adds
 `guide`, the text printed, or with `--install` `installed`, the path;
 `version` adds `build`; `help` adds `commands` and `exits`; `csv`
 adds `notes`, what its stderr says (`--style` too), and its warnings'
-`path` is a column it left out; `csv --columns` adds `columns`.
+`path` is a column it left out; `csv --columns` adds `columns`. Any
+command adds `newer`, its `version` and `upgrade`, when a newer
+chartshot is out.
 
 A `render` of several adds `inputs`, a row for each in the order given:
 `input`, `result` (`drawn`, `unchanged`, `failed` or `not_asked`),

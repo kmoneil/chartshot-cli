@@ -46,6 +46,10 @@ type Report struct {
 
 	// Build is `version`'s answer.
 	Build *Build `json:"build,omitempty"`
+	// Newer is a release of chartshot newer than this one, as the server
+	// last named it, on any command's report: absent when this one is
+	// current, is no release, or no server has named one (t252).
+	Newer *Newer `json:"newer,omitempty"`
 	// Commands and Exits are `help`'s: the command table, and with no
 	// command named, the exit statuses.
 	Commands []Command `json:"commands,omitempty"`
@@ -99,6 +103,10 @@ type Report struct {
 	// Ahead is written to stderr without --json before all else: what
 	// was done to the input before it was sent (--style's notes).
 	Ahead string `json:"-"`
+	// Notice is written to stderr without --json after all else but the
+	// stack: the line that says a newer chartshot is out, at most once a
+	// day.
+	Notice string `json:"-"`
 	// Stack is where chartshot failed of itself (CodeInternal), for a bug
 	// report: written to stderr without --json, last, and never in the
 	// object.
@@ -266,6 +274,16 @@ type Build struct {
 	Arch     string `json:"arch"`
 }
 
+// Newer is a newer release of chartshot than the one that ran.
+type Newer struct {
+	// Version is the release: "0.4.1".
+	Version string `json:"version"`
+	// Upgrade is how to upgrade to it: the command for the way this one
+	// was installed (brew upgrade chartshot), or the page to download it
+	// from.
+	Upgrade string `json:"upgrade"`
+}
+
 // Command is one command as `help --json` gives it.
 type Command struct {
 	Name    string `json:"name"`
@@ -398,6 +416,7 @@ func writeText(stdout, stderr io.Writer, r Report) {
 	case r.Error != nil:
 		_, _ = io.WriteString(stderr, errorLines(r.Command, r.Error))
 	}
+	_, _ = io.WriteString(stderr, eachLine(r.Notice))
 	_, _ = io.WriteString(stderr, r.Stack)
 }
 
