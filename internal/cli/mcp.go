@@ -8,8 +8,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-
+	"io"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
@@ -26,12 +27,20 @@ var mcpCommand = Command{
 	Help: "Serves five tools over the Model Context Protocol, for a client that\n" +
 		"starts chartshot itself: render_chart (an option in; the PNG, or the\n" +
 		"chart as text, and its warnings out), validate_chart (the warnings\n" +
-		"only, nothing drawn),\n" +
-		"chart_reference (the types, and a working option or diagram for each),\n" +
-		"render_diagram (a diagram in Mermaid in; the PNG, or the diagram as\n" +
-		"text, out) and validate_diagram (what is wrong, by line and column). It speaks\n" +
-		"the protocol's 2026-07-28 revision and the 2025 ones with initialize.\n" +
+		"only, nothing drawn), chart_reference (the types, and a working\n" +
+		"option or diagram for each), render_diagram (a diagram in Mermaid in;\n" +
+		"the PNG, or the diagram as text, out) and validate_diagram (what is\n" +
+		"wrong, by line and column). It speaks the protocol's 2026-07-28\n" +
+		"revision and the 2025 ones with initialize.\n" +
 		"stdout is the protocol's alone; stderr is the log.\n" +
+		"\n" +
+		"Calls run four at a time, the rest in the order they came, and each is\n" +
+		"answered when it is drawn. A call the host cancels is not answered:\n" +
+		"dropped if it has not started, its request cancelled if it has. A\n" +
+		"request to the server gives up after --timeout (30s), and a wait it\n" +
+		"asks for is waited out, twice at most, unless --no-retry:\n" +
+		"\"args\": [\"mcp\", \"--timeout\", \"8\", \"--no-retry\"] holds each request\n" +
+		"to 8 seconds: a call makes one (chart_reference up to three).\n" +
 		"\n" +
 		"To add it to Claude Code:\n" +
 		"\n" +
@@ -58,6 +67,8 @@ var mcpCommand = Command{
 			if inv.JSON {
 				return inv.usagef("speaks JSON-RPC on stdout, and --json would write there too: leave it out")
 			}
+			// Calls run side by side, and each may say a wait on stderr.
+			inv.Stderr = &lockedStderr{w: inv.Stderr}
 			c, rep := net.client(inv)
 			if rep != nil {
 				return *rep
@@ -96,6 +107,19 @@ const mcpInstructions = "chartshot draws charts with its own charting engine, wr
 	"render_diagram returns the PNG, or the diagram as text for a terminal or a code block, and " +
 	"validate_diagram says what is wrong and where, by line and column; chart_reference lists an " +
 	"example of each type."
+
+// lockedStderr writes one call's word at a time: two calls' waits, or a
+// wait and the server's log, do not run into each other.
+type lockedStderr struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (l *lockedStderr) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
+}
 
 // chartArgFlags is each argument of render_chart and validate_chart that is
 // one of render's chart options, by the option's flag: the two are one

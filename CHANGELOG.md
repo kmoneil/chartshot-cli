@@ -219,6 +219,13 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot mcp` runs calls side by side, four at a time, the rest in
+  the order they came, and answers each when it is drawn: a quick call
+  or a ping is no longer held behind a slow one. A call the host cancels
+  (`notifications/cancelled`) is not answered: dropped if it has not
+  started, its request to the server cancelled if it has, where both
+  were drawn and sent. `help mcp` says so, and how to hold each request
+  to a few seconds.
 - `chartshot mcp`'s chart tools describe `theme`, `background` and
   `locale` in the server's words, naming each theme and language, and
   `format`, `theme` and `locale` carry an enum, so a model need not guess

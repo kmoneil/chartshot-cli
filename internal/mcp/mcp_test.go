@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,22 +36,105 @@ func echo(log *bytes.Buffer) *Server {
 }
 
 // session sends each line and returns each reply, parsed, checking that
-// every line written is one JSON-RPC message.
+// every line written is one JSON-RPC message. A call is answered when it
+// is ready, after a message behind it perhaps, so the replies with an id
+// are put in the order of their requests; one with none (the refusal of
+// what has no id to answer with) keeps its place, ahead of any call in
+// these tests.
 func session(t *testing.T, s *Server, in string) []map[string]any {
 	t.Helper()
 	var out bytes.Buffer
 	if err := s.Serve(t.Context(), strings.NewReader(in), &out); err != nil {
 		t.Fatal(err)
 	}
+	asked := map[string]int{}
+	for n, line := range strings.Split(in, "\n") {
+		var req struct{ ID json.RawMessage }
+		if json.Unmarshal([]byte(line), &req) == nil && len(req.ID) > 0 {
+			asked[idKey(req.ID)] = n
+		}
+	}
 	var replies []map[string]any
+	var placed []int
 	for line := range strings.Lines(out.String()) {
-		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m); err != nil || m["jsonrpc"] != "2.0" {
+		var m struct {
+			ID json.RawMessage
+		}
+		var reply map[string]any
+		if err := json.Unmarshal([]byte(line), &reply); err != nil || reply["jsonrpc"] != "2.0" {
 			t.Fatalf("not a JSON-RPC message: %q", line)
 		}
-		replies = append(replies, m)
+		_ = json.Unmarshal([]byte(line), &m)
+		if _, ok := asked[idKey(m.ID)]; ok {
+			placed = append(placed, len(replies))
+		}
+		replies = append(replies, reply)
 	}
-	return replies
+	order := slices.Clone(placed)
+	slices.SortStableFunc(order, func(a, b int) int {
+		key := func(i int) int { id, _ := json.Marshal(replies[i]["id"]); return asked[idKey(id)] }
+		return key(a) - key(b)
+	})
+	sorted := slices.Clone(replies)
+	for n, at := range placed {
+		sorted[at] = replies[order[n]]
+	}
+	return sorted
+}
+
+// calls is a session held open, for calls that overlap: lines are sent
+// one at a time, and each reply is read as it comes.
+type calls struct {
+	t       *testing.T
+	in      *io.PipeWriter
+	replies chan map[string]any
+	done    chan error
+}
+
+func open(t *testing.T, s *Server) *calls {
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	c := &calls{t, inW, make(chan map[string]any, 16), make(chan error, 1)}
+	go func() {
+		c.done <- s.Serve(t.Context(), inR, outW)
+		outW.Close()
+	}()
+	go func() {
+		r := bufio.NewReader(outR)
+		for {
+			line, err := r.ReadBytes('\n')
+			if err != nil {
+				close(c.replies)
+				return
+			}
+			var m map[string]any
+			if json.Unmarshal(line, &m) != nil {
+				t.Errorf("not a message: %q", line)
+			}
+			c.replies <- m
+		}
+	}()
+	t.Cleanup(func() { inW.Close() })
+	return c
+}
+
+func (c *calls) send(line string) {
+	c.t.Helper()
+	if _, err := io.WriteString(c.in, line+"\n"); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+// next is the next reply, failing after 5 s without one.
+func (c *calls) next() map[string]any {
+	c.t.Helper()
+	select {
+	case m := <-c.replies:
+		return m
+	case <-time.After(5 * time.Second):
+		c.t.Fatal("no reply within 5 s")
+		return nil
+	}
 }
 
 // at is the value at a path of keys in a reply.
@@ -317,6 +401,139 @@ type reads struct {
 func (r reads) Read(p []byte) (int, error) {
 	r.started <- struct{}{}
 	return r.r.Read(p)
+}
+
+// Calls run MaxCalls at a time, beside the messages after them, and a
+// cancel is heard while they run (t239): a call waiting its turn is
+// dropped and never started, one under way has its context cancelled,
+// and neither is answered. A call waiting starts as one ends, in the
+// order they came; the session ends once each is answered.
+func TestCallsRunSideBySideAndACancelIsHeard(t *testing.T) {
+	started := make(chan string, 16)
+	cancelled := make(chan string, 16)
+	release := make(chan struct{})
+	s := &Server{Name: "chartshot", Version: "1.2.3", Tools: []Tool{{
+		Name: "slow", Description: "waits", InputSchema: json.RawMessage(`{"type":"object"}`),
+		Call: func(ctx context.Context, args json.RawMessage) Result {
+			started <- string(args)
+			select {
+			case <-release:
+				return Result{Content: []Content{Text("drawn " + string(args))}}
+			case <-ctx.Done():
+				cancelled <- string(args)
+				return Failed("cancelled")
+			}
+		},
+	}}}
+	c := open(t, s)
+	slow := func(id int) string {
+		return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"slow","arguments":{"n":%d}}}`, id, id)
+	}
+	for id := 1; id <= MaxCalls+2; id++ {
+		c.send(slow(id))
+	}
+	var first []string
+	for range MaxCalls {
+		select {
+		case a := <-started:
+			first = append(first, a)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%d calls started, want %d", len(first), MaxCalls)
+		}
+	}
+	slices.Sort(first)
+	if want := []string{`{"n":1}`, `{"n":2}`, `{"n":3}`, `{"n":4}`}; !slices.Equal(first, want) {
+		t.Errorf("started %q, want the first %d", first, MaxCalls)
+	}
+
+	// A ping is answered while they run.
+	c.send(`{"jsonrpc":"2.0","id":"p","method":"ping"}`)
+	if r := c.next(); r["id"] != "p" {
+		t.Fatalf("a ping behind the calls: %v", r)
+	}
+
+	// 2 is under way, 5 waiting; "nine" and 6 are not calls under way. 5
+	// is dropped, so 6 takes 2's turn when it ends.
+	c.send(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":5,"reason":"the user stopped it"}}`)
+	c.send(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"nine"}}`)
+	c.send(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId": 2}}`)
+	select {
+	case a := <-cancelled:
+		if a != `{"n":2}` {
+			t.Errorf("cancelled %s, want 2", a)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the call under way was not cancelled")
+	}
+	select {
+	case a := <-started:
+		if a != `{"n":6}` {
+			t.Errorf("%s started in 2's turn, want 6: 5 was cancelled", a)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no call took 2's turn")
+	}
+
+	// An id in use by a call not yet answered is refused.
+	c.send(slow(3))
+	if r := c.next(); r["id"] != 3.0 || at(r, "error", "code") != float64(codeInvalidRequest) {
+		t.Errorf("a second call 3: %v", r)
+	}
+
+	// The rest are answered once drawn, and the session ends with them.
+	close(release)
+	c.in.Close()
+	var answered []float64
+	for r := range c.replies {
+		answered = append(answered, r["id"].(float64))
+		if at(r, "result", "isError") != false {
+			t.Errorf("%v", r)
+		}
+	}
+	slices.Sort(answered)
+	if !slices.Equal(answered, []float64{1, 3, 4, 6}) {
+		t.Errorf("answered %v, want 1, 3, 4 and 6: 2 and 5 were cancelled", answered)
+	}
+	if err := <-c.done; err != nil {
+		t.Error(err)
+	}
+	if len(started) != 0 {
+		t.Errorf("a cancelled call started: %s", <-started)
+	}
+}
+
+// A session that ends while calls wait their turn drops them, and those
+// under way end with it: Serve returns, not waiting on them for ever.
+func TestAnEndedSessionDropsTheCallsWaiting(t *testing.T) {
+	started := make(chan struct{}, 16)
+	s := &Server{Name: "chartshot", Version: "1.2.3", Tools: []Tool{{
+		Name: "slow", Description: "waits", InputSchema: json.RawMessage(`{"type":"object"}`),
+		Call: func(ctx context.Context, _ json.RawMessage) Result {
+			started <- struct{}{}
+			<-ctx.Done()
+			return Failed("cancelled")
+		},
+	}}}
+	inR, inW := io.Pipe()
+	defer inW.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- s.Serve(ctx, inR, io.Discard) }()
+	for id := 1; id <= MaxCalls+3; id++ {
+		fmt.Fprintf(inW, `{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"slow"}}`+"\n", id)
+	}
+	for range MaxCalls {
+		<-started
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Serve still waiting 5 s after the session ended")
+	}
+	if len(started) != 0 {
+		t.Errorf("%d waiting calls started after the end", len(started))
+	}
 }
 
 func TestAPanickingToolFailsThatCallAlone(t *testing.T) {

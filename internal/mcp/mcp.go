@@ -11,6 +11,14 @@
 //   - 2025-11-25 and before: initialize settles the version, then
 //     notifications/initialized, ping, tools/list and tools/call.
 //
+// A tool call runs beside the messages after it, MaxCalls at a time, so
+// that a ping, a list or a quick call is not held behind a slow one, and
+// so that notifications/cancelled is read while the call it cancels is
+// under way: a call not yet started is dropped, one under way has its
+// context cancelled, and neither is answered, as the protocol asks. The
+// replies come as each is ready, which JSON-RPC allows: a client matches
+// them by id. A batch's calls are run in turn, as before.
+//
 // A tool's refusal is a tool result with isError, which an agent reads;
 // a JSON-RPC error is for a message that is malformed or asks for what
 // is not here. The framing and the recovery from a panicking tool are
@@ -31,6 +39,8 @@ import (
 	"fmt"
 	"io"
 	"runtime/debug"
+	"slices"
+	"sync"
 )
 
 // Modern is the revision with no handshake. Legacy is what initialize may
@@ -57,6 +67,17 @@ const ttlMs = 3_600_000
 // plan takes past 1 MB; past this the message is refused, with this
 // number, and the session goes on.
 const MaxFrameBytes = 8 << 20
+
+// MaxCalls is how many tool calls run at once; more wait their turn, in
+// the order they came. A chart's call is a request to the server, whose
+// plans take a burst of ten at the least: four keep an agent's calls
+// side by side and leave the rest of the burst to the other things the
+// same key may be drawing.
+const MaxCalls = 4
+
+// errCancelled is a call's cancel by the client: notifications/cancelled
+// named it. It is not answered.
+var errCancelled = errors.New("cancelled by the client")
 
 // JSON-RPC and MCP error codes.
 const (
@@ -119,10 +140,21 @@ type Server struct {
 	// stream's output: a stray byte there is a broken message.
 	Log io.Writer
 
-	// enc writes every reply, each on Serve's goroutine: a tool call is
-	// answered before the next message is read.
+	// mu is held to write a reply or the log, and to change calls: a
+	// call's reply is written on its own goroutine.
+	mu  sync.Mutex
 	enc *json.Encoder
-	// version is the revision initialize settled on, "" before it.
+	// calls is each tool call under way or waiting its turn, by its id,
+	// compacted as a cancel may write it; waiting is those not started,
+	// in the order they came, and active how many are under way.
+	calls   map[string]*call
+	waiting []*call
+	active  int
+	// running is the calls not yet answered or dropped, waited for at
+	// the end.
+	running sync.WaitGroup
+	// version is the revision initialize settled on, "" before it. It is
+	// read and written on Serve's goroutine alone.
 	version string
 }
 
@@ -167,9 +199,15 @@ type frame struct {
 // closes stdin would otherwise have to kill it. When ctx ends first, that
 // reader is left in its read and goes when in ends, or with the process;
 // it reads no more than the one message it is in.
+//
+// Serve returns once each call under way has been answered: when in
+// ends, a client that sent its calls and closed stdin is answered each;
+// when ctx does, the calls are cancelled with it.
 func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	s.enc = json.NewEncoder(out)
 	s.enc.SetEscapeHTML(false)
+	s.calls = map[string]*call{}
+	defer s.running.Wait()
 	frames := make(chan frame)
 	stop := make(chan struct{})
 	defer close(stop)
@@ -267,25 +305,50 @@ func (s *Server) handle(ctx context.Context, line []byte) {
 		s.batch(ctx, line)
 		return
 	}
-	if r := s.answer(ctx, line); r != nil {
-		s.send(*r)
+	req, bad := read(line)
+	switch {
+	case bad != nil:
+		s.send(*bad)
+	case req.Method == "tools/call" && len(req.ID) > 0:
+		s.start(ctx, req)
+	default:
+		if r := s.respond(ctx, req); r != nil {
+			s.send(*r)
+		}
 	}
 }
 
 // answer is the reply one message is owed, or nil for a notification.
 func (s *Server) answer(ctx context.Context, line []byte) *response {
+	req, bad := read(line)
+	if bad != nil {
+		return bad
+	}
+	return s.respond(ctx, req)
+}
+
+// read is the request a message is, or the reply that refuses it.
+func read(line []byte) (request, *response) {
 	var req request
 	if err := json.Unmarshal(line, &req); err != nil {
-		return notARequest(line)
+		return req, notARequest(line)
 	}
 	if req.JSONRPC != "2.0" || req.Method == "" {
-		return failed(req.ID, codeInvalidRequest, notRequest, nil)
+		return req, failed(req.ID, codeInvalidRequest, notRequest, nil)
 	}
+	return req, nil
+}
+
+// respond is the reply a request is owed, or nil for a notification.
+func (s *Server) respond(ctx context.Context, req request) *response {
 	if len(req.ID) == 0 {
 		// A notification (notifications/initialized, notifications/cancelled
 		// and the rest) is owed no reply, and some clients take one as a
 		// fault in the stream. Nor is it run: a tools/call sent without an
 		// id would draw a chart, one of the day's, for no one to see.
+		if req.Method == "notifications/cancelled" {
+			s.cancel(req.Params)
+		}
 		return nil
 	}
 	result, rpcErr := s.dispatch(ctx, req)
@@ -293,6 +356,109 @@ func (s *Server) answer(ctx context.Context, line []byte) *response {
 		return failed(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
 	}
 	return &response{JSONRPC: "2.0", ID: req.ID, Result: result}
+}
+
+// call is a tool call under way or waiting its turn.
+type call struct {
+	key    string
+	req    request
+	ctx    context.Context
+	cancel context.CancelCauseFunc
+}
+
+// start runs a tool call on its own goroutine, now when fewer than
+// MaxCalls are under way and otherwise after those that came before it.
+// An id in use by a call not yet answered is refused: a cancel would not
+// know which it meant.
+func (s *Server) start(ctx context.Context, req request) {
+	key := idKey(req.ID)
+	s.mu.Lock()
+	if _, taken := s.calls[key]; taken {
+		s.mu.Unlock()
+		s.fail(req.ID, codeInvalidRequest, "id "+key+" is a call's not yet answered: give each request an id of its own", nil)
+		return
+	}
+	c := &call{key: key, req: req}
+	c.ctx, c.cancel = context.WithCancelCause(ctx)
+	s.calls[key] = c
+	s.running.Add(1)
+	if s.active < MaxCalls {
+		s.active++
+		go s.run(c)
+	} else {
+		s.waiting = append(s.waiting, c)
+	}
+	s.mu.Unlock()
+}
+
+// run answers a call, unless the client cancelled it, and gives its turn
+// to the first call waiting. One whose session ended while it waited is
+// dropped, unanswered: the calls under way end with the session, and
+// hand their turns down the line until none waits.
+func (s *Server) run(c *call) {
+	for c != nil {
+		r := s.respond(c.ctx, c.req)
+		if !errors.Is(context.Cause(c.ctx), errCancelled) {
+			s.send(*r)
+		}
+		c.cancel(nil)
+		s.mu.Lock()
+		delete(s.calls, c.key)
+		s.running.Done()
+		c = nil
+		for c == nil && len(s.waiting) > 0 {
+			c, s.waiting = s.waiting[0], s.waiting[1:]
+			if c.ctx.Err() != nil {
+				s.drop(c)
+				c = nil
+			}
+		}
+		if c == nil {
+			s.active--
+		}
+		s.mu.Unlock()
+	}
+}
+
+// drop forgets a call that never started. s.mu is held.
+func (s *Server) drop(c *call) {
+	c.cancel(nil)
+	delete(s.calls, c.key)
+	s.running.Done()
+}
+
+// cancel cancels the call notifications/cancelled names: one waiting is
+// dropped, and one under way has its context cancelled; neither is
+// answered. One already answered, or never asked, is let be.
+func (s *Server) cancel(params json.RawMessage) {
+	var p struct {
+		RequestID json.RawMessage `json:"requestId"`
+	}
+	if json.Unmarshal(params, &p) != nil || len(p.RequestID) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.calls[idKey(p.RequestID)]
+	if !ok {
+		return
+	}
+	if i := slices.Index(s.waiting, c); i >= 0 {
+		s.waiting = slices.Delete(s.waiting, i, i+1)
+		s.drop(c)
+		return
+	}
+	c.cancel(errCancelled)
+}
+
+// idKey is an id as calls keeps it: the JSON of it, compacted, so that
+// a cancel names it however it spaced it.
+func idKey(id json.RawMessage) string {
+	var b bytes.Buffer
+	if json.Compact(&b, id) != nil {
+		return string(id)
+	}
+	return b.String()
 }
 
 // batchVersion is the one revision with batches: a JSON array of
@@ -333,9 +499,7 @@ func (s *Server) batch(ctx context.Context, line []byte) {
 	if len(replies) == 0 {
 		return
 	}
-	if err := s.enc.Encode(replies); err != nil && s.Log != nil {
-		fmt.Fprintf(s.Log, "chartshot mcp: a reply could not be written: %v\n", err)
-	}
+	s.write(replies)
 }
 
 // dispatch answers one request, and survives a tool that panics: the
@@ -344,9 +508,7 @@ func (s *Server) batch(ctx context.Context, line []byte) {
 func (s *Server) dispatch(ctx context.Context, req request) (result any, rpcErr *rpcError) {
 	defer func() {
 		if p := recover(); p != nil {
-			if s.Log != nil {
-				fmt.Fprintf(s.Log, "chartshot mcp: %s panicked: %v\n%s\n", req.Method, p, debug.Stack())
-			}
+			s.log("chartshot mcp: %s panicked: %v\n%s\n", req.Method, p, debug.Stack())
 			result, rpcErr = nil, &rpcError{Code: codeInternal, Message: req.Method + " failed inside the server"}
 		}
 	}()
@@ -508,10 +670,27 @@ func failed(id json.RawMessage, code int, message string, data any) *response {
 	return &response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: message, Data: data}}
 }
 
-func (s *Server) send(r response) {
-	if err := s.enc.Encode(r); err != nil && s.Log != nil {
-		fmt.Fprintf(s.Log, "chartshot mcp: a reply could not be written: %v\n", err)
+func (s *Server) send(r response) { s.write(r) }
+
+// write writes one reply, or a batch's list of them, on a line of its
+// own, a call's goroutine not writing over another's.
+func (s *Server) write(v any) {
+	s.mu.Lock()
+	err := s.enc.Encode(v)
+	s.mu.Unlock()
+	if err != nil {
+		s.log("chartshot mcp: a reply could not be written: %v\n", err)
 	}
+}
+
+// log writes to Log, if there is one, a line at a time.
+func (s *Server) log(format string, args ...any) {
+	if s.Log == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fmt.Fprintf(s.Log, format, args...)
 }
 
 func (s *Server) fail(id json.RawMessage, code int, message string, data any) {
