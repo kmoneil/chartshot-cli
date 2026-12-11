@@ -13,9 +13,9 @@
   "xAxis": {"type": "value", "name": "ms", "scale": true},
   "yAxis": {"type": "value", "show": false},
   "series": [
-    {"name": "Before", "type": "line", "datasetIndex": 2, "showSymbol": false, "smooth": true,
+    {"name": "Before", "type": "line", "datasetIndex": 2, "symbol": "none", "smooth": true,
      "lineStyle": {"width": 2.5}, "areaStyle": {"opacity": 0.2}},
-    {"name": "After", "type": "line", "datasetIndex": 3, "showSymbol": false, "smooth": true,
+    {"name": "After", "type": "line", "datasetIndex": 3, "symbol": "none", "smooth": true,
      "lineStyle": {"width": 2.5}, "areaStyle": {"opacity": 0.2}}
   ]
 }
