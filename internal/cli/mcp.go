@@ -8,7 +8,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
+
 	"strings"
 	"time"
 
@@ -152,7 +152,7 @@ const (
 	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given."},
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 	"theme": {"type": "string", "description": "The theme: default, neutral, dark, forest or base; default when not given."},
-	"background": {"type": "string", "description": "The background where the option sets no backgroundColor: a CSS colour, or transparent; it wins over a theme's ground."}`
+	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."}`
 	diagramTextArgs = `"columns": {"type": "integer", "description": "As text: the width to fit, in columns, 20 to 200: 80 when not given. Labels wrap to fit."},
 	"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (+-|<>) in place of box-drawing characters."}`
 )
@@ -424,13 +424,15 @@ func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) m
 // refusal's own.
 func diagramToolFailure(tool string, err error, baseURL string) mcp.Result {
 	rep := diagramFailureIn(err, baseURL, "", "pixelRatio", "width")
-	lines := diagnosticLines(rep.Warnings)
-	rep.Warnings = nil
-	res := toolFailure(tool, rep)
-	if lines != "" {
-		res.Content = append(res.Content, mcp.Text(lines))
+	if len(rep.Warnings) > 0 {
+		// One text, as validate_diagram's: the error was said twice, in
+		// the refusal and again in a second text, and of two errors the
+		// first named one (t238).
+		errs, others := tally(rep.Warnings)
+		return mcp.Failed(fmt.Sprintf("not drawn: the server found %s in the diagram; fix each where it points, then call %s again\n", findings(errs, others), tool) +
+			diagnosticLines(rep.Warnings))
 	}
-	return res
+	return toolFailure(tool, rep)
 }
 
 // diagnosticLines is each finding in a diagram, a line each, in the
@@ -526,13 +528,55 @@ func warningLines(ws []report.Warning) string {
 	return b.String()
 }
 
-// toolFailure is a failed report as a tool's refusal: its error in the
-// lines stderr would have, the wait and what to do next among them.
+// toolFailure is a failed report as a tool's refusal: its error, the wait
+// and what to do next, in the tool's words (t238). The command line's
+// were read to a person as things to do: draw it smaller with -w, run
+// chartshot thin; and each began "chartshot render_chart:" and ended in a
+// link and a request id.
 func toolFailure(tool string, rep report.Report) mcp.Result {
-	rep.Command = tool
 	var b strings.Builder
-	report.Write(io.Discard, &b, false, rep)
+	b.WriteString(warningLines(rep.Warnings))
+	if e := rep.Error; e != nil {
+		switch {
+		case e.Code == report.CodeUsage:
+			b.WriteString(e.Detail)
+		case e.Title != "" && e.Detail != "":
+			b.WriteString(e.Title + ": " + e.Detail)
+		default:
+			b.WriteString(e.Title + e.Detail)
+		}
+		if e.Code != report.CodeUsage && e.Code != "" {
+			b.WriteString(" (" + e.Code + ")")
+		}
+		b.WriteString("\n")
+		if e.RetryAfter > 0 {
+			fmt.Fprintf(&b, "try again in %d s\n", e.RetryAfter)
+		}
+		if hint := toolHint(tool, e); hint != "" {
+			b.WriteString(hint + "\n")
+		}
+	}
+	b.WriteString(rep.Aside)
 	return mcp.Failed(b.String())
+}
+
+// toolHint is what to do next after a refusal, with what a tool takes:
+// its width, height and pixelRatio, and no command to run.
+func toolHint(tool string, e *report.Error) string {
+	diagram := strings.HasSuffix(tool, "_diagram")
+	switch e.Code {
+	case "canvas_too_large":
+		if diagram {
+			return "draw it smaller: a lower width or pixelRatio"
+		}
+		return "draw it smaller: a lower width and height, or pixelRatio"
+	case "option_too_large", "http_413":
+		if diagram {
+			return diagramTooLarge
+		}
+		return "send fewer points: sum or average the data into fewer, or keep fewer of each long line's points, its highs and lows among them"
+	}
+	return e.Hint
 }
 
 // chartReference is chart_reference: the list, or one type's option, from

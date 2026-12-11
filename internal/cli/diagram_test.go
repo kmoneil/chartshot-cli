@@ -350,9 +350,8 @@ func TestTheMCPToolsDrawAndCheckADiagram(t *testing.T) {
 		t.Errorf("txt: %v %v", isError, content)
 	}
 	content, isError = c.call("render_diagram", `{"source":`+string(broken)+`}`)
-	if text, _ := content[0]["text"].(string); !isError || len(content) != 2 ||
-		!strings.HasPrefix(text, "chartshot render_diagram: The diagram has an error: line 2, column 13: expected a participant after the arrow (invalid_diagram)\n") ||
-		content[1]["text"] != "error line 2, column 13: expected a participant after the arrow (E0100)\n" {
+	if !isError || len(content) != 1 || content[0]["text"] != "not drawn: the server found 1 error in the diagram; fix each where it points, then call render_diagram again\n"+
+		"error line 2, column 13: expected a participant after the arrow (E0100)\n" {
 		t.Errorf("invalid: %v %v", isError, content)
 	}
 	content, isError = c.call("validate_diagram", `{"source":`+string(source)+`}`)
@@ -535,5 +534,21 @@ func TestADiagramTooLargeIsOfferedWhatFitsInTheCallersWords(t *testing.T) {
 	content, isError := c.call("render_diagram", `{"source":"sequenceDiagram\n    A->>B: hi\n"}`)
 	if text, _ := content[0]["text"].(string); !isError || !strings.Contains(text, "; width 410 fits at this pixelRatio") || strings.Contains(text, "(w)") {
 		t.Errorf("tool: %v %v", isError, content)
+	}
+}
+
+// A body past what the server reads of any is said with what to do, not
+// a bare "Payload Too Large"; and a diagram past its size is called one,
+// where the server calls it an option (t238).
+func TestTooLargeIsSaidOfWhatWasSent(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram, "option.json": bars})
+	srv := serveRecorded(t, "payload_too_large", "diagram_too_large")
+	if r := srv.chartshot("render", "option.json"); r.code != exitcode.Refused.Int() ||
+		!strings.HasPrefix(r.stderr, "chartshot render: The request is too large: the server reads no request this large, before any plan's limit (http_413)\n"+hints["option_too_large"]+"\n") {
+		t.Errorf("413: %+v", r)
+	}
+	if r := srv.chartshot("render", "hello.mmd"); !strings.HasPrefix(r.stderr, "chartshot render: The diagram is too large: the body passes 54096 bytes") ||
+		!strings.Contains(r.stderr, "(option_too_large)\n"+diagramTooLarge+"\n") {
+		t.Errorf("a diagram: %+v", r)
 	}
 }

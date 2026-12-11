@@ -122,10 +122,16 @@ func failure(err error, base string) report.Report {
 			// one stable thing about it.
 			e.Code = "http_" + strconv.Itoa(p.Status)
 		}
+
 		if strings.HasPrefix(p.Type, "https://") || strings.HasPrefix(p.Type, "http://") {
 			e.Docs = p.Type
 		}
 		e.Hint = hints[p.Code]
+		if e.Code == "http_413" {
+			// A body past what the server reads of any, a bare "Payload
+			// Too Large" with no word of what to do (t238).
+			e.Title, e.Detail, e.Hint = "The request is too large", "the server reads no request this large, before any plan's limit", hints["option_too_large"]
+		}
 		if p.Status == http.StatusUnauthorized || p.Status == http.StatusForbidden {
 			switch p.KeyFrom {
 			case "":

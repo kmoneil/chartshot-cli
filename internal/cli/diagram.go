@@ -177,6 +177,10 @@ func diagramFailure(err error, baseURL, input string) report.Report {
 	return diagramFailureIn(err, baseURL, input, "--dpr", "-w")
 }
 
+// diagramTooLarge is the hint for a diagram's source past its plan's
+// size: no command cuts one, as thin cuts an option.
+const diagramTooLarge = "split it into smaller diagrams, or leave out what a reader can do without"
+
 // offeredFit is what the server offers a diagram past the canvas: "a
 // pixel ratio of 2.42 fits", or "a width (w) of 410 fits at this ratio",
 // in its own names, w its link's parameter.
@@ -188,6 +192,10 @@ var offeredFit = regexp.MustCompile(`; a (pixel ratio|width \(w\)) of ([0-9.]+) 
 // neither).
 func diagramFailureIn(err error, baseURL, input, ratio, width string) report.Report {
 	rep := failure(err, baseURL)
+	if rep.Error != nil && rep.Error.Code == "option_too_large" {
+		// The server calls a diagram past its size an option (t238).
+		rep.Error.Title, rep.Error.Hint = "The diagram is too large", diagramTooLarge
+	}
 	if rep.Error != nil {
 		rep.Error.Detail = offeredFit.ReplaceAllStringFunc(rep.Error.Detail, func(s string) string {
 			m := offeredFit.FindStringSubmatch(s)

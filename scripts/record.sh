@@ -139,6 +139,9 @@ long() {
 }
 record diagram_too_large_ratio /v1/diagram "{\"source\":\"$(long 30)\",\"format\":\"png\",\"pixelRatio\":3}"
 record diagram_too_large_width /v1/diagram "{\"source\":\"$(long 200)\",\"format\":\"png\"}"
+# A diagram past the 50,000 bytes of source a plan takes, which the
+# server calls an option.
+record diagram_too_large /v1/diagram "{\"source\":\"$(long 2500)\",\"format\":\"png\"}"
 
 record bad_parameter    /v1/chart "{\"option\":$bars,\"width\":99999}"
 record invalid_json     /v1/chart '{"option":{"series":[}}'
@@ -149,6 +152,10 @@ record not_found        /v1/nothing-here "{\"option\":$bars}"
 # without an account may send, so it is the size that is refused.
 big=$(awk 'BEGIN { printf "["; for (i = 0; i < 9000; i++) printf "%s1", (i ? "," : ""); printf "]" }')
 record option_too_large /v1/chart "{\"option\":{\"series\":[{\"type\":\"line\",\"data\":$big}]}}"
+# A body of 3 MB, past what the server reads of any: refused before
+# chartshot reads it, with no code.
+huge=$(awk 'BEGIN { printf "["; for (i = 0; i < 1500000; i++) printf "%s1", (i ? "," : ""); printf "]" }')
+record payload_too_large /v1/chart "{\"option\":{\"series\":[{\"type\":\"line\",\"data\":$huge}]}}"
 
 # An option 40 arrays deep, past the 32 any plan may send.
 deep=$(awk 'BEGIN { for (i = 0; i < 40; i++) printf "["; for (i = 0; i < 40; i++) printf "]" }')

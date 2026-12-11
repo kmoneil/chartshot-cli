@@ -219,6 +219,16 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot mcp`'s tools refuse in their own words: what to do next
+  names their `width`, `height` and `pixelRatio`, not `-w`, `--dpr` or
+  `chartshot thin`, and a refusal no longer begins `chartshot
+  render_chart:` or ends with a link and a request id. A diagram with
+  errors is one text, as `validate_diagram`'s, where the error was said
+  twice. A request past what the server reads at all, a bare "Payload
+  Too Large", is said with what to send instead, on the command line
+  too; a diagram past its size is called a diagram, where the server
+  calls it an option. The diagram tools' `background` no longer speaks
+  of an option.
 - Round twelve's small ones. `csv` exits 4 when it says its option is
   past the 16 KB a render without an account takes, where it exited 0,
   and the note names `chartshot thin` for lines, and `-y` only when more

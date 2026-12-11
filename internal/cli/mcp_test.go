@@ -215,15 +215,27 @@ func TestRenderChartRefusesAChartWithAnErrorOrNothingDrawn(t *testing.T) {
 	}
 }
 
-// A refusal is a tool error, in the lines stderr would have: the server's
-// detail, the wait, and what to change.
+// A refusal is a tool error: the server's detail, the wait, and what to
+// change, in the tool's words (t238), with no command line's prefix, -w
+// or link.
 func TestARefusalIsAToolErrorWithTheWait(t *testing.T) {
-	srv := serveRecorded(t, "canvas_too_large", "quota_exhausted.byhand")
+	srv := serveRecorded(t, "canvas_too_large", "option_too_large", "payload_too_large", "diagram_too_large", "quota_exhausted.byhand")
 	c := startMCP(t, srv.url)
 	content, isError := c.call("render_chart", `{"option":`+bars+`,"width":4000,"height":4000}`)
 	text, _ := content[0]["text"].(string)
-	if !isError || !strings.HasPrefix(text, "chartshot render_chart: ") || !strings.Contains(text, "(canvas_too_large)\n"+hints["canvas_too_large"]+"\n") {
+	if !isError || text != "The image would be too large: the image would be 4000 by 4000 pixels; this plan draws up to 4 million (canvas_too_large)\ndraw it smaller: a lower width and height, or pixelRatio\n" {
 		t.Errorf("%v %q", isError, text)
+	}
+	const fewer = "send fewer points: sum or average the data into fewer, or keep fewer of each long line's points, its highs and lows among them\n"
+	for _, want := range []string{"(option_too_large)\n" + fewer, "The request is too large: the server reads no request this large, before any plan's limit (http_413)\n" + fewer} {
+		content, _ = c.call("render_chart", `{"option":`+bars+`}`)
+		if text, _ := content[0]["text"].(string); !strings.HasSuffix(text, want) || strings.Contains(text, "thin") {
+			t.Errorf("%q, want it ending %q", text, want)
+		}
+	}
+	content, _ = c.call("render_diagram", `{"source":"pie"}`)
+	if text, _ := content[0]["text"].(string); !strings.HasPrefix(text, "The diagram is too large: the body passes 54096 bytes") || !strings.HasSuffix(text, "(option_too_large)\n"+diagramTooLarge+"\n") {
+		t.Errorf("a diagram: %q", text)
 	}
 	content, isError = c.call("validate_chart", `{"option":`+bars+`}`)
 	text, _ = content[0]["text"].(string)
