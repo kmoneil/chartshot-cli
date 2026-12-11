@@ -176,7 +176,7 @@ func TestValidateChartAnswersOkOrNotAndWhere(t *testing.T) {
 	for _, want := range []string{
 		"ok\n",
 		"ok, 2 warnings\n" + warningsHint + "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n",
-		"not ok, 2 errors\n" + warningsHint + "error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
+		"not ok, 2 errors\n" + errorsHint + "error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
 			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n",
 	} {
 		content, isError := c.call("validate_chart", `{"option":`+bars+`}`)
@@ -186,6 +186,32 @@ func TestValidateChartAnswersOkOrNotAndWhere(t *testing.T) {
 	}
 	if sent := srv.requests(); len(sent) != 3 || sent[0].path != "/v1/validate" || sent[0].body != `{"option":`+bars+`}` {
 		t.Errorf("sent %+v", sent)
+	}
+}
+
+// A chart the server draws with an error in it, or blank, is no chart to
+// show: render_chart answers it as an error, its findings the text and
+// no image, so the host hands it back to the model and shows no white
+// picture (t218).
+func TestRenderChartRefusesAChartWithAnErrorOrNothingDrawn(t *testing.T) {
+	srv := serveRecorded(t, "render_error", "render_nothing", "render_warnings")
+	c := startMCP(t, srv.url)
+	for _, want := range []string{
+		"not drawn: the server found 2 errors and 1 warning in the option; fix each where it points, then call render_chart again\n" +
+			"error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
+			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n" +
+			"warning yAxis[0].axisLabel: '0.2' overlaps '0.4' (6 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones\n",
+		"not drawn: the server found 1 warning in the option; fix each where it points, then call render_chart again\n" +
+			"warning option: draws nothing: no series, graphic or title; series is a list of what to draw\n",
+	} {
+		content, isError := c.call("render_chart", `{"option":`+bars+`}`)
+		if !isError || len(content) != 1 || content[0]["type"] != "text" || content[0]["text"] != want {
+			t.Errorf("isError %v, %v\nwant %q", isError, content, want)
+		}
+	}
+	// Warnings alone are still a chart, and a success.
+	if content, isError := c.call("render_chart", `{"option":`+bars+`}`); isError || len(content) != 2 || content[0]["type"] != "image" {
+		t.Errorf("warnings: isError %v, %v", isError, content)
 	}
 }
 

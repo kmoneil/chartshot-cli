@@ -22,7 +22,7 @@
 # 0. Recording again then shows a difference only where the API's answer
 # changed.
 #
-# What it costs, without an account: eight renders of the day's hundred,
+# What it costs, without an account: ten renders of the day's hundred,
 # three of them diagrams and two charts as text.
 # The rest are refusals and validates, which count toward the minute only.
 # The requests are paced under the minute's limit, and the last case then
@@ -107,6 +107,10 @@ record validate_txt      /v1/validate "{\"option\":$turned,\"format\":\"txt\"}"
 record validate_warnings /v1/validate "{\"option\":$flawed}"
 # A bar series with no axes to stand on: a warning of severity error, and ok false.
 record validate_error    /v1/validate '{"option":{"series":[{"type":"bar","data":[1]}]}}'
+# The same drawn, which the server does with its errors; and an option
+# that draws nothing, drawn blank with a warning at the option.
+record render_error      /v1/chart    '{"option":{"series":[{"type":"bar","data":[1]}]},"width":160,"height":100}'
+record render_nothing    /v1/chart    '{"option":{},"width":160,"height":100}'
 # What the server draws and each plan's limits; counts toward no limit.
 get capabilities /v1/capabilities
 

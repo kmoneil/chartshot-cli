@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
@@ -161,7 +162,7 @@ func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) re
 		}
 	case len(warnings) > 0:
 		rep.Exit = exitcode.Warnings
-		rep.Aside = warningsHint
+		rep.Aside = chartHint(warnings)
 	}
 	return rep
 }
@@ -172,6 +173,43 @@ func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) re
 // without what a warning names: text drawn over other text is drawn, and
 // so is a layout cut short (t32).
 const warningsHint = "the chart draws, but not as asked where each warning points; fix each there\n"
+
+// errorsHint and nothingHint stand for warningsHint where "the chart
+// draws" is not so (t218): the server draws an option with an error in
+// it without what the error names, and one that draws nothing is a blank
+// image.
+const (
+	errorsHint  = "the chart is not drawn as asked while the option has an error; fix each where it points\n"
+	nothingHint = "the chart draws nothing; fix the option where each warning points\n"
+)
+
+// chartHint is the line that follows a chart's warnings.
+func chartHint(ws []report.Warning) string {
+	switch errs, _ := tally(ws); {
+	case errs > 0:
+		return errorsHint
+	case drawsNothing(ws):
+		return nothingHint
+	}
+	return warningsHint
+}
+
+// drawsNothing is whether the server says the option draws nothing: its
+// warning at the option itself, "draws nothing: no series, graphic or
+// title; ..." or "draws nothing at this size: ...". The engine words
+// them so and gives no code; a chart's warnings have none.
+func drawsNothing(ws []report.Warning) bool {
+	return slices.ContainsFunc(ws, func(w report.Warning) bool {
+		return w.Path == "option" && strings.HasPrefix(w.Message, "draws nothing")
+	})
+}
+
+// notDrawn is whether a chart drawn with ws is no chart to hand on: one
+// with an error in it, or one that draws nothing.
+func notDrawn(ws []report.Warning) bool {
+	errs, _ := tally(ws)
+	return errs > 0 || drawsNothing(ws)
+}
 
 // verdict is validate's one line on stdout: "ok", "ok, 2 warnings" or
 // "not ok, 1 error, 2 warnings". ok is the server's word, and errs and

@@ -193,6 +193,14 @@ notes, and will not publish a version without one (RELEASING.md).
   5,029 bytes compact draw. `csv` and `thin` give the compact size, and
   `thin` cuts nothing of an option that fits written so. `chartshot
   mcp`'s tools send theirs compact too.
+- `chartshot mcp`'s `render_chart` answers an option with an error in
+  it, or one that draws nothing, as a tool error (`isError`) with the
+  server's findings and no image: it sent a blank picture as a success,
+  which a host shows the user and does not hand back to the model, and
+  said "the chart draws" of it. A chart with warnings alone is drawn as
+  before. `validate_chart`, `render` and `validate` no longer say "the
+  chart draws" of either: an option with an error "is not drawn as
+  asked", and one with nothing to draw "draws nothing".
 - `chartshot csv --share` with stacked bars or areas ends the value
   axis at 100%, as each stack is a whole: shares written to add up to
   100 can add up to a hair over it as the server sums them (`7.7`,

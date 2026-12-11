@@ -190,7 +190,8 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 			Name:  "render_chart",
 			Title: "Draw a chart",
 			Description: "Draws a chart from its option and returns the PNG, or with format txt the chart as text, " +
-				"with each warning the server found: something in the option it did not draw as asked, at its path in the option.",
+				"with each warning the server found: something in the option it did not draw as asked, at its path in the option. " +
+				"An option with an error in it, or one that draws nothing, is not drawn: the answer says where.",
 			InputSchema: chartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
@@ -219,7 +220,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				errs, others := tally(warnings)
 				text := verdict(v.OK, errs, others) + "\n"
 				if len(warnings) > 0 {
-					text += warningsHint + warningLines(warnings)
+					text += chartHint(warnings) + warningLines(warnings)
 				}
 				return mcp.Result{Content: []mcp.Content{mcp.Text(text)}}
 			},
@@ -396,9 +397,16 @@ func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) m
 			"asked for %s, and the server's answer is %s", formatName(r.Format), formatName(a.Format()))}, c.BaseURL))
 	}
 	warnings := warningsOf(a.Warnings)
+	errs, others := tally(warnings)
+	if notDrawn(warnings) {
+		// The server draws it, blank or without what the error names; a
+		// host would show the picture, and hand back to the model only a
+		// result that is an error (t218).
+		return mcp.Failed(fmt.Sprintf("not drawn: the server found %s in the option; fix each where it points, then call render_chart again\n",
+			findings(errs, others)) + warningLines(warnings))
+	}
 	found := ", with nothing to warn about\n"
 	if len(warnings) > 0 {
-		errs, others := tally(warnings)
 		found = ", with " + findings(errs, others) + ": " + warningsHint + warningLines(warnings)
 	}
 	if r.Format == "txt" {

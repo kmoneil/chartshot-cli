@@ -351,7 +351,7 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 		warnings:   warningsOf(a.Warnings),
 		renderMs:   a.RenderMs,
 		noun:       "option",
-		hint:       warningsHint,
+		hint:       chartHint(warningsOf(a.Warnings)),
 	}
 	if api.IsText(dest.format) {
 		d.text = a.Text

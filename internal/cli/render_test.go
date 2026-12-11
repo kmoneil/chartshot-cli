@@ -280,6 +280,16 @@ func TestRenderToStdoutWritesTheImageAlone(t *testing.T) {
 	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_warnings")) || r.stderr != "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n"+warningsHint {
 		t.Errorf("with warnings: exit %d, stderr %q, %d bytes on stdout", r.code, r.stderr, len(r.stdout))
 	}
+	// "the chart draws" is not said of one with an error, nor of one that
+	// draws nothing (t218); the image is still written, as exit 4 says.
+	r = serveRecorded(t, "render_error").chartshot("render", "option.json", "-o", "-")
+	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_error")) || !strings.HasSuffix(r.stderr, "hides the crowded ones\n"+errorsHint) {
+		t.Errorf("with an error: exit %d, stderr %q", r.code, r.stderr)
+	}
+	r = serveRecorded(t, "render_nothing").chartshot("render", "option.json", "-o", "-")
+	if r.code != exitcode.Warnings.Int() || r.stderr != "warning option: draws nothing: no series, graphic or title; series is a list of what to draw\n"+nothingHint {
+		t.Errorf("drawing nothing: exit %d, stderr %q", r.code, r.stderr)
+	}
 	r = serveRecorded(t, "render_svg").chartshot("render", "option.json", "--svg", "-o", "-")
 	if r.code != 0 || !strings.HasPrefix(r.stdout, "<svg") {
 		t.Errorf("--svg -o -: exit %d, stdout %.40q", r.code, r.stdout)
