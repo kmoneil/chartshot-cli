@@ -414,7 +414,7 @@ func linkFor(base string, r api.Request, input string) (string, *report.Report) 
 // thinForLink is the first half of what to do with an option too large
 // for a link, when its lines can be cut to one that is not: thin, and to
 // how many points, which nothing else says (thin with no -n aims at
-// 16 KB, and cuts nothing of an option under it). "" when no cut gets
+// 64 KB, and cuts nothing of an option under it). "" when no cut gets
 // there: bars and scatters are not cut.
 func thinForLink(base string, r api.Request, input string) string {
 	n, ok := linkPoints(r.Option, func(option []byte) bool {

@@ -26,7 +26,7 @@ var thinCommand = Command{
 	Summary: "an option with its long lines cut to fewer points, to fit the size limit",
 	Args:    "FILE",
 	Help: "Prints the option in FILE with each line of more than -n points cut to\n" +
-		"about that many, so an option past the 16 KB the server takes without an\n" +
+		"about that many, so an option past the 64 KB the server takes without an\n" +
 		"account fits:\n" +
 		"\n" +
 		"    chartshot thin big.json -o small.json\n" +
@@ -40,18 +40,18 @@ var thinCommand = Command{
 		"add up. Bars, scatter and other series are left as they are: fewer bars\n" +
 		"would be other bars, so sum them into fewer (for a CSV, csv --every).\n" +
 		"\n" +
-		"With no -n, each line keeps the most points that fit 16 KB; an option\n" +
+		"With no -n, each line keeps the most points that fit 64 KB; an option\n" +
 		"that fits already is printed as it is. The size is the option's written\n" +
 		"compact, with no space between its parts, as render, validate and url\n" +
 		"send it. The output is the option with each top-level key on a line and\n" +
 		"its value written compact. -o writes it to a file, whole or not at all,\n" +
-		"and never the file it reads. With no -n, an option still past 16 KB\n" +
+		"and never the file it reads. With no -n, an option still past 64 KB\n" +
 		"(its bars, or lines too many to cut) exits 4.",
 	Bind: bindThin,
 }
 
 func bindThin(fs *flag.FlagSet) Run {
-	n := fs.Int("n", 0, "about how many `points` each long line keeps: the most that fit 16 KB when not given")
+	n := fs.Int("n", 0, "about how many `points` each long line keeps: the most that fit 64 KB when not given")
 	out := fs.String("o", "", "write the option to `file`, not stdout; not the file it reads")
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		switch len(inv.Args) {
@@ -303,7 +303,7 @@ func readAxis(fields []field) *thinAxis {
 }
 
 // thin is the option with each long line cut to about n points (the most
-// that fit 16 KB, for 0), and a note on each thing done or not done.
+// that fit 64 KB, for 0), and a note on each thing done or not done.
 func (o *thinOption) thin(option []byte, n int) (string, []string) {
 	groups, left := o.groups()
 	most := 0
@@ -313,7 +313,7 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 	asked := n != 0
 	if !asked {
 		if size := sentSize(string(option)); size <= freeOption {
-			return string(option), append(left, fmt.Sprintf("the option is %d bytes, within the 16 KB the server takes without an account: nothing cut", size))
+			return string(option), append(left, fmt.Sprintf("the option is %d bytes, within the 64 KB the server takes without an account: nothing cut", size))
 		}
 		var fits bool
 		if n, fits = o.fit(groups, most); !fits {
@@ -321,7 +321,7 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 			if slices.ContainsFunc(groups, func(g *thinGroup) bool { return g.rows > minThin }) {
 				why = fmt.Sprintf("with each line at %d points it is still past it", minThin)
 			}
-			return string(option), append(left, fmt.Sprintf("nothing cut: the option is %d bytes, past the 16 KB the server takes without an account, and %s: "+
+			return string(option), append(left, fmt.Sprintf("nothing cut: the option is %d bytes, past the 64 KB the server takes without an account, and %s: "+
 				"draw fewer series, or sum their points into fewer", sentSize(string(option)), why))
 		}
 	}
@@ -332,7 +332,7 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 	text, notes := o.text(c), c.notes(groups)
 	notes = append(notes, left...)
 	if !asked {
-		notes = append(notes, fmt.Sprintf("-n %d, about the most that fit 16 KB", n))
+		notes = append(notes, fmt.Sprintf("-n %d, about the most that fit 64 KB", n))
 	}
 	return text, append(notes, sizeOf(sentSize(text)))
 }
@@ -340,13 +340,13 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 // sizeOf is the note on the option's size after -n's thinning.
 func sizeOf(size int) string {
 	if size <= freeOption {
-		return fmt.Sprintf("the option is %d bytes, within the 16 KB the server takes without an account", size)
+		return fmt.Sprintf("the option is %d bytes, within the 64 KB the server takes without an account", size)
 	}
-	return fmt.Sprintf("the option is %d bytes, past the 16 KB the server takes without an account: -n fewer points, or leave -n out for the most that fit", size)
+	return fmt.Sprintf("the option is %d bytes, past the 64 KB the server takes without an account: -n fewer points, or leave -n out for the most that fit", size)
 }
 
 // fit is about the most points a line may keep for the option to fit
-// 16 KB, and whether any number does.
+// 64 KB, and whether any number does.
 func (o *thinOption) fit(groups []*thinGroup, most int) (int, bool) {
 	return o.fitBy(groups, most, func(text string) bool { return sentSize(text) <= freeOption })
 }
@@ -375,7 +375,7 @@ func (o *thinOption) fitBy(groups []*thinGroup, most int, fits func(text string)
 // linkPoints is about the most points each long line of option may keep
 // for its link to be short enough, as short says of the option cut, and
 // whether cutting them gets it there: what url says of an option too
-// large for a link, where thin alone aims at 16 KB and cuts nothing of
+// large for a link, where thin alone aims at 64 KB and cuts nothing of
 // one under it. It is fewer than the longest line has: with every point
 // kept the option is the one that was too large.
 func linkPoints(option []byte, short func(option []byte) bool) (int, bool) {

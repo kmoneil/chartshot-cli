@@ -2096,23 +2096,23 @@ func TestCSVSplitMistakes(t *testing.T) {
 	}
 }
 
-// A year of days in two series fits the 16 KB the server takes without an
+// Four years of days in two series fit the 64 KB the server takes without an
 // account; three do not, and stderr says so before the server refuses it.
 func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
 	var two, three strings.Builder
 	two.WriteString("date,visits,signups\n")
 	three.WriteString("date,visits,signups,trials\n")
 	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for i := range 365 {
+	for i := range 1460 {
 		d := day.AddDate(0, 0, i).Format("2006-01-02")
 		fmt.Fprintf(&two, "%s,%d,%d\n", d, 3000+i, 130+i%50)
 		fmt.Fprintf(&three, "%s,%d,%d,%d\n", d, 3000+i, 130+i%50, 40+i%20)
 	}
-	if r := csvIn(two.String(), "--split"); len(r.stdout) > freeOption || strings.Contains(r.stderr, "16 KB") {
+	if r := csvIn(two.String(), "--split"); len(r.stdout) > freeOption || strings.Contains(r.stderr, "64 KB") {
 		t.Errorf("two series: %d bytes, stderr %q", len(r.stdout), r.stderr)
 	}
 	r := csvIn(three.String())
-	if !strings.Contains(r.stderr, fmt.Sprintf("chartshot csv: the option is %d bytes, past the 16 KB the server takes without an account, "+
+	if !strings.Contains(r.stderr, fmt.Sprintf("chartshot csv: the option is %d bytes, past the 64 KB the server takes without an account, "+
 		"and would be refused: cut its lines to fit with `chartshot thin`, which keeps their peaks; draw fewer columns with -y; "+
 		"or sum the rows with --every week or month (--mean for readings)\n", sentSize(r.stdout))) || r.code != exitcode.Warnings.Int() {
 		t.Errorf("three series: %d bytes, exit %d, stderr %q", len(r.stdout), r.code, r.stderr)
@@ -2124,7 +2124,7 @@ func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
 	}
 }
 
-// The size notes stop where the server does: at the option's own 16,384
+// The size notes stop where the server does: at the option's own 65,536
 // bytes as render sends them, the newline after it not counted (t80).
 func TestTheSizeNotesStopAtTheServersLimit(t *testing.T) {
 	at, past := strings.Repeat("x", freeOption)+"\n", strings.Repeat("x", freeOption+1)

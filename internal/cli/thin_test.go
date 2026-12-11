@@ -110,16 +110,16 @@ func TestThinCutsLongLinesAndKeepsWhatTheyShow(t *testing.T) {
 	}
 }
 
-// With no -n, thin keeps about the most points that fit 16 KB, as the
+// With no -n, thin keeps about the most points that fit 64 KB, as the
 // server measures it, and says how many that is, so it can be asked for
 // again.
-func TestThinWithNoNFitsSixteenKB(t *testing.T) {
-	inTempDir(t, map[string]string{"long.json": longLines(3000, 1)})
+func TestThinWithNoNFitsTheServersSize(t *testing.T) {
+	inTempDir(t, map[string]string{"long.json": longLines(12000, 1)})
 	r := chartshot("thin", "long.json")
 	if r.code != 0 || sentSize(r.stdout) > freeOption || sentSize(r.stdout) < freeOption*9/10 {
 		t.Fatalf("exit %d, %d bytes\n%s", r.code, len(r.stdout), r.stderr)
 	}
-	m := regexp.MustCompile(`chartshot thin: -n (\d+), about the most that fit 16 KB\n`).FindStringSubmatch(r.stderr)
+	m := regexp.MustCompile(`chartshot thin: -n (\d+), about the most that fit 64 KB\n`).FindStringSubmatch(r.stderr)
 	if m == nil {
 		t.Fatalf("stderr:\n%s", r.stderr)
 	}
@@ -132,7 +132,7 @@ func TestThinWithNoNFitsSixteenKB(t *testing.T) {
 // lines on an axis with bars on it.
 func TestThinLeavesBarsAndSaysSo(t *testing.T) {
 	var data []string
-	for i := range 3000 {
+	for i := range 12000 {
 		data = append(data, strconv.Itoa(i%97))
 	}
 	mixed := `{"xAxis": {"type": "category"}, "yAxis": {}, "series": [{"type": "bar", "data": [` + strings.Join(data, ",") +
@@ -140,18 +140,18 @@ func TestThinLeavesBarsAndSaysSo(t *testing.T) {
 	inTempDir(t, map[string]string{"mixed.json": mixed})
 	r := chartshot("thin", "mixed.json")
 	if r.code != exitcode.Warnings.Int() || r.stdout != mixed ||
-		!strings.Contains(r.stderr, "chartshot thin: xAxis[0]'s 3000 rows are left as they are: series[0] on it is a bar, and thin cuts only lines\n") ||
+		!strings.Contains(r.stderr, "chartshot thin: xAxis[0]'s 12000 rows are left as they are: series[0] on it is a bar, and thin cuts only lines\n") ||
 		!strings.Contains(r.stderr, "no line here can be cut") {
 		t.Errorf("%+v", r)
 	}
 }
 
 // The size thin goes by is the option's compact, as render sends it: an
-// option indented past 16 KB that fits written compact is cut nothing
+// option indented past 64 KB that fits written compact is cut nothing
 // (t236), and is printed as it is.
 func TestThinMeasuresTheOptionCompact(t *testing.T) {
 	var data []string
-	for i := range 1000 {
+	for i := range 4000 {
 		data = append(data, "\n                "+strconv.Itoa(1000+i))
 	}
 	indented := "{\n    \"xAxis\": {\n        \"type\": \"category\"\n    },\n    \"yAxis\": {},\n    \"series\": [\n        {\n            \"type\": \"line\",\n            \"data\": [" +
@@ -161,7 +161,7 @@ func TestThinMeasuresTheOptionCompact(t *testing.T) {
 	}
 	inTempDir(t, map[string]string{"indented.json": indented})
 	r := chartshot("thin", "indented.json")
-	want := fmt.Sprintf("chartshot thin: the option is %d bytes, within the 16 KB the server takes without an account: nothing cut\n", len(api.Compact([]byte(indented))))
+	want := fmt.Sprintf("chartshot thin: the option is %d bytes, within the 64 KB the server takes without an account: nothing cut\n", len(api.Compact([]byte(indented))))
 	if r != (result{0, indented, want}) {
 		t.Errorf("exit %d, %d bytes out\n%s", r.code, len(r.stdout), r.stderr)
 	}
@@ -171,7 +171,7 @@ func TestThinMeasuresTheOptionCompact(t *testing.T) {
 func TestThinOfAnOptionThatFitsIsTheOption(t *testing.T) {
 	inTempDir(t, map[string]string{"bars.json": bars})
 	r := chartshot("thin", "bars.json")
-	if r != (result{0, bars, "chartshot thin: the option is 102 bytes, within the 16 KB the server takes without an account: nothing cut\n"}) {
+	if r != (result{0, bars, "chartshot thin: the option is 102 bytes, within the 64 KB the server takes without an account: nothing cut\n"}) {
 		t.Errorf("%+v", r)
 	}
 }
@@ -254,13 +254,13 @@ func TestThinKeepsWhereALineBreaks(t *testing.T) {
 	}
 }
 
-// An option thin cannot bring under 16 KB, of bars it leaves as they
+// An option thin cannot bring under 64 KB, of bars it leaves as they
 // are, exits 4: it said the option was still too large, and exited 0
 // (t237). With -n, the size asked may be an account's.
 func TestThinExitsFourWhenItCannotFit(t *testing.T) {
 	var b strings.Builder
 	b.WriteString(`{"xAxis":{"type":"category"},"yAxis":{},"series":[{"type":"bar","data":[`)
-	for i := range 4000 {
+	for i := range 16000 {
 		if i > 0 {
 			b.WriteString(",")
 		}
@@ -268,7 +268,7 @@ func TestThinExitsFourWhenItCannotFit(t *testing.T) {
 	}
 	b.WriteString("]}]}")
 	inTempDir(t, map[string]string{"bars.json": b.String()})
-	if r := chartshot("thin", "bars.json"); r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, "past the 16 KB") {
+	if r := chartshot("thin", "bars.json"); r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, "past the 64 KB") {
 		t.Errorf("no -n: exit %d, %s", r.code, r.stderr)
 	}
 	if r := chartshot("thin", "bars.json", "-n", "100"); r.code != 0 {

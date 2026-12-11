@@ -131,7 +131,7 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 | `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html`, and `--dark` for a light and dark pair |
 | `chartshot examples` | a working option for each type of chart, and a diagram of each type, to start from |
 | `chartshot csv` | an option from a CSV file, its columns as series or its rows counted, added up or averaged by name, ready to check and draw; with `-d`, a sparkline or a number tile for each column |
-| `chartshot thin` | an option with its long lines cut to fewer points, every peak kept, to fit the 16 KB limit |
+| `chartshot thin` | an option with its long lines cut to fewer points, every peak kept, to fit the 64 KB limit |
 | `chartshot capabilities` | what the server draws, what it does not, each plan's limits |
 | `chartshot skill` | the guide for AI agents, built in |
 | `chartshot mcp` | the chart and diagram tools for an AI agent, over MCP on stdin and stdout |

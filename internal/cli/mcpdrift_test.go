@@ -18,11 +18,9 @@ import (
 // on the server to follow, the difference is named in ahead, with the
 // card that asks for it; one that matches again is to be taken out.
 func TestTheMCPToolsMatchTheServers(t *testing.T) {
-	ahead := map[string]string{
-		"render_chart.description":    "t218: an option with an error, or drawing nothing, is not drawn; t213: the instructions' essentials (chartshot/t139)",
-		"render_diagram.background":   "t238: no option on a diagram (chartshot/t139)",
-		"validate_diagram.background": "t238: no option on a diagram (chartshot/t139)",
-	}
+	// Where the CLI's words lead the server's, and why: none since the
+	// server took t213's, t218's and t238's (chartshot/t139, 2026-12-11).
+	ahead := map[string]string{}
 	type property struct{ Type, Description string }
 	type tool struct {
 		Name, Title, Description string

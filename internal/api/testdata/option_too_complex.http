@@ -2,4 +2,4 @@ HTTP 413
 cache-control: no-store
 content-type: application/problem+json
 
-{"type":"https://charts.littleguy.dev/docs/errors#option_too_complex","title":"The option has too many values","status":413,"detail":"the option has more than 10000 values, or is nested deeper than 32","code":"option_too_complex","request_id":"recorded0request"}
+{"type":"https://charts.littleguy.dev/docs/errors#option_too_complex","title":"The option has too many values","status":413,"detail":"the option has more than 40000 values, or is nested deeper than 32","code":"option_too_complex","request_id":"recorded0request"}

@@ -41,7 +41,7 @@ func TestCapabilitiesPrintsTheServersAnswer(t *testing.T) {
 	}
 	for _, part := range []string{
 		"  themes      default, dark, paper, pastel, cool, soft, mint, crimson, vivid, bold\n",
-		"  defaults    width 600, height 400, format png, pixelRatio 1, theme default, background auto, checkColors false\n",
+		"  defaults    width 600, height 400, format png, pixelRatio 1, theme default, background auto, locale en, checkColors false, columns 80, rows none, ascii false\n",
 		"  limits         anonymous  free       paid\n",
 		"  perMinute      30         60         300\n",
 		"  perDay         100        250        none\n",

@@ -23,7 +23,7 @@ var validateCommand = Command{
 		"the loop to run while an option is written; -w, -h, --dpr, --theme, --bg\n" +
 		"and --svg are checked as render would send them. Whether text is drawn\n" +
 		"over other text depends on the size, so give the -w and -h render will\n" +
-		"use, and --svg for an SVG: text the PNG's font lacks (CJK, emoji) warns in\n" +
+		"use, and --svg for an SVG: text the PNG's fonts lack (emoji, Arabic) warns in\n" +
 		"a PNG, and not in an SVG, whose viewer draws it. --txt (or --ansi) checks\n" +
 		"it as text is drawn, at --cols and --rows, which warns of what text\n" +
 		"leaves out: turned labels, and fills told apart only by colour.\n" +

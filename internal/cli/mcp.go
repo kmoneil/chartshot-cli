@@ -236,7 +236,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				// drop (t213).
 				"The option is JSON, its series, axes and title: start from chart_reference's working option for a type. " +
 				"It holds no functions: a formatter is a template string, such as \"{b}: {c}\". " +
-				"A PNG's font draws no CJK or emoji, and an option past 16 KB is refused without an account.",
+				"A PNG's fonts draw no emoji, Arabic or Hebrew, and an option past 64 KB is refused without an account.",
 			InputSchema: chartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {

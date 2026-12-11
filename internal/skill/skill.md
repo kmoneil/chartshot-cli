@@ -135,10 +135,10 @@ code means and what to change.
 ## Limits
 
 Without an account, each address may draw 30 charts a minute (10 of
-them in a burst) and 100 a day, from an option of up to 16 KB, at up to
+them in a burst) and 100 a day, from an option of up to 64 KB, at up to
 4 million pixels, with `charts.littleguy.dev` in small grey letters in
 a corner clear of its text. A diagram counts as a chart, and may be
-50,000 bytes of Mermaid. An option past 16 KB:
+50,000 bytes of Mermaid. An option past 64 KB:
 `chartshot thin FILE -o small.json` cuts its lines to fit, and says
 what it cut. A chart refused or failed counts nothing; a validate
 counts toward the minute only. When a limit is reached the
@@ -162,7 +162,7 @@ the file. `chartshot help COMMAND` lists a command's options.
 - `chartshot url FILE`: the link that draws it, `--markdown`, `--html`.
 - `chartshot examples [NAME]`: the examples, or one's option or diagram.
 - `chartshot csv FILE`: an option with a CSV's columns as its series.
-- `chartshot thin FILE`: its long lines cut to fit 16 KB, peaks kept.
+- `chartshot thin FILE`: its long lines cut to fit 64 KB, peaks kept.
 - `chartshot capabilities`: what the server draws and its limits.
 - `chartshot skill [TOPIC]`: this guide; `--install DIR` makes it a skill.
 - `chartshot mcp`: `render_chart`, `validate_chart`, `chart_reference`,
@@ -569,7 +569,7 @@ needs no shell redirect, which command checks may stop.
 - `--every week` (`day`, `month`, `quarter`, `year`) sums each column
   over each period, a part one at either end left out;
   `--mean` averages. `--rolling 7` draws a 7-day mean, the numbers
-  faint behind it. An option past 16 KB is refused without an
+  faint behind it. An option past 64 KB is refused without an
   account: stderr says so.
 
 ```console
@@ -701,7 +701,7 @@ draw here, which is current. Among them: what shows
 only on hover, click or drag (tooltips, emphasis, brushing); a formatter that is a
 function (a template string such as `"{b}: {c}"` works, and in a label
 `{@column}` prints a dataset column by its name); maps; and in a
-PNG, characters the font lacks, CJK and emoji among them: boxes, and a
+PNG, characters its fonts lack (emoji, Arabic; CJK in a diagram): boxes, and a
 warning (an SVG draws them in its viewer's fonts; `validate --svg` checks
 as for one).
 
@@ -716,7 +716,7 @@ on one point its text: `{"value": 1200, "label": {"show": true,
 (`rect`, `circle`, `line`, `polygon`) or a `markArea`; a map, a tile
 map (`heatmap-tiles`) or `lines`.
 
-Without an account an option holds up to 10,000 values, more than 600
+Without an account an option holds up to 40,000 values, more than 600
 pixels can show: sum or sample them first.
 
 ## When it fails: chartshot skill errors

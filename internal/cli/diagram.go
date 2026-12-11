@@ -195,8 +195,9 @@ var offeredFit = regexp.MustCompile(`; a (pixel ratio|width \(w\)) of ([0-9.]+) 
 func diagramFailureIn(err error, baseURL, input, ratio, width string) report.Report {
 	rep := failure(err, baseURL)
 	if rep.Error != nil && rep.Error.Code == "option_too_large" {
-		// The server calls a diagram past its size an option (t238).
-		rep.Error.Title, rep.Error.Hint = "The diagram is too large", diagramTooLarge
+		// The server titles a diagram past its size as one, where it
+		// called it an option (t238); what to do about it is said here.
+		rep.Error.Hint = diagramTooLarge
 	}
 	if rep.Error != nil {
 		rep.Error.Detail = offeredFit.ReplaceAllStringFunc(rep.Error.Detail, func(s string) string {

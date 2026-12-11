@@ -145,7 +145,7 @@ func TestURLOfALargeOptionIsBase64ThenRefused(t *testing.T) {
 
 // An option too large for a link whose lines can be cut to one that is
 // not is told how: thin, and to how many points, since thin alone aims
-// at 16 KB and cuts nothing of an option under it. What it names gives a
+// at 64 KB and cuts nothing of an option under it. What it names gives a
 // link. Bars are not cut, and are told to render as before.
 func TestURLOfALongLineSaysHowManyPointsFitALink(t *testing.T) {
 	var points, bars []string

@@ -151,9 +151,10 @@ record invalid_json     /v1/chart '{"option":{"series":[}}'
 record canvas_too_large /v1/chart "{\"option\":$bars,\"width\":4000,\"height\":4000}"
 record not_found        /v1/nothing-here "{\"option\":$bars}"
 
-# An option past 16 KB: 9,000 numbers, under the 10,000 values a plan
-# without an account may send, so it is the size that is refused.
-big=$(awk 'BEGIN { printf "["; for (i = 0; i < 9000; i++) printf "%s1", (i ? "," : ""); printf "]" }')
+# An option past 64 KB: 35,000 numbers of two digits, under the 40,000
+# values a plan without an account may send, so it is the size that is
+# refused.
+big=$(awk 'BEGIN { printf "["; for (i = 0; i < 35000; i++) printf "%s12", (i ? "," : ""); printf "]" }')
 record option_too_large /v1/chart "{\"option\":{\"series\":[{\"type\":\"line\",\"data\":$big}]}}"
 # A body of 3 MB, past what the server reads of any: refused before
 # chartshot reads it, with no code.

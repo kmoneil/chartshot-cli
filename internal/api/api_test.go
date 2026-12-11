@@ -193,7 +193,7 @@ func TestProblems(t *testing.T) {
 	}{
 		{"bad_parameter", 400, "bad_parameter", "width is a whole number of pixels, from 16 to 8192", 0},
 		{"invalid_json", 400, "invalid_json", "line 1, column 22", 0},
-		{"option_too_large", 413, "option_too_large", "this plan takes up to 16384", 0},
+		{"option_too_large", 413, "option_too_large", "room for an option of up to 65536 bytes", 0},
 		{"option_too_complex", 413, "option_too_complex", "nested deeper than 32", 0},
 		{"canvas_too_large", 422, "canvas_too_large", "4000 by 4000 pixels", 0},
 		{"too_many_nodes", 422, "too_many_nodes", "200 nodes on this plan", 0},

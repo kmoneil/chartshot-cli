@@ -248,6 +248,15 @@ notes, and will not publish a version without one (RELEASING.md).
   writes each cell's number, `--share` each row's as percents, and
   `--max`/`--min` set the scale's ends. `--share` keeps a blank cell
   blank, where it was written 0.
+- In step with the server as deployed on 2026-12-11. Without an account
+  an option may be 64 KB and 40,000 values, where it was 16 KB and
+  10,000: `csv`'s and `thin`'s size notes, the size `thin` cuts to, the
+  guide's limits and the `render_chart` tool's description say so. A
+  chart's PNG draws Japanese, Chinese and Korean now, so the guide and
+  `help validate` name emoji and Arabic as what its fonts lack (a
+  diagram's PNG still draws CJK as boxes). The server titles a diagram
+  past its size "The diagram is too large" itself, and its MCP tools
+  say what the CLI's do, word for word.
 - `csv --type sankey` colours a sankey by its branches, and draws a
   tree in its order. A colour a name told names apart and no more: three
   alike fell in different branches, and a budget's items were drawn
