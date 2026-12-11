@@ -61,7 +61,7 @@ func bindURL(fs *flag.FlagSet) Run {
 	var ask urlAsk
 	fs.BoolVar(&ask.markdown, "markdown", false, "print the link as Markdown's ![alt](link)")
 	fs.BoolVar(&ask.html, "html", false, "print the link as an HTML <img> with its width and height")
-	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's title, or a diagram's title or its kind")
+	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's title, or a diagram's title (accTitle: in its source sets one) or its kind")
 	fs.BoolVar(&ask.svg, "svg", false, "link to an SVG, not a PNG")
 	fs.BoolVar(&ask.txt, "txt", false, "link to the chart or the diagram as text")
 	fs.BoolVar(&ask.ansi, "ansi", false, "link to the chart as text in 24-bit colour, for a terminal")

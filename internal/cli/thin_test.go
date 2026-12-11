@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -138,7 +139,7 @@ func TestThinLeavesBarsAndSaysSo(t *testing.T) {
 		`]}, {"type": "line", "data": [` + strings.Join(data, ",") + `]}]}`
 	inTempDir(t, map[string]string{"mixed.json": mixed})
 	r := chartshot("thin", "mixed.json")
-	if r.code != 0 || r.stdout != mixed ||
+	if r.code != exitcode.Warnings.Int() || r.stdout != mixed ||
 		!strings.Contains(r.stderr, "chartshot thin: xAxis[0]'s 3000 rows are left as they are: series[0] on it is a bar, and thin cuts only lines\n") ||
 		!strings.Contains(r.stderr, "no line here can be cut") {
 		t.Errorf("%+v", r)
@@ -250,5 +251,33 @@ func TestThinKeepsWhereALineBreaks(t *testing.T) {
 	r := chartshot("thin", "long.json", "-n", "100")
 	if o := parseThinned(t, r.stdout); r.code != 0 || !slices.Contains(o.Series[0].Data, nil) {
 		t.Errorf("no gap kept: %+v", r)
+	}
+}
+
+// An option thin cannot bring under 16 KB, of bars it leaves as they
+// are, exits 4: it said the option was still too large, and exited 0
+// (t237). With -n, the size asked may be an account's.
+func TestThinExitsFourWhenItCannotFit(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"xAxis":{"type":"category"},"yAxis":{},"series":[{"type":"bar","data":[`)
+	for i := range 4000 {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, "%d", 1000+i)
+	}
+	b.WriteString("]}]}")
+	inTempDir(t, map[string]string{"bars.json": b.String()})
+	if r := chartshot("thin", "bars.json"); r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, "past the 16 KB") {
+		t.Errorf("no -n: exit %d, %s", r.code, r.stderr)
+	}
+	if r := chartshot("thin", "bars.json", "-n", "100"); r.code != 0 {
+		t.Errorf("-n: exit %d, %s", r.code, r.stderr)
+	}
+	// A device is written as it is, not by a file beside it (t237).
+	if runtime.GOOS != "windows" {
+		if r := chartshot("thin", "bars.json", "-n", "100", "-o", "/dev/null"); r.code != 0 || r.stdout != "/dev/null\n" {
+			t.Errorf("-o /dev/null: %+v", r)
+		}
 	}
 }

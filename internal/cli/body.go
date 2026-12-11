@@ -336,6 +336,13 @@ func (a csvAsk) carried(tall int) settings {
 
 // carry is csv's rep as it writes it: the server's body where its file
 // carries settings, and the option as it stands where it carries none.
+//
+// An option past what the server takes without an account exits 4, as
+// csv's warnings do: sizeNote said it would be refused, and the exit
+// said all was well (t237).
 func (a csvAsk) carry(rep report.Report, tall int) report.Report {
+	if rep.Exit == exitcode.OK && sentSize(rep.Text) > freeOption {
+		rep.Exit = exitcode.Warnings
+	}
 	return inBody(rep, a.carried(tall).fields())
 }

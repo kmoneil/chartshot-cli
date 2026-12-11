@@ -423,7 +423,7 @@ func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) m
 // an error in it is refused with where each is, a line each after the
 // refusal's own.
 func diagramToolFailure(tool string, err error, baseURL string) mcp.Result {
-	rep := diagramFailure(err, baseURL, "")
+	rep := diagramFailureIn(err, baseURL, "", "pixelRatio", "width")
 	lines := diagnosticLines(rep.Warnings)
 	rep.Warnings = nil
 	res := toolFailure(tool, rep)

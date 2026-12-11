@@ -44,13 +44,15 @@ var thinCommand = Command{
 		"that fits already is printed as it is. The size is the option's written\n" +
 		"compact, with no space between its parts, as render, validate and url\n" +
 		"send it. The output is the option with each top-level key on a line and\n" +
-		"its value written compact. -o writes it to a file, whole or not at all.",
+		"its value written compact. -o writes it to a file, whole or not at all,\n" +
+		"and never the file it reads. With no -n, an option still past 16 KB\n" +
+		"(its bars, or lines too many to cut) exits 4.",
 	Bind: bindThin,
 }
 
 func bindThin(fs *flag.FlagSet) Run {
 	n := fs.Int("n", 0, "about how many `points` each long line keeps: the most that fit 16 KB when not given")
-	out := fs.String("o", "", "write the option to `file`, not stdout")
+	out := fs.String("o", "", "write the option to `file`, not stdout; not the file it reads")
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		switch len(inv.Args) {
 		case 0:
@@ -70,7 +72,14 @@ func bindThin(fs *flag.FlagSet) Run {
 			return *bad
 		}
 		// A body's option is thinned, and its settings kept (t136).
-		rep := inBody(thinReport(f.option, *n), f.rest())
+		thinned := thinReport(f.option, *n)
+		// Asked to fit, and still past: it said so, and exited 0 (t237).
+		// With -n, the size may be an account's.
+		past := thinned.Error == nil && *n == 0 && sentSize(thinned.Text) > freeOption
+		rep := inBody(thinned, f.rest())
+		if past {
+			rep.Exit = exitcode.Warnings
+		}
 		if rep.Error != nil || *out == "" || *out == "-" {
 			return rep
 		}

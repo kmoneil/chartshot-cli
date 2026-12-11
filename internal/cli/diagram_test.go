@@ -516,3 +516,24 @@ func TestURLPrintsNoLinkForADiagramTooLargeToDraw(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+// A diagram past the canvas is offered what fits in the caller's own
+// names: --dpr and -w on the command line, pixelRatio and width to a
+// tool, where the server says "a width (w) of 410" (t237).
+func TestADiagramTooLargeIsOfferedWhatFitsInTheCallersWords(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram})
+	for name, want := range map[string]string{
+		"diagram_too_large_ratio": "at a pixel ratio of 3, past this plan's 4000000 device pixels or 8192 on a side; --dpr 2.42 fits (canvas_too_large)",
+		"diagram_too_large_width": "at a pixel ratio of 1, past this plan's 4000000 device pixels or 8192 on a side; -w 410 fits at this --dpr (canvas_too_large)",
+	} {
+		srv := serveRecorded(t, name)
+		if r := srv.chartshot("render", "hello.mmd", "-o", "out.png"); r.code != exitcode.Refused.Int() || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+	c := startMCP(t, serveRecorded(t, "diagram_too_large_width").url)
+	content, isError := c.call("render_diagram", `{"source":"sequenceDiagram\n    A->>B: hi\n"}`)
+	if text, _ := content[0]["text"].(string); !isError || !strings.Contains(text, "; width 410 fits at this pixelRatio") || strings.Contains(text, "(w)") {
+		t.Errorf("tool: %v %v", isError, content)
+	}
+}

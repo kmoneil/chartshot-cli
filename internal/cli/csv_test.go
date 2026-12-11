@@ -1876,7 +1876,9 @@ func TestCSVOutputMistakes(t *testing.T) {
 		{[]string{"-o", "chart.png"}, exitUsage, "-o chart.png names an image, and csv writes the option, which is JSON"},
 		{[]string{"-o", "chart.SVG"}, exitUsage, "chartshot csv signups.csv -o chart.json, then chartshot render chart.json -o chart.SVG"},
 		{[]string{"-o", "./signups.csv"}, exitUsage, "-o ./signups.csv is the CSV it reads, and would be overwritten"},
-		{[]string{"-o", "no/such/dir/x.json"}, exitcode.File.Int(), "The option could not be written: no/such/dir/x.json could not be written"},
+		// Under a file, where no directory can be made (one that is not
+		// there yet is, t237).
+		{[]string{"-o", "signups.csv/x.json"}, exitcode.File.Int(), "The option could not be written: signups.csv/x.json could not be written"},
 	} {
 		r := chartshot(append([]string{"csv", "signups.csv"}, c.args...)...)
 		if r.code != c.code || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
@@ -2111,8 +2113,14 @@ func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
 	}
 	r := csvIn(three.String())
 	if !strings.Contains(r.stderr, fmt.Sprintf("chartshot csv: the option is %d bytes, past the 16 KB the server takes without an account, "+
-		"and would be refused: draw fewer columns with -y, or sum the rows with --every week or month\n", sentSize(r.stdout))) {
-		t.Errorf("three series: %d bytes, stderr %q", len(r.stdout), r.stderr)
+		"and would be refused: cut its lines to fit with `chartshot thin`, which keeps their peaks; draw fewer columns with -y; "+
+		"or sum the rows with --every week or month (--mean for readings)\n", sentSize(r.stdout))) || r.code != exitcode.Warnings.Int() {
+		t.Errorf("three series: %d bytes, exit %d, stderr %q", len(r.stdout), r.code, r.stderr)
+	}
+	// Bars: not thin, which leaves bars as they are.
+	r = csvIn(three.String(), "--type", "bar")
+	if !strings.Contains(r.stderr, "would be refused: draw fewer columns with -y; or sum the rows with --every week or month (--mean for readings)\n") {
+		t.Errorf("bars: %q", r.stderr)
 	}
 }
 
@@ -2120,8 +2128,8 @@ func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
 // bytes as render sends them, the newline after it not counted (t80).
 func TestTheSizeNotesStopAtTheServersLimit(t *testing.T) {
 	at, past := strings.Repeat("x", freeOption)+"\n", strings.Repeat("x", freeOption+1)
-	if sizeNote(at, "", "") != nil || sizeNote(past, "", "") == nil {
-		t.Errorf("csv: %q at, %q past", sizeNote(at, "", ""), sizeNote(past, "", ""))
+	if sizeNote(at, "", "", true, 1) != nil || sizeNote(past, "", "", true, 1) == nil {
+		t.Errorf("csv: %q at, %q past", sizeNote(at, "", "", true, 1), sizeNote(past, "", "", true, 1))
 	}
 	if !strings.Contains(sizeOf(sentSize(at)), "within") || !strings.Contains(sizeOf(sentSize(past)), "past") {
 		t.Errorf("thin: %q at, %q past", sizeOf(sentSize(at)), sizeOf(sentSize(past)))
@@ -4027,5 +4035,21 @@ func TestCSVTimeZones(t *testing.T) {
 		if r := csvIn(logger, "--tz", bad); r.code != exitUsage || !strings.Contains(r.stderr, "--tz takes a zone's name") {
 			t.Errorf("--tz %s: %+v", bad, r)
 		}
+	}
+}
+
+// Columns in one currency are said in one line, and a flat series on an
+// axis of units unlike is not told the remedy the units note gave a line
+// before (t237): a share price's file said "is in $" four times, and
+// "draw each on its own chart" twice.
+func TestCSVSaysEachThingOnce(t *testing.T) {
+	const prices = "Date,Close,Volume,Open\n2026-11-27,$86.99,1575057,$86.21\n2026-11-30,$86.75,1475373,$87.09\n"
+	r := csvIn(prices)
+	if !strings.Contains(r.stderr, "chartshot csv: Close and Open are in $, taken off their numbers\n") || strings.Contains(r.stderr, "Close is in $") {
+		t.Errorf("currencies: %s", r.stderr)
+	}
+	if strings.Count(r.stderr, "--split") != 1 ||
+		!strings.Contains(r.stderr, "Close and Open are under a tenth of Volume, and on one axis read as flat, a second reason to draw them apart\n") {
+		t.Errorf("advice: %s", r.stderr)
 	}
 }

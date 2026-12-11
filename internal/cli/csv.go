@@ -291,7 +291,7 @@ var csvCommand = Command{
 		fs.Var(&y, "y", "the `COLUMNS` to draw, comma-separated, or -y again (every one but x that holds numbers when not given)")
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise; line-stacked is filled areas, one on another)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
-		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout")
+		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout (-o - is stdout)")
 		dir := fs.String("d", "", "with --type sparkline or number, write one for each column into `DIR` (made if it is not there), each named as its column")
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
@@ -1356,7 +1356,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
-	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split), sizeNote(text, xKind, ask.every))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split), sizeNote(text, xKind, ask.every, lineKind(kind), len(ys)))
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")
@@ -2106,9 +2106,14 @@ func (t *csvTable) advice(ys []int, kind string, split bool) []string {
 	if len(small) > 1 {
 		note = fmt.Sprintf("%s are under a tenth of %s, and on one axis read as flat: ", listed(names), t.header[big])
 	}
-	if splits(kind, len(ys)) {
+	switch {
+	case t.unitNote(ys, kind, split) != "":
+		// Columns in units unlike were told the same a line before, -y
+		// for -y (t237): the size is said, and not the remedy again.
+		note = strings.TrimSuffix(note, ": ") + ", a second reason to draw them apart"
+	case splits(kind, len(ys)):
 		note += "run this again with --split, for each in its own panel with its own axis"
-	} else {
+	default:
 		note += "draw each on its own chart, with " + dashY(append([]int{big}, small...), t.header)
 	}
 	return append(notes, note)
@@ -2138,17 +2143,31 @@ func listed(items []string) string {
 
 // sizeNote says when the option is past what the server takes without an
 // account, and what would make it smaller.
-func sizeNote(text, xKind, every string) []string {
+func sizeNote(text, xKind, every string, lines bool, columns int) []string {
 	size := sentSize(text)
 	if size <= freeOption {
 		return nil
 	}
-	fewer := "or fewer rows"
+	var ways []string
+	if lines {
+		// thin fits a line of many points, its peaks kept; it leaves bars
+		// as they are (t237: the note never named it).
+		ways = append(ways, "cut its lines to fit with `chartshot thin`, which keeps their peaks")
+	}
+	if columns > 1 {
+		ways = append(ways, "draw fewer columns with -y")
+	}
 	if xKind == "dates" && every == "" {
-		fewer = "or sum the rows with --every week or month"
+		ways = append(ways, "sum the rows with --every week or month (--mean for readings)")
+	} else {
+		ways = append(ways, "draw fewer rows")
+	}
+	said := ways[len(ways)-1]
+	if len(ways) > 1 {
+		said = strings.Join(ways[:len(ways)-1], "; ") + "; or " + said
 	}
 	return []string{fmt.Sprintf("the option is %d bytes, past the 16 KB the server takes without an account, "+
-		"and would be refused: draw fewer columns with -y, %s", size, fewer)}
+		"and would be refused: %s", size, said)}
 }
 
 // counted is how many rows were drawn, as the aside says it: "3 rows", or

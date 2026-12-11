@@ -136,7 +136,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	summary := fmt.Sprintf("sankey of %s, each row a flow from its %s to its %s: %d %s between %d names, %d %s",
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
 		len(t.rows), plural(len(t.rows), "row", "rows"))
-	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, nonEmpty([]string{unitNote}), sizeNote(text, "labels", ""))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, nonEmpty([]string{unitNote}), sizeNote(text, "labels", "", false, 1))
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")

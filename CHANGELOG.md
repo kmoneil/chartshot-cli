@@ -219,6 +219,23 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- Round twelve's small ones. `csv` exits 4 when it says its option is
+  past the 16 KB a render without an account takes, where it exited 0,
+  and the note names `chartshot thin` for lines, and `-y` only when more
+  than one column is drawn. `thin` exits 4 when, asked to fit with no
+  `-n`, it cannot. `-o /dev/null`, `-o /dev/stdout` and a pipe are
+  written as they are, where the whole-or-nothing temporary file beside
+  them failed; `-o` into a directory not there yet makes it, as `-d`
+  does. A diagram too large to draw is offered `--dpr 2.42` or `-w 410`
+  (`pixelRatio` and `width` to an MCP tool), where the server's words
+  were "a width (w) of 410". Columns in one currency are said in one
+  line, and a flat series on an axis of units unlike no longer repeats
+  the units note's remedy. Two-letter guesses at a mistyped option are
+  kept to swapped or changed letters: `--log` was offered `-o` and
+  `--to`. Help says `--timeout`'s and `--no-retry`'s defaults, that `-o -`
+  is stdout, that `thin` never writes its input, and names `accTitle`
+  as a diagram's alt; help render's sentence on a diagram's options no
+  longer reads as their opposite.
 - `chartshot csv --tz ZONE` draws times written with their zone (`Z`,
   `+02:00`) on that clock, a zone's name (`Europe/Berlin`) or an offset,
   `--mark`'s times too, and names each change of the clock among them

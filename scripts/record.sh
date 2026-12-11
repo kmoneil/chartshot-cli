@@ -129,6 +129,16 @@ record validate_diagram_error /v1/validate "{\"source\":\"$broken\"}"
 # as text, the server lays it out and warns of the width it is drawn at.
 four='sequenceDiagram\n    Client->>Gateway: request\n    Gateway->>Service: forward\n    Service->>Database: query\n'
 record validate_diagram_narrow /v1/validate "{\"source\":\"$four\",\"format\":\"txt\",\"columns\":40}"
+# A diagram that lays out past the canvas, refused and drawn nothing:
+# thirty messages at a pixel ratio of 3, where a lower ratio fits, and two
+# hundred at 1, where only a narrower width does.
+long() {
+    s='sequenceDiagram\n' i=1
+    while [ "$i" -le "$1" ]; do s="$s    Alice->>Bob: message $i\n" i=$((i + 1)); done
+    printf '%s' "$s"
+}
+record diagram_too_large_ratio /v1/diagram "{\"source\":\"$(long 30)\",\"format\":\"png\",\"pixelRatio\":3}"
+record diagram_too_large_width /v1/diagram "{\"source\":\"$(long 200)\",\"format\":\"png\"}"
 
 record bad_parameter    /v1/chart "{\"option\":$bars,\"width\":99999}"
 record invalid_json     /v1/chart '{"option":{"series":[}}'

@@ -334,6 +334,21 @@ func TestNearest(t *testing.T) {
 		{"chart", ""},
 		{"", ""},
 	}
+	// Two edits are two letters swapped or changed, or two dropped from a
+	// long word, and not a word a letter or two shorter (t237).
+	flags := []string{"-o", "--to", "--locale", "--height", "--title", "--labels", "--customer_id"}
+	for _, c := range []struct{ given, want string }{
+		{"--log", ""},
+		{"--logscale", ""},
+		{"--hieght", "--height"},
+		{"--titel", "--title"},
+		{"--custmr_id", "--customer_id"},
+		{"--labls", "--labels"},
+	} {
+		if got := strings.Join(nearest(c.given, flags), ","); got != c.want {
+			t.Errorf("nearest(%q) = %q, want %q", c.given, got, c.want)
+		}
+	}
 	for _, c := range cases {
 		got := strings.Join(nearest(c.given, names), ",")
 		if got != c.want {

@@ -495,14 +495,22 @@ func TestAnOptionThatCannotBeReadIsExit2(t *testing.T) {
 
 func TestAnOutputThatCannotBeWrittenCostsNoChart(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
-	srv := serveRecorded(t, "render_clean")
-	r := srv.chartshot("render", "option.json", "-o", "nowhere/chart.png")
-	want := "chartshot render: The image could not be written: nowhere/chart.png could not be written: no such file or directory (unwritable_output)\n"
-	if r != (result{exitcode.File.Int(), "", want}) {
-		t.Errorf("%+v\nwant stderr %q", r, want)
+	srv := serveRecorded(t, "render_clean", "render_clean")
+	// Under a file, no directory can be made.
+	r := srv.chartshot("render", "option.json", "-o", "option.json/chart.png")
+	if r.code != exitcode.File.Int() || r.stdout != "" ||
+		!strings.HasPrefix(r.stderr, "chartshot render: The image could not be written: option.json/chart.png could not be written: ") {
+		t.Errorf("%+v", r)
 	}
 	if n := len(srv.requests()); n != 0 {
 		t.Errorf("%d requests were sent for an image that could not be written", n)
+	}
+	// One that is not there yet is made, as -d makes its directory (t237).
+	if r := srv.chartshot("render", "option.json", "-o", "charts/today/chart.png"); r.code != 0 || r.stdout != "charts/today/chart.png\n" {
+		t.Errorf("a new directory: %+v", r)
+	}
+	if _, err := os.Stat(filepath.Join("charts", "today", "chart.png")); err != nil {
+		t.Error(err)
 	}
 }
 

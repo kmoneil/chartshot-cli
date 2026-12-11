@@ -597,7 +597,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		}
 	}
 	notes = slices.Concat(notes, laid, ask.slideNotes(tall))
-	notes = append(notes, sizeNote(text, "labels", "")...)
+	notes = append(notes, sizeNote(text, "labels", "", false, 1)...)
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")

@@ -179,7 +179,7 @@ func (p csvPlot) sparklines(ask csvAsk, counted string, read []string, leftOut [
 	}
 	notes = append(notes, fmt.Sprintf("laid out for %d by %d, which the file carries, so render draws it so with no -w or -h; "+
 		"the %d pixels at its foot are kept clear, for the mark drawn there without an account", *set.width.v, *set.height.v, sparkFoot))
-	notes = append(notes, sizeNote(texts[0], p.xKind, ask.every)...)
+	notes = append(notes, sizeNote(texts[0], p.xKind, ask.every, true, 1)...)
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")

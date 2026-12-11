@@ -582,15 +582,31 @@ func (t *csvTable) setMarks(mark func(columnNumbers) rune) {
 // their numbers and which formulas failed in them.
 func (t *csvTable) numberNotes(ys []int) []string {
 	var notes []string
+	// Columns in one currency are said together, a line for each
+	// currency: a share price's Open, High, Low and Close were four lines
+	// that said the same (t237).
+	var currencies []string
+	inCurrency := map[string][]string{}
+	for _, i := range ys {
+		if i < len(t.numbers) && len(t.numbers[i].currencies) == 1 {
+			c := t.numbers[i].currencies[0]
+			if inCurrency[c] == nil {
+				currencies = append(currencies, c)
+			}
+			inCurrency[c] = append(inCurrency[c], t.header[i])
+		}
+	}
+	for _, c := range currencies {
+		names := inCurrency[c]
+		notes = append(notes, fmt.Sprintf("%s %s in %s, taken off %s numbers", listed(names), plural(len(names), "is", "are"), c, plural(len(names), "its", "their")))
+	}
 	for _, i := range ys {
 		if i >= len(t.numbers) {
 			continue
 		}
 		c := t.numbers[i]
 		switch len(c.currencies) {
-		case 0:
-		case 1:
-			notes = append(notes, fmt.Sprintf("%s is in %s, taken off its numbers", t.header[i], c.currencies[0]))
+		case 0, 1:
 		default:
 			notes = append(notes, fmt.Sprintf("%s is in %s, taken off its numbers and drawn on one axis as if one",
 				t.header[i], strings.Join(c.currencies, " and ")))

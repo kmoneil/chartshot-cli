@@ -76,13 +76,13 @@ var renderCommand = Command{
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
 		"SVG at its layout's own size, or at -w's width; --dpr, --theme (default,\n" +
-		"neutral, dark, forest, base) and --bg are a chart's, and -h is not a\n" +
-		"diagram's. --txt draws it as text, in box-drawing characters, as a chart\n" +
-		"is: --cols is the width to fit, and --ascii keeps to plain ASCII; --ansi\n" +
-		"and --rows are a chart's. Only some types draw as text (`chartshot\n" +
-		"capabilities` lists each type's formats). A diagram with an error in it\n" +
-		"is not drawn: each error is a line on stderr, `file:line:column: error:\n" +
-		"message (code)`, and the exit is 3.\n" +
+		"neutral, dark, forest, base) and --bg work as they do for a chart, and\n" +
+		"-h is a chart's alone. --txt draws it as text, in box-drawing characters,\n" +
+		"as a chart is: --cols is the width to fit, and --ascii keeps to plain\n" +
+		"ASCII; --ansi and --rows are a chart's alone. Only some types draw as\n" +
+		"text (`chartshot capabilities` lists each type's formats). A diagram\n" +
+		"with an error in it is not drawn: each error is a line on stderr,\n" +
+		"`file:line:column: error: message (code)`, and the exit is 3.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
 	Bind: bindRender,
@@ -105,7 +105,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.StringVar(&b.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
 	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
 	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
-	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv's sparklines and tiles say their numbers), or its title, or a diagram's title or its kind")
+	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv's sparklines and tiles say their numbers), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
@@ -465,21 +465,43 @@ func unwritable(path string, err error) report.Report {
 
 // pending is an image file being written: a temporary file beside its
 // target, renamed onto the target once it is whole. A failure part way, an
-// interrupt or a refusal leaves the target as it was.
+// interrupt or a refusal leaves the target as it was. A target that is
+// not a file (/dev/null, /dev/stdout, a pipe) is written as it is:
+// direct.
 type pending struct {
 	f      *os.File
 	target string
 	done   bool
+	direct bool
 }
 
 // create opens the temporary file for target, in its directory, so the
 // rename at the end never crosses a file system. It is made as any new
 // file is, so the image ends with the permissions the umask gives.
+//
+// A device or a pipe has no directory to put one in that it can be
+// renamed from: -o /dev/stdout and -o /dev/null were "permission
+// denied", from the temporary file in /dev (t237). It is opened and
+// written in place.
 func create(target string) (*pending, error) {
+	if info, err := os.Stat(target); err == nil && !info.Mode().IsRegular() && !info.IsDir() {
+		f, err := os.OpenFile(target, os.O_WRONLY, 0)
+		if err != nil {
+			return nil, err
+		}
+		return &pending{f: f, target: target, direct: true}, nil
+	}
 	dir, base := filepath.Split(target)
 	for range 10 {
 		name := filepath.Join(dir, "."+base+"."+strconv.FormatUint(rand.Uint64(), 36)+".tmp")
 		f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+		if errors.Is(err, fs.ErrNotExist) && dir != "" {
+			// -o charts/today/a.png, where charts/today is not yet: made,
+			// as -d makes its directory (t237).
+			if os.MkdirAll(dir, 0o777) == nil {
+				f, err = os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+			}
+		}
 		if errors.Is(err, fs.ErrExist) {
 			continue
 		}
@@ -494,6 +516,13 @@ func create(target string) (*pending, error) {
 // commit writes the image and puts it in place of the target.
 func (p *pending) commit(image []byte) error {
 	_, err := p.f.Write(image)
+	if p.direct {
+		if cerr := p.f.Close(); err == nil {
+			err = cerr
+		}
+		p.done = err == nil
+		return err
+	}
 	if err == nil {
 		// On disk before the rename, so a crash after it cannot leave an
 		// empty file where the old image was.
@@ -519,5 +548,7 @@ func (p *pending) discard() {
 		return
 	}
 	_ = p.f.Close()
-	_ = os.Remove(p.f.Name())
+	if !p.direct {
+		_ = os.Remove(p.f.Name())
+	}
 }

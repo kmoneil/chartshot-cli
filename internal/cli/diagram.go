@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -173,7 +174,29 @@ func diagnosticsOf(ws []api.Warning, input string) []report.Warning {
 // error in it is refused with where each is, and the report carries
 // them as its warnings, a line each.
 func diagramFailure(err error, baseURL, input string) report.Report {
+	return diagramFailureIn(err, baseURL, input, "--dpr", "-w")
+}
+
+// offeredFit is what the server offers a diagram past the canvas: "a
+// pixel ratio of 2.42 fits", or "a width (w) of 410 fits at this ratio",
+// in its own names, w its link's parameter.
+var offeredFit = regexp.MustCompile(`; a (pixel ratio|width \(w\)) of ([0-9.]+) fits( at this ratio)?$`)
+
+// diagramFailureIn is diagramFailure with what a refusal offers named as
+// the caller takes it: --dpr 2.42 and -w 410 on the command line, and
+// pixelRatio and width to a tool (t237: "a width (w) of 1464" named
+// neither).
+func diagramFailureIn(err error, baseURL, input, ratio, width string) report.Report {
 	rep := failure(err, baseURL)
+	if rep.Error != nil {
+		rep.Error.Detail = offeredFit.ReplaceAllStringFunc(rep.Error.Detail, func(s string) string {
+			m := offeredFit.FindStringSubmatch(s)
+			if m[1] == "pixel ratio" {
+				return "; " + ratio + " " + m[2] + " fits"
+			}
+			return "; " + width + " " + m[2] + " fits at this " + ratio
+		})
+	}
 	var p *api.Problem
 	if errors.As(err, &p) && len(p.Warnings) > 0 {
 		rep.Warnings = diagnosticsOf(p.Warnings, input)

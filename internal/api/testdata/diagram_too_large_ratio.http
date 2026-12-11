@@ -1,0 +1,5 @@
+HTTP 422
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#canvas_too_large","title":"The image would be too large","status":422,"detail":"the diagram lays out at 450 by 1509 at a pixel ratio of 3, past this plan's 4000000 device pixels or 8192 on a side; a pixel ratio of 2.42 fits","code":"canvas_too_large","request_id":"recorded0request"}

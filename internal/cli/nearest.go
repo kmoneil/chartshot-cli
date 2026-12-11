@@ -31,9 +31,15 @@ func nearest(given string, candidates []string) []string {
 			d = min(d, 1)
 		}
 		// A word within two edits of a word no longer than two edits is
-		// near everything.
-		if d <= 2 && d < runes {
-			near = append(near, scored{c, d})
+		// near everything. Two edits are two letters swapped or changed,
+		// or two dropped from a long word: --log was offered -o and --to,
+		// and --logscale --locale, other words a letter or two shorter
+		// (t237).
+		other := utf8.RuneCountInString(name)
+		if d <= 1 || d == 2 && (other == runes || min(other, runes) >= 7) {
+			if d < runes && d < other {
+				near = append(near, scored{c, d})
+			}
 		}
 	}
 	sort.SliceStable(near, func(i, j int) bool { return near[i].d < near[j].d })
