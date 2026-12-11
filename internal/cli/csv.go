@@ -143,7 +143,8 @@ var csvCommand = Command{
 		"A long table (--by):\n" +
 		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
 		"series for each name: --by names the column of names, found by itself\n" +
-		"when one column fits, and -y the column of numbers drawn. -y of two\n" +
+		"when one column fits (not with --sum or --mean, which put a name's\n" +
+		"rows into one), and -y the column of numbers drawn. -y of two\n" +
 		"to four draws a panel for each name, up to four, each column a series\n" +
 		"in it of one colour in all: -y Umsatz,Kosten --by Region. --name\n" +
 		"Umsatz=Revenue renames a column in every panel and the legend, and\n" +

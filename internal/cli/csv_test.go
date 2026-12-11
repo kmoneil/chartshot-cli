@@ -2469,6 +2469,56 @@ func TestCSVCountsAndAddsUpTheRowsOfAName(t *testing.T) {
 	}
 }
 
+// --sum and --mean of a file that could be read as a long table, a row
+// for each service and day, put each name's rows into one (t262): csv
+// found the days as --by by itself, which left each service one row, and
+// refused for want of a name on two rows, of a file whose names repeat.
+// With --by given the refusal stands, and says what --by did; --every's
+// periods still find the series by themselves.
+func TestSumAndMeanTakeANameOnSeveralRowsAsRowsToPutIntoOne(t *testing.T) {
+	const calls = "day,svc,ms,ok\n2026-01-01,a,5,9\n2026-01-01,b,7,8\n2026-01-02,a,6,9\n2026-01-02,b,9,7\n"
+	for _, c := range []struct {
+		name            string
+		args            []string
+		x, data, wantIn string
+	}{
+		{"--mean", []string{"-x", "svc", "--mean", "-y", "ms"}, `["a","b"]`, `[5.5,8]`, "bar of ms by svc (labels), 2 names averaged from 4 rows"},
+		{"--sum", []string{"-x", "svc", "--sum", "-y", "ok"}, `["a","b"]`, `[18,15]`, "2 names summed from 4 rows"},
+		{"--sum of bars lying down", []string{"-x", "svc", "--sum", "-y", "ok", "--type", "bar-horizontal"}, "", `[18,15]`, "2 names summed from 4 rows"},
+		{"--mean by date", []string{"--mean", "-y", "ms", "--type", "bar"}, "", `[6,7.5]`, "2 names averaged from 4 rows"},
+	} {
+		r := csvIn(calls, c.args...)
+		o := optionOf(t, r)
+		if c.x != "" {
+			if got := jsonOf(path(t, o, "xAxis", "data")); got != c.x {
+				t.Errorf("%s: x %s, want %s", c.name, got, c.x)
+			}
+		}
+		if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != c.data || !strings.Contains(r.stderr, c.wantIn) {
+			t.Errorf("%s: %s, want %s; stderr %q", c.name, got, c.data, r.stderr)
+		}
+		if len(path(t, o, "series").([]any)) != 1 || strings.Contains(r.stderr, "a series for each") || strings.Contains(r.stderr, "as in a long table") {
+			t.Errorf("%s: read as a long table: %q", c.name, r.stderr)
+		}
+	}
+
+	// --by given: each name is one row once the days are series, which the
+	// refusal says, where it said no name of the file was on two rows.
+	r := csvIn(calls, "-x", "svc", "--by", "day", "--mean", "-y", "ms")
+	if want := "--mean averages the rows of one name along x, and --by day leaves one row for each name in svc, a series for each of its own: leave out --by, and each name's rows are averaged"; r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {
+		t.Errorf("--by --mean: %+v\nwant stderr holding %q", r, want)
+	}
+	// Periods are not names: a series for each service, each month's mean.
+	r = csvIn(calls, "--every", "month", "--mean", "-y", "ms")
+	if o := optionOf(t, r); len(path(t, o, "series").([]any)) != 2 || !strings.Contains(r.stderr, "a series for each svc (a, b), of ms") {
+		t.Errorf("--every --mean of a long table: %q", r.stderr)
+	}
+	// And with neither, the long table is found as it was.
+	if o := optionOf(t, csvIn(calls, "-y", "ms")); len(path(t, o, "series").([]any)) != 2 {
+		t.Errorf("a long table with no --sum: %s", jsonOf(path(t, o, "series")))
+	}
+}
+
 // A sankey's colours are its branches' (t188): a tree's one first name
 // grey and each of its children a colour its own children share, in the
 // order of the branches, so that no band crosses another; and where a

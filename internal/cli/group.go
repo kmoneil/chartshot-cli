@@ -257,9 +257,15 @@ func (t *csvTable) nothingToGroup(xi int, xKind string, ask csvAsk) *report.Repo
 	if ask.count || len(seen) < len(t.rows) {
 		return nil
 	}
-	flag, does := "--sum", "adds up"
+	flag, does, done := "--sum", "adds up", "added up"
 	if ask.mean {
-		flag, does = "--mean", "averages"
+		flag, does, done = "--mean", "averages", "averaged"
+	}
+	if ask.by != "" {
+		// t is the long table put wide, a row for each x: the file's own
+		// names may well repeat, and it is --by that left each one row.
+		return csvUsage("%s %s the rows of one name along x, and --by %s leaves one row for each name in %s, a series for each of its own: leave out --by, and each name's rows are %s",
+			flag, does, ask.by, t.header[xi], done)
 	}
 	hint := ""
 	if xKind == "dates" {

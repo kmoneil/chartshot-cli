@@ -87,6 +87,17 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot capabilities` prints a list of sentences a line each, as
   the diagrams' `differences`, which ran together joined by commas.
 
+### Fixed
+
+- `chartshot csv --sum` and `--mean` refused a file whose names repeat
+  with "no cell of svc is on two rows" when another column could have
+  been a long table's names (a row for each service and day): csv took
+  that column as `--by` by itself, which left each name one row and
+  nothing to add up. With `--sum` or `--mean` and no `--by`, a name on
+  several rows is rows to put into one, and no such column is looked
+  for; `--every` still finds it. With `--by` given, the refusal says
+  that `--by` left each name one row and to leave it out.
+
 ## [0.4.1] - 2026-12-11
 
 ### Added

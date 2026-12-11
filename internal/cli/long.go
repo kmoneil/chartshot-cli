@@ -108,6 +108,12 @@ func (t *csvTable) byColumn(xi int, ask csvAsk) (bi int, notes []string, bad *re
 		return bi, nil, byUsage(t, xi, bi, ask.kind)
 	case ask.kind == "pie" || ask.kind == "scatter" || !t.xRepeats(xi):
 		return -1, nil, nil
+	case ask.grouped():
+		// A name on several rows is what --sum and --mean are given for,
+		// not the mark of a long table: a column found here left each
+		// name one row, and the call refused for having nothing to put
+		// into one, of a file whose names plainly repeat (t262).
+		return -1, nil, nil
 	}
 	fits := t.nameColumns(xi)
 	switch len(fits) {
