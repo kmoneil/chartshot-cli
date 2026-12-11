@@ -101,6 +101,37 @@ $ gh workflow run bump-chartshot.yml --repo kmoneil/homebrew-tap -f tag=v0.1.0
 A red `announce` does not mean the release is bad. It means `brew install`
 or `scoop install` still gets the previous one.
 
+## The server's number
+
+The server names the current release in a `Chartshot-Cli-Release` header
+on each answer. A release of chartshot older than that says so on stderr,
+once a day, with the upgrade for the way it was installed (`brew upgrade
+chartshot`, `scoop update chartshot`, `go install ...@latest` or the
+release page). The server's number is set by hand, in the server, and no
+step here moves it.
+
+Once Homebrew and Scoop have the release (both bumps green, or run by hand
+as above), ask for the server's number to move to it, and for the server
+to be deployed. Not before: until the tap has it, `brew upgrade chartshot`
+upgrades nothing, and the line that tells users to run it sends them
+nowhere. A pre-release is never the server's number, as it is never
+announced.
+
+Then check that the server says it:
+
+```console
+$ curl -s -o /dev/null -D - https://charts.littleguy.dev/v1/capabilities | grep -i chartshot-cli-release
+Chartshot-Cli-Release: 0.1.0
+```
+
+And that the release before says it is behind, once it has heard from the
+server (any command that asks it, as `capabilities --fresh`):
+
+```console
+$ chartshot_0.0.9_darwin_arm64/chartshot capabilities --fresh > /dev/null
+$ chartshot_0.0.9_darwin_arm64/chartshot version
+```
+
 ## What ships
 
 | Archive | Holds |
