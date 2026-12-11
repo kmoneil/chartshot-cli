@@ -248,6 +248,15 @@ notes, and will not publish a version without one (RELEASING.md).
   writes each cell's number, `--share` each row's as percents, and
   `--max`/`--min` set the scale's ends. `--share` keeps a blank cell
   blank, where it was written 0.
+- `chartshot csv` turns the names along x under a line as it does under
+  bars, where they do not fit flat at the width it lays the chart out
+  for: the server leaves out names under any series now, and warns, and
+  a line over eight service names at 400 wide lost five. Turned, each
+  stands in the middle of its share as a bar's does, and stderr names
+  the width that has room for them flat. A long first name is turned
+  further where it would take the plot's width, and in `--split`'s
+  panels, under bars too, where it would reach past their left edge
+  (the server moved the bottom panel's edge, and warned).
 - In step with the server as deployed on 2026-12-11. Without an account
   an option may be 64 KB and 40,000 values, where it was 16 KB and
   10,000: `csv`'s and `thin`'s size notes, the size `thin` cuts to, the

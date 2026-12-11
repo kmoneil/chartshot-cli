@@ -1597,15 +1597,44 @@ func TestCSVTurnsNamesUnderBarsThatDoNotFit(t *testing.T) {
 		t.Errorf("150 wide: %s", r.stderr)
 	}
 	// Names their neighbours give away (Q1 2026, a digit in each) the
-	// server leaves out without a word, and so are kept flat; a line's
-	// names are each drawn, and stay so.
+	// server leaves out without a word, and so are kept flat.
 	nodes := "node,n\nnode-01,1\nnode-02,2\nnode-03,3\nnode-04,4\nnode-05,5\nnode-06,6\nnode-07,7\nnode-08,8\n"
-	for _, c := range []struct {
-		csv  string
-		args []string
-	}{{nodes, []string{"--type", "bar"}}, {services, []string{"-y", "errors", "--type", "line"}}} {
-		if o := chartOf(optionOf(t, csvIn(c.csv, append(c.args, "-w", "300", "-h", "300")...))); label(o, "xAxis") != "null" {
-			t.Errorf("%v: %s", c.args, label(o, "xAxis"))
+	if o := chartOf(optionOf(t, csvIn(nodes, "--type", "bar", "-w", "300", "-h", "300"))); label(o, "xAxis") != "null" {
+		t.Errorf("names with a digit: %s", label(o, "xAxis"))
+	}
+	// A line's names too (t243): the server leaves them out and warns as
+	// under bars since 2026-12-11. Flat, the first and last are at the
+	// plot's edges, so they share its width among one fewer and fit a
+	// little sooner; turned, each stands in the middle of its share as a
+	// bar's does, the axis's gap at its ends back, and the note names
+	// the width that has room for them flat: a line has no other form.
+	r = csvIn(services, "-y", "errors", "--type", "line", "-w", "300", "-h", "300")
+	if o := chartOf(optionOf(t, r)); label(o, "xAxis") != `{"interval":0,"rotate":30}` || path(t, o, "xAxis", "boundaryGap") != nil ||
+		!strings.Contains(r.stderr, "chartshot csv: the names along x are turned 30° for each to be drawn at 300 wide: -w 550 has room for them flat\n") {
+		t.Errorf("a line at 300: %s\n%s", jsonOf(path(t, o, "xAxis")), r.stderr)
+	}
+	r = csvIn(services, "-y", "errors", "--type", "line", "-w", "600", "-h", "300")
+	if o := chartOf(optionOf(t, r)); label(o, "xAxis") != "null" || path(t, o, "xAxis", "boundaryGap") != false || strings.Contains(r.stderr, "turned") {
+		t.Errorf("a line at 600: %s\n%s", jsonOf(path(t, o, "xAxis")), r.stderr)
+	}
+	// Where even upright they have no room, the width that has.
+	if r := csvIn(services, "-y", "errors", "--type", "line", "-w", "150", "-h", "300"); !strings.Contains(r.stderr,
+		"chartshot csv: the 8 names along x have no room each at 150 wide, even upright, and the server leaves some out: -w 200\n") {
+		t.Errorf("a line at 150: %s", r.stderr)
+	}
+	// A long first name turned a little reaches left of the plot, and a
+	// grid that holds its labels gives up width for it: upright at 250,
+	// where 45° ran its names together.
+	const long = "service,p95,p50\ncheckout-service,5,2\nbilling-gateway,3,1\nsearch-indexer,8,4\nimage-resizer,2,1\nauth-provider,7,3\nnotification-hub,4,2\ncatalog-reader,6,3\npartner-bridge,1,1\n"
+	if o := chartOf(optionOf(t, csvIn(long, "-y", "p95", "--type", "line", "-w", "250"))); label(o, "xAxis") != `{"interval":0,"rotate":90}` {
+		t.Errorf("long names on a line at 250: %s", label(o, "xAxis"))
+	}
+	// In panels the left edge is one for all, set in pixels: a first name
+	// that would reach past it is turned further, where the server moved
+	// the bottom panel's edge and warned.
+	for _, kind := range []string{"line", "bar"} {
+		if o := chartOf(optionOf(t, csvIn(long, "--type", kind, "--split", "-w", "400", "-h", "600"))); label(o, "xAxis", 1) != `{"interval":0,"rotate":90}` {
+			t.Errorf("long names in %s panels: %s", kind, label(o, "xAxis", 1))
 		}
 	}
 	// Under panels one above the next, the bottom one's, with room under

@@ -14,8 +14,13 @@ import (
 // names at 400 wide lost four, said by no one before the server did.
 // csv turns them where they will not fit flat at the width it lays the
 // chart out for, as far as they need: turned, the lines of text stand
-// side by side, and a share holds one as wide as its line is tall. Lines
-// on names are drawn each, and keep theirs flat.
+// side by side, and a share holds one as wide as its line is tall. The
+// server left a line's names each drawn until 2026-12-11, and now
+// leaves them out and warns as it does under bars (t243), so a line's
+// are turned too. Flat, its first and last stand at the plot's edges and
+// they share its width among one fewer; turned, they stand as bars' do,
+// each in the middle of its share (turned), since a first name ending at
+// the plot's corner ran into the y axis's 0 on a slide.
 
 // arial is each printable ASCII character's width in Arial, in
 // thousandths of the text's size, from the space to the tilde: the
@@ -151,7 +156,7 @@ func (p csvPlot) plots(grid obj) (flat, drawn int) {
 // share holds one as its line is tall (turnSteps).
 func (p csvPlot) nameTurn(grid obj) (degrees, height int) {
 	names := p.xNames()
-	if (p.kind != "bar" && p.kind != "stacked-bars") || p.timeAxis() || p.xKind != "labels" || len(names) == 0 || !slices.ContainsFunc(names, func(n string) bool { return !told(n) }) {
+	if p.nameShares(true) == 0 || p.timeAxis() || p.xKind != "labels" || !slices.ContainsFunc(names, func(n string) bool { return !told(n) }) {
 		return 0, 0
 	}
 	scale := p.textScale()
@@ -160,17 +165,66 @@ func (p csvPlot) nameTurn(grid obj) (degrees, height int) {
 		widest = max(widest, textWidth(n, 12*scale))
 	}
 	flat, drawn := p.plots(grid)
-	if 1.3*1.02*widest < float64(flat)/float64(len(names)) {
+	if 1.3*1.02*widest < float64(flat)/float64(p.nameShares(true)) {
 		return 0, 0
 	}
-	share := float64(drawn) / float64(len(names))
+	shares := float64(p.nameShares(false))
 	for _, step := range turnSteps {
-		if share >= step.share*scale {
-			turned := float64(step.degrees) * math.Pi / 180
+		turned := float64(step.degrees) * math.Pi / 180
+		width := float64(drawn)
+		if lineKind(p.kind) && grid != nil {
+			// A grid that holds its labels moves its left edge right by
+			// as far as the first name reaches left of it, where that is
+			// further than the y labels do: a turned name ends under the
+			// middle of its share, half a share in. At 250 wide a line's
+			// plot lost a third to it, and names turned 45° for the wider
+			// plot ran into each other.
+			reach := textWidth(names[0], 12*scale) * math.Cos(turned)
+			width = min(width, (float64(flat)-reach)/(1-1/(2*shares)))
+		}
+		if grid == nil && textWidth(names[0], 12*scale)*math.Cos(turned)-width/(2*shares)+8 > float64(p.splitLeft()) {
+			// Panels have one left edge, set in pixels, and the server
+			// moves the bottom one's right to keep a first name on the
+			// chart that reaches past it: turned further, it does not.
+			continue
+		}
+		if width/shares >= step.share*scale {
 			return step.degrees, int(math.Ceil(widest*math.Sin(turned) + 14*scale*math.Cos(turned)))
 		}
 	}
 	return -1, 0
+}
+
+// nameShares is how many shares of the plot's width the names along x
+// stand in, flat or turned: one each under bars, and under a line one
+// fewer while they are flat, its first and last at the plot's edges
+// (measured against the server, 2026-12-11: eight names whose widest is
+// 90 px were each drawn from a plot of 937 under bars and of 820 under
+// a line, 1.3 times 90 in an eighth and in a seventh). 0 for a chart
+// whose names are not turned.
+func (p csvPlot) nameShares(flat bool) int {
+	count := len(p.xNames())
+	switch {
+	case p.kind == "bar" || p.kind == "stacked-bars":
+		return count
+	case lineKind(p.kind) && flat:
+		return max(count-1, min(count, 1))
+	case lineKind(p.kind):
+		return count
+	}
+	return 0
+}
+
+// widthFlat is the canvas's width at which the names along x of p, in
+// grid, are each drawn flat, to the next 50.
+func (p csvPlot) widthFlat(grid obj) int {
+	widest := 0.0
+	for _, n := range p.xNames() {
+		widest = max(widest, textWidth(n, 12*p.textScale()))
+	}
+	flat, _ := p.plots(grid)
+	need := p.canvasWidth() - flat + int(math.Ceil(1.3*1.02*widest*float64(p.nameShares(true))))
+	return (need + 49) / 50 * 50
 }
 
 // turnNote says the names along x of o, the option drawn, were turned
@@ -184,25 +238,32 @@ func (p csvPlot) turnNote(o obj) string {
 	}
 	grid, _ := keyOf(o, "grid").(obj)
 	degrees, _ := p.nameTurn(grid)
+	// Bars lie along y with their names flat beside them; a line has no
+	// such form, and the width that has room is what there is to say.
+	flat, each := "--type bar-horizontal lays them flat", "--type bar-horizontal draws each, or "
+	if lineKind(p.kind) {
+		flat, each = fmt.Sprintf("-w %d has room for them flat", p.widthFlat(grid)), ""
+	}
 	switch {
 	case degrees > 0:
-		return fmt.Sprintf("the names along x are turned %d° for each to be drawn at %d wide: --type bar-horizontal lays them flat", degrees, p.canvasWidth())
+		return fmt.Sprintf("the names along x are turned %d° for each to be drawn at %d wide: %s", degrees, p.canvasWidth(), flat)
 	case degrees < 0:
-		count := len(p.xNames())
 		_, drawn := p.plots(grid)
 		upright := turnSteps[len(turnSteps)-1].share
-		need := p.canvasWidth() - drawn + int(math.Ceil(float64(count)*upright*p.textScale()))
-		return fmt.Sprintf("the %d names along x have no room each at %d wide, even upright, and the server leaves some out: --type bar-horizontal draws each, or -w %d",
-			count, p.canvasWidth(), (need+49)/50*50)
+		need := p.canvasWidth() - drawn + int(math.Ceil(float64(p.nameShares(false))*upright*p.textScale()))
+		return fmt.Sprintf("the %d names along x have no room each at %d wide, even upright, and the server leaves some out: %s-w %d",
+			len(p.xNames()), p.canvasWidth(), each, (need+49)/50*50)
 	}
 	return ""
 }
 
 // turned is the x axis x with its names turned degrees, each drawn, and
-// as it is for none.
+// as it is for none. A line's axis then has a gap at its ends as bars'
+// has, each name in the middle of its share.
 func turned(x obj, degrees int) obj {
 	if degrees <= 0 {
 		return x
 	}
+	x = x.without("boundaryGap")
 	return setKey(x, "axisLabel", setKey(setKey(objOf(keyOf(x, "axisLabel")), "interval", 0), "rotate", degrees))
 }
