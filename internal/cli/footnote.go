@@ -85,6 +85,10 @@ func footnoted(o obj, ask csvAsk) obj {
 	if legend, ok := keyOf(o, "legend").(obj); ok && index(legend, "bottom") >= 0 {
 		o = setKey(o, "legend", setKey(legend, "bottom", raise(keyOf(legend, "bottom"))))
 	}
+	// A heatmap's key of colours, under it.
+	if key, ok := keyOf(o, "visualMap").(obj); ok && index(key, "bottom") >= 0 {
+		o = setKey(o, "visualMap", setKey(key, "bottom", raise(keyOf(key, "bottom"))))
+	}
 	if series, ok := keyOf(o, "series").([]any); ok {
 		series = slices.Clone(series)
 		for n, s := range series {

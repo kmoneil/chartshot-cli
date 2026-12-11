@@ -219,6 +219,15 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `csv --type heatmap` colours a cell for each number, its key under
+  it: from 0, or red and blue about 0 where the numbers lie both sides.
+  A file that is the grid (a cohort's weeks, a confusion matrix) is
+  drawn as it reads; a long table with `-x` along the bottom and
+  `--by`'s names up the side, days and months in their order, its
+  numbers from `-y` or `--count`. A blank cell is none; `--labels`
+  writes each cell's number, `--share` each row's as percents, and
+  `--max`/`--min` set the scale's ends. `--share` keeps a blank cell
+  blank, where it was written 0.
 - `render --changed` skips an image drawn from just what would be sent
   now (the option or source and every setting that changes the image),
   by a hash of it kept beside the images in `.chartshot-drawn.json`.

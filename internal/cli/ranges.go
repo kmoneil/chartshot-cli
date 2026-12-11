@@ -36,7 +36,7 @@ func (a csvAsk) rangesMistake() string {
 		return "--every puts dates into periods, and --ranges numbers into ranges: give one"
 	case ranged && len(a.order) > 0:
 		return "--ranges draws its ranges in their order: leave out --order"
-	case a.share && !a.count:
+	case a.share && !a.count && a.kind != "heatmap":
 		return "--share draws --count's counts as percents of the rows: give --count too"
 	case a.share && a.unit != "":
 		return "--share's numbers are percents: leave out --unit"
@@ -237,7 +237,7 @@ func (t *csvTable) withEmpty(xi int, ys []int, drawn []string, mean bool) *csvTa
 // of numbers that holds many: a bar a number, the last few of one row
 // each. "" when it holds a dozen or fewer.
 func (t *csvTable) rangesNote(xi int, ask csvAsk) string {
-	if !ask.grouped() || t.xKind(xi) != "numbers" {
+	if !ask.grouped() || t.xKind(xi) != "numbers" || ask.kind == "heatmap" {
 		return ""
 	}
 	var values []float64
@@ -296,7 +296,11 @@ func (t *csvTable) asShares(ys []int, kind string, ask csvAsk) (*csvTable, []str
 	}
 	for w, whole := range wholes {
 		for n, v := range toHundred(shares[w], places) {
-			out.rows[whole[n][0]][ys[whole[n][1]]] = strconv.FormatFloat(v, 'f', -1, 64)
+			r, i := whole[n][0], ys[whole[n][1]]
+			// A gap stays one: a heatmap's blank cell is no cell.
+			if _, gap, _ := t.cell(i, t.rows[r][i]); !gap {
+				out.rows[r][i] = strconv.FormatFloat(v, 'f', -1, 64)
+			}
 		}
 	}
 	for _, i := range ys {
@@ -306,6 +310,10 @@ func (t *csvTable) asShares(ys []int, kind string, ask csvAsk) (*csvTable, []str
 	}
 	what := "all the rows counted"
 	switch {
+	case kind == "heatmap" && stacked:
+		what = "its row, so that each row is a whole"
+	case kind == "heatmap":
+		what = "the cells of its row, so that each row is a whole"
 	case stacked:
 		what = "the rows of its bar, so that each bar is a whole"
 	case len(ys) > 1:
@@ -317,7 +325,9 @@ func (t *csvTable) asShares(ys []int, kind string, ask csvAsk) (*csvTable, []str
 // stackedShares is whether --share makes each stack a whole: several
 // series, stacked.
 func stackedShares(ys []int, kind string, ask csvAsk) bool {
-	return ask.share && len(ys) > 1 && (kind == "stacked-bars" || kind == "line-stacked")
+	// A heatmap of the file's grid: each of its rows, the cells across.
+	across := kind == "heatmap" && !ask.acrossX()
+	return ask.share && len(ys) > 1 && (kind == "stacked-bars" || kind == "line-stacked" || across)
 }
 
 // shareWholes is the cells of each whole --share's percents are of, as

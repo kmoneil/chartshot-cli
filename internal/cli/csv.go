@@ -44,6 +44,7 @@ const csvTasks = "By task, each told of in a part of its own, listed after the o
 	"  dates put into months, weeks or days          --every\n" +
 	"  a noisy series as its rolling mean            --rolling\n" +
 	"  a survey's answers as shares                  --type likert, --totals\n" +
+	"  a grid of cells coloured by their numbers     --type heatmap\n" +
 	"  against a target, or under a limit            --target, --limit\n" +
 	"  a release or an outage on the chart           --mark\n" +
 	"  a series named, a title and a subtitle        --name, --title, --subtitle, --footnote\n" +
@@ -75,7 +76,7 @@ var csvCommand = Command{
 		"no network.\n" +
 		"\n" +
 		csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "tiles", "split", "sankey"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "tiles", "split", "sankey"},
 	More: "The file:\n" +
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +
@@ -197,6 +198,19 @@ var csvCommand = Command{
 		"adds the rest into one, Other, last. stderr names what went into it;\n" +
 		"--highlight Other names it in any language. One left over is drawn\n" +
 		"as itself. Not with --mean or --ratio, whose numbers do not add up.\n" +
+		"\n" +
+		"Heatmaps (--type heatmap):\n" +
+		"--type heatmap colours a cell for each number, on a scale whose key is\n" +
+		"under it: from 0, or about 0 in red and blue where the numbers lie both\n" +
+		"sides of it (gains and losses); --max and --min set its ends. A file\n" +
+		"that is the grid (a cohort's weeks, a confusion matrix) is drawn as it\n" +
+		"reads: its first column's names down the side, its header along the\n" +
+		"top. A long table, a row for each pair, is drawn with -x along the\n" +
+		"bottom and --by's names up the side (days and months in their order):\n" +
+		"-y the number, or --count how many rows each pair has (--count -x hour\n" +
+		"--by weekday). A blank cell is none. --labels writes each cell's\n" +
+		"number, dark or light by its colour; --share draws each row's as\n" +
+		"percents of it, on a scale to 100%.\n" +
 		"\n" +
 		"A survey (--type likert):\n" +
 		"Each row is one person's answers and each column a question. Every\n" +
@@ -465,7 +479,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep := fromCSV(table, ask)
@@ -544,7 +558,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "sankey", "likert", "sparkline", "number"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "sankey", "likert", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
@@ -1262,6 +1276,9 @@ type csvAsk struct {
 	footnote string
 	// rolling is --rolling's N, each series a mean of N rows (rolled).
 	rolling int
+	// byGiven is whether --by was given, or found, before rows were put
+	// into one by it (acrossX).
+	byGiven bool
 	// top is --top's N, the largest kept and the rest added into Other
 	// (topped).
 	top int
@@ -1314,6 +1331,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// those with no name to be counted under.
 	rows := len(t.rows) - t.nameless(xi, ask)
 	var drawnRanges, rangeNotes []string
+	// Said before --count's rows put into one take --by's column.
+	ask.byGiven = ask.by != ""
 	if t, xi, ask.by, drawnRanges, rangeNotes, bad = t.toGroup(xi, ask); bad != nil {
 		return *bad
 	}
@@ -1384,7 +1403,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != ""}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1821,6 +1840,10 @@ type csvPlot struct {
 	ys          []int
 	kind, xKind string
 	title       string
+	// across is whether a heatmap's rows lie along x, a long table's
+	// (acrossX), or up the side, the file's grid's; shares whether its
+	// numbers are --share's, a scale to 100%.
+	across, shares bool
 	// xName and yName are the axes' names, where they have them
 	// (axisNames).
 	xName, yName string
@@ -2050,6 +2073,8 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	switch p.kind {
 	case "pie":
 		return p.pieOption()
+	case "heatmap":
+		return p.heatmapOption()
 	case "scatter":
 		option, notes = p.scatterOption()
 		return p.recoloured(option), append(notes, p.t.unitNotes(p.ys, false)...), nil
@@ -2168,7 +2193,7 @@ func (t *csvTable) sameDates(xi int, bars bool) []string {
 // are colours, or one so small beside another that it reads as flat.
 func (t *csvTable) advice(ys []int, kind string, split bool) []string {
 	var notes []string
-	if len(ys) > len(palette) {
+	if len(ys) > len(palette) && kind != "heatmap" {
 		notes = append(notes, fmt.Sprintf("%d series is more than the %d colours, which repeat: --top %d adds the smallest into Other, or draw several charts", len(ys), len(palette), len(palette)-1))
 	}
 	if split || (kind != "line" && kind != "bar" && kind != "bar-horizontal" && kind != "scatter") {

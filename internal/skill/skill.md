@@ -518,6 +518,8 @@ needs no shell redirect, which command checks may stop.
 - `--type likert` draws a survey (a row a person, a column a
   question) as bars of shares about the middle answer; `-y Q --by
   role`, one question with a bar a role.
+- `--type heatmap` colours a grid's cells (a matrix as the file lays it
+  out, or `--count -x hour --by weekday`); `--labels`, `--share` a row's.
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` stay under (`2,8` within): misses in red; a log of
   dates is a line, stretches named.
