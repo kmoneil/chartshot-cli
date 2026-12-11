@@ -865,7 +865,7 @@ func TestCSVGapsKeepsAColumnWithATypo(t *testing.T) {
 	}
 	// Notes with a number in one are not a column of numbers.
 	r = csvIn("month,a,b\nJan,10,5\nFeb,x,6\nMar,1O,7\nApr,14,8\nMay,y,9\n", "--gaps")
-	if r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, "warning a: left out: line 3 is \"x\", not a number\n") {
+	if r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, "warning a: left out: line 3's \"x\", line 4's \"1O\" and line 6's \"y\" are not numbers\n") {
 		t.Errorf("mostly not numbers: %+v", r)
 	}
 	// The gaps stay with their rows when the rows are put in date order.
@@ -1744,8 +1744,8 @@ func TestCSVMistakes(t *testing.T) {
 		{"month\nJan\n", nil, malformed, "stdin has one column, month"},
 		{"month,free\nJan,1\nFeb,2,3\n", nil, malformed, "stdin, line 3: 3 fields, and the header has 2"},
 		// A short row in the data, not under it, is not a note to leave out.
-		{"month,free\nJan,1\nNote\nFeb,2\n", nil, malformed, "stdin, line 3: 1 fields, and the header has 2"},
-		{"month,free\nJan,1\nFeb,oops\n", nil, malformed, `stdin has no column of numbers besides month, so there is nothing to draw (free left out: line 3 is "oops", not a number)`},
+		{"month,free\nJan,1\nNote\nFeb,2\n", nil, malformed, "stdin, line 3: 1 field, and the header has 2"},
+		{"month,free\nJan,1\nFeb,oops\n", nil, malformed, `stdin: free is left out, as line 3 is "oops", not a number, and no other column besides month holds numbers to draw`},
 		{"month,free\nJan,x\n", nil, malformed, "stdin has no column of numbers besides month"},
 		{signupsCSV, []string{"-y", "pr"}, exitUsage, "-y names `pr`, and stdin has no column called that; did you mean `pro`?"},
 		{signupsCSV, []string{"-x", "Month"}, exitUsage, "its columns are month, free, pro, team"},
@@ -3910,5 +3910,28 @@ func TestCSVLikertMeetsOnAPixelAndLabelsByItsWidth(t *testing.T) {
 	// an image with no room for the bars has none for a number.
 	if floor, none := smallShare(304, 110, 1200), smallShare(304, 110, 300); floor != 5 || none != 100 || strings.Contains(smallNote(5), "-w") {
 		t.Errorf("room: under %v and %v; %q", floor, none, smallNote(5))
+	}
+}
+
+// Every row of another length and every cell that is not a number is
+// named in one run (t231): a nightly build had fixed one a build, and a
+// bad cell was told inside brackets under another complaint.
+func TestCSVNamesEveryBadRowAndCellAtOnce(t *testing.T) {
+	r := csvIn("date,seconds,notes\n2026-01-01,200,a\n2026-01-02,210\n2026-01-03,220,b\n2026-01-04,230\n2026-01-05,240,c\n")
+	if r.code != 3 || !strings.Contains(r.stderr, "stdin, line 3: 2 fields, line 5: 2 fields, and the header has 3") {
+		t.Errorf("short rows: exit %d, %s", r.code, r.stderr)
+	}
+	// A row of one cell above a longer row of another length is named too.
+	if r := csvIn("date,seconds,notes\n2026-01-01,200,a\n2026-01-02\n2026-01-03,220\n2026-01-04,230,b\n"); !strings.Contains(r.stderr, "stdin, line 3: 1 field, line 4: 2 fields, and the header has 3") {
+		t.Errorf("one cell: %s", r.stderr)
+	}
+	bad := "date,seconds\n2026-01-01,200\n2026-01-02,3m41s\n2026-01-03,abc\n2026-01-04,230\n2026-01-05,240\n"
+	if r := csvIn(bad, "-y", "seconds"); !strings.Contains(r.stderr, `stdin: seconds holds 2 cells that are not numbers, line 3's "3m41s" and line 4's "abc"`) ||
+		!strings.Contains(r.stderr, "--gaps draws it, with a gap at each") {
+		t.Errorf("-y: %s", r.stderr)
+	}
+	if r := csvIn(bad); !strings.HasPrefix(r.stderr, `chartshot csv: The CSV is not a table of columns: stdin: seconds is left out, as line 3's "3m41s" and line 4's "abc" are not numbers, and no other column besides date holds numbers to draw`) ||
+		!strings.Contains(r.stderr, "\n--gaps draws them, with a gap at each\n") {
+		t.Errorf("no -y: %s", r.stderr)
 	}
 }

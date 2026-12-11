@@ -219,6 +219,13 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `chartshot csv` names every row of another length than the header's,
+  and every cell of a column drawn that is not a number, in one run, up
+  to six and then how many more: it named the first and stopped, so a
+  nightly build fixed one a build. With no `-y`, a column left out for
+  its cells is said first, `seconds is left out, as line 3's "3m41s"
+  and line 4's "abc" are not numbers`, with `--gaps` as the hint, where
+  it came inside brackets under "nothing to draw".
 - `chartshot csv --target` and `--limit` write the label of a bar that
   stops just short of the line inside the bar's end, across where it
   fits and else up the bar: a miss's `-2.9 pts` past the end of 77.1

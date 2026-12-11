@@ -655,13 +655,23 @@ func csvRecords(shown string, comma rune, width int, records [][]string, lines [
 		}
 		t.header = append(t.header, h)
 	}
+	// Every row of another length is named in one run, not the first
+	// alone: a nightly build fixed one a build (t231). A row of one cell
+	// is footer's to judge, but for one above a longer row of another
+	// length, which no footer is.
+	var other []string
 	for k := start + 1; k < len(records); k++ {
 		record := records[k]
 		switch n := filled(record); {
 		case n == 0:
 			continue
 		case len(record) != len(t.header) && n > 1:
-			return nil, invalidCSV(fmt.Sprintf("%s, line %d: %d fields, and the header has %d", shown, lines[k], len(record), len(t.header)), "")
+			for r, length := range t.short {
+				other = append(other, fieldsNote(t.lines[r], length))
+				delete(t.short, r)
+			}
+			other = append(other, fieldsNote(lines[k], len(record)))
+			continue
 		case len(record) != len(t.header):
 			t.short[len(t.rows)] = len(record)
 			record = fitted(record, len(t.header))
@@ -669,7 +679,22 @@ func csvRecords(shown string, comma rune, width int, records [][]string, lines [
 		t.rows = append(t.rows, record)
 		t.lines = append(t.lines, lines[k])
 	}
+	if len(other) > 0 {
+		slices.SortFunc(other, func(a, b string) int { return cmp.Compare(lineOf(a), lineOf(b)) })
+		return nil, invalidCSV(fmt.Sprintf("%s, %s, and the header has %d", shown, shortList(other), len(t.header)), "")
+	}
 	return t, nil
+}
+
+// fieldsNote names a row of another length than the header's.
+func fieldsNote(line, fields int) string {
+	return fmt.Sprintf("line %d: %d %s", line, fields, plural(fields, "field", "fields"))
+}
+
+// lineOf is the line a note of a row names first: 12 of "line 12: ...".
+func lineOf(note string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(strings.SplitN(note, ":", 2)[0], "line "))
+	return n
 }
 
 // leftRow is a row csv left out around the table: its line, its first
@@ -760,10 +785,14 @@ func (t *csvTable) footer(xi int) *report.Report {
 	// first as it came took a copy of all found before it (t92).
 	slices.Reverse(t.below)
 	t.rows, t.lines = t.rows[:cut], t.lines[:cut]
+	var other []string
 	for r := range t.rows {
 		if n, ok := t.short[r]; ok {
-			return invalidCSV(fmt.Sprintf("%s, line %d: %d fields, and the header has %d", t.shown, t.lines[r], n, len(t.header)), "")
+			other = append(other, fieldsNote(t.lines[r], n))
 		}
+	}
+	if len(other) > 0 {
+		return invalidCSV(fmt.Sprintf("%s, %s, and the header has %d", t.shown, shortList(other), len(t.header)), "")
 	}
 	return nil
 }
@@ -1452,6 +1481,14 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []report.Warning, ba
 		return ys, leftOut, nil
 	}
 	detail := fmt.Sprintf("%s has no column of numbers besides %s, so there is nothing to draw", t.shown, t.header[xi])
+	if len(leftOut) == 1 && strings.HasPrefix(leftOut[0].Message, "left out: line") {
+		// One column, short of numbers by its cells: they are the
+		// cause, and said first, not inside two pairs of brackets under
+		// another complaint, with a hint that pointed away (t231).
+		cause, hint, _ := strings.Cut(strings.TrimPrefix(leftOut[0].Message, "left out: "), " (")
+		detail = fmt.Sprintf("%s: %s is left out, as %s, and no other column besides %s holds numbers to draw", t.shown, leftOut[0].Path, cause, t.header[xi])
+		return nil, nil, invalidCSV(detail, cmp.Or(strings.TrimSuffix(hint, ")"), "-y names the columns to draw, and -x the one along the x axis"))
+	}
 	if len(leftOut) > 0 {
 		said := make([]string, len(leftOut))
 		for n, w := range leftOut {
@@ -1524,10 +1561,15 @@ func (t *csvTable) leftOutNote(i int) string {
 		}
 	}
 	note := fmt.Sprintf("left out: line %d is %q, not a number", line, text)
+	cells := t.nonNumbers(i)
+	if someNumber && len(cells) > 1 {
+		// Each named, not the first alone (t231).
+		note = "left out: " + badCellList(cells) + " are not numbers"
+	}
 	if hint := t.markHint(i, text); hint != "" {
 		note += " (" + hint + ")"
 	} else if t.gappable(i) {
-		note += " (--gaps draws it, with a gap there)"
+		note += " (--gaps draws " + plural(len(cells), "it, with a gap there", "them, with a gap at each") + ")"
 	}
 	return note
 }
@@ -2186,16 +2228,51 @@ func (t *csvTable) labelChars(ys []int) int {
 }
 
 func notNumbers(t *csvTable, i int) *report.Report {
-	if line, bad, _ := t.firstNonNumber(i); bad != "" {
+	if cells := t.nonNumbers(i); len(cells) > 0 {
 		hint := "a column drawn holds numbers; an empty cell, NA, - or #N/A is a gap"
-		if markHint := t.markHint(i, bad); markHint != "" {
+		if markHint := t.markHint(i, cells[0].text); markHint != "" {
 			hint = markHint
 		} else if t.gappable(i) {
-			hint = "--gaps draws it, with a gap there"
+			hint = "--gaps draws it, with a gap " + plural(len(cells), "there", "at each")
 		}
-		return invalidCSV(fmt.Sprintf("%s, line %d: %s is %q, which is not a number", t.shown, line, t.header[i], bad), hint)
+		if len(cells) == 1 {
+			return invalidCSV(fmt.Sprintf("%s, line %d: %s is %q, which is not a number", t.shown, cells[0].line, t.header[i], cells[0].text), hint)
+		}
+		return invalidCSV(fmt.Sprintf("%s: %s holds %d cells that are not numbers, %s", t.shown, t.header[i], len(cells), badCellList(cells)), hint)
 	}
 	return invalidCSV(fmt.Sprintf("%s's %s holds no numbers, only gaps", t.shown, t.header[i]), "")
+}
+
+// badCell is a cell that is not a number, by its line and its text.
+type badCell struct {
+	line int
+	text string
+}
+
+// badCellList is cells as a note names them: line 3's "3m41s", line 5's
+// "abc", and past six, how many more (t231: one named a run, the next
+// only once it was fixed).
+func badCellList(cells []badCell) string {
+	said := make([]string, len(cells))
+	for n, c := range cells {
+		said[n] = fmt.Sprintf("line %d's %q", c.line, c.text)
+	}
+	if len(said) > 6 {
+		return shortList(said)
+	}
+	return listed(said)
+}
+
+// nonNumbers is each cell of column i that is neither a number nor a
+// gap.
+func (t *csvTable) nonNumbers(i int) []badCell {
+	var cells []badCell
+	for r, row := range t.rows {
+		if _, _, ok := t.cell(i, row[i]); !ok {
+			cells = append(cells, badCell{t.lines[r], strings.TrimSpace(row[i])})
+		}
+	}
+	return cells
 }
 
 // firstNonNumber is the line and text of column i's first cell that is
