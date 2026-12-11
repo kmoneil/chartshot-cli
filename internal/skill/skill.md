@@ -525,7 +525,8 @@ needs no shell redirect, which command checks may stop.
 - `--ratio errors/requests` draws a percent of another column (of the
   sums, with `--sum`); `--sort desc` orders rows by the first series.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
-  day first, `05.01.2026`, `01.2026`; UTC unless they give a zone) put a
+  day first, `05.01.2026`, `01.2026`, with slashes as a day past 12 says
+  or `--dates month-first`; UTC unless they give a zone) put a
   line or bars on a time axis, in date order. Anything else along x is
   a label, in the file's order.
 - A long table, a row for each x and name, draws a series for each

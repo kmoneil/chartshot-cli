@@ -85,7 +85,9 @@ var csvCommand = Command{
 		"\n" +
 		"Dates and labels along x:\n" +
 		"Dates (2026-01-05, 2026-01-05 08:30, 2026-01, 2026, and with dots, day\n" +
-		"first: 05.01.2026, 01.2026) are drawn in date order, and a line or\n" +
+		"first: 05.01.2026, 01.2026; with slashes, 11/30/2026 or 30/11/2026,\n" +
+		"month or day first as a number past 12 says, or --dates where none\n" +
+		"does) are drawn in date order, and a line or\n" +
 		"bars put them on a time axis, spaced by time, its months named in\n" +
 		"render's --locale; a week or less of days or hours is labelled by\n" +
 		"weekday, Mon 30, Tue 1, and the axis named for its dates, 30 Nov –\n" +
@@ -330,6 +332,7 @@ var csvCommand = Command{
 		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
 		columns := fs.Bool("columns", false, "print each column as csv reads it, what it holds (dates, numbers and their unit, labels, answers on a scale) and its blanks, and draw nothing")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
+		dates := fs.String("dates", "", "how dates written with slashes are read where no cell says (a number past 12 does): `ORDER` is month-first, 11/30/2026 as the US writes it, or day-first, 30/11/2026")
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
 			case 1:
@@ -339,7 +342,7 @@ var csvCommand = Command{
 				return inv.usagef("reads one CSV a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
 			}
 			if *columns {
-				return csvColumns(ctx, inv, fs, *decimal, *gaps)
+				return csvColumns(ctx, inv, fs, *decimal, *dates, *gaps)
 			}
 			if rep := csvOutput(inv, inv.Args[0], *out); rep != nil {
 				return *rep
@@ -361,7 +364,7 @@ var csvCommand = Command{
 			if bad != nil {
 				return *bad
 			}
-			table, bad := readCSV(ctx, inv, inv.Args[0])
+			table, bad := readCSV(ctx, inv, inv.Args[0], *dates)
 			if bad != nil {
 				return *bad
 			}
@@ -381,6 +384,9 @@ var csvCommand = Command{
 				marked[i] = pairs(listFlag{m})
 			}
 			ask.marks, ask.markBad = marksOf(marked)
+			for i := range ask.marks {
+				ask.marks[i].at = isoMark(ask.marks[i].at, table.slashOrder)
+			}
 			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
 			if bad := ask.likertMistake(); bad != "" {
 				return inv.usagef("%s", bad)
@@ -500,6 +506,11 @@ type csvTable struct {
 	// readAs is the note of a file that is not UTF-8, read as
 	// Windows-1252, and "" of one that is.
 	readAs string
+	// readDates is the notes of columns of dates written with slashes,
+	// read as ISO 8601 or left as labels (readSlashedDates), and
+	// slashOrder the order one was read in, "" for none.
+	readDates  []string
+	slashOrder string
 	// comma is what the file's cells are divided by: a comma, a semicolon
 	// or a tab.
 	comma  rune
@@ -533,7 +544,11 @@ type csvTable struct {
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
 // is returned in its place when it cannot be read (exit 2) or is not a
 // table (exit 3).
-func readCSV(ctx context.Context, inv *Invocation, name string) (*csvTable, *report.Report) {
+func readCSV(ctx context.Context, inv *Invocation, name, dates string) (*csvTable, *report.Report) {
+	order, bad := datesOrder(dates)
+	if bad != nil {
+		return nil, bad
+	}
 	var (
 		data []byte
 		err  error
@@ -600,6 +615,9 @@ func readCSV(ctx context.Context, inv *Invocation, name string) (*csvTable, *rep
 		return nil, invalidCSV(shown+" has one column, "+t.header[0]+": a chart needs a column of labels or dates and one of numbers", "")
 	case len(t.rows) == 0:
 		return nil, invalidCSV(shown+" has no rows under its header", "")
+	}
+	if t.readDates, bad = t.readSlashedDates(order); bad != nil {
+		return nil, bad
 	}
 	return t, nil
 }
@@ -861,7 +879,9 @@ func (t *csvTable) numeric(i int) bool {
 
 // timeLayouts are the dates a time axis takes, with dottedLayouts: the
 // ISO 8601 forms a CSV writes them in. Not slashes: 01/02/2026 is
-// January or February by country. One without a zone is UTC.
+// January or February by country, so a column of them is read as its
+// cells settle and rewritten in these (readSlashedDates). One without a
+// zone is UTC.
 var timeLayouts = []string{
 	"2006-01-02", "2006-01", time.RFC3339Nano,
 	"2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02T15:04", "2006-01-02 15:04",
@@ -1161,7 +1181,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Said of the file's own table, before it is put wide, in date order
 	// or into periods, each a table of its own (t92).
 	around := t.aroundNote()
-	readNotes := append(nonEmpty([]string{t.readAs}), t.readNumbers(ask.decimal, xi)...)
+	readNotes := slices.Concat(nonEmpty([]string{t.readAs}), t.readDates, t.readNumbers(ask.decimal, xi))
 	scaled, bad := t.prepared(xi, ask)
 	if bad != nil {
 		return *bad

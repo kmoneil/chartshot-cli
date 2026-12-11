@@ -8,6 +8,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv` reads dates written with slashes, `11/30/2026` or
+  `30/11/2026`, month or day first as the column's own cells say (a
+  number past 12 is no month), and says which on stderr: a broker's
+  export was drawn as labels in the file's order, newest first, so a
+  rise read as a fall. They are drawn in date order on a time axis as
+  any dates are, with a time of day after them (`4:05 PM` too), and
+  `--mark` takes them as the file writes them. Where no cell says,
+  `--dates month-first` or `day-first` reads them, and until then they
+  are labels and stderr says how. `--columns` reads them the same way.
 - `chartshot render --txt` draws a chart as text, as it did a diagram:
   bars and areas as patterns, lines in braille, points as markers, each
   told apart in the legend, to stdout with no `-o`, or to `-o`'s `.txt`.

@@ -19,13 +19,13 @@ import (
 
 // columnsTake is the options --columns reads the file by: those that
 // change how a cell is read, and --json. Any other draws, and is refused.
-var columnsTake = []string{"columns", "decimal", "gaps", "json"}
+var columnsTake = []string{"columns", "dates", "decimal", "gaps", "json"}
 
 // csvColumns is csv --columns: the file read as a chart is read, its
 // decimal mark as --decimal says, and with --gaps its cells that are not
 // numbers in a column mostly of numbers kept as gaps; each column said
 // on a line of stdout, and how the file was read on stderr.
-func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal string, gaps bool) report.Report {
+func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal, dates string, gaps bool) report.Report {
 	var other string
 	fs.Visit(func(f *flag.Flag) {
 		if other == "" && !slices.Contains(columnsTake, f.Name) {
@@ -39,7 +39,7 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal 
 	if bad != nil {
 		return *bad
 	}
-	t, bad := readCSV(ctx, inv, inv.Args[0])
+	t, bad := readCSV(ctx, inv, inv.Args[0], dates)
 	if bad != nil {
 		return *bad
 	}
@@ -48,7 +48,7 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal 
 	if bad := t.footer(0); bad != nil {
 		return *bad
 	}
-	notes := slices.Concat(nonEmpty([]string{t.readAs}), t.readNumbers(mark, 0), nonEmpty([]string{t.aroundNote()}))
+	notes := slices.Concat(nonEmpty([]string{t.readAs}), t.readDates, t.readNumbers(mark, 0), nonEmpty([]string{t.aroundNote()}))
 	if gaps {
 		t.gapBadCells(-1)
 	}

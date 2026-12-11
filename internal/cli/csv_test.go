@@ -2058,7 +2058,7 @@ func TestCSVLeavesRoomForTheWidestLabel(t *testing.T) {
 	} {
 		in := "x,n\nP," + strings.ReplaceAll(c.column, "\n", "\nQ,") + "\n"
 		r := csvIn(in)
-		tbl, rep := readCSV(context.Background(), &Invocation{Env: Env{Stdin: strings.NewReader(in)}}, "-")
+		tbl, rep := readCSV(context.Background(), &Invocation{Env: Env{Stdin: strings.NewReader(in)}}, "-", "")
 		if rep != nil {
 			t.Fatalf("%q: %+v", in, rep)
 		}
