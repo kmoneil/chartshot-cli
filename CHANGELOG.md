@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-11
+
 ### Added
 
 - `chartshot csv` reads dates written with slashes, `11/30/2026` or
