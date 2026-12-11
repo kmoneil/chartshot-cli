@@ -99,7 +99,8 @@ orders, needs no script first: `--count`, `--sum` and `--mean` put its
 rows into one a name, `--every month` its dates into months, and
 `--type likert` draws a survey's answers as shares. `--mark
 2026-03-02=v1.0` draws a release on it as a line at its date, and
-`--mark START/END=outage` a band. `chartshot help csv` has the rest.
+`--mark START/END=outage` a band. `chartshot help csv` has the rest,
+a part at a time: `chartshot help csv dates`.
 
 A status page of small images is three commands. `--type sparkline -d
 tiles` writes a sparkline of each column of numbers into `tiles/`,

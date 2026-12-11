@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -67,6 +68,10 @@ type Command struct {
 	// More is what a long help says after its options, under headings,
 	// so that the options are near the top: "" for most commands.
 	More string
+	// Parts names each headed part of More, in order, for `chartshot
+	// help NAME PART`: where there are some, the help lists them in
+	// More's place, and prints a part when asked (t227).
+	Parts []string
 	// Bind declares the command's options on fs and returns what runs the
 	// command once they are read. It is called afresh for each run, so a
 	// command keeps no state between runs. --json and --help are every
@@ -204,8 +209,14 @@ func dispatch(ctx context.Context, argv []string, env Env, table []Command) (rep
 	case err != nil:
 		rep = usage(cmd.Name, err.Error())
 	case help:
+		// `csv --help dates` is `help csv dates`; a file named with
+		// --help is no part.
+		part := ""
+		if len(args) == 1 && (args[0] == "all" || slices.Contains(cmd.Parts, args[0])) {
+			part = args[0]
+		}
 		asJSON = leading || *b.json
-		rep = commandHelp(cmd)
+		rep = commandHelp(cmd, part)
 	default:
 		asJSON = leading || *b.json
 		rep = b.run(ctx, &Invocation{Env: env, Command: cmd, Args: args, JSON: asJSON, Table: table})

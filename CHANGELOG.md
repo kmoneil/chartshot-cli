@@ -219,6 +219,9 @@ notes, and will not publish a version without one (RELEASING.md).
   before. `validate_chart`, `render` and `validate` no longer say "the
   chart draws" of either: an option with an error "is not drawn as
   asked", and one with nothing to draw "draws nothing".
+- `help csv` prints its usage, tasks and options and then a list of its
+  parts, where it printed all of them, 316 lines; `help csv dates` (or
+  `csv --help dates`) prints one part, and `help csv all` the whole.
 - `csv --labels` moves lines' end numbers apart where they would be
   drawn over each other (two lines ending at 0.011 and 0.09 on an axis
   to 2.5), each no further than it takes; the server warned of the

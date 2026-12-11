@@ -117,7 +117,9 @@ func TestMistakesNameTheNearMiss(t *testing.T) {
 		{[]string{"--nope"}, []string{"unknown option `--nope`\n"}, "did you mean"},
 		{[]string{"version", "--hlep"}, []string{"chartshot version: unknown option `--hlep`; did you mean `--help`?", "run `chartshot help version`"}, ""},
 		{[]string{"version", "now"}, []string{"chartshot version: takes no arguments, and was given: now"}, ""},
-		{[]string{"help", "version", "help"}, []string{"chartshot help: takes one command, and was given 2: version help"}, ""},
+		{[]string{"help", "version", "help"}, []string{"chartshot help: the help of version is one part, and was given help"}, ""},
+		{[]string{"help", "csv", "dtaes"}, []string{"chartshot help: no part `dtaes` in the help of csv; did you mean `dates`?", "the parts are file, dates, numbers,"}, ""},
+		{[]string{"help", "csv", "dates", "gaps"}, []string{"chartshot help: takes a command and a part of its help, and was given 3: csv dates gaps"}, ""},
 	}
 	for _, c := range cases {
 		r := chartshot(c.argv...)

@@ -664,7 +664,7 @@ func TestRenderHelpSaysHowToAskForIt(t *testing.T) {
 // What runs looked for in the help and the guide and did not find, or
 // found said otherwise (t177).
 func TestHelpSaysWhatRunsLookedFor(t *testing.T) {
-	csv, render := chartshot("help", "csv").stdout, chartshot("help", "render").stdout
+	csv, render := chartshot("help", "csv", "all").stdout, chartshot("help", "render").stdout
 	readme, _ := skill.Topic("render")
 	diagram, _ := skill.Topic("diagram")
 	for _, c := range []struct{ where, text, part string }{

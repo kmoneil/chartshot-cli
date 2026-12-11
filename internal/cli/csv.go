@@ -34,7 +34,7 @@ const csvName = "csv"
 // and runs looking for tiles or a survey met them last (t197). Each is
 // told of under its heading after the options; a test holds every
 // heading's options here.
-const csvTasks = "By task, each told of under its heading after the options:\n" +
+const csvTasks = "By task, each told of in a part of its own, listed after the options:\n" +
 	"  how the file is read: its delimiter, dates, numbers and gaps\n" +
 	"  the value axis's ends, as a score's scale     --max, --min, --from-zero, --log\n" +
 	"  a column multiplied, a rate made a count      --scale\n" +
@@ -73,6 +73,7 @@ var csvCommand = Command{
 		"no network.\n" +
 		"\n" +
 		csvTasks,
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "tiles", "split", "sankey"},
 	More: "The file:\n" +
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +
