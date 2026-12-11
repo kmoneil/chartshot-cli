@@ -50,6 +50,8 @@ type batch struct {
 	table bool
 	// sheet writes dir's index.html, a page of every image.
 	sheet bool
+	// crop is --crop's region of the one image drawn.
+	crop cropFlag
 	// sets is --set's settings, put into each chart's option.
 	sets []setting
 	// style is --style's file as read, laid under each chart, or nil.

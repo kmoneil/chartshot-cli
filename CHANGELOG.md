@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render --crop X,Y,W,H` writes one region of the PNG, in the
+  chart's pixels from its top left: `--crop 300,0,300,120 --dpr 3` is
+  the top right of a 600 by 400 chart, large enough to read a legend or
+  an axis's labels. Agents checking a drawing cut the PNG themselves,
+  one with a PNG decoder written for it. It is cut on this machine from
+  the image the server drew, of a chart or a diagram; a box past an
+  edge ends there, and `--json` reports the region's size.
 - `chartshot csv --print` prints the table a chart would draw and draws
   nothing: a row for each place along x and a column a series, after
   `--count`, `--sum`, `--mean`, `--by`, `--every`, `--ratio`, `--top`

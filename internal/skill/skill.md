@@ -83,7 +83,9 @@ In place of a script (`chartshot skill csv` has each):
    it will be shown at. `--dpr 2` draws twice the pixels each way, sharp
    on a high-density screen or a slide; `chartshot skill render` says
    how each kind of page shows it. Then look at the image: open the PNG
-   and read it, to see that the chart says what it should. An SVG is
+   and read it, to see that the chart says what it should (`--crop
+   300,0,300,120 --dpr 3` writes one region large, to read small
+   text; no script is needed to cut a PNG). An SVG is
    text, which can be read for its labels; to see it, draw it once more
    as a PNG.
 5. For a page that should draw the chart itself:

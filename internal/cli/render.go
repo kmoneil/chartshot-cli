@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -114,6 +115,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.Var(&b.src, "src", "with --html, where the page finds the images: each tag's src is `DIR` and the image's file name, in place of the path it was written to (--src . for a page in -d's directory, --src /img/charts for a site)")
 	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
 	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv's sparklines and tiles say their numbers), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
+	fs.Var(&b.crop, "crop", cropHelp)
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
@@ -127,7 +129,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		if b.jobs < 1 || b.jobs > maxJobs {
 			return inv.usagef("--jobs is 1 or %d, and was given %d: the server draws two at once", maxJobs, b.jobs)
 		}
-		if bad := b.pairMistake(inv.Args, chart); bad != "" {
+		if bad := cmp.Or(b.pairMistake(inv.Args, chart), b.cropMistake(inv.Args)); bad != "" {
 			return inv.usagef("%s", bad)
 		}
 		var bad string
@@ -261,6 +263,9 @@ type destination struct {
 	// diagram is whether the input is a diagram in Mermaid, and not a
 	// chart's option.
 	diagram bool
+	// crop is --crop's region, the part of a PNG that is written, nil
+	// for the whole.
+	crop *cropBox
 }
 
 // destinationOf is where the image of the option or the diagram in input
@@ -290,7 +295,7 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 	case out == "-" && asJSON && !api.IsText(format):
 		return destination{}, "--json and `-o -` both want stdout: write the image to a file, or leave out --json"
 	case out == "-":
-		return textChecked(destination{"-", format, diagram}, chart, input)
+		return textChecked(destination{path: "-", format: format, diagram: diagram, crop: b.crop.box}, chart, input)
 	case out == "" && input == "-":
 		return destination{}, aNoun(noun) + " read from stdin needs `-o FILE`, or `-o -` for the image on stdout"
 	case out == "":
@@ -318,7 +323,7 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 	if input != "-" && sameFile(input, out) {
 		return destination{}, fmt.Sprintf("the image would be written over the %s in %s: name another file with -o", noun, input)
 	}
-	return textChecked(destination{out, named, diagram}, chart, input)
+	return textChecked(destination{path: out, format: named, diagram: diagram, crop: b.crop.box}, chart, input)
 }
 
 // aNoun is "an option" or "a diagram".
@@ -438,6 +443,12 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 		}
 	}
 
+	if dest.crop != nil && dest.format == "png" {
+		var bad string
+		if d.bytes, d.width, d.height, bad = cropped(d.bytes, *dest.crop, d.pixelRatio); bad != "" {
+			return usage(inv.Command.Name, bad)
+		}
+	}
 	rep := report.Report{
 		Exit:     exitcode.OK,
 		Warnings: d.warnings,
