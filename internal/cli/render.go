@@ -41,7 +41,7 @@ var renderCommand = Command{
 		"turned label is left out, with a warning, so a chart clean as a PNG can\n" +
 		"exit 4 as text (`chartshot validate --txt` says so before it is drawn).\n" +
 		"\n" +
-		bodyHelp +
+		bodyHelp + styleHelp +
 		"\n" +
 		"Each warning the server finds is a line on stderr,\n" +
 		"`severity path: message`, and the image is still written: exit 4. With\n" +
@@ -118,6 +118,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
 	chart.bindText(fs)
+	chart.bindStyle(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		if len(inv.Args) == 0 {
@@ -129,8 +130,13 @@ func bindRender(fs *flag.FlagSet) Run {
 		if bad := b.pairMistake(inv.Args, chart); bad != "" {
 			return inv.usagef("%s", bad)
 		}
+		var said []string
+		var unread *report.Report
+		if b.style, said, unread = readStyle(ctx, inv, chart.style, inv.Args); unread != nil {
+			return *unread
+		}
 		if len(inv.Args) > 1 || b.dir != "" || b.changed || b.sheet || b.dark || b.html {
-			return renderSeveral(ctx, inv, net, chart, b)
+			return noted(renderSeveral(ctx, inv, net, chart, b), inv.Command.Name, said)
 		}
 		input := inv.Args[0]
 		if b.out == "" && (b.txt || b.ansi) {
@@ -147,25 +153,30 @@ func bindRender(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		data, set, rep := j.read(ctx, inv)
+		data, set, kept, rep := j.read(ctx, inv, b.style)
 		if rep != nil {
 			return *rep
 		}
-		return b.draw(ctx, inv, c, chart.with(set), j, data)
+		return noted(b.draw(ctx, inv, c, chart.with(set), j, data), inv.Command.Name, append(said, kept...))
 	}
 }
 
 // read reads the job's input: a chart's option, and the settings its
 // file carries where it is the server's body (t136); or a diagram's
 // source. The image's format is the one its file's name says, or a
-// flag's, and not a body's: -o names it.
-func (j job) read(ctx context.Context, inv *Invocation) ([]byte, settings, *report.Report) {
+// flag's, and not a body's: -o names it. A chart is read with --style's
+// file laid under it, and kept is the note of what it keeps (styled).
+func (j job) read(ctx context.Context, inv *Invocation, style *overlay) (data []byte, set settings, kept []string, bad *report.Report) {
 	if j.dest.diagram {
 		source, bad := readSource(ctx, inv, j.input)
-		return source, settings{}, bad
+		return source, settings{}, nil, bad
 	}
 	f, bad := readChart(ctx, inv, j.input)
-	return f.option, f.set, bad
+	if bad != nil {
+		return nil, settings{}, nil, bad
+	}
+	f, kept = styled(f, style, j.input)
+	return f.option, f.set, kept, nil
 }
 
 // draw asks the server to draw a job's input, as read, to its

@@ -28,7 +28,7 @@ var validateCommand = Command{
 		"it as text is drawn, at --cols and --rows, which warns of what text\n" +
 		"leaves out: turned labels, and fills told apart only by colour.\n" +
 		"\n" +
-		bodyHelp +
+		bodyHelp + styleHelp +
 		"\n" +
 		"Every chart is checked for text close to unreadable: a colour that\n" +
 		"contrasts under 3:1 with what it is drawn on is a warning, asked for or\n" +
@@ -62,6 +62,7 @@ func bindValidate(fs *flag.FlagSet) Run {
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
 	chart.bindText(fs)
+	chart.bindStyle(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		switch len(inv.Args) {
@@ -100,15 +101,20 @@ func bindValidate(fs *flag.FlagSet) Run {
 			}
 			return validateDiagram(ctx, c, diagram.request(chart, source, asked), input, *strict)
 		}
+		style, said, rep := readStyle(ctx, inv, chart.style, inv.Args)
+		if rep != nil {
+			return *rep
+		}
 		f, rep := readChart(ctx, inv, input)
 		if rep != nil {
 			return *rep
 		}
+		f, kept := styled(f, style, input)
 		format := f.set.format
 		if asked != "" {
 			format = asked
 		}
-		return validate(ctx, c, chart.with(f.set).request(f.option, format), *strict)
+		return noted(validate(ctx, c, chart.with(f.set).request(f.option, format), *strict), inv.Command.Name, append(said, kept...))
 	}
 }
 

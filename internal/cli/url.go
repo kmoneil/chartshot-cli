@@ -27,7 +27,7 @@ var urlCommand = Command{
 		"chart as text (--cols, --rows, --ascii), and --ansi in colour, for a\n" +
 		"terminal's curl and not for an image.\n" +
 		"\n" +
-		bodyHelp +
+		bodyHelp + styleHelp +
 		"\n" +
 		"The option is checked with the server first, as validate does, so a link\n" +
 		"printed is one that draws: warnings are lines on stderr and exit 4, an\n" +
@@ -72,6 +72,7 @@ func bindURL(fs *flag.FlagSet) Run {
 	fs.BoolVar(&ask.noCheck, "no-check", false, "print the link without asking the server about the option first")
 	chart := bindChart(fs)
 	chart.bindText(fs)
+	chart.bindStyle(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		if bad := ask.mistake(inv.Args, chart); bad != "" {
@@ -163,10 +164,17 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	if ask.isDiagram(input) {
 		return diagramURL(ctx, inv, c, chart, ask, format)
 	}
+	style, said, rep := readStyle(ctx, inv, chart.style, inv.Args)
+	if rep != nil {
+		return *rep
+	}
 	f, rep := readChart(ctx, inv, input)
 	if rep != nil {
 		return *rep
 	}
+	// The link carries the option as --style leaves it: it draws alike
+	// wherever it is opened, with no file beside it.
+	f, kept := styled(f, style, input)
 	if ask.format() == "" && f.set.format != "" {
 		format = f.set.format
 	}
@@ -174,8 +182,13 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	// render's and validate's.
 	chart = chart.with(f.set)
 	chart.checkColors = false
-	option := f.option
-	r := chart.request(option, format)
+	return noted(chartURL(ctx, c, chart.request(f.option, format), ask, input), inv.Command.Name, append(said, kept...))
+}
+
+// chartURL is url's work for a chart as it is sent, r: checked with the
+// server unless ask says not, and its link in the form ask names.
+func chartURL(ctx context.Context, c *api.Client, r api.Request, ask urlAsk, input string) report.Report {
+	option := r.Option
 	link, rep := linkFor(c.BaseURL, r, input)
 	if rep != nil {
 		return *rep

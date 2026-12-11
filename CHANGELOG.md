@@ -248,6 +248,21 @@ notes, and will not publish a version without one (RELEASING.md).
   writes each cell's number, `--share` each row's as percents, and
   `--max`/`--min` set the scale's ends. `--share` keeps a blank cell
   blank, where it was written 0.
+- `chartshot render`, `validate` and `url` take `--style FILE`: one look
+  for a set of charts written by hand, an option or a part of one laid
+  under each chart as it is sent (a link carries it). It fills in what
+  a chart leaves out, its colours, text sizes, grid and title placement;
+  a key the chart sets stays the chart's, so one of the set may differ,
+  and stderr names each such key, `b.json keeps its own color and
+  title.left, where house.json's differs`. Its colours, background,
+  `textStyle` and `graphic` (by `id`, a source line's place under each
+  chart's words) go to every chart, and the rest to a chart that has
+  that part: an axis's style gives a pie no axis. A `series` entry with
+  a `name` is that series' in any chart, one with a `type` alone every
+  series' of the type, and one with neither every series'. A style has
+  no data, and one that is the server's body gives its settings where
+  no flag or chart's file does. Two runs kept a house style over a set
+  with a script of shared constants.
 - `render --html --src DIR` names each image in its tag as a page
   finds it, `DIR` and the file's name, in place of the path it was
   written to: `--src .` for a page in `-d`'s own directory, where the

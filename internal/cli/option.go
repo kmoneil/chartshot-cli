@@ -44,6 +44,8 @@ type chartOptions struct {
 	// in columns, a chart's height in rows, and plain ASCII alone.
 	cols, rows optInt
 	ascii      bool
+	// style is --style's file, an option laid under each chart's.
+	style string
 }
 
 // bindText declares the text form's options, a chart's and a diagram's:
@@ -79,6 +81,12 @@ func bindChart(fs *flag.FlagSet) *chartOptions {
 	fs.StringVar(&o.bg, "bg", "", "the background `colour` where the option sets none: a CSS colour, or transparent; it wins over a theme's ground")
 	bindSecondNames(fs)
 	return o
+}
+
+// bindStyle declares --style, for the commands that read a chart's
+// file: render, validate and url. A tool has no file to name.
+func (o *chartOptions) bindStyle(fs *flag.FlagSet) {
+	fs.StringVar(&o.style, "style", "", "lay the option in `FILE`, or a part of one, under each chart's: a set's colours, text sizes, grid and title placement in one file; a key the chart sets is the chart's, and stderr names each that differs")
 }
 
 // checkColorsHelp is --check-colors' line in the help, and the MCP tools'

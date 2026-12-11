@@ -50,6 +50,8 @@ type batch struct {
 	table bool
 	// sheet writes dir's index.html, a page of every image.
 	sheet bool
+	// style is --style's file as read, laid under each chart, or nil.
+	style *overlay
 }
 
 // job is one input of a render of several, and where its image goes.
@@ -375,7 +377,7 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 			rep, asked = crashed(v), true
 		}
 	}()
-	data, set, bad := j.read(r.ctx, r.inv)
+	data, set, kept, bad := j.read(r.ctx, r.inv, r.b.style)
 	if bad != nil {
 		return *bad, true, "", ""
 	}
@@ -392,7 +394,7 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 	if !send() {
 		return report.Report{}, false, hash, ""
 	}
-	return r.b.draw(r.ctx, r.inv, r.c, chart, j, data), true, hash, ""
+	return noted(r.b.draw(r.ctx, r.inv, r.c, chart, j, data), r.inv.Command.Name, kept), true, hash, ""
 }
 
 // stopsTheRun is whether a failure is one every input after it would
@@ -445,6 +447,8 @@ func batchReport(rows []report.Input, drawn []report.Report) report.Report {
 		codes[i] = row.Exit
 		rep.Warnings = append(rep.Warnings, row.Warnings...)
 		rep.Stack += drawn[i].Stack
+		rep.Notes = append(rep.Notes, drawn[i].Notes...)
+		rep.Ahead += drawn[i].Ahead
 		if row.Result == report.ResultDrawn {
 			for _, o := range drawn[i].Outputs {
 				o.Input = row.Input

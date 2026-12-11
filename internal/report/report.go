@@ -79,7 +79,8 @@ type Report struct {
 	// Sheet is render --sheet's page of the images, its path.
 	Sheet string `json:"sheet,omitempty"`
 	// Notes are csv's: what it read and drew as what, then each note on
-	// how the chart will read, as stderr says them without --json.
+	// how the chart will read, as stderr says them without --json; and
+	// --style's, of the keys a chart keeps.
 	Notes []string `json:"notes,omitempty"`
 	// Settings are csv's and thin's where what they write is the server's
 	// body: its fields beside the option, which Option holds alone.
@@ -95,6 +96,9 @@ type Report struct {
 	// Aside is written to stderr without --json, as it stands, in place of
 	// the error's own lines.
 	Aside string `json:"-"`
+	// Ahead is written to stderr without --json before all else: what
+	// was done to the input before it was sent (--style's notes).
+	Ahead string `json:"-"`
 	// Stack is where chartshot failed of itself (CodeInternal), for a bug
 	// report: written to stderr without --json, last, and never in the
 	// object.
@@ -367,6 +371,7 @@ func writeText(stdout, stderr io.Writer, r Report) {
 	if r.Text != "" {
 		_, _ = io.WriteString(stdout, r.Text)
 	}
+	_, _ = io.WriteString(stderr, eachLine(r.Ahead))
 	for _, w := range r.Warnings {
 		fmt.Fprintln(stderr, WarningLine(w))
 	}

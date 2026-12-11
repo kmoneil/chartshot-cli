@@ -37,9 +37,16 @@ func readOver(ctx context.Context, inv *Invocation, name, csvFile string) (*over
 		rep := inv.usagef("--over - and the CSV - would both be read from stdin: give one of them as a file")
 		return nil, &rep
 	}
+	return readPart(ctx, inv, "--over", name)
+}
+
+// readPart reads the file flag names, --over's or --style's: an option,
+// or a part of one, or the server's body, whose option it is and whose
+// settings are kept.
+func readPart(ctx context.Context, inv *Invocation, flag, name string) (*overlay, *report.Report) {
 	data, bad := readOption(ctx, inv, name)
 	if bad != nil {
-		bad.Error.Hint = "--over takes an option, or a part of one, as JSON"
+		bad.Error.Hint = flag + " takes an option, or a part of one, as JSON"
 		return nil, bad
 	}
 	f, bad := asBody(data, shownInput(name))
@@ -51,20 +58,27 @@ func readOver(ctx context.Context, inv *Invocation, name, csvFile string) (*over
 		// over, and its settings kept.
 		o, isObj := keyOf(f.body, "option").(obj)
 		if !isObj {
-			rep := inv.usagef("--over %s is the server's body, and its option is not an object of an option's keys", shownInput(name))
+			rep := inv.usagef("%s %s is the server's body, and its option is not an object of an option's keys", flag, shownInput(name))
 			return nil, &rep
 		}
 		return &overlay{option: o, shown: shownInput(name), set: f.set}, nil
 	}
+	o, isObj := orderedObject(data)
+	if !isObj {
+		rep := inv.usagef("%s %s is not an object of an option's keys: %s takes an option, or a part of one ({\"color\": [...]})", flag, shownInput(name), flag)
+		return nil, &rep
+	}
+	return &overlay{option: o, shown: shownInput(name)}, nil
+}
+
+// orderedObject is data, JSON, as an object in the order it is written,
+// and whether it is one.
+func orderedObject(data []byte) (obj, bool) {
 	dec := json.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))))
 	dec.UseNumber()
 	v, err := ordered(dec)
 	o, isObj := v.(obj)
-	if err != nil || !isObj {
-		rep := inv.usagef("--over %s is not an object of an option's keys: --over takes an option, or a part of one ({\"color\": [...]})", shownInput(name))
-		return nil, &rep
-	}
-	return &overlay{option: o, shown: shownInput(name)}, nil
+	return o, err == nil && isObj
 }
 
 // titled is the title and the line under it of a chart drawn over o:

@@ -56,6 +56,8 @@ func chartOnlyOptions(input string, chart *chartOptions) string {
 		return fmt.Sprintf("--locale is the language of a chart's axis numbers, and %s is a diagram, whose words are its own", shownInput(input))
 	case chart.checkColors:
 		return fmt.Sprintf("--check-colors reads a chart's colours, and %s is a diagram, whose colours are its theme's", shownInput(input))
+	case chart.style != "":
+		return fmt.Sprintf("--style is laid under a chart's option, and %s is a diagram, whose look is its --theme", shownInput(input))
 	}
 	return ""
 }

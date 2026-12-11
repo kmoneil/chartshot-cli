@@ -279,6 +279,15 @@ charts/visits.png
 - `--changed` skips an input whose image was drawn from what would be
   sent now, by `.chartshot-drawn.json` beside the images (commit it
   with them): a fresh checkout redraws only what changed.
+- `--style FILE` (validate and url too) lays one look under every
+  chart: an option's part, `{"color": [...], "textStyle": {"fontSize":
+  13}, "title": {"left": 24}, "legend": {"show": false}}`. It fills in
+  what a chart leaves out, and a key the chart sets stays the chart's
+  (stderr names each that differs). Colours, background, `textStyle`
+  and `graphic` go to every chart, the rest where the chart has that
+  part. A `series` entry with a `name` is that series' anywhere, one
+  with a `type` alone every series' of it, one with neither every
+  series'.
 - `--sheet` also writes `DIR/index.html`: every image on one page, with
   its input and warnings, to check them as a set (one palette, one
   title style); a transparent one on light and dark.
@@ -796,8 +805,8 @@ Some commands add their own: `url` adds `url`, and `markdown` or `html` (and `da
 adds `capabilities`, the server's answer as it came; `skill` adds
 `guide`, the text printed, or with `--install` `installed`, the path;
 `version` adds `build`; `help` adds `commands` and `exits`; `csv`
-adds `notes`, what its stderr says, and its warnings' `path` is a
-column it left out; `csv --columns` adds `columns`.
+adds `notes`, what its stderr says (`--style` too), and its warnings'
+`path` is a column it left out; `csv --columns` adds `columns`.
 
 A `render` of several adds `inputs`, a row for each in the order given:
 `input`, `result` (`drawn`, `unchanged`, `failed` or `not_asked`),
