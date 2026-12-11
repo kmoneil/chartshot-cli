@@ -8,6 +8,17 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --print` prints the table a chart would draw and draws
+  nothing: a row for each place along x and a column a series, after
+  `--count`, `--sum`, `--mean`, `--by`, `--every`, `--ratio`, `--top`
+  and `--rolling` have made them, then a line for each column with how
+  many numbers it holds, the least and the largest and where, their sum
+  and mean, the first and the last. Fifteen of twenty-two agent sessions
+  wrote a script to count, average or rank a CSV's rows before they
+  chose a chart; csv did that work already and only drew it. A survey's
+  shares (`--type likert`), a heatmap's cells and a sankey's flows print
+  too. `--json` has every row under `table`; the text leaves out the
+  middle of a table past 200 rows. No network.
 - `--set PATH=VALUE` on `csv`, `render`, `validate` and `url` puts one
   key into the option before it is written or sent: `--set
   title.text=Sales`, `--set series[].smooth=true` for each of a list,

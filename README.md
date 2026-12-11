@@ -96,7 +96,10 @@ typed out: `chartshot csv sales.csv -o sales.png` draws it in one call,
 a series for each column of numbers (`--txt` prints it as text), and
 `-o option.json` writes the option instead, from which the loop goes on
 at `validate`. One key of the option needs no edit of the file:
-`--set series[].smooth=true`, on `csv`, `render`, `validate` and `url`. A table of a row a thing, a survey's answers or a log of
+`--set series[].smooth=true`, on `csv`, `render`, `validate` and `url`. `chartshot csv sales.csv --print`
+prints the numbers a chart would draw as a table, with each column's
+least, largest, sum and mean, to see what the data says before drawing
+it. A table of a row a thing, a survey's answers or a log of
 orders, needs no script first: `--count`, `--sum` and `--mean` put its
 rows into one a name, `--every month` its dates into months, and
 `--type likert` draws a survey's answers as shares. `--mark

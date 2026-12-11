@@ -19,7 +19,9 @@ func TestHelpCSVComesAPartAtATime(t *testing.T) {
 		!strings.Contains(short, "\n  gaps      Gaps\n") || !strings.Contains(short, "\n  sankey    Flows (--type sankey)\n") {
 		t.Errorf("help csv:\n%s", short)
 	}
-	if lines := strings.Count(short, "\n"); lines > 130 {
+	// 132 since csv draws, sets a key and prints its table (t255, t260,
+	// t256), a line an option: each took a script's place.
+	if lines := strings.Count(short, "\n"); lines > 132 {
 		t.Errorf("help csv is %d lines", lines)
 	}
 	gaps := chartshot("help", "csv", "gaps").stdout

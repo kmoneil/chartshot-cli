@@ -1,0 +1,533 @@
+package cli
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
+)
+
+// printRows is how many rows --print writes of a table at most, half
+// from its start and half from its end: a year of hours is read by its
+// summary, and --json has each row.
+const printRows = 200
+
+// printedTable is what a chart csv made draws, as a table: a row for
+// each place along x, a column a series. It is read from the option
+// itself, so it is what is drawn whatever made it: columns as they
+// stand, rows counted or averaged, periods, a share of another column.
+type printedTable struct {
+	x    string
+	cols []string
+	rows []printedRow
+}
+
+type printedRow struct {
+	label string
+	// at orders the rows of a time or a number axis; cells holds each
+	// column's number as it is written, "" for none.
+	at    float64
+	cells []string
+}
+
+// printMistake is what is wrong with --print as it was asked for, or "".
+func printMistake(kind, out, dir string, drawn bool) string {
+	switch {
+	case drawn || out != "" || dir != "":
+		return "--print writes the table a chart would draw on stdout, and draws and writes nothing: leave out -o, -d, --txt and --ansi"
+	case kind == "number":
+		return "--print reads a chart's series, and a number tile has one number, which its stderr says"
+	}
+	return ""
+}
+
+// printedX is what the table's first column is headed: the column
+// along x, -x's or the file's first; a likert's questions, or the
+// groups --by puts them in.
+func printedX(kind, by, x, first string) string {
+	if kind == "likert" {
+		return cmp.Or(by, "question")
+	}
+	return cmp.Or(x, first)
+}
+
+// printed is csv's rep with the table of the option it made in place of
+// the option: stdout's text, and --json's table.
+func printed(rep report.Report, x string) report.Report {
+	if rep.Error != nil {
+		return rep
+	}
+	f, bad := asBody([]byte(rep.Text), "csv's option")
+	if bad != nil {
+		return *bad
+	}
+	o, _ := orderedObject(f.option)
+	t := drawnTable(o, x)
+	rep.Option, rep.Settings, rep.Files = nil, nil, nil
+	rep.Text = t.text()
+	rep.Table = t.report()
+	return rep
+}
+
+// drawnTable is the table the option o draws, x naming what lies along it.
+func drawnTable(o obj, x string) printedTable {
+	b := &tableBuilder{t: printedTable{x: x}, rowAt: map[string]int{}}
+	for n, s := range anyList(keyOf(o, "series")) {
+		s := objOf(s)
+		switch kind, _ := keyOf(s, "type").(string); kind {
+		case "sankey":
+			b.flows(s)
+		case "heatmap":
+			b.cells(o, s)
+		default:
+			b.series(o, s, n)
+		}
+	}
+	t := b.t
+	if b.ordered {
+		slices.SortStableFunc(t.rows, func(a, b printedRow) int { return cmp.Compare(a.at, b.at) })
+	}
+	for i := range t.rows {
+		for len(t.rows[i].cells) < len(t.cols) {
+			t.rows[i].cells = append(t.rows[i].cells, "")
+		}
+	}
+	t.cols, t.rows = inLegendOrder(o, t.cols, t.rows)
+	return t
+}
+
+// tableBuilder puts a chart's series into a table, a series at a time.
+type tableBuilder struct {
+	t     printedTable
+	rowAt map[string]int
+	// ordered is whether a point gave its own place along x, a time or a
+	// number, by which the rows are then put in order.
+	ordered bool
+}
+
+// put writes a cell: the row of a label, made where there is none yet,
+// and a column.
+func (b *tableBuilder) put(label string, at float64, col int, cell string) {
+	i, ok := b.rowAt[label]
+	if !ok {
+		i = len(b.t.rows)
+		b.rowAt[label] = i
+		b.t.rows = append(b.t.rows, printedRow{label: label, at: at})
+	}
+	for len(b.t.rows[i].cells) <= col {
+		b.t.rows[i].cells = append(b.t.rows[i].cells, "")
+	}
+	b.t.rows[i].cells[col] = cell
+}
+
+// held is what the table holds so far for a label and a column, "".
+func (b *tableBuilder) held(label string, col int) string {
+	if i, ok := b.rowAt[label]; ok && col < len(b.t.rows[i].cells) {
+		return b.t.rows[i].cells[col]
+	}
+	return ""
+}
+
+// flows is a sankey's: a row for each flow, from a name to a name.
+func (b *tableBuilder) flows(s obj) {
+	b.t.x = "flow"
+	b.t.cols = append(b.t.cols, "value")
+	for _, l := range anyList(keyOf(s, "links")) {
+		l := objOf(l)
+		b.put(fmt.Sprintf("%v → %v", keyOf(l, "source"), keyOf(l, "target")), 0, len(b.t.cols)-1, cellText(keyOf(l, "value")))
+	}
+}
+
+// cells is a heatmap's: a row for each label along x, a column for each
+// along y.
+func (b *tableBuilder) cells(o, s obj) {
+	xs, ys := axisLabels(o, "xAxis", 0), axisLabels(o, "yAxis", 0)
+	first := len(b.t.cols)
+	b.t.cols = append(b.t.cols, ys...)
+	for _, e := range anyList(keyOf(s, "data")) {
+		v := anyList(valueOf(e))
+		if len(v) < 3 {
+			continue
+		}
+		if xi, yi := placeIn(v[0], xs), placeIn(v[1], ys); xi >= 0 && yi >= 0 {
+			b.put(xs[xi], 0, first+yi, cellText(v[2]))
+		}
+	}
+}
+
+// series is the nth series' column: a line's, bars', a scatter's points
+// or a pie's slices.
+func (b *tableBuilder) series(o, s obj, n int) {
+	// A likert's bars are laid about their middle: an answer's share is
+	// its bar's length, and the middle answer's two halves are one.
+	likert := keyOf(s, "stack") == likertStack
+	if likert && keyOf(objOf(keyOf(s, "itemStyle")), "color") == "rgba(0,0,0,0)" {
+		// --totals' bars: nothing but a label at each end.
+		return
+	}
+	name, _ := keyOf(s, "name").(string)
+	col := slices.Index(b.t.cols, name)
+	if !likert || col < 0 {
+		b.t.cols = append(b.t.cols, columnName(s, n, b.t.cols))
+		col = len(b.t.cols) - 1
+	}
+	labels, timed := seriesLabels(o, s)
+	for i, e := range anyList(keyOf(s, "data")) {
+		v := valueOf(e)
+		if pair := anyList(v); len(pair) >= 2 {
+			b.point(pair, timed, col)
+			continue
+		}
+		label := pointLabel(e, i, labels)
+		cell := cellText(v)
+		if likert {
+			cell = shareWith(cell, b.held(label, col))
+		}
+		b.put(label, 0, col, cell)
+	}
+}
+
+// point is a point of its own place along x, a time or a number, and
+// its number there.
+func (b *tableBuilder) point(pair []any, timed bool, col int) {
+	at, _ := strconv.ParseFloat(cellText(pair[0]), 64)
+	label := cellText(pair[0])
+	if timed {
+		label = timeLabel(at)
+	}
+	b.ordered = true
+	b.put(label, at, col, cellText(pair[1]))
+}
+
+// pointLabel is where the ith point of a series lies along x: its own
+// name (a pie's slice), its axis's label, or its place.
+func pointLabel(e any, i int, labels []string) string {
+	if name, ok := keyOf(objOf(e), "name").(string); ok {
+		return name
+	}
+	if i < len(labels) {
+		return labels[i]
+	}
+	return "row " + strconv.Itoa(i+1)
+}
+
+// likertStack is the stack a likert's bars are of, as csv writes it.
+const likertStack = "answers"
+
+// shareWith is a likert bar's length, whichever side of the middle it
+// lies, added to the length the cell holds already.
+func shareWith(cell, held string) string {
+	v, err := strconv.ParseFloat(cell, 64)
+	if err != nil {
+		return held
+	}
+	h, _ := strconv.ParseFloat(held, 64)
+	return rounded(math.Abs(v)+h, 6)
+}
+
+// inLegendOrder is a likert's columns and each row's cells in the order
+// its legend lists the answers, where the bars are stacked from the
+// middle out; any other table as it is.
+func inLegendOrder(o obj, cols []string, rows []printedRow) ([]string, []printedRow) {
+	var legend []string
+	for _, l := range anyList(keyOf(objOf(keyOf(o, "legend")), "data")) {
+		if name, ok := l.(string); ok && slices.Contains(cols, name) {
+			legend = append(legend, name)
+		}
+	}
+	if len(legend) != len(cols) || !slices.ContainsFunc(anyList(keyOf(o, "series")), func(s any) bool { return keyOf(objOf(s), "stack") == likertStack }) {
+		return cols, rows
+	}
+	for i, r := range rows {
+		cells := make([]string, len(legend))
+		for j, name := range legend {
+			if at := slices.Index(cols, name); at < len(r.cells) {
+				cells[j] = r.cells[at]
+			}
+		}
+		rows[i].cells = cells
+	}
+	return legend, rows
+}
+
+// anyList is v as a list, csv's compact one too, or nil.
+func anyList(v any) []any {
+	switch v := v.(type) {
+	case []any:
+		return v
+	case compact:
+		return []any(v)
+	}
+	return nil
+}
+
+// valueOf is a point's value: its own, or the value of a point written
+// as an object, which carries a label or a colour beside it.
+func valueOf(e any) any {
+	if o, ok := e.(obj); ok {
+		return keyOf(o, "value")
+	}
+	return e
+}
+
+// cellText is a number as the option writes it, "" for what is none: a
+// gap (null, "-") or a text.
+func cellText(v any) string {
+	switch v := v.(type) {
+	case json.Number:
+		return string(v)
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case int:
+		return strconv.Itoa(v)
+	case int64:
+		return strconv.FormatInt(v, 10)
+	}
+	return ""
+}
+
+// columnName is the name of the nth series s as a column: its own, with
+// its place where another column has the name (--rolling's numbers
+// behind their mean), or its place alone.
+func columnName(s obj, n int, taken []string) string {
+	name, _ := keyOf(s, "name").(string)
+	if name == "" {
+		name = "series " + strconv.Itoa(n+1)
+	}
+	if slices.Contains(taken, name) {
+		name += " [" + strconv.Itoa(n+1) + "]"
+	}
+	return name
+}
+
+// axisLabels is the labels of the nth axis of a kind, xAxis or yAxis:
+// its data, or nil where it has none.
+func axisLabels(o obj, kind string, n int) []string {
+	axis := keyOf(o, kind)
+	if list := anyList(axis); list != nil {
+		if n >= len(list) {
+			return nil
+		}
+		axis = list[n]
+	}
+	var labels []string
+	for _, l := range anyList(keyOf(objOf(axis), "data")) {
+		switch l := valueOf(l).(type) {
+		case string:
+			labels = append(labels, l)
+		default:
+			labels = append(labels, cellText(l))
+		}
+	}
+	return labels
+}
+
+// seriesLabels is the labels along the axis a series' points lie on, by
+// their place: its x axis's, or its y axis's where the bars lie along
+// y; and whether its x axis is of time.
+func seriesLabels(o obj, s obj) (labels []string, timed bool) {
+	xi, _ := strconv.Atoi(cellText(keyOf(s, "xAxisIndex")))
+	yi, _ := strconv.Atoi(cellText(keyOf(s, "yAxisIndex")))
+	axis := keyOf(o, "xAxis")
+	if list := anyList(axis); xi < len(list) {
+		axis = list[xi]
+	}
+	kind, _ := keyOf(objOf(axis), "type").(string)
+	if labels = axisLabels(o, "xAxis", xi); labels == nil {
+		labels = axisLabels(o, "yAxis", yi)
+	}
+	return labels, kind == "time"
+}
+
+// placeIn is where a heatmap's cell lies along an axis: the index it
+// gives, or the place of the label it names.
+func placeIn(v any, labels []string) int {
+	if s, ok := v.(string); ok {
+		return slices.Index(labels, s)
+	}
+	n, err := strconv.Atoi(cellText(v))
+	if err != nil || n < 0 || n >= len(labels) {
+		return -1
+	}
+	return n
+}
+
+// timeLabel is a time of a time axis, milliseconds since 1970, as a
+// date, with its time of day where it has one.
+func timeLabel(ms float64) string {
+	t := time.UnixMilli(int64(ms)).UTC()
+	if t.Hour() == 0 && t.Minute() == 0 && t.Second() == 0 {
+		return t.Format("2006-01-02")
+	}
+	return t.Format("2006-01-02 15:04")
+}
+
+// columnStats is what --print says of a column under the table.
+type columnStats struct {
+	n             int
+	min, max, sum float64
+	minAt, maxAt  string
+	first, last   string
+	decimals      int
+}
+
+func (t printedTable) stats(col int) columnStats {
+	s := columnStats{min: math.Inf(1), max: math.Inf(-1)}
+	for _, r := range t.rows {
+		cell := r.cells[col]
+		v, err := strconv.ParseFloat(cell, 64)
+		if cell == "" || err != nil {
+			continue
+		}
+		if s.n == 0 {
+			s.first = cell
+		}
+		s.last = cell
+		s.n++
+		s.sum += v
+		if v < s.min {
+			s.min, s.minAt = v, r.label
+		}
+		if v > s.max {
+			s.max, s.maxAt = v, r.label
+		}
+		if dot := strings.IndexByte(cell, '.'); dot >= 0 && !strings.ContainsAny(cell, "eE") {
+			s.decimals = max(s.decimals, len(cell)-dot-1)
+		}
+	}
+	return s
+}
+
+// rounded is v to at most decimals places, with no zeros at its end.
+func rounded(v float64, decimals int) string {
+	s := strconv.FormatFloat(v, 'f', min(decimals, 6), 64)
+	if strings.Contains(s, ".") {
+		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	}
+	if s == "-0" {
+		return "0"
+	}
+	return s
+}
+
+// text is the table as stdout carries it: the rows, each column as wide
+// as its widest cell, and under them a line for each column of what it
+// holds: how many numbers, the least and the largest and where, their
+// sum and mean, the first and the last.
+func (t printedTable) text() string {
+	if len(t.cols) == 0 || len(t.rows) == 0 {
+		return "no series of numbers to print\n"
+	}
+	var b strings.Builder
+	grid := [][]string{append([]string{t.x}, t.cols...)}
+	cut := 0
+	for i, r := range t.rows {
+		if len(t.rows) > printRows && i == printRows/2 {
+			cut = len(t.rows) - printRows
+		}
+		if len(t.rows) > printRows && i >= printRows/2 && i < len(t.rows)-printRows/2 {
+			continue
+		}
+		grid = append(grid, append([]string{r.label}, r.cells...))
+	}
+	lines := aligned(grid)
+	for i, l := range lines {
+		b.WriteString(l + "\n")
+		if cut > 0 && i == printRows/2 {
+			fmt.Fprintf(&b, "... %s more rows, which --json has ...\n", thousands(cut))
+		}
+	}
+	b.WriteString("\n")
+	sum := [][]string{{"", "n", "min", "at", "max", "at", "sum", "mean", "first", "last"}}
+	for i, c := range t.cols {
+		s := t.stats(i)
+		if s.n == 0 {
+			sum = append(sum, []string{c, "0", "", "", "", "", "", "", "", ""})
+			continue
+		}
+		sum = append(sum, []string{c, strconv.Itoa(s.n), rounded(s.min, s.decimals), s.minAt, rounded(s.max, s.decimals), s.maxAt,
+			rounded(s.sum, s.decimals), rounded(s.sum/float64(s.n), s.decimals+2), s.first, s.last})
+	}
+	for _, l := range aligned(sum) {
+		b.WriteString(l + "\n")
+	}
+	return b.String()
+}
+
+// thousands is n with a comma at each thousand.
+func thousands(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
+// aligned is a grid's lines, each column as wide as its widest cell and
+// two spaces from the next: the first to the left, as names are read,
+// and the rest to the right, as numbers are, but a column of names (an
+// "at"), which is to the left too.
+func aligned(grid [][]string) []string {
+	wide := make([]int, len(grid[0]))
+	for _, row := range grid {
+		for i, c := range row {
+			wide[i] = max(wide[i], utf8.RuneCountInString(c))
+		}
+	}
+	lines := make([]string, len(grid))
+	for r, row := range grid {
+		var b strings.Builder
+		for i, c := range row {
+			pad := strings.Repeat(" ", wide[i]-utf8.RuneCountInString(c))
+			if i > 0 {
+				b.WriteString("  ")
+			}
+			if i == 0 || grid[0][i] == "at" {
+				b.WriteString(c + pad)
+			} else {
+				b.WriteString(pad + c)
+			}
+		}
+		lines[r] = strings.TrimRight(b.String(), " ")
+	}
+	return lines
+}
+
+// report is the table as --json carries it: every row, a number as the
+// option writes it and null for none, and each column's summary.
+func (t printedTable) report() *report.Table {
+	out := &report.Table{X: t.x, Columns: t.cols, Rows: []report.TableRow{}, Summary: []report.TableSummary{}}
+	number := func(s string) *json.Number {
+		if s == "" {
+			return nil
+		}
+		n := json.Number(s)
+		return &n
+	}
+	for _, r := range t.rows {
+		row := report.TableRow{X: r.label, Values: make([]*json.Number, len(r.cells))}
+		for i, c := range r.cells {
+			row.Values[i] = number(c)
+		}
+		out.Rows = append(out.Rows, row)
+	}
+	for i, c := range t.cols {
+		s := t.stats(i)
+		sum := report.TableSummary{Column: c, N: s.n}
+		if s.n > 0 {
+			sum.Min, sum.MinAt = number(rounded(s.min, s.decimals)), s.minAt
+			sum.Max, sum.MaxAt = number(rounded(s.max, s.decimals)), s.maxAt
+			sum.Sum, sum.Mean = number(rounded(s.sum, s.decimals)), number(rounded(s.sum/float64(s.n), s.decimals+2))
+			sum.First, sum.Last = number(s.first), number(s.last)
+		}
+		out.Summary = append(out.Summary, sum)
+	}
+	return out
+}

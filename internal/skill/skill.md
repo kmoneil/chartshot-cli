@@ -516,6 +516,10 @@ render does; the option is then not kept.
 
 - `--columns` draws nothing: each column as csv reads it (dates,
   numbers and unit, labels, answers on a scale, blanks), to look first.
+- `--print` draws nothing: the table the chart would draw (after
+  `--count`, `--mean`, `--by`, `--every`), then each column's least
+  and largest and where, sum, mean, first, last. No script is needed
+  to find what the data says.
 - The header row names the columns. `-x` is the column along the x
   axis, the first when not given. `-y` is the columns drawn,
   comma-separated: when not given, every one but x that holds numbers.

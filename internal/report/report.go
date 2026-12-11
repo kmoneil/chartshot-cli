@@ -91,6 +91,8 @@ type Report struct {
 	Settings json.RawMessage `json:"settings,omitempty"`
 	// Columns is csv --columns': each column of the file as csv reads it.
 	Columns []Column `json:"columns,omitempty"`
+	// Table is csv --print's: what the chart would draw, as rows.
+	Table *Table `json:"table,omitempty"`
 
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`
@@ -126,12 +128,44 @@ type Column struct {
 	Blank int `json:"blank"`
 }
 
-// Output is one file a command wrote.
+// Table is what a chart csv made draws, as csv --print says it: a row
+// for each place along x, a value a column (null for none), and a
+// summary of each column.
+type Table struct {
+	X       string         `json:"x"`
+	Columns []string       `json:"columns"`
+	Rows    []TableRow     `json:"rows"`
+	Summary []TableSummary `json:"summary"`
+}
+
+// TableRow is one place along x and each column's number there.
+type TableRow struct {
+	X      string         `json:"x"`
+	Values []*json.Number `json:"values"`
+}
+
+// TableSummary is what one column holds: how many numbers, the least
+// and the largest and where along x, their sum and mean, and the first
+// and the last. All but N are absent of a column with no number.
+type TableSummary struct {
+	Column string       `json:"column"`
+	N      int          `json:"n"`
+	Min    *json.Number `json:"min,omitempty"`
+	MinAt  string       `json:"minAt,omitempty"`
+	Max    *json.Number `json:"max,omitempty"`
+	MaxAt  string       `json:"maxAt,omitempty"`
+	Sum    *json.Number `json:"sum,omitempty"`
+	Mean   *json.Number `json:"mean,omitempty"`
+	First  *json.Number `json:"first,omitempty"`
+	Last   *json.Number `json:"last,omitempty"`
+}
+
 // File is one of several files a command is to write into a directory.
 type File struct {
 	Name, Text string
 }
 
+// Output is one file a command wrote.
 type Output struct {
 	// Input is the option it was drawn from, in a render of several.
 	Input      string  `json:"input,omitempty"`

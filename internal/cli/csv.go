@@ -37,7 +37,7 @@ const csvTasks = "By task, each told of in a part of its own, listed after the o
 	"  how the file is read: its delimiter, dates, numbers and gaps\n" +
 	"  the value axis's ends, as a score's scale     --max, --min, --from-zero, --log\n" +
 	"  a column multiplied, a rate made a count      --scale\n" +
-	"  what each column holds, nothing drawn         --columns\n" +
+	"  each column, or the chart's numbers, printed  --columns, --print\n" +
 	"  rows of one thing, counted or added by name   --count, --sum, --mean, -n, --ranges\n" +
 	"  a series for each name in a long table        --by\n" +
 	"  dates put into months, weeks or days          --every\n" +
@@ -77,7 +77,7 @@ var csvCommand = Command{
 		"is sent: it needs no network.\n" +
 		"\n" +
 		csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "tiles", "split", "sankey", "draw"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "draw"},
 	More: "The file:\n" +
 		"The delimiter is a comma, a semicolon or a tab: whichever most of the\n" +
 		"first ten lines hold the same number of. Rows above the header (a\n" +
@@ -306,6 +306,18 @@ var csvCommand = Command{
 		"holds before choosing -x, -y and --by. --decimal and --gaps read it as\n" +
 		"a chart would.\n" +
 		"\n" +
+		"The table (--print):\n" +
+		"--print draws nothing, and prints what the chart would: a row for each\n" +
+		"place along x and a column a series, after --count, --sum, --mean,\n" +
+		"--by, --every, --ratio, --top and --rolling have made them, so the\n" +
+		"counts of a row a thing, a group's means or a week's sums are read\n" +
+		"with no script; a survey's shares with --type likert, a heatmap's\n" +
+		"cells, a sankey's flows. Under it each column has a line: how many\n" +
+		"numbers, the least and the largest and where along x, their sum and\n" +
+		"mean, the first and the last. Past 200 rows the middle is left out of\n" +
+		"the text, and the summary is of every row; --json has each, under\n" +
+		"table. It needs no network.\n" +
+		"\n" +
 		"Sparklines and number tiles (--type sparkline or number, -d):\n" +
 		"--type sparkline draws one column as its line alone, a dot on its last\n" +
 		"number: no axis, title or legend, for a table's cell or a line of\n" +
@@ -368,6 +380,7 @@ var csvCommand = Command{
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, or as text .txt (.ansi in colour)")
 		draw := bindCSVDraw(fs)
+		print := fs.Bool("print", false, "print the table the chart would draw, and draw nothing: a row for each place along x and a column a series, as counted, added up or averaged, then each column's least and largest and where, sum, mean, first and last")
 		var setKeys setFlag
 		fs.Var(&setKeys, "set", setHelp)
 		dir := fs.String("d", "", "with --type sparkline or number, write one for each column into `DIR` (made if it is not there), each named as its column")
@@ -444,6 +457,9 @@ var csvCommand = Command{
 					return inv.usagef("%s", bad)
 				}
 			} else if bad := draw.optionOnly(fs); bad != "" {
+				return inv.usagef("%s", bad)
+			}
+			if bad := printMistake(*kind, *out, *dir, drawn); *print && bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if *dir != "" && *out != "" {
@@ -533,6 +549,8 @@ var csvCommand = Command{
 			switch {
 			case rep.Error != nil:
 				return rep
+			case *print:
+				return printed(rep, printedX(*kind, *by, *x, table.header[0]))
 			case drawn:
 				return draw.draw(ctx, inv, rep, dest)
 			case *dir != "":
