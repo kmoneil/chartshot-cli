@@ -43,7 +43,7 @@ TOOLS := \
 	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) \
 	github.com/uudashr/gocognit/cmd/gocognit@$(GOCOGNIT_VERSION)
 
-.PHONY: build test test-next ci fmt fmt-check vet lint complexity vuln unnamed tools clean examples live record warncheck dist fuzz
+.PHONY: build test test-next ci fmt fmt-check vet lint complexity vuln unnamed tools clean examples live record warncheck warndiff dist fuzz
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
@@ -153,6 +153,16 @@ record:
 # minutes against the live server, a minute against one run locally.
 warncheck:
 	sh scripts/warncheck.sh
+
+# What a change to csv does to what the server says of the charts it
+# writes: each shape of scripts/warncheck/cases, and of CASES's files
+# (written as that one is), drawn by the working tree and by BASE, a
+# commit (HEAD when not given). Those written differently are validated
+# by both, and only what the server says otherwise is printed, a line
+# gone as - and one new as +. By hand, never in ci; it fails (Error 1)
+# when a line is new, and Error 2 is a run that could not be made.
+warndiff:
+	sh scripts/warndiff.sh -b "$(or $(BASE),HEAD)" scripts/warncheck/cases $(CASES)
 
 # The release archives, as the release workflow makes them. VERSION is the
 # nearest tag unless given; RELEASING.md says what to check in them.

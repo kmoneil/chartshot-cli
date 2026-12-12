@@ -20,6 +20,8 @@ set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 here=$root/scripts/warncheck
+prog=warncheck
+. "$root/scripts/shapes.sh"
 out=$here/warnings.txt
 if [ $# -gt 0 ]; then
 	CHARTSHOT_URL=$1
@@ -50,59 +52,25 @@ spoken=0
 say() {
 	awk -v p="$1: " '{ print p $0 }' "$2" >>"$results"
 }
-while IFS='|' read -r sizes name args; do
-	case $sizes in
-	four) set -- "" "-w 400 -h 300" "-w 1000 -h 500" "--slide" ;;
-	small) set -- "-w 200 -h 150" "-w 300 -h 200" "-w 160 -h 160" "-w 600 -h 150" ;;
-	tile) set -- "" "-w 160 -h 48" "-w 400 -h 120" ;;
-	*) continue ;;
-	esac
-	for size in "$@"; do
-		shapes=$((shapes + 1))
-		label="$name ${size:-carried}"
-		json=$tmp/shape.json
-		rm -f "$json"
-		# The case's arguments are read as a shell reads them, so a
-		# name with spaces is quoted there; its file is here.
-		if ! (cd "$here" && eval "\"\$cs\" csv $args $size -o \"\$json\"") </dev/null >/dev/null 2>"$tmp/err"; then
-			echo "$label: csv refused it" >>"$results"
-			say "$label" "$tmp/err"
-			spoken=$((spoken + 1))
-			continue
-		fi
-		# Exit 7 (a limit) and 9 (the server out of reach) say nothing of
-		# the shape: a limit the client did not wait out is Cloudflare's
-		# own, which a run with an account's key is fast enough to meet.
-		# Asked again after a pause, and the run stops without writing
-		# the file if the server still does not answer: one such line
-		# was once written among the warnings.
-		tries=0
-		while :; do
-			code=0
-			"$cs" validate "$json" </dev/null >/dev/null 2>"$tmp/err" || code=$?
-			if [ "$code" -ne 7 ] && [ "$code" -ne 9 ]; then
-				break
-			fi
-			tries=$((tries + 1))
-			if [ "$tries" -gt 3 ]; then
-				echo "warncheck: $label: the server gave no answer in 4 tries, so nothing is written:" >&2
-				cat "$tmp/err" >&2
-				exit 1
-			fi
-			sleep 30
-		done
-		if [ "$code" -eq 4 ]; then
-			# Its warnings, without the hint validate ends them with.
-			grep -E '^(warning|error) ' "$tmp/err" >"$tmp/said" || true
-			say "$label" "$tmp/said"
-			spoken=$((spoken + 1))
-		elif [ "$code" -ne 0 ]; then
-			echo "$label: exit $code" >>"$results"
-			say "$label" "$tmp/err"
-			spoken=$((spoken + 1))
-		fi
-	done
-done <"$here/cases"
+# shape writes to the results all the server says of one shape, or what
+# csv said in refusing it; the file is not written if the server stops
+# answering (shapes.sh).
+shape() {
+	shapes=$((shapes + 1))
+	label="$1 ${3:-carried}"
+	if ! draw "$cs" "$2" "$3" "$tmp/shape.json"; then
+		echo "$label: csv refused it" >>"$results"
+		say "$label" "$tmp/err"
+		spoken=$((spoken + 1))
+		return
+	fi
+	server_said "$cs" "$tmp/shape.json" "$label" "$tmp/said"
+	if [ -s "$tmp/said" ]; then
+		say "$label" "$tmp/said"
+		spoken=$((spoken + 1))
+	fi
+}
+each_shape "$here/cases"
 
 mv "$results" "$out"
 echo "$shapes shapes validated, $spoken with something said of them: scripts/warncheck/warnings.txt (git diff shows what changed)"
