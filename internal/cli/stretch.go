@@ -100,26 +100,25 @@ func (p csvPlot) targetLine() (obj, []string) {
 	}
 	o[len(o)-1].v = append([]any{values}, out...)
 	if len(runs) > 0 && !g.column {
-		o = append(o[:len(o)-1:len(o)-1], kv{"visualMap", g.pastColours()}, o[len(o)-1])
+		o = append(o[:len(o)-1:len(o)-1], kv{"visualMap", g.pastColours(p.colours[0])}, o[len(o)-1])
 	}
 	return o, []string{p.stretchNote(runs)}
 }
 
 // pastColours is the visualMap that draws a line red where it is past
-// its target of one number or its range, and in the palette's first
-// colour where it is not, the colour crossing at the target itself
+// its target of one number or its range, and within, the palette's first
+// colour, where it is not, the colour crossing at the target itself
 // (t248). Under --dark a band was #34132b on #100c2a, all but unseen;
 // the red line is plain there, and over noise about the limit, where 87
 // bands read as a barcode, the line's colour still reads. The bands
 // stay: they show when a stretch began and ended, down to the time
 // axis. Each piece is given its colour, since one with none is drawn
 // #006edd in either theme and a lone piece past the target leaves the
-// rest of the line undrawn; so the blue is named, and the dark theme
-// does not lift it, until an option can name a palette colour by its
-// place. A column of targets has no one edge for pieces to follow: its
-// bands alone mark it.
-func (g target) pastColours() obj {
-	within, past := palette[0], missedColour
+// rest of the line undrawn; so the blue is named, by its place where it
+// can be, which the dark theme lifts (paletteColours). A column of
+// targets has no one edge for pieces to follow: its bands alone mark it.
+func (g target) pastColours(within string) obj {
+	past := missedColour
 	var pieces []any
 	switch {
 	case g.ranged:

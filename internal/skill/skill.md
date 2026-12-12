@@ -706,7 +706,9 @@ Make it read well:
   and the dark theme the same hues lifted for its ground; a `color`
   list wins over a theme. Its order, on light: `#075fc9`, `#cf7e05`,
   `#189772`, `#8865f3`, `#e759a5`, `#3496d4`, `#d8312e`. To grey the
-  rest, give them `itemStyle.color` and the one picked out none.
+  rest, give them `itemStyle.color` and the one picked out none. To
+  name one, write `palette(0)` (from 0) where a colour goes: the theme
+  draws its own there, so dark still lifts it.
 - A scale of values (a heatmap, a calendar) is one colour from light to
   dark. Above and below a middle is two colours with a grey middle.
 - A legend when there are two series or more; none for one, where the

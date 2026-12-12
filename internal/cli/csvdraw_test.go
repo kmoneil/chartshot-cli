@@ -81,6 +81,51 @@ func TestCSVDrawsTheOptionItWouldWrite(t *testing.T) {
 	}
 }
 
+// Where csv names a colour of the palette (a line within --limit, a
+// sankey's branches, --highlight on one), it names it by its place,
+// palette(N), which the server draws as the Nth of the theme it draws in,
+// so the dark theme lifts it as it does a series csv leaves uncoloured
+// (t271). Drawn in a theme whose palette is another, three of them red
+// first, it writes the colour out, as it did.
+func TestCSVNamesItsColoursByPlaceUnderTheDefaultAndDarkThemes(t *testing.T) {
+	inTempDir(t, nil)
+	room := minutes(40, func(i int) float64 {
+		if i >= 10 && i < 15 {
+			return 9
+		}
+		return 4
+	})
+	const budget = "from,to,n\nBudget,People,60\nBudget,Hosting,25\nPeople,Engineering,50\n"
+	charts := []struct {
+		csv  string
+		args []string
+	}{
+		{room, []string{"--limit", "8"}},
+		{budget, []string{"--type", "sankey"}},
+		{budget, []string{"--type", "sankey", "--highlight", "People"}},
+	}
+	for _, c := range []struct{ theme, named, not string }{
+		{"", `"palette(0)"`, "#075fc9"},
+		{"default", `"palette(0)"`, "#075fc9"},
+		{"dark", `"palette(0)"`, "#075fc9"},
+		{"vivid", `"#075fc9"`, "palette("},
+	} {
+		for _, chart := range charts {
+			argv := append([]string{"csv", "-", "-o", "chart.svg"}, chart.args...)
+			if c.theme != "" {
+				argv = append(argv, "--theme", c.theme)
+			}
+			srv := serveRecorded(t, "render_svg")
+			if r := srv.chartshotAt(t.Context(), chart.csv, argv...); r.code != 0 {
+				t.Fatalf("%q: %+v", argv, r)
+			}
+			if body := srv.requests()[0].body; !strings.Contains(body, c.named) || strings.Contains(body, c.not) {
+				t.Errorf("%q: sent %s", argv, body)
+			}
+		}
+	}
+}
+
 func TestCSVDrawsAsTextToStdout(t *testing.T) {
 	srv := serveRecorded(t, "render_txt")
 	r := srv.chartshotAt(t.Context(), signupsCSV, "csv", "-", "--txt", "--cols", "60")

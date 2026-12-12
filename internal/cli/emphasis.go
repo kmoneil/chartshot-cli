@@ -615,8 +615,8 @@ func withKey(v any, k string, val any) any {
 
 // litSankey is a sankey's colours, nodes and links with --highlight's
 // names picked out: those names, and the flows into and out of them, in
-// the palette's first colour, and the rest faded.
-func litSankey(names []string, picked []string, data, links []any, flows []flow) (colours, nodes, bands []any, bad *report.Report) {
+// lit, the palette's first colour (paletteColours), and the rest faded.
+func litSankey(names []string, picked []string, data, links []any, flows []flow, lit string) (colours, nodes, bands []any, bad *report.Report) {
 	if len(picked) == 0 {
 		return nil, data, links, nil
 	}
@@ -633,12 +633,12 @@ func litSankey(names []string, picked []string, data, links []any, flows []flow)
 	nodes, bands = slices.Clone(data), slices.Clone(links)
 	for n, name := range names {
 		if on[name] {
-			nodes[n] = append(nodes[n].(obj), kv{"itemStyle", obj{{"color", palette[0]}}})
+			nodes[n] = append(nodes[n].(obj), kv{"itemStyle", obj{{"color", lit}}})
 		}
 	}
 	for n, f := range flows {
 		if on[f.from] || on[f.to] {
-			bands[n] = append(bands[n].(obj), kv{"lineStyle", obj{{"color", palette[0]}}})
+			bands[n] = append(bands[n].(obj), kv{"lineStyle", obj{{"color", lit}}})
 		}
 	}
 	return []any{fadedColour}, nodes, bands, nil

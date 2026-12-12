@@ -508,7 +508,7 @@ var csvCommand = Command{
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: *rolling, top: *largest,
-				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales)}
+				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
 			}
@@ -631,10 +631,39 @@ var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-hori
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
 // server draws them where an option names no colours, and under the dark
-// theme a set of the same hues lifted for a dark ground; a colour list in
-// the option would win over the theme, so csv writes one only for a
-// sankey, which leaves out the red.
+// theme a set of the same hues lifted for a dark ground. Where csv has
+// to name one (a sankey's branches and --highlight's names on one, and a
+// line's colour within --limit), it names it as paletteColours says.
 var palette = []string{"#075fc9", "#cf7e05", "#189772", "#8865f3", "#e759a5", "#3496d4", "#d8312e"}
+
+// byPlace is the palette as an option names a colour by its place:
+// palette(N), from 0, which the server draws as the Nth of the theme it
+// draws in (chartshot t157). A colour written out wins over the theme,
+// so the dark theme did not lift it: a line's blue within a limit was
+// 3.1:1 on the dark ground, where the lifted one is 4.4:1 (t271).
+var byPlace = func() []string {
+	out := make([]string, len(palette))
+	for i := range out {
+		out[i] = fmt.Sprintf("palette(%d)", i)
+	}
+	return out
+}()
+
+// paletteColours is the palette csv names a colour from in an option
+// drawn in theme, "" where csv writes the option and does not draw it:
+// by its place under the default theme and the dark, whose palettes are
+// the one palette, blue first and red last, so that one option drawn in
+// both (render --dark, url --dark) has each its own; written out under
+// any other theme, whose palette is another, three of them red first
+// (crimson, vivid, bold), where a line within a limit would be as red as
+// the part past it, and a sankey's branches, which leave the red out,
+// would have it.
+func paletteColours(theme string) []string {
+	if theme == "" || strings.EqualFold(theme, "default") || strings.EqualFold(theme, "dark") {
+		return byPlace
+	}
+	return palette
+}
 
 // csvTable is a CSV file read whole: its header and its rows, each as
 // long as the header.
@@ -1369,6 +1398,15 @@ type csvAsk struct {
 	// held is the columns of numbers a long table's series hold, its
 	// measures, once it is wide: uptime_pct, drawn as Nord and Sued.
 	held []string
+	// theme is --theme, the theme csv draws the option in, or "" where
+	// it writes the option alone: what its colours are named by
+	// (paletteColours).
+	theme string
+}
+
+// colours is the palette csv names a colour from (paletteColours).
+func (a csvAsk) colours() []string {
+	return paletteColours(a.theme)
 }
 
 // csvUsage is the report of csv called wrongly, as the command's usagef
@@ -1481,7 +1519,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1945,6 +1983,8 @@ type csvPlot struct {
 	// locale is the language the chart is drawn in, in which months
 	// along an axis of labels are named.
 	locale string
+	// colours is the palette csv names a colour from (paletteColours).
+	colours []string
 	// marks are --mark's: lines and bands at places along x.
 	marks []mark
 	// subtitle is --subtitle's line, which may say the year (yearName).

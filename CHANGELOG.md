@@ -152,9 +152,19 @@ notes, and will not publish a version without one (RELEASING.md).
   read as a barcode where the line's colour reads. The bands stay, for
   when each stretch began and ended. A column of limits keeps its bands
   alone: it has no one edge for the line's colour to change at. The
-  line's blue is now named in the option, so under `--dark` it is the
-  light theme's `#075fc9`, not the dark theme's brighter `#1772ff`,
-  until the server can take a palette colour by its place.
+  line's blue is named in the option by its place, `palette(0)`, so
+  under `--dark` it is the dark theme's brighter `#1772ff`.
+- Where `chartshot csv` names a colour of the palette (a sankey's
+  branches and `--highlight`'s names on one, a line within `--limit`),
+  it writes `palette(N)`, which the server draws as the Nth colour of
+  the theme it draws in. A `.json` drawn by `render --dark` or `url
+  --dark` gets the dark theme's lifted hues there, where a colour
+  written out won over the theme: a line's blue within a limit was
+  3.1:1 on the dark ground, and is 4.4:1. Drawn in one call with
+  `--theme` naming another theme (`vivid`, `paper` and the rest, whose
+  palettes are their own, three of them red first), csv writes the
+  colours out as before, so a line within a limit never draws as red
+  as the part past it. The guide says how to name one: `palette(0)`.
 - `chartshot csv --split` with no `-h` draws its stack of panels at the
   height it lays them out for, and its file carries that height beside
   the option (`"height": 700` for three), as a file written with `-w`

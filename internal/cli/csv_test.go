@@ -2349,12 +2349,12 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 	r := csvIn("from,to,amount\nBudget,People,$60\nBudget,Hosting,25\nPeople,Engineering,44\nPeople,Engineering,6\nHosting,Servers,\n,Servers,3\nTools,Tools,1\n",
 		"--type", "sankey", "--title", "Budget")
 	o := optionOf(t, r)
-	if got, want := jsonOf(path(t, o, "series", 0, "data")), `[{"itemStyle":{"color":"#8a93a3"},"label":{"formatter":"Budget  $85","position":"left"},"name":"Budget"},{"itemStyle":{"color":"#075fc9"},"label":{"formatter":"People  $60"},"name":"People"},`+
-		`{"itemStyle":{"color":"#075fc9"},"label":{"formatter":"Engineering  $50"},"name":"Engineering"},{"itemStyle":{"color":"#cf7e05"},"label":{"formatter":"Hosting  $25"},"name":"Hosting"}]`; got != want {
+	if got, want := jsonOf(path(t, o, "series", 0, "data")), `[{"itemStyle":{"color":"#8a93a3"},"label":{"formatter":"Budget  $85","position":"left"},"name":"Budget"},{"itemStyle":{"color":"palette(0)"},"label":{"formatter":"People  $60"},"name":"People"},`+
+		`{"itemStyle":{"color":"palette(0)"},"label":{"formatter":"Engineering  $50"},"name":"Engineering"},{"itemStyle":{"color":"palette(1)"},"label":{"formatter":"Hosting  $25"},"name":"Hosting"}]`; got != want {
 		t.Errorf("names %s, want %s", got, want)
 	}
-	if got, want := jsonOf(path(t, o, "series", 0, "links")), `[{"lineStyle":{"color":"#075fc9"},"source":"Budget","target":"People","value":60},{"lineStyle":{"color":"#075fc9"},"source":"People","target":"Engineering","value":50},`+
-		`{"lineStyle":{"color":"#cf7e05"},"source":"Budget","target":"Hosting","value":25}]`; got != want {
+	if got, want := jsonOf(path(t, o, "series", 0, "links")), `[{"lineStyle":{"color":"palette(0)"},"source":"Budget","target":"People","value":60},{"lineStyle":{"color":"palette(0)"},"source":"People","target":"Engineering","value":50},`+
+		`{"lineStyle":{"color":"palette(1)"},"source":"Budget","target":"Hosting","value":25}]`; got != want {
 		t.Errorf("links %s, want %s", got, want)
 	}
 	if got := jsonOf(path(t, o, "series", 0, "type")) + jsonOf(path(t, o, "title", "text")) + jsonOf(path(t, o, "series", 0, "top")); got != `"sankey""Budget"52` {
@@ -2372,7 +2372,7 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 
 	// The columns by name, in any order, and names that are numbers.
 	o = optionOf(t, csvIn("n,dst,src,other\n5,2,1,9\n7,3,2,9\n", "--type", "sankey", "-x", "src", "--to", "dst", "-y", "n"))
-	if got, want := jsonOf(path(t, o, "series", 0, "links")), `[{"lineStyle":{"color":"#075fc9"},"source":"1","target":"2","value":5},{"lineStyle":{"color":"#075fc9"},"source":"2","target":"3","value":7}]`; got != want {
+	if got, want := jsonOf(path(t, o, "series", 0, "links")), `[{"lineStyle":{"color":"palette(0)"},"source":"1","target":"2","value":5},{"lineStyle":{"color":"palette(0)"},"source":"2","target":"3","value":7}]`; got != want {
 		t.Errorf("named columns: %s, want %s", got, want)
 	}
 
@@ -2576,10 +2576,10 @@ func TestASankeysColoursAreItsBranches(t *testing.T) {
 	// The file names Ads between Infra's items: drawn in the tree's order.
 	r := csvIn("from,to,n\nBudget,People,40\nBudget,Infra,30\nBudget,Ads,10\nInfra,Hosting,20\nAds,Search,10\nInfra,Licences,10\nPeople,Devs,40\n", "--type", "sankey")
 	o := optionOf(t, r)
-	if got, want := colours(o), "Budget #8a93a3, People #075fc9, Devs #075fc9, Infra #cf7e05, Hosting #cf7e05, Licences #cf7e05, Ads #189772, Search #189772, "; got != want {
+	if got, want := colours(o), "Budget #8a93a3, People palette(0), Devs palette(0), Infra palette(1), Hosting palette(1), Licences palette(1), Ads palette(2), Search palette(2), "; got != want {
 		t.Errorf("a tree's names %s\nwant %s", got, want)
 	}
-	if got, want := bands(o), "Budget>People #075fc9, People>Devs #075fc9, Budget>Infra #cf7e05, Infra>Hosting #cf7e05, Infra>Licences #cf7e05, Budget>Ads #189772, Ads>Search #189772, "; got != want {
+	if got, want := bands(o), "Budget>People palette(0), People>Devs palette(0), Budget>Infra palette(1), Infra>Hosting palette(1), Infra>Licences palette(1), Budget>Ads palette(2), Ads>Search palette(2), "; got != want {
 		t.Errorf("a tree's flows %s\nwant %s", got, want)
 	}
 	if path(t, o, "series", 0, "layoutIterations") != 0.0 || o["color"] != nil || strings.Contains(r.stderr, "grey") {
@@ -2590,10 +2590,10 @@ func TestASankeysColoursAreItsBranches(t *testing.T) {
 	// are their sources', and the server places the names.
 	r = csvIn("from,to,n\nweb,hub,50\napp,hub,30\nhub,search,40\nhub,shop,40\nshop,cart,15\n", "--type", "sankey")
 	o = optionOf(t, r)
-	if got, want := colours(o), "web #075fc9, hub #8a93a3, app #cf7e05, search #189772, shop #8865f3, cart #8865f3, "; got != want {
+	if got, want := colours(o), "web palette(0), hub #8a93a3, app palette(1), search palette(2), shop palette(3), cart palette(3), "; got != want {
 		t.Errorf("a hub's names %s\nwant %s", got, want)
 	}
-	if got, want := bands(o), "web>hub #075fc9, app>hub #cf7e05, hub>search #189772, hub>shop #8865f3, shop>cart #8865f3, "; got != want {
+	if got, want := bands(o), "web>hub palette(0), app>hub palette(1), hub>search palette(2), hub>shop palette(3), shop>cart palette(3), "; got != want {
 		t.Errorf("a hub's flows %s\nwant %s", got, want)
 	}
 	if path(t, o, "series", 0, "layoutIterations") != nil {
@@ -2604,7 +2604,7 @@ func TestASankeysColoursAreItsBranches(t *testing.T) {
 	// what flows on from them, and stderr says so.
 	r = csvIn("from,to,n\nweb,hub,5\nios,hub,5\nandroid,hub,5\npartners,hub,5\nhub,a,4\nhub,b,4\nhub,c,4\nhub,d,4\nhub,e,4\nc,f,2\n", "--type", "sankey")
 	o = optionOf(t, r)
-	if got, want := colours(o), "web #075fc9, hub #8a93a3, ios #cf7e05, android #189772, partners #8865f3, a #8a93a3, b #8a93a3, c #8a93a3, d #8a93a3, e #8a93a3, f #8a93a3, "; got != want {
+	if got, want := colours(o), "web palette(0), hub #8a93a3, ios palette(1), android palette(2), partners palette(3), a #8a93a3, b #8a93a3, c #8a93a3, d #8a93a3, e #8a93a3, f #8a93a3, "; got != want {
 		t.Errorf("nine branches' names %s\nwant %s", got, want)
 	}
 	if !strings.Contains(r.stderr, "chartshot csv: the names after hub, a, b, c and 2 more, are grey with what flows on from them: a colour is one branch's, and 4 of the 6 are the branches' before it\n") {
@@ -2612,7 +2612,7 @@ func TestASankeysColoursAreItsBranches(t *testing.T) {
 	}
 	// More first names than colours: they repeat, and stderr says so.
 	r = csvIn("from,to,n\na,z,1\nb,z,1\nc,z,1\nd,z,1\ne,z,1\nf,z,1\ng,z,1\n", "--type", "sankey")
-	if got := colours(optionOf(t, r)); !strings.HasPrefix(got, "a #075fc9, z #8a93a3, b #cf7e05, ") || !strings.HasSuffix(got, "g #075fc9, ") ||
+	if got := colours(optionOf(t, r)); !strings.HasPrefix(got, "a palette(0), z #8a93a3, b palette(1), ") || !strings.HasSuffix(got, "g palette(0), ") ||
 		!strings.Contains(r.stderr, "chartshot csv: 7 branches, a, b, c and 4 more, and 6 colours, which repeat\n") {
 		t.Errorf("seven sources: %s; %q", got, r.stderr)
 	}
@@ -3330,9 +3330,9 @@ func TestCSVHighlightGreysTheRest(t *testing.T) {
 	}
 	// A sankey: the name, and the flows into and out of it.
 	o = optionOf(t, csvIn("from,to,n\nweb,gateway,10\ngateway,checkout,4\ngateway,search,6\ncheckout,billing,3\n", "--type", "sankey", "--highlight", "checkout"))
-	if jsonOf(path(t, o, "color")) != `["rgba(96,104,118,0.72)"]` || jsonOf(path(t, o, "series", 0, "data", 2, "itemStyle")) != `{"color":"#075fc9"}` ||
-		path(t, o, "series", 0, "links", 0, "lineStyle") != nil || jsonOf(path(t, o, "series", 0, "links", 1, "lineStyle")) != `{"color":"#075fc9"}` ||
-		jsonOf(path(t, o, "series", 0, "links", 2, "lineStyle")) != `{"color":"#075fc9"}` || path(t, o, "series", 0, "links", 3, "lineStyle") != nil {
+	if jsonOf(path(t, o, "color")) != `["rgba(96,104,118,0.72)"]` || jsonOf(path(t, o, "series", 0, "data", 2, "itemStyle")) != `{"color":"palette(0)"}` ||
+		path(t, o, "series", 0, "links", 0, "lineStyle") != nil || jsonOf(path(t, o, "series", 0, "links", 1, "lineStyle")) != `{"color":"palette(0)"}` ||
+		jsonOf(path(t, o, "series", 0, "links", 2, "lineStyle")) != `{"color":"palette(0)"}` || path(t, o, "series", 0, "links", 3, "lineStyle") != nil {
 		t.Errorf("a sankey: %s", jsonOf(o))
 	}
 

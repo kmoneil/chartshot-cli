@@ -98,7 +98,7 @@ func TestCSVALinePastItsLimitIsRed(t *testing.T) {
 		return 4
 	})
 	o := optionOf(t, csvIn(room, "--limit", "8"))
-	if got, want := jsonOf(o["visualMap"]), fmt.Sprintf(pieces, `[{"color":"#075fc9","lte":8},{"color":"#d8312e","gt":8}]`); got != want {
+	if got, want := jsonOf(o["visualMap"]), fmt.Sprintf(pieces, `[{"color":"palette(0)","lte":8},{"color":"#d8312e","gt":8}]`); got != want {
 		t.Errorf("--limit 8:\n got %s\nwant %s", got, want)
 	}
 	if path(t, o, "series", 0, "markArea", "data", 0, 0, "itemStyle", "color") != missedBand {
@@ -111,12 +111,12 @@ func TestCSVALinePastItsLimitIsRed(t *testing.T) {
 		return 4
 	})
 	o = optionOf(t, csvIn(cold, "--limit", "2,8"))
-	if got, want := jsonOf(o["visualMap"]), fmt.Sprintf(pieces, `[{"color":"#d8312e","lt":2},{"color":"#075fc9","gte":2,"lte":8},{"color":"#d8312e","gt":8}]`); got != want {
+	if got, want := jsonOf(o["visualMap"]), fmt.Sprintf(pieces, `[{"color":"#d8312e","lt":2},{"color":"palette(0)","gte":2,"lte":8},{"color":"#d8312e","gt":8}]`); got != want {
 		t.Errorf("--limit 2,8:\n got %s\nwant %s", got, want)
 	}
 	// A target is missed under it.
 	o = optionOf(t, csvIn(cold, "--target", "3"))
-	if got, want := jsonOf(o["visualMap"]), fmt.Sprintf(pieces, `[{"color":"#d8312e","lt":3},{"color":"#075fc9","gte":3}]`); got != want {
+	if got, want := jsonOf(o["visualMap"]), fmt.Sprintf(pieces, `[{"color":"#d8312e","lt":3},{"color":"palette(0)","gte":3}]`); got != want {
 		t.Errorf("--target 3:\n got %s\nwant %s", got, want)
 	}
 	if o := optionOf(t, csvIn(cold, "--limit", "8")); o["visualMap"] != nil {

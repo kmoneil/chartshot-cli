@@ -353,9 +353,9 @@ func treeOrder(names []string, flows []flow) ([]string, bool) {
 // for each of them: a colour used twice read as one branch, the traffic
 // from ios as going to auth. Else they are grey, and what follows them.
 //
-// The palette is without its red, its last: a name drawn red reads as
-// the one in trouble.
-func branchColours(names []string, flows []flow) (map[string]string, []string) {
+// The colours are those of palette, csv's (paletteColours), without its
+// red, its last: a name drawn red reads as the one in trouble.
+func branchColours(names []string, flows []flow, palette []string) (map[string]string, []string) {
 	parents := parentsOf(flows)
 	roots, order := byColumn(names, flows, parents)
 	b := branches{calm: palette[:len(palette)-1], colour: map[string]string{}}
@@ -446,8 +446,8 @@ func (b *branches) begin(group []string, after string) {
 // colours, and branchColours' notes: each name its own, and each flow
 // the colour of the end that has one, which is where it goes, or where
 // it comes from when it runs into a grey name.
-func branchColoured(names []string, flows []flow, data, links []any) (nodes, bands []any, notes []string) {
-	colour, notes := branchColours(names, flows)
+func branchColoured(names []string, flows []flow, data, links []any, palette []string) (nodes, bands []any, notes []string) {
+	colour, notes := branchColours(names, flows, palette)
 	nodes, bands = slices.Clone(data), slices.Clone(links)
 	for n, name := range names {
 		nodes[n] = append(nodes[n].(obj), kv{"itemStyle", obj{{"color", colour[name]}}})
@@ -469,11 +469,13 @@ const sankeyNodeWidth, sankeyNodeGap = 14, 5
 // sankeySpace is where a sankey's first names are written: firsts, the
 // names nothing flows into; left, the pixels left of the plot for them
 // when they are written left of their bars, or 0; and note, why they
-// are not, or "".
+// are not, or "". colours is the palette its names are coloured from
+// (paletteColours).
 type sankeySpace struct {
-	firsts []string
-	left   int
-	note   string
+	firsts  []string
+	left    int
+	note    string
+	colours []string
 }
 
 // sankeyRoom is where a sankey's first names go (t151). Right of their
@@ -490,7 +492,7 @@ func sankeyRoom(flows []flow, names []string, labels map[string]string, ends int
 			depth[f.to] = max(depth[f.to], depth[f.from]+1)
 		}
 	}
-	var space sankeySpace
+	space := sankeySpace{colours: ask.colours()}
 	starts, inner, columns := 0, 0, 0
 	for _, n := range names {
 		columns = max(columns, depth[n]+1)
@@ -560,12 +562,12 @@ func (space sankeySpace) series(names []string, flows []flow, labels map[string]
 	for _, f := range flows {
 		links = append(links, obj{{"source", f.from}, {"target", f.to}, {"value", f.value}})
 	}
-	colours, data, links, bad = litSankey(drawn, picked, data, links, flows)
+	colours, data, links, bad = litSankey(drawn, picked, data, links, flows, space.colours[0])
 	if bad != nil {
 		return nil, nil, nil, bad
 	}
 	if colours == nil {
-		data, links, notes = branchColoured(drawn, flows, data, links)
+		data, links, notes = branchColoured(drawn, flows, data, links, space.colours)
 	}
 	series = obj{{"nodeWidth", sankeyNodeWidth}, {"nodeGap", 14}, {"nodeAlign", "left"}}
 	if tree {
