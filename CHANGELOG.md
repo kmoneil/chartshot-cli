@@ -150,6 +150,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --print` wrote one row for a name that is drawn twice,
+  the later over the earlier: four bars of two names printed as two
+  rows, `n 2` and a sum of 15 where the chart draws 27, under a note on
+  stderr that each row is drawn as its own. The same went for a slice's
+  name on two slices, two points of a scatter at one x and a date on
+  two lines of a file. The table now has a row for each point drawn, in
+  `--json`'s `table` too, so its counts and sums are the chart's.
 - `chartshot csv --sum` and `--mean` refused a file whose names repeat
   with "no cell of svc is on two rows" when another column could have
   been a long table's names (a row for each service and day): csv took

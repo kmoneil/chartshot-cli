@@ -78,9 +78,10 @@ func printed(rep report.Report, x string) report.Report {
 
 // drawnTable is the table the option o draws, x naming what lies along it.
 func drawnTable(o obj, x string) printedTable {
-	b := &tableBuilder{t: printedTable{x: x}, rowAt: map[string]int{}}
+	b := &tableBuilder{t: printedTable{x: x}, rowAt: map[rowKey]int{}}
 	for n, s := range anyList(keyOf(o, "series")) {
 		s := objOf(s)
+		b.seen = map[string]int{}
 		switch kind, _ := keyOf(s, "type").(string); kind {
 		case "sankey":
 			b.flows(s)
@@ -105,20 +106,44 @@ func drawnTable(o obj, x string) printedTable {
 
 // tableBuilder puts a chart's series into a table, a series at a time.
 type tableBuilder struct {
-	t     printedTable
-	rowAt map[string]int
+	t printedTable
+	// rowAt is the row of each coming of a label, and seen how many
+	// times a label has come in the series being put. A row is a point
+	// drawn, not a label: a name twice along x, a slice's name twice,
+	// two points at one x or a date on two lines are two rows, as two
+	// are drawn, and the second of one series lies in the row of the
+	// second of the next. Keyed by the label alone, the later was
+	// written over the earlier, and four bars printed as two rows with
+	// the sum of two (t263).
+	rowAt map[rowKey]int
+	seen  map[string]int
 	// ordered is whether a point gave its own place along x, a time or a
 	// number, by which the rows are then put in order.
 	ordered bool
 }
 
-// put writes a cell: the row of a label, made where there is none yet,
-// and a column.
-func (b *tableBuilder) put(label string, at float64, col int, cell string) {
-	i, ok := b.rowAt[label]
+// rowKey is a row's label, and which coming of it the row is, from 0.
+type rowKey struct {
+	label string
+	nth   int
+}
+
+// next is which coming of label this one is, from 0, in the series
+// being put.
+func (b *tableBuilder) next(label string) int {
+	n := b.seen[label]
+	b.seen[label] = n + 1
+	return n
+}
+
+// put writes a cell: the row of a label's nth coming, made where there
+// is none yet, and a column.
+func (b *tableBuilder) put(label string, nth int, at float64, col int, cell string) {
+	key := rowKey{label, nth}
+	i, ok := b.rowAt[key]
 	if !ok {
 		i = len(b.t.rows)
-		b.rowAt[label] = i
+		b.rowAt[key] = i
 		b.t.rows = append(b.t.rows, printedRow{label: label, at: at})
 	}
 	for len(b.t.rows[i].cells) <= col {
@@ -127,9 +152,10 @@ func (b *tableBuilder) put(label string, at float64, col int, cell string) {
 	b.t.rows[i].cells[col] = cell
 }
 
-// held is what the table holds so far for a label and a column, "".
-func (b *tableBuilder) held(label string, col int) string {
-	if i, ok := b.rowAt[label]; ok && col < len(b.t.rows[i].cells) {
+// held is what the table holds so far for a label's nth coming and a
+// column, "".
+func (b *tableBuilder) held(label string, nth, col int) string {
+	if i, ok := b.rowAt[rowKey{label, nth}]; ok && col < len(b.t.rows[i].cells) {
 		return b.t.rows[i].cells[col]
 	}
 	return ""
@@ -141,14 +167,21 @@ func (b *tableBuilder) flows(s obj) {
 	b.t.cols = append(b.t.cols, "value")
 	for _, l := range anyList(keyOf(s, "links")) {
 		l := objOf(l)
-		b.put(fmt.Sprintf("%v → %v", keyOf(l, "source"), keyOf(l, "target")), 0, len(b.t.cols)-1, cellText(keyOf(l, "value")))
+		flow := fmt.Sprintf("%v → %v", keyOf(l, "source"), keyOf(l, "target"))
+		b.put(flow, b.next(flow), 0, len(b.t.cols)-1, cellText(keyOf(l, "value")))
 	}
 }
 
 // cells is a heatmap's: a row for each label along x, a column for each
-// along y.
+// along y. A row's cells come one a column, so its coming is its label's
+// place along x, not a count of the cells.
 func (b *tableBuilder) cells(o, s obj) {
 	xs, ys := axisLabels(o, "xAxis", 0), axisLabels(o, "yAxis", 0)
+	nth, come := make([]int, len(xs)), map[string]int{}
+	for i, x := range xs {
+		nth[i] = come[x]
+		come[x]++
+	}
 	first := len(b.t.cols)
 	b.t.cols = append(b.t.cols, ys...)
 	for _, e := range anyList(keyOf(s, "data")) {
@@ -157,7 +190,7 @@ func (b *tableBuilder) cells(o, s obj) {
 			continue
 		}
 		if xi, yi := placeIn(v[0], xs), placeIn(v[1], ys); xi >= 0 && yi >= 0 {
-			b.put(xs[xi], 0, first+yi, cellText(v[2]))
+			b.put(xs[xi], nth[xi], 0, first+yi, cellText(v[2]))
 		}
 	}
 }
@@ -186,11 +219,12 @@ func (b *tableBuilder) series(o, s obj, n int) {
 			continue
 		}
 		label := pointLabel(e, i, labels)
+		nth := b.next(label)
 		cell := cellText(v)
 		if likert {
-			cell = shareWith(cell, b.held(label, col))
+			cell = shareWith(cell, b.held(label, nth, col))
 		}
-		b.put(label, 0, col, cell)
+		b.put(label, nth, 0, col, cell)
 	}
 }
 
@@ -203,7 +237,7 @@ func (b *tableBuilder) point(pair []any, timed bool, col int) {
 		label = timeLabel(at)
 	}
 	b.ordered = true
-	b.put(label, at, col, cellText(pair[1]))
+	b.put(label, b.next(label), at, col, cellText(pair[1]))
 }
 
 // pointLabel is where the ith point of a series lies along x: its own

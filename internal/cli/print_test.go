@@ -73,6 +73,60 @@ func TestCSVPrintAfterWhatMakesTheSeries(t *testing.T) {
 	}
 }
 
+// A row is a point drawn, not a label: a name on two bars, a slice's
+// name twice, two points at one x and a date on two lines are each two
+// rows, so the table's n and sum are the chart's. The rows were keyed by
+// their label, and the later of a name was written over the earlier:
+// four bars printed as two rows, n 2 and a sum of 15 where 27 is drawn,
+// under a note on stderr that each row is drawn as its own (t263).
+func TestCSVPrintHasARowForEachPointDrawn(t *testing.T) {
+	long := "day,svc,region,ms\n2026-01-01,a,eu,5\n2026-01-01,b,us,7\n2026-01-02,a,us,6\n2026-01-02,b,eu,9\n"
+	for _, c := range []struct {
+		name, csv string
+		args      []string
+		want      string
+	}{
+		{"a name on two bars", long, []string{"-x", "svc", "-y", "ms"},
+			"svc  ms\na     5\nb     7\na     6\nb     9\n\n" +
+				"    n  min  at  max  at  sum  mean  first  last\n" +
+				"ms  4    5  a     9  b    27  6.75      5     9\n"},
+		{"the second of a name in each series' row", "name,a,b\nx,1,2\ny,3,4\nx,5,6\n", nil,
+			"name  a  b\nx     1  2\ny     3  4\nx     5  6\n\n"},
+		{"a slice's name twice", "name,share\nA,10\nB,20\nA,30\n", []string{"--type", "pie"},
+			"name  share\nA        10\nB        20\nA        30\n\n"},
+		{"two points at one x", "x,y\n1,2\n1,3\n2,5\n", []string{"--type", "scatter"},
+			"x  y\n1  2\n1  3\n2  5\n\n   n  min  at  max  at  sum  mean  first  last\ny  3    2  1     5  2    10  3.33      2     5\n"},
+		{"a date on two lines", "when,v\n2026-01-01,1\n2026-01-01,2\n2026-01-02,3\n", nil,
+			"when        v\n2026-01-01  1\n2026-01-01  2\n2026-01-02  3\n\n"},
+	} {
+		r := csvIn(c.csv, append(c.args, "--print")...)
+		if r.code != 0 || !strings.HasPrefix(r.stdout, c.want) {
+			t.Errorf("%s: exit %d\n%s%s\nwant\n%s", c.name, r.code, r.stdout, r.stderr, c.want)
+		}
+	}
+	var o struct {
+		Table struct {
+			Rows    []struct{ X string }
+			Summary []struct{ N int }
+		}
+	}
+	r := csvIn(long, "-x", "svc", "-y", "ms", "--print", "--json")
+	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil || len(o.Table.Rows) != 4 || o.Table.Rows[2].X != "a" || o.Table.Summary[0].N != 4 {
+		t.Errorf("--json: %v: %s", err, r.stdout)
+	}
+}
+
+// A heatmap's cells are a row a label along x, one a column: a label
+// twice along x is two rows, and a row's cells stay in it.
+func TestAHeatmapsTableHasARowForEachPlaceAlongX(t *testing.T) {
+	o, _ := orderedObject([]byte(`{"xAxis":{"type":"category","data":["Mon","Tue","Mon"]},"yAxis":{"type":"category","data":["am","pm"]},
+		"series":[{"type":"heatmap","data":[[0,0,1],[0,1,2],[1,0,3],[1,1,4],[2,0,5],[2,1,6]]}]}`))
+	got := drawnTable(o, "day").text()
+	if want := "day  am  pm\nMon   1   2\nTue   3   4\nMon   5   6\n\n"; !strings.HasPrefix(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 // Past 200 rows the text leaves out the middle and says how many; the
 // summary and --json are of every row.
 func TestCSVPrintOfALongTable(t *testing.T) {
