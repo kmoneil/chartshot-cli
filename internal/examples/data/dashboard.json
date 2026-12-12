@@ -1,0 +1,44 @@
+{
+  "title": [
+    {"text": "Signups", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+    {"text": "Errors by service", "left": "52%", "top": 12, "textStyle": {"fontSize": 14}},
+    {"text": "Uptime", "left": 16, "top": 216, "textStyle": {"fontSize": 14}},
+    {"text": "Load by hour", "left": "52%", "top": 216, "textStyle": {"fontSize": 14}}
+  ],
+  "graphic": [
+    {"type": "text", "left": 200, "top": 270, "style": {"text": "1,204", "fontSize": 40, "fontWeight": "bold", "fill": "#3496d4"}},
+    {"type": "text", "left": 200, "top": 318, "style": {"text": "orders today", "fontSize": 13, "fill": "#8a93a3"}}
+  ],
+  "grid": [
+    {"left": 48, "top": 48, "width": "38%", "height": 130},
+    {"left": "56%", "top": 48, "right": 20, "height": 130},
+    {"left": "58%", "top": 252, "right": 20, "height": 96}
+  ],
+  "xAxis": [
+    {"gridIndex": 0, "type": "category", "boundaryGap": false, "data": ["Mon", "Tue", "Wed", "Thu", "Fri"]},
+    {"gridIndex": 1, "type": "category", "data": ["api", "web", "auth", "jobs"]},
+    {"gridIndex": 2, "type": "category", "data": ["0h", "4h", "8h", "12h", "16h", "20h"]}
+  ],
+  "yAxis": [
+    {"gridIndex": 0, "type": "value", "splitNumber": 3},
+    {"gridIndex": 1, "type": "value", "splitNumber": 3},
+    {"gridIndex": 2, "type": "category", "data": ["Sat", "Sun"]}
+  ],
+  "visualMap": {"seriesIndex": 3, "min": 0, "max": 10, "show": false,
+                "inRange": {"color": ["rgba(7, 95, 201, 0.08)", "rgba(7, 95, 201, 0.5)", "#075fc9"]}},
+  "series": [
+    {"type": "line", "xAxisIndex": 0, "yAxisIndex": 0, "symbol": "none", "lineStyle": {"width": 2.5, "color": "#075fc9"},
+     "areaStyle": {"color": "rgba(7, 95, 201, 0.12)"}, "data": [120, 132, 101, 134, 190]},
+    {"type": "bar", "xAxisIndex": 1, "yAxisIndex": 1, "barMaxWidth": 32,
+     "itemStyle": {"color": "#cf7e05", "borderRadius": [3, 3, 0, 0]}, "data": [12, 7, 3, 5]},
+    {"type": "gauge", "center": ["14%", "78%"], "radius": 64, "min": 0, "max": 100,
+     "progress": {"show": true, "width": 10, "itemStyle": {"color": "#189772"}},
+     "axisLine": {"lineStyle": {"width": 10}}, "axisTick": {"show": false}, "splitLine": {"show": false},
+     "axisLabel": {"show": false}, "pointer": {"show": false},
+     "detail": {"fontSize": 16, "offsetCenter": [0, 0], "formatter": "{value}%"}, "data": [{"value": 99.9}]},
+    {"type": "heatmap", "xAxisIndex": 2, "yAxisIndex": 2,
+     "itemStyle": {"borderColor": "rgba(128, 128, 128, 0.2)", "borderWidth": 1},
+     "data": [[0, 0, 1], [1, 0, 2], [2, 0, 6], [3, 0, 9], [4, 0, 7], [5, 0, 4],
+              [0, 1, 2], [1, 1, 1], [2, 1, 3], [3, 1, 7], [4, 1, 8], [5, 1, 5]]}
+  ]
+}

@@ -27,7 +27,7 @@
                   "label": {"formatter": "Goal: 500 a month", "position": "insideStartTop", "color": "#8a93a3"},
                   "data": [{"yAxis": 500}]},
      "markPoint": {"symbol": "circle", "symbolSize": 9, "itemStyle": {"color": "#075fc9"},
-                   "label": {"show": true, "position": "left", "formatter": "Passes search", "color": "#075fc9"},
+                   "label": {"show": true, "position": "left", "offset": [0, -12], "formatter": "Passes search", "color": "#075fc9"},
                    "data": [{"coord": ["Sep", 345]}]}}
   ]
 }

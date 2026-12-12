@@ -282,8 +282,10 @@ func TestRenderToStdoutWritesTheImageAlone(t *testing.T) {
 	}
 	// "the chart draws" is not said of one with an error, nor of one that
 	// draws nothing (t218); the image is still written, as exit 4 says.
+	// A series with no axes to stand on is not drawn, so its chart is
+	// both (t250).
 	r = serveRecorded(t, "render_error").chartshot("render", "option.json", "-o", "-")
-	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_error")) || !strings.HasSuffix(r.stderr, "hides the crowded ones\n"+errorsHint) {
+	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_error")) || !strings.HasSuffix(r.stderr, "and nothing else is set\n"+errorsHint) {
 		t.Errorf("with an error: exit %d, stderr %q", r.code, r.stderr)
 	}
 	r = serveRecorded(t, "render_nothing").chartshot("render", "option.json", "-o", "-")

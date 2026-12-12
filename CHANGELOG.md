@@ -120,6 +120,33 @@ notes, and will not publish a version without one (RELEASING.md).
 
 - `chartshot capabilities` prints a list of sentences a line each, as
   the diagrams' `differences`, which ran together joined by commas.
+- The guide's warnings name the ones the server now gives: text a
+  series' line runs through, labels cut short or left out for want of
+  room (a pie's beside it, a treemap's in its tiles), a mark's label
+  wider than its pin, and a mark's number between two categories,
+  rounded to one. A render that was clean can now exit 4, or 5 under
+  `--strict`. `csv` draws three of them, each below the size it lays a
+  chart out for: a stack of `--split` panels drawn shorter than csv
+  says to draw it has a panel's name under the line of the panel above
+  (three panels at the default 400 pixels high among them, where csv
+  says `-h 700`); a pie's labels are cut short at 400 by 300 and
+  smaller; and `--target --labels` at 400 by 300 puts a label under the
+  target's line. A series with no axes to stand on is no longer drawn,
+  so its chart also "draws nothing": `validate` says `not ok, 2 errors,
+  1 warning` where it said `not ok, 2 errors`.
+- The guide says how to shade whole categories under a line (a
+  `markArea` on a bar series added for it, with `"data": []`: on the
+  line itself the band runs from point to point), and that a scatter's
+  labels draw at their points' 0.8 opacity unless `itemStyle.opacity`
+  is 1.
+- The built-in examples, the ones chartshot falls back on when it
+  cannot ask the server, are the server's of 2026-12-12. Six are new:
+  `dashboard` (several charts in one image), `bar-departments`,
+  `heatmap-matrix` (a confusion matrix), `heatmap-returns`, `line-log`
+  and `line-roc`. Three of the old copies had begun to warn: the
+  timeline's and the treemap's diagrams of text too pale on its fill,
+  which their sources now set colours for, and `line-annotated` of a
+  label on its own line.
 
 ### Fixed
 

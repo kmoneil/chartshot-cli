@@ -176,8 +176,9 @@ func TestValidateChartAnswersOkOrNotAndWhere(t *testing.T) {
 	for _, want := range []string{
 		"ok\n",
 		"ok, 2 warnings\n" + warningsHint + "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n",
-		"not ok, 2 errors\n" + errorsHint + "error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
-			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n",
+		"not ok, 2 errors, 1 warning\n" + errorsHint + "error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
+			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n" +
+			"warning option: draws nothing at this size: none of its series draws a shape, and nothing else is set\n",
 	} {
 		content, isError := c.call("validate_chart", `{"option":`+bars+`}`)
 		if isError || len(content) != 1 || content[0]["text"] != want {
@@ -200,7 +201,7 @@ func TestRenderChartRefusesAChartWithAnErrorOrNothingDrawn(t *testing.T) {
 		"not drawn: the server found 2 errors and 1 warning in the option; fix each where it points, then call render_chart again\n" +
 			"error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
 			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n" +
-			"warning yAxis[0].axisLabel: '0.2' overlaps '0.4' (6 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones\n",
+			"warning option: draws nothing at this size: none of its series draws a shape, and nothing else is set\n",
 		"not drawn: the server found 1 warning in the option; fix each where it points, then call render_chart again\n" +
 			"warning option: draws nothing: no series, graphic or title; series is a list of what to draw\n",
 	} {

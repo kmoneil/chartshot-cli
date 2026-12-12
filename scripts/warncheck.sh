@@ -70,8 +70,27 @@ while IFS='|' read -r sizes name args; do
 			spoken=$((spoken + 1))
 			continue
 		fi
-		code=0
-		"$cs" validate "$json" </dev/null >/dev/null 2>"$tmp/err" || code=$?
+		# Exit 7 (a limit) and 9 (the server out of reach) say nothing of
+		# the shape: a limit the client did not wait out is Cloudflare's
+		# own, which a run with an account's key is fast enough to meet.
+		# Asked again after a pause, and the run stops without writing
+		# the file if the server still does not answer: one such line
+		# was once written among the warnings.
+		tries=0
+		while :; do
+			code=0
+			"$cs" validate "$json" </dev/null >/dev/null 2>"$tmp/err" || code=$?
+			if [ "$code" -ne 7 ] && [ "$code" -ne 9 ]; then
+				break
+			fi
+			tries=$((tries + 1))
+			if [ "$tries" -gt 3 ]; then
+				echo "warncheck: $label: the server gave no answer in 4 tries, so nothing is written:" >&2
+				cat "$tmp/err" >&2
+				exit 1
+			fi
+			sleep 30
+		done
 		if [ "$code" -eq 4 ]; then
 			# Its warnings, without the hint validate ends them with.
 			grep -E '^(warning|error) ' "$tmp/err" >"$tmp/said" || true

@@ -672,6 +672,30 @@
     "height": 400
   },
   {
+    "slug": "line-log",
+    "name": "Log scale",
+    "kind": "chart",
+    "type": "line",
+    "family": "",
+    "about": "",
+    "of": "line",
+    "variant": "Log scale",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "line-roc",
+    "name": "ROC curve",
+    "kind": "chart",
+    "type": "line",
+    "family": "",
+    "about": "",
+    "of": "line",
+    "variant": "ROC curve",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "candlestick-volume",
     "name": "Candles and volume",
     "kind": "chart",
@@ -780,6 +804,18 @@
     "height": 400
   },
   {
+    "slug": "bar-departments",
+    "name": "Items by department",
+    "kind": "chart",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Two levels",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "heatmap-scale",
     "name": "Heatmap with its scale",
     "kind": "chart",
@@ -824,6 +860,30 @@
     "about": "",
     "of": "heatmap",
     "variant": "Tile map",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "heatmap-matrix",
+    "name": "Confusion matrix",
+    "kind": "chart",
+    "type": "heatmap",
+    "family": "",
+    "about": "",
+    "of": "heatmap",
+    "variant": "Confusion matrix",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "heatmap-returns",
+    "name": "Monthly returns",
+    "kind": "chart",
+    "type": "heatmap",
+    "family": "",
+    "about": "",
+    "of": "heatmap",
+    "variant": "Above and below 0",
     "width": 600,
     "height": 400
   },
@@ -922,6 +982,18 @@
     "variant": "",
     "width": 520,
     "height": 220
+  },
+  {
+    "slug": "dashboard",
+    "name": "Dashboard",
+    "kind": "chart",
+    "type": "line",
+    "family": "",
+    "about": "Several charts in one image: grids side by side, a gauge, a heatmap and a big number, for a screen of status.",
+    "of": "",
+    "variant": "",
+    "width": 800,
+    "height": 400
   },
   {
     "slug": "pie-diagram",

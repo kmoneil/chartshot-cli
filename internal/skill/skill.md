@@ -120,7 +120,9 @@ $ echo $?
 ```
 
 A warning is a part of the option not drawn as asked: a key or value
-left out, text over text or under a mark, text or a shape (a pie, a
+left out, text over text, on a series' line or under a mark, labels cut
+short or left out for want of room (a pie's, a treemap's), a mark's
+label wider than its pin, text or a shape (a pie, a
 radar) past an edge, a bar its axis's `min` or `max` cuts short,
 category names a crowded axis leaves out, 0 or less on a log axis, a
 placeholder drawn as written (`{d}` on a bar), a layout cut short, a
@@ -358,10 +360,11 @@ with `--strict` (an error is still 3).
 $ chartshot validate - <<'EOF'
 {"series": [{"type": "bar", "data": [1]}]}
 EOF
-not ok, 2 errors
+not ok, 2 errors, 1 warning
 error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes
 error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes
-chartshot validate: The option has an error in it: the server found 2 errors (invalid_option)
+warning option: draws nothing at this size: none of its series draws a shape, and nothing else is set
+chartshot validate: The option has an error in it: the server found 2 errors and 1 warning (invalid_option)
 fix the option where each error points
 ```
 
@@ -732,7 +735,11 @@ An option is a JSON object. Most charts need only these keys:
   `"markLine": {"data": [{"name": "v1.0", "xAxis": X}]}` a line,
   `"markArea": {"data": [[{"name": "outage", "xAxis": X1}, {"xAxis":
   X2}]]}` a band. X is a label, or a date on a time axis.
-  `"label": {"formatter": "{b}"}` names a line.
+  `"label": {"formatter": "{b}"}` names a line. Along labels a line's
+  band runs from point to point: on a bar series added for it, with
+  `"data": []`, it covers each label's whole width.
+- A scatter's points draw at 0.8 opacity, and their labels with them:
+  `"itemStyle": {"opacity": 1}` where a label's colour must be exact.
 - Several charts in one image, a dashboard, are one option, and
   `chartshot panels a.json b.json c.json --title T -o figure.json`
   writes it from a file a chart (csv's, an example's, your own), each
@@ -744,7 +751,8 @@ An option is a JSON object. Most charts need only these keys:
   and `radius`; a heatmap's `visualMap` names it by `seriesIndex`;
   `title` is a list, a heading a box; and a big number is `graphic`
   text, `{"type": "text", "left": 150, "top": 300, "style": {"text":
-  "1,204", "fontSize": 44}}`. Draw it at the screen's size.
+  "1,204", "fontSize": 44}}`. Draw it at the screen's size; the
+  `dashboard` example is one.
 
 A theme is not a key of the option: it is `--theme NAME` on render,
 validate and url (`dark` among ten; `chartshot capabilities` lists

@@ -15,9 +15,9 @@
 #   make dist VERSION=0.1.0
 #                the six release archives and checksums.txt in dist/, as
 #                the release workflow makes them (RELEASING.md)
-#   make examples SITE=path
-#                rewrite internal/examples/data from the site's repo (needs
-#                Zig and the site; by hand, never in CI)
+#   make examples
+#                rewrite internal/examples/data from the live server's
+#                examples (by hand, never in CI)
 #   make fuzz [FUZZTIME=30s]
 #                each fuzz target in turn for FUZZTIME (their seeds run in
 #                make test, as every test does)

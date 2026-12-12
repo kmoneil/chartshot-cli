@@ -50,10 +50,11 @@ func TestValidatePrintsEachWarningWhereItIs(t *testing.T) {
 
 func TestValidateErrorIsExit3EvenUnderStrict(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": `{"series":[{"type":"bar","data":[1]}]}`})
-	want := result{exitcode.MalformedInput.Int(), "not ok, 2 errors\n",
+	want := result{exitcode.MalformedInput.Int(), "not ok, 2 errors, 1 warning\n",
 		"error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
 			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n" +
-			"chartshot validate: The option has an error in it: the server found 2 errors (invalid_option)\n" +
+			"warning option: draws nothing at this size: none of its series draws a shape, and nothing else is set\n" +
+			"chartshot validate: The option has an error in it: the server found 2 errors and 1 warning (invalid_option)\n" +
 			"fix the option where each error points\n"}
 	for _, argv := range [][]string{{"validate", "option.json"}, {"validate", "option.json", "--strict"}} {
 		if r := serveRecorded(t, "validate_error").chartshot(argv...); r != want {
@@ -61,7 +62,7 @@ func TestValidateErrorIsExit3EvenUnderStrict(t *testing.T) {
 		}
 	}
 	o := parseObject(t, "validate --json", serveRecorded(t, "validate_error").chartshot("validate", "option.json", "--json"))
-	if o.Exit != exitcode.MalformedInput.Int() || o.Error == nil || o.Error.Code != report.CodeInvalidOption || len(o.Warnings) != 2 {
+	if o.Exit != exitcode.MalformedInput.Int() || o.Error == nil || o.Error.Code != report.CodeInvalidOption || len(o.Warnings) != 3 {
 		t.Errorf("%+v", o)
 	}
 }
