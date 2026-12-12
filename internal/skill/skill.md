@@ -619,8 +619,9 @@ render does; the option is then not kept.
 - stderr says what was read and drawn as what, and when series on one
   axis differ in unit (%, $), or one under a tenth of another reads
   flat. `--split` then puts each in its own panel, with its own axis
-  (line or bar, 2 to 4), side by side if csv's `-w` and `-h` (or
-  `--slide`) are wide; `--same-scale` gives them one scale.
+  (line or bar, 2 to 4), stacked as tall as they need (the file carries
+  it), or side by side if csv's `-w` and `-h` (or `--slide`) are wide;
+  `--same-scale` gives them one scale.
 - `--every week` (`day`, `month`, `quarter`, `year`) sums each column
   over each period, a part one at either end left out;
   `--mean` averages. `--rolling 7` draws a 7-day mean, the numbers

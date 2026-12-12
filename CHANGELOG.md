@@ -118,6 +118,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv --split` with no `-h` draws its stack of panels at the
+  height it lays them out for, and its file carries that height beside
+  the option (`"height": 700` for three), as a file written with `-w`
+  carries its width. At the default 400 high each panel's name sat
+  under the line of the panel above, and the one call exited 4 while
+  its own stderr said `-h 700`. stderr now says `3 panels: laid out 700
+  high, for room in each`. A `-h` given is still the caller's, with the
+  note where it is short: `-h 400` draws the old picture. The width
+  stays the default or `-w`'s, and an `--over` file's height gives way
+  to the stack's, as it does to `--slide`'s size.
 - `chartshot capabilities` prints a list of sentences a line each, as
   the diagrams' `differences`, which ran together joined by commas.
 - The guide's warnings name the ones the server now gives: text a

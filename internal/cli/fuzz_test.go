@@ -706,7 +706,15 @@ func FuzzOver(f *testing.F) {
 		if err != nil {
 			f.Fatal(err)
 		}
-		bases[split] = v.(obj)
+		// A stack of panels comes in a body carrying its height (t265):
+		// the option is what is laid over.
+		base := v.(obj)
+		for _, f := range base {
+			if inner, ok := f.v.(obj); ok && f.k == "option" {
+				base = inner
+			}
+		}
+		bases[split] = base
 	}
 	f.Fuzz(func(t *testing.T, data []byte, split bool) {
 		if !json.Valid(data) {

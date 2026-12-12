@@ -307,13 +307,23 @@ func slideBox(tall int) (width, height int) {
 }
 
 // carried is the settings csv's file carries: --locale, -w and -h as
-// given, --slide's size, and where neither gives one, --over's file's.
-// tall is the height a chart of panels or many bars asks for, or 0.
+// given, --slide's size, a stack of panels' height where -h gives none,
+// and where none of these gives one, --over's file's. tall is the height
+// a chart of panels or many bars asks for, or 0.
+//
+// A stack drawn at the default 400 high had its names under the lines
+// of the panel above and exited 4, with csv saying on the same call that
+// it needed 700: no -h was given, so no height of the caller's is kept
+// by drawing it short (t265). The width stays the default or -w's.
 func (a csvAsk) carried(tall int) settings {
 	s := a.set
 	if a.slideSized() {
 		w, h := slideBox(tall)
 		s.width, s.height = optInt{&w}, optInt{&h}
+	}
+	if a.stack > 0 && s.height.v == nil {
+		h := a.stack
+		s.height = optInt{&h}
 	}
 	if a.kind == "sparkline" || a.kind == "number" {
 		// A sparkline's size, or a number tile's, where -w or -h gives

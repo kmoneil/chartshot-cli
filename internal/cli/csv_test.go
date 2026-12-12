@@ -540,10 +540,10 @@ func TestCSVLabelsTimeAsItReads(t *testing.T) {
 	if got := strings.Count(r.stdout, `"axisLabel"`); got != 2 {
 		t.Errorf("axisLabel %d times:\n%s", got, r.stdout)
 	}
-	if got := jsonOf(path(t, optionOf(t, r), "xAxis", 0, "axisLabel")); got != `{"show":false}` {
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "xAxis", 0, "axisLabel")); got != `{"show":false}` {
 		t.Errorf("upper panel: %s", got)
 	}
-	if got := jsonOf(path(t, optionOf(t, r), "xAxis", 1, "axisLabel")); got != `{"formatter":"{MMM}"}` {
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "xAxis", 1, "axisLabel")); got != `{"formatter":"{MMM}"}` {
 		t.Errorf("lower panel: %s", got)
 	}
 }
@@ -1051,7 +1051,7 @@ func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
 		t.Errorf("stderr: %q", r.stderr)
 	}
 	r = csvIn(long, "-y", "Kosten", "--split")
-	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); r.code != 0 || got != `[{"gridIndex":0,"name":"Nord","nameTextStyle":{"align":"left"},"scale":true,"type":"value"},{"gridIndex":1,"name":"Süd","nameTextStyle":{"align":"left"},"scale":true,"type":"value"}]` {
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "yAxis")); r.code != 0 || got != `[{"gridIndex":0,"name":"Nord","nameTextStyle":{"align":"left"},"scale":true,"type":"value"},{"gridIndex":1,"name":"Süd","nameTextStyle":{"align":"left"},"scale":true,"type":"value"}]` {
 		t.Errorf("--split: %s\n%s", got, r.stderr)
 	}
 
@@ -1217,10 +1217,12 @@ func TestCSVLaysPanelsOutUnderATitleAndSubtitle(t *testing.T) {
 	if tops, bottoms := edges(o, "top"), edges(o, "bottom"); tops != "102 102 102" || bottoms != "48 48 48" || path(t, o, "legend", "top") != 12.0 {
 		t.Errorf("side by side: tops %s, bottoms %s, legend %s", tops, bottoms, jsonOf(path(t, o, "legend")))
 	}
-	// One above the next, at the height csv asks for: 750 with the
-	// subtitle, and each panel as tall as the others to a pixel.
+	// One above the next, at the height csv lays them out for and the
+	// file carries (t265): 750 with the subtitle, and each panel as tall
+	// as the others to a pixel.
 	r := csvIn(long, "--by", "Region", "-y", "Umsatz,Kosten", "--title", "Sales", "--subtitle", "By month")
-	o = chartOf(optionOf(t, r))
+	body := optionOf(t, r)
+	o = chartOf(body)
 	at := func(v any, from float64) float64 {
 		if s, ok := v.(string); ok {
 			f, _ := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
@@ -1233,7 +1235,7 @@ func TestCSVLaysPanelsOutUnderATitleAndSubtitle(t *testing.T) {
 		g := g.(map[string]any)
 		heights = append(heights, 750-at(g["bottom"], 0)-at(g["top"], 0))
 	}
-	if !strings.Contains(r.stderr, "render it -h 750 or taller") || slices.Max(heights)-slices.Min(heights) > 2 || path(t, o, "grid", 0, "top") != 90.0 {
+	if !strings.Contains(r.stderr, "3 panels: laid out 750 high, for room in each") || body["height"] != 750.0 || slices.Max(heights)-slices.Min(heights) > 2 || path(t, o, "grid", 0, "top") != 90.0 {
 		t.Errorf("stacked: %v\n%s", heights, r.stderr)
 	}
 	// A chart of one plot: the legend by the title, the plot under both.
@@ -1302,7 +1304,7 @@ func TestCSVDrawsALongTablesMeasuresInAPanelForEachName(t *testing.T) {
 	for _, want := range []string{
 		"chartshot csv: line of Umsatz, Kosten by Monat (dates, on a time axis labelled by month; a panel for each Region), 3 rows\n",
 		"chartshot csv: a row for each Monat and Region, so a panel for each Region (Nord, Süd, West), each with Umsatz and Kosten\n",
-		"chartshot csv: 3 panels: render it -h 700 or taller, for room in each; or side by side: csv -w 800 -h 450, or --slide\n",
+		"chartshot csv: 3 panels: laid out 700 high, for room in each; or side by side: csv -w 800 -h 450, or --slide\n",
 		// Said of the panels, not of each column in them.
 		"chartshot csv: the y axes of Nord, Süd and West run about their numbers, not from 0: --from-zero draws them from 0\n",
 		"chartshot csv: --mark 2026-02 is a gap in Umsatz (Süd) alone: drawn there, its line in that panel, and not across Nord and West\n",
@@ -2010,7 +2012,7 @@ const trafficCSV = "date,visits,signups\n2026-01-01,2100,84\n2026-01-02,,96\n202
 // stderr names.
 func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	r := csvIn(trafficCSV, "--split", "--title", "Visits and signups")
-	o := optionOf(t, r)
+	o := chartOf(optionOf(t, r))
 	if got := jsonOf(path(t, o, "grid")); got != `[{"bottom":"52%","left":61,"right":24,"top":72},{"bottom":44,"left":61,"right":24,"top":"57.6%"}]` {
 		t.Errorf("grid: %s", got)
 	}
@@ -2039,12 +2041,12 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	}
 	want := "chartshot csv: line of visits, signups by date (dates, on a time axis labelled by day and month; a panel each), 3 rows\n" +
 		"chartshot csv: the y axes of visits and signups run about their numbers, not from 0: --from-zero draws them from 0\n" +
-		"chartshot csv: 2 panels: render it -h 500 or taller, for room in each; or side by side: csv -w 800 -h 450, or --slide\n"
+		"chartshot csv: 2 panels: laid out 500 high, for room in each; or side by side: csv -w 800 -h 450, or --slide\n"
 	if r.stderr != want {
 		t.Errorf("stderr %q, want %q", r.stderr, want)
 	}
 	// A grid, an axis and a series a line.
-	if !strings.Contains(r.stdout, "\"grid\": [\n    {\"left\": 61,") || !strings.Contains(r.stdout, "\"yAxis\": [\n    {\"type\": \"value\", \"gridIndex\": 0,") {
+	if !strings.Contains(r.stdout, "\"grid\": [\n      {\"left\": 61,") || !strings.Contains(r.stdout, "\"yAxis\": [\n      {\"type\": \"value\", \"gridIndex\": 0,") {
 		t.Errorf("stdout:\n%s", r.stdout)
 	}
 }
@@ -2068,9 +2070,41 @@ func TestCSVStartsEachPanelsNameAtItsLine(t *testing.T) {
 	}
 }
 
+// A stack of panels with no -h draws at, and its file carries, the
+// height csv lays it out for (t265): at the default 400 each name sat
+// under the line of the panel above, and the one call exited 4.
+func TestCSVStackCarriesTheHeightItIsLaidOutFor(t *testing.T) {
+	r := csvIn(signupsCSV, "--split")
+	if body := optionOf(t, r); body["height"] != 700.0 || body["width"] != nil ||
+		!strings.Contains(r.stderr, "chartshot csv: 3 panels: laid out 700 high, for room in each; or side by side: csv -w 800 -h 450, or --slide\n") {
+		t.Errorf("no -h: %s\n%s", jsonOf(body), r.stderr)
+	}
+	// -w given: its width, and the stack's height.
+	if body := optionOf(t, csvIn(signupsCSV, "--split", "-w", "900")); body["height"] != 700.0 || body["width"] != 900.0 {
+		t.Errorf("-w 900: %s", jsonOf(body))
+	}
+	// -h given stays the caller's, short of 700 or not (t246).
+	r = csvIn(signupsCSV, "--split", "-h", "500")
+	if body := optionOf(t, r); body["height"] != 500.0 ||
+		!strings.Contains(r.stderr, "chartshot csv: 3 panels: -h 500 is short of the 700 they need, and their labels crowd: -h 700 or taller gives room in each") {
+		t.Errorf("-h 500: %s\n%s", jsonOf(body), r.stderr)
+	}
+	// --over's file's height gives way to the stack's, as it does to
+	// --slide's size: the note says what the file carries, and -h keeps
+	// another.
+	inTempDir(t, map[string]string{"march.json": csvIn(signupsCSV, "--split", "-h", "500").stdout})
+	if body := optionOf(t, csvIn(signupsCSV, "--split", "--over", "march.json")); body["height"] != 700.0 {
+		t.Errorf("--over: %s", jsonOf(body))
+	}
+	// One plot carries no height: the server's default has room for it.
+	if body := optionOf(t, csvIn(signupsCSV)); body["height"] != nil || body["option"] != nil {
+		t.Errorf("one plot: %s", jsonOf(body))
+	}
+}
+
 func TestCSVSplitsBarsAndLabels(t *testing.T) {
 	r := csvIn(signupsCSV, "--split", "--type", "bar", "-y", "free,pro,team")
-	o := optionOf(t, r)
+	o := chartOf(optionOf(t, r))
 	if got := jsonOf(path(t, o, "xAxis", 0)); got != `{"axisLabel":{"show":false},"data":["Jan","Feb","Mar"],"gridIndex":0,"type":"category"}` {
 		t.Errorf("xAxis 0: %s", got)
 	}
@@ -2082,7 +2116,7 @@ func TestCSVSplitsBarsAndLabels(t *testing.T) {
 	if path(t, o, "grid", 0, "top") != float64(44) || o["title"] != nil {
 		t.Errorf("grid 0: %v, title %v", path(t, o, "grid", 0), o["title"])
 	}
-	if !strings.Contains(r.stderr, "3 panels: render it -h 700 or taller") {
+	if !strings.Contains(r.stderr, "3 panels: laid out 700 high, for room in each") {
 		t.Errorf("stderr: %q", r.stderr)
 	}
 	// One left edge for all, as wide as the widest panel's labels need.
@@ -2677,11 +2711,11 @@ func TestSplitPanelsShareAScaleWhenAsked(t *testing.T) {
 	const regions = "m,North,South\nJan,120000 €,240000 €\nFeb,150000 €,251000 €\n"
 	const note = "chartshot csv: each panel has its own y scale, though all are in €: --same-scale gives them one, so their sizes compare\n"
 	r := csvIn(regions, "--split")
-	if _, has := path(t, optionOf(t, r), "yAxis", 0).(map[string]any)["max"]; has || !strings.Contains(r.stderr, note) {
+	if _, has := path(t, chartOf(optionOf(t, r)), "yAxis", 0).(map[string]any)["max"]; has || !strings.Contains(r.stderr, note) {
 		t.Errorf("--split alone: %q", r.stderr)
 	}
 	r = csvIn(regions, "--split", "--same-scale")
-	o := optionOf(t, r)
+	o := chartOf(optionOf(t, r))
 	for n := range 2 {
 		y := path(t, o, "yAxis", n).(map[string]any)
 		if _, has := y["min"]; has || y["max"] != 300000.0 {
@@ -2691,7 +2725,7 @@ func TestSplitPanelsShareAScaleWhenAsked(t *testing.T) {
 	if strings.Contains(r.stderr, "its own y scale") {
 		t.Errorf("stderr %q", r.stderr)
 	}
-	o = optionOf(t, csvIn("m,a,b\nJan,-40,7\nFeb,12,0.5\n", "--split", "--same-scale"))
+	o = chartOf(optionOf(t, csvIn("m,a,b\nJan,-40,7\nFeb,12,0.5\n", "--split", "--same-scale")))
 	if y := path(t, o, "yAxis", 1).(map[string]any); y["min"] != -40.0 || y["max"] != 12.0 {
 		t.Errorf("under 0: %v", y)
 	}
@@ -2797,7 +2831,7 @@ func TestCSVNamesSeriesAndPutsALineUnderTheTitle(t *testing.T) {
 	if got := path(t, optionOf(t, csvIn("a,b,n\nx,y,1\n", "--type", "sankey", "--title", "T", "--subtitle", "s")), "series", 0, "top"); got != 70.0 {
 		t.Errorf("sankey: top %v", got)
 	}
-	if got := path(t, optionOf(t, csvIn(latency, "--split", "--title", "T", "--subtitle", "s")), "grid", 0, "top"); got != 90.0 {
+	if got := path(t, chartOf(optionOf(t, csvIn(latency, "--split", "--title", "T", "--subtitle", "s"))), "grid", 0, "top"); got != 90.0 {
 		t.Errorf("panels: top %v", got)
 	}
 
@@ -3204,7 +3238,7 @@ func TestCSVDrawsALineFarFromZeroAboutItsNumbers(t *testing.T) {
 	}
 	// --split's panels each by its own numbers.
 	r = csvIn("m,a,b\n2026-01,50,1\n2026-02,60,9\n", "--split")
-	if got := jsonOf(path(t, optionOf(t, r), "yAxis")); got != `[{"gridIndex":0,"name":"a","nameTextStyle":{"align":"left"},"scale":true,"type":"value"},{"gridIndex":1,"name":"b","nameTextStyle":{"align":"left"},"type":"value"}]` ||
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "yAxis")); got != `[{"gridIndex":0,"name":"a","nameTextStyle":{"align":"left"},"scale":true,"type":"value"},{"gridIndex":1,"name":"b","nameTextStyle":{"align":"left"},"type":"value"}]` ||
 		!strings.Contains(r.stderr, "chartshot csv: the y axis of a runs about its numbers, not from 0: --from-zero draws it from 0\n") {
 		t.Errorf("--split: %s\n%s", got, r.stderr)
 	}
@@ -3453,7 +3487,7 @@ func TestCSVUnitSaysWhatTheNumbersAreIn(t *testing.T) {
 	if got := path(t, optionOf(t, r), "yAxis", "axisLabel", "formatter"); got != "{value} pt" || strings.Contains(r.stderr, "on one axis") {
 		t.Errorf("over the file's: %v; %q", got, r.stderr)
 	}
-	o := optionOf(t, csvIn(signupsCSV, "--split", "--unit", "users"))
+	o := chartOf(optionOf(t, csvIn(signupsCSV, "--split", "--unit", "users")))
 	if path(t, o, "yAxis", 2, "axisLabel", "formatter") != "{value} users" {
 		t.Errorf("each panel: %s", jsonOf(path(t, o, "yAxis")))
 	}
@@ -3496,7 +3530,7 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 	// stack of three asked 700 high (t174), which is no slide's shape.
 	// The first one's left edge holds labels a third wider, and those
 	// between are placed for them; each top is the title's room.
-	plain := optionOf(t, csvIn(signupsCSV, "--split"))
+	plain := chartOf(optionOf(t, csvIn(signupsCSV, "--split")))
 	r = csvIn(signupsCSV, "--split", "--slide")
 	body = optionOf(t, r)
 	o = chartOf(body)
@@ -3714,7 +3748,7 @@ func TestCSVLaysAnOptionOfOnesOwnOverItsOwn(t *testing.T) {
 
 	// An axis of one's own over panels' axes is laid over each.
 	write(`{"yAxis": {"axisLabel": {"fontSize": 14}}}`)
-	o = optionOf(t, csvIn(signupsCSV, "--split", "--over", mine))
+	o = chartOf(optionOf(t, csvIn(signupsCSV, "--split", "--over", mine)))
 	if path(t, o, "yAxis", 2, "axisLabel", "fontSize") != 14.0 || path(t, o, "yAxis", 2, "name") != "team" {
 		t.Errorf("panels: %s", jsonOf(path(t, o, "yAxis")))
 	}
@@ -3986,7 +4020,7 @@ func TestCSVLabelsAnAverageToAPlaceMoreThanItsCells(t *testing.T) {
 		t.Errorf("pie: %s", got)
 	}
 	const days = "day,ms,rate\n2026-01-05,31,0.021\n2026-01-06,36,0.034\n2026-02-02,30,0.011\n2026-02-03,35,0.022\n2026-02-04,35,0.01\n"
-	o = optionOf(t, csvIn(days, "--every", "month", "--mean", "--labels", "--split"))
+	o = chartOf(optionOf(t, csvIn(days, "--every", "month", "--mean", "--labels", "--split")))
 	if ms, rate := jsonOf(path(t, o, "series", 0, "endLabel")), jsonOf(path(t, o, "series", 1, "endLabel")); ms != `{"formatter":"33.3","show":true}` || rate != `{"formatter":"0.0143","show":true}` {
 		t.Errorf("a line's last, each column by its own cells: %s and %s", ms, rate)
 	}
@@ -4128,11 +4162,11 @@ func TestCSVNamesEveryBadRowAndCellAtOnce(t *testing.T) {
 // it went on.
 func TestCSVUnitForEachColumn(t *testing.T) {
 	const offices = "q,Umsatz,Beschäftigte\nQ1 2026,82,96\nQ2 2026,88,99\n"
-	o := optionOf(t, csvIn(offices, "--split", "--labels", "all", "--unit", "Umsatz=Mio. €", "--unit", "beschäftigte=people"))
+	o := chartOf(optionOf(t, csvIn(offices, "--split", "--labels", "all", "--unit", "Umsatz=Mio. €", "--unit", "beschäftigte=people")))
 	if a, b := path(t, o, "yAxis", 0, "axisLabel", "formatter"), path(t, o, "yAxis", 1, "axisLabel", "formatter"); a != "{value} Mio. €" || b != "{value} people" {
 		t.Errorf("axes: %v, %v", a, b)
 	}
-	o = optionOf(t, csvIn(offices, "--split", "--unit", "Umsatz=Mio. €"))
+	o = chartOf(optionOf(t, csvIn(offices, "--split", "--unit", "Umsatz=Mio. €")))
 	if b := path(t, o, "yAxis", 1).(map[string]any)["axisLabel"]; b != nil {
 		t.Errorf("the panel not named: %v", b)
 	}

@@ -31,7 +31,7 @@ func TestCSVSetsTheValueAxissEnds(t *testing.T) {
 	// Each panel's, and a stack's total is what reaches past it.
 	const months = "month,a,b\nJan,3,4\nFeb,5,6\nMar,-2,1\n"
 	r = csvIn(months, "--split", "--max", "8")
-	if y := jsonOf(path(t, optionOf(t, r), "yAxis")); strings.Count(y, `"max":8`) != 2 {
+	if y := jsonOf(path(t, chartOf(optionOf(t, r)), "yAxis")); strings.Count(y, `"max":8`) != 2 {
 		t.Errorf("panels: %s", y)
 	}
 	r = csvIn(months, "--type", "stacked-bars", "--max", "10")

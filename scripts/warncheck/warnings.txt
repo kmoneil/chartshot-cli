@@ -1,7 +1,5 @@
 # make warncheck: what the server says of each shape csv writes (scripts/warncheck/cases)
 renderer c6e52a2
-weekly-split carried: warning yAxis[1].name: 'ios' is drawn under series[0]'s line; increase grid[1].top
-weekly-split carried: warning yAxis[2].name: 'android' is drawn under series[1]'s line; increase grid[2].top
 weekly-split -w 400 -h 300: warning yAxis[0].axisLabel: '2,000' overlaps '2,200' (4 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 weekly-split -w 400 -h 300: warning yAxis[1].axisLabel: '1,300' overlaps '1,400' (5 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 weekly-split -w 400 -h 300: warning yAxis[2].axisLabel: '650' overlaps '700' (5 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
@@ -46,7 +44,6 @@ neg-split-same -w 160 -h 160: warning xAxis[2].axisLabel: 'Jan' overlaps 'Feb' (
 neg-split-same -w 160 -h 160: warning yAxis[0].axisLabel: '-1,000' overlaps '1,000' (6 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 neg-split-same -w 160 -h 160: warning yAxis[1].axisLabel: '-1,000' overlaps '0' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 neg-split-same -w 160 -h 160: warning yAxis[2].axisLabel: '-1,000' overlaps '1,000' (6 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
-regions-titled carried: warning yAxis[0].axisLabel: '100,000' overlaps '120,000' (4 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 regions-titled -w 400 -h 300: warning yAxis[0].axisLabel: '100,000' overlaps '120,000' (10 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 regions-titled -w 400 -h 300: warning yAxis[2].axisLabel: '100,000' overlaps '120,000' (4 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 regions-titled -w 400 -h 300: warning yAxis[1].name: 'south' is drawn under series[0]'s line; increase grid[1].top

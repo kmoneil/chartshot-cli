@@ -174,7 +174,7 @@ func TestCSVMarksANameAlongX(t *testing.T) {
 // --target's line at a number, a mark is beside it in the same
 // markLine, in its own style. --slide's text is larger on each.
 func TestCSVMarksPanelsATargetAndASlide(t *testing.T) {
-	o := optionOf(t, csvIn(weekly, "--split", "--mark", "2026-01-12=v1.0,2026-01-05=first", "--mark", "2026-01-19/2026-01-26=outage"))
+	o := chartOf(optionOf(t, csvIn(weekly, "--split", "--mark", "2026-01-12=v1.0,2026-01-05=first", "--mark", "2026-01-19/2026-01-26=outage")))
 	lines := fmt.Sprintf(`[{"name":"v1.0","xAxis":%d},{"label":%%s,"name":"first","xAxis":%d}]`, msOf("2026-01-12"), msOf("2026-01-05"))
 	for n, want := range []struct{ label, first, band string }{
 		{`{"formatter":"{b}","position":"insideEndTop"}`, `{"formatter":"{b}","position":"insideEndBottom"}`, `{"position":"insideTop","show":true}`},
@@ -259,7 +259,7 @@ func TestCSVMarksAPlaceWithNumbersAsItsBand(t *testing.T) {
 		}
 	}
 	// Each panel has it, the first its name.
-	o = optionOf(t, csvIn(weekly, "--type", "bar", "--labels", "--split", "--mark", "2026-01-19=v1.0"))
+	o = chartOf(optionOf(t, csvIn(weekly, "--type", "bar", "--labels", "--split", "--mark", "2026-01-19=v1.0")))
 	for n, label := range []string{`{"position":"top","show":true}`, `{"position":"top","show":false}`, `{"position":"top","show":false}`} {
 		if got := jsonOf(path(t, o, "series", n, "markArea", "label")); got != label {
 			t.Errorf("panel %d: %s", n, got)
@@ -387,7 +387,7 @@ func TestCSVMarksOneSeriesGapOnThatSeries(t *testing.T) {
 		t.Errorf("stderr %q", r.stderr)
 	}
 	// In panels, the line in West's, named there.
-	o = optionOf(t, csvIn(regions, "--mark", "2026-02=no figure", "--split"))
+	o = chartOf(optionOf(t, csvIn(regions, "--mark", "2026-02=no figure", "--split")))
 	if got := jsonOf(path(t, o, "series", 1, "markLine", "data")); !strings.Contains(got, `"name":"no figure"`) || path(t, o, "series", 0, "markLine") != nil || path(t, o, "series", 2, "markLine") != nil {
 		t.Errorf("panels: %s", jsonOf(path(t, o, "series")))
 	}

@@ -83,7 +83,7 @@ func TestSetMistakes(t *testing.T) {
 func TestCSVSetInABodyAndInEachFile(t *testing.T) {
 	r := csvIn(setCSV, "--split", "-w", "700", "--set", "grid[].top=118", "--set", "xAxis[1].axisLabel.rotate=30")
 	if r.code != 0 || strings.Count(r.stdout, `"top": 118`) != 2 || !strings.Contains(r.stdout, `"axisLabel": {"rotate": 30}`) ||
-		!strings.Contains(r.stdout, "\"width\": 700\n}\n") || !strings.HasPrefix(r.stdout, "{\n  \"option\": {\n") {
+		!strings.Contains(r.stdout, "\"width\": 700,\n  \"height\": 500\n}\n") || !strings.HasPrefix(r.stdout, "{\n  \"option\": {\n") {
 		t.Fatalf("%+v", r)
 	}
 	inTempDir(t, map[string]string{"signups.csv": setCSV})

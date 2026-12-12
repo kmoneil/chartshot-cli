@@ -91,9 +91,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// rows (t259), 47,150 since panels (t258), 47,550 since a diagram's
 	// --shape (t264), 48,050 since the warnings of labels cut short, of
 	// text on a line and of a mark's label past its pin, a band over
-	// whole labels and a scatter's opacity (t250).
-	if len(Text) > 48_050 {
-		t.Errorf("the guide is %d bytes, past its 48,050", len(Text))
+	// whole labels and a scatter's opacity (t250), 48,100 since a stack
+	// of panels carries its height (t265).
+	if len(Text) > 48_100 {
+		t.Errorf("the guide is %d bytes, past its 48,100", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

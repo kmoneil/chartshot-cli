@@ -350,9 +350,11 @@ var csvCommand = Command{
 		"--unit COLUMN=UNIT gives a panel its unit where the cells have none\n" +
 		"(--unit 'revenue=Mio. €'); a plain --unit goes on every panel.\n" +
 		"--same-scale gives the panels one y scale, for series of one measure\n" +
-		"(revenue by region). Where csv's -w and -h, or --slide's 800 by 450,\n" +
-		"are short of the stack and wide, the panels are side by side, four\n" +
-		"two by two, if their x labels have room; stderr says what size does.\n" +
+		"(revenue by region). Stacked with no -h, the file carries the height\n" +
+		"the panels are laid out for (700 for three), as stderr says. Where\n" +
+		"csv's -w and -h, or --slide's 800 by 450, are short of the stack and\n" +
+		"wide, the panels are side by side, four two by two, if their x labels\n" +
+		"have room; stderr says what size does.\n" +
 		"\n" +
 		"Flows (--type sankey):\n" +
 		"--type sankey reads a row for each flow, from a name to a name: -x is\n" +
@@ -1305,6 +1307,9 @@ type csvAsk struct {
 	// set is what csv's file carries beside the option (t136): --locale,
 	// -w and -h as given.
 	set settings
+	// stack is the height a stack of panels is laid out for (csvPlot's
+	// tall), carried where no -h is given (t265), or 0.
+	stack int
 	// decimal is the decimal mark --decimal names, or 0 for the file to
 	// decide.
 	decimal rune
@@ -1512,6 +1517,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if len(leftOut) > 0 {
 		rep.Exit = exitcode.Warnings
 	}
+	ask.stack = p.tall()
 	return ask.carry(rep, p.tall())
 }
 
@@ -2176,7 +2182,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	option, layout := p.splitOption()
 	option = p.ends(option)
 	notes = append(notes, nonEmpty([]string{p.turnNote(option)})...)
-	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.height, layout.need, p.sized, p.given); note != "" && layout.cols == 1 {
+	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.height, layout.need, p.given == 0, p.given); note != "" && layout.cols == 1 {
 		notes = append(notes, note+p.acrossHint())
 	}
 	if unit := unitNamed(p.t.unit(p.ys[0])); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return unitNamed(p.t.unit(i)) != unit }) {
