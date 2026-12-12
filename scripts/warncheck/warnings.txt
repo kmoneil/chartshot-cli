@@ -8,6 +8,8 @@ weekly-split -w 400 -h 300: warning yAxis[2].name: 'android' is drawn under seri
 weekly-split-same -w 400 -h 300: warning yAxis[0].axisLabel: '9,000' overlaps '12,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 weekly-split-same -w 400 -h 300: warning yAxis[2].axisLabel: '9,000' overlaps '12,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 services-scatter -w 400 -h 300: warning xAxis[0].axisLabel: '800,000' overlaps '1,000,000'; splitNumber, axisLabel.rotate or a wider grid spaces them, or axisLabel.hideOverlap hides the crowded ones
+hourly-range -w 400 -h 300: warning series[0].markLine.label: 'limit 100' is drawn over series[0]'s line; set markLine.label.position or markLine.label.distance
+hourly-range --slide: warning series[0].markLine.label: 'limit 100' is drawn over series[0]'s line; set markLine.label.position or markLine.label.distance
 services-pie -w 400 -h 300: warning series[0].label: 2 of 8 labels are cut short to fit beside the pie ('catalog  34.83%' is one); a smaller radius, a center further from the edge or a smaller label.fontSize leaves more room
 services-pie-highlight -w 400 -h 300: warning series[0].label: 2 of 8 labels are cut short to fit beside the pie ('catalog  34.83%' is one); a smaller radius, a center further from the edge or a smaller label.fontSize leaves more room
 services-split -w 400 -h 300: warning yAxis[0].axisLabel: '200,000' overlaps '400,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones

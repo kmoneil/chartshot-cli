@@ -118,6 +118,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv --limit 8` (a number, or a range such as `2,8`) or
+  `--target 99.9` along a log of dates draws the line itself red past
+  the limit, beside the red bands it had. Under `--dark` a band was
+  all but unseen on the ground, and over noise about the limit 87 bands
+  read as a barcode where the line's colour reads. The bands stay, for
+  when each stretch began and ended. A column of limits keeps its bands
+  alone: it has no one edge for the line's colour to change at. The
+  line's blue is now named in the option, so under `--dark` it is the
+  light theme's `#075fc9`, not the dark theme's brighter `#1772ff`,
+  until the server can take a palette colour by its place.
 - `chartshot csv --split` with no `-h` draws its stack of panels at the
   height it lays them out for, and its file carries that height beside
   the option (`"height": 700` for three), as a file written with `-w`

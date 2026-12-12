@@ -20,6 +20,8 @@ tile|weekly-spark|weekly.csv -y web --type sparkline
 tile|weekly-number|weekly.csv -y web --type number
 four|hourly-line|hourly.csv
 four|hourly-split|hourly.csv --split
+four|hourly-limit|hourly.csv -y p99_ms --limit 200
+four|hourly-range|hourly.csv -y p99_ms --limit 100,200
 four|hourly-day|hourly.csv --every day --mean --type bar --labels
 four|daily-line|daily.csv
 four|daily-split|daily.csv --split --same-scale

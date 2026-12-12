@@ -84,6 +84,54 @@ func TestCSVALimitAlongDatesIsALine(t *testing.T) {
 	}
 }
 
+// The line itself is red past a target of one number or a range, the
+// bands kept (t248): under --dark a band all but vanished on the ground.
+// Each piece names its colour, since one with none is drawn in neither
+// theme's palette. Nothing past, or a column of targets, and the line
+// is the theme's own.
+func TestCSVALinePastItsLimitIsRed(t *testing.T) {
+	const pieces = `{"dimension":1,"pieces":%s,"seriesIndex":0,"show":false}`
+	room := minutes(40, func(i int) float64 {
+		if i >= 10 && i < 15 {
+			return 9
+		}
+		return 4
+	})
+	o := optionOf(t, csvIn(room, "--limit", "8"))
+	if got, want := jsonOf(o["visualMap"]), fmt.Sprintf(pieces, `[{"color":"#075fc9","lte":8},{"color":"#d8312e","gt":8}]`); got != want {
+		t.Errorf("--limit 8:\n got %s\nwant %s", got, want)
+	}
+	if path(t, o, "series", 0, "markArea", "data", 0, 0, "itemStyle", "color") != missedBand {
+		t.Errorf("the band is gone: %s", jsonOf(path(t, o, "series", 0, "markArea")))
+	}
+	cold := minutes(40, func(i int) float64 {
+		if i >= 20 && i < 22 {
+			return 1.5
+		}
+		return 4
+	})
+	o = optionOf(t, csvIn(cold, "--limit", "2,8"))
+	if got, want := jsonOf(o["visualMap"]), fmt.Sprintf(pieces, `[{"color":"#d8312e","lt":2},{"color":"#075fc9","gte":2,"lte":8},{"color":"#d8312e","gt":8}]`); got != want {
+		t.Errorf("--limit 2,8:\n got %s\nwant %s", got, want)
+	}
+	// A target is missed under it.
+	o = optionOf(t, csvIn(cold, "--target", "3"))
+	if got, want := jsonOf(o["visualMap"]), fmt.Sprintf(pieces, `[{"color":"#d8312e","lt":3},{"color":"#075fc9","gte":3}]`); got != want {
+		t.Errorf("--target 3:\n got %s\nwant %s", got, want)
+	}
+	if o := optionOf(t, csvIn(cold, "--limit", "8")); o["visualMap"] != nil {
+		t.Errorf("nothing past: %s", jsonOf(o["visualMap"]))
+	}
+	var b strings.Builder
+	b.WriteString("time,temp_c,max_c\n")
+	for i := range 40 {
+		fmt.Fprintf(&b, "2026-10-28 01:%02d,%d,%d\n", i, 4+i%7, 6+i%2)
+	}
+	if o := optionOf(t, csvIn(b.String(), "--limit", "max_c")); o["visualMap"] != nil || path(t, o, "series", 0, "markArea") == nil {
+		t.Errorf("a column of limits: %s", jsonOf(o))
+	}
+}
+
 // A target past every number drawn is on the axis: the server's axis
 // ends at the numbers', and a target of 100 over bars of 50 to 61 was
 // past its end, not drawn at all (t229). A range on bars is a band, the

@@ -246,8 +246,9 @@ var csvCommand = Command{
 		"Numbers that lie close together far from 0 (uptime of 99.2 to 99.99)\n" +
 		"are drawn as points on a scale about them, where bars from 0 would all\n" +
 		"look alike. Along more than 31 dates (a log of readings), the numbers\n" +
-		"are a line on its time axis, each stretch past the limit a red band,\n" +
-		"named on stderr with when it began and ended and how long it lasted.\n" +
+		"are a line on its time axis, each stretch past the limit a red band\n" +
+		"and, against a number or a range, the line itself red there; stderr\n" +
+		"names each with when it began and ended and how long it lasted.\n" +
 		"\n" +
 		"Events (--mark):\n" +
 		"--mark 2026-03-02=v1.0 draws a grey line at that date and writes v1.0\n" +
