@@ -118,6 +118,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv --type sankey` writes a name that gives out more than
+  reaches it between the two, in the flows' direction: `420,000 →
+  checkout → 605,000`, where `checkout  420,000 → 605,000` put the two
+  numbers side by side, which read as growth. Its bands are drawn at
+  half opacity, where at 0.35 they were all but lost under `--dark`
+  (blue 1.36:1 on the dark ground, 1.63:1 now); a light chart is a
+  little heavier. The names over their bands are left as they are: the
+  server draws a halo round each.
 - `chartshot csv --limit 8` (a number, or a range such as `2,8`) or
   `--target 99.9` along a log of dates draws the line itself red past
   the limit, beside the red bands it had. Under `--dark` a band was

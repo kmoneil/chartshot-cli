@@ -82,12 +82,15 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	for _, n := range names {
 		labels[n] = n + "  " + amount(through(flows, n))
 		// One that gives out more than reaches it is written with both,
-		// in the flow's direction: checkout  420,000 → 605,000. Written
-		// with the larger alone, it read as what reached it, and runs
-		// edited the label by hand after each csv (t178). An arrow, not
-		// words: the chart has the file's words and none of csv's own.
+		// in the flow's direction, its name between them: 420,000 →
+		// checkout → 605,000. Written with the larger alone, it read as
+		// what reached it, and runs edited the label by hand after each
+		// csv (t178); written name first, checkout  420,000 → 605,000, the
+		// two numbers side by side read as growth over time (t247). An
+		// arrow, not words: the chart has the file's words and none of
+		// csv's own.
 		if in, out := inOut(flows, n); in > 0 && out > in && amount(in) != amount(out) {
-			labels[n] = n + "  " + amount(in) + " → " + amount(out)
+			labels[n] = amount(in) + " → " + n + " → " + amount(out)
 		}
 	}
 	notes = append(notes, uneven(flows, names, places, t.mark(vi))...)
@@ -535,6 +538,13 @@ func (space sankeySpace) nodes(names []string, labels map[string]string) []any {
 	return data
 }
 
+// bandOpacity is how opaque a sankey's bands are drawn. At 0.35 they
+// were all but lost under --dark (t247): blue 1.36:1 on #100c2a, and
+// with no colours named, the theme's own bands as dim, so it is the
+// opacity more than the colours. At 0.5 blue is 1.63:1 there and 2.28:1
+// on white, where the light chart is a little heavier and still reads.
+const bandOpacity = 0.5
+
 // series is a sankey's series less its place, with the notes of its
 // colours: its names and flows in their branches' colours, or with
 // --highlight's picked out of the rest, whose grey colours is then.
@@ -563,7 +573,7 @@ func (space sankeySpace) series(names []string, flows []flow, labels map[string]
 		// bands, which a tree in its own order does not need.
 		series = append(series, kv{"layoutIterations", 0})
 	}
-	return colours, append(series, kv{"lineStyle", obj{{"color", "gradient"}, {"opacity", 0.35}}}, kv{"data", data}, kv{"links", links}), notes, nil
+	return colours, append(series, kv{"lineStyle", obj{{"color", "gradient"}, {"opacity", bandOpacity}}}, kv{"data", data}, kv{"links", links}), notes, nil
 }
 
 // firstFew is names, the first n and how many more.
@@ -614,9 +624,9 @@ func uneven(flows []flow, names []string, places int, mark rune) []string {
 	case 0:
 		return nil
 	case 1:
-		return []string{first + ": its label says both, in then out, and its bar is as tall as the larger"}
+		return []string{first + ": its label says what reaches it, then its name, then what leaves it, and its bar is as tall as the larger"}
 	}
-	return []string{fmt.Sprintf("%s: its label says both, in then out, as do those of %d more names that give out more than they take in", first, count-1)}
+	return []string{fmt.Sprintf("%s: its label says what reaches it, then its name, then what leaves it, as do those of %d more names that give out more than they take in", first, count-1)}
 }
 
 // grouped3 is v to places decimals with a mark between each three
