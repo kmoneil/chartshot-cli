@@ -16,11 +16,21 @@ import (
 // and description, are held to the server's tools/list as recorded
 // (scripts/record.sh, mcp_tools). Where the command line leads, waiting
 // on the server to follow, the difference is named in ahead, with the
-// card that asks for it; one that matches again is to be taken out.
+// card that asks for it; where the server leads, waiting on the command
+// line, in behind, with the card here that follows it. One that matches
+// again is to be taken out.
 func TestTheMCPToolsMatchTheServers(t *testing.T) {
 	// Where the CLI's words lead the server's, and why: none since the
 	// server took t213's, t218's and t238's (chartshot/t139, 2026-12-11).
 	ahead := map[string]string{}
+	// Where the server's lead the CLI's: its diagrams' page and legend,
+	// deployed 2026-12-12 (chartshot t152, t143).
+	behind := map[string]string{
+		"render_diagram.page":     "t269",
+		"render_diagram.legend":   "t269",
+		"validate_diagram.page":   "t269",
+		"validate_diagram.legend": "t269",
+	}
 	type property struct{ Type, Description string }
 	type tool struct {
 		Name, Title, Description string
@@ -72,22 +82,30 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	// Five tools: three keys each, and their 40 properties.
-	if len(keys) != 55 {
-		t.Errorf("compared %d, want 55: %q", len(keys), keys)
+	// Five tools: three keys each, and their 44 properties.
+	if len(keys) != 59 {
+		t.Errorf("compared %d, want 59: %q", len(keys), keys)
 	}
 	for _, k := range keys {
 		pair, why := differ[k], ahead[k]
+		if why == "" {
+			why = behind[k]
+		}
 		switch {
 		case pair[0] != pair[1] && why == "":
 			t.Errorf("%s:\n ours     %s\n server's %s", k, pair[0], pair[1])
 		case pair[0] == pair[1] && why != "":
-			t.Errorf("%s matches the server's again: take it out of ahead (%s)", k, why)
+			t.Errorf("%s matches the server's again: take it out of ahead or behind (%s)", k, why)
 		}
 	}
 	for k := range ahead {
 		if _, ok := differ[k]; !ok {
 			t.Errorf("ahead names %s, which neither has", k)
+		}
+	}
+	for k := range behind {
+		if _, ok := differ[k]; !ok {
+			t.Errorf("behind names %s, which neither has", k)
 		}
 	}
 }

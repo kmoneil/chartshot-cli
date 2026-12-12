@@ -193,7 +193,7 @@ const (
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base"], "description": "The theme: default, neutral, dark, forest or base; default when not given."},
 	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."},
-	"shape": {"type": "string", "description": "A shape to wrap a long chain toward, its width to its height: \"16:9\" for a slide, \"11:8.5\" for a letter page on its side, or one number, 0.01 to 100. A flowchart, class, state, ER or requirement diagram whose ranks run long is cut into rows (or columns) to come near it; a warning says the shape reached (W0132), or why it was left whole (W0133). Laid out whole when not given; not read as text."}`
+	"shape": {"type": "string", "description": "A shape to wrap a long chain toward, its width to its height: \"16:9\" for a slide, \"11:8.5\" for a letter page on its side, or one number, 0.01 to 100. A flowchart, class, state, ER or requirement diagram whose ranks run long is cut into rows (or columns) to come near it; a note after the answer says the shape reached (W0132), with nothing to fix, and a warning why it was left whole (W0133). Laid out whole when not given; not read as text."}`
 	diagramTextArgs = `"columns": {"type": "integer", "description": "As text: the width to fit, in columns, 20 to 200: 80 when not given. Labels wrap to fit."},
 	"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (+-|<>) in place of box-drawing characters."}`
 )
@@ -309,8 +309,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				if err != nil {
 					return diagramToolFailure("validate_diagram", err, c.BaseURL)
 				}
-				wrapped, found := wrapSaid(v.Warnings)
-				warnings := diagnosticsOf(found, "")
+				warnings := diagnosticsOf(v.Warnings, "")
 				errs, others := tally(warnings)
 				text := verdict(v.OK, errs, others) + "\n"
 				switch {
@@ -319,7 +318,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				case len(warnings) > 0:
 					text += diagramHintFor(warnings)
 				}
-				return mcp.Result{Content: []mcp.Content{mcp.Text(text + diagnosticLines(warnings) + eachOnALine(wrapped))}}
+				return mcp.Result{Content: []mcp.Content{mcp.Text(text + diagnosticLines(warnings) + noteLines(v.Notes))}}
 			},
 		},
 	}
@@ -388,16 +387,15 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 		return toolFailure("render_diagram", failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
 			"asked for %s, and the server's answer is %s", formatName(r.Format), formatName(a.Format()))}, c.BaseURL))
 	}
-	// A wrap done as shape asked is said after the rest, in the server's
-	// words, and is nothing to warn about (codeWrapped).
-	wrapped, rest := wrapSaid(a.Warnings)
-	warnings := diagnosticsOf(rest, "")
+	// The server's notes, a wrap done as shape asked, are said after the
+	// rest, in its words, and are nothing to warn about (noteMessages).
+	warnings := diagnosticsOf(a.Warnings, "")
 	found := ", with nothing to warn about\n"
 	if len(warnings) > 0 {
 		errs, others := tally(warnings)
 		found = ", with " + findings(errs, others) + ": " + diagramHintFor(warnings) + diagnosticLines(warnings)
 	}
-	found += eachOnALine(wrapped)
+	found += noteLines(a.Notes)
 	if r.Format == "txt" {
 		columns := api.DefaultColumns
 		if r.Columns != nil {
@@ -419,14 +417,6 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 		text = fmt.Sprintf("drawn at %d by %d pixels, pixel ratio %g", w, h, ratio)
 	}
 	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(text + found)}}
-}
-
-// eachOnALine is lines, each with its newline: "" for none.
-func eachOnALine(lines []string) string {
-	if len(lines) == 0 {
-		return ""
-	}
-	return strings.Join(lines, "\n") + "\n"
 }
 
 // textHint closes a tool's note on a drawing as text.

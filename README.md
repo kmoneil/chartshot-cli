@@ -204,7 +204,7 @@ flowchart LR
     a[Fetch] --> b[Parse] --> c[Check] --> d[Plan] --> e[Build] --> f[Test] --> g[Pack] --> h[Ship]
 EOF
 steps.png
-chartshot render: stdin: wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked; mermaid.js lays it out whole, as it is here asked for no shape
+chartshot render: stdin: wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked
 ```
 
 ## For AI agents

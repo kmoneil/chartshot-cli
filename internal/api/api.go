@@ -311,6 +311,8 @@ type Validation struct {
 	// OK is false only when a warning's severity is "error".
 	OK       bool      `json:"ok"`
 	Warnings []Warning `json:"warnings"`
+	// Notes are a diagram's, as DiagramAnswer's are; a chart's has none.
+	Notes []Warning `json:"notes"`
 }
 
 // Render draws a chart: POST /v1/chart, asking for the image or the

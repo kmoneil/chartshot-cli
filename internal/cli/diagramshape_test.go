@@ -13,14 +13,14 @@ import (
 // recorded.
 const (
 	chainDiagram = "flowchart LR\n    a[Fetch] --> b[Parse] --> c[Check] --> d[Plan] --> e[Build] --> f[Test] --> g[Pack] --> h[Ship]\n"
-	wrappedSaid  = "wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked; mermaid.js lays it out whole, as it is here asked for no shape"
+	wrappedSaid  = "wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked"
 )
 
 // --shape goes to the server as it was given. The wrap it asks for comes
-// back among the server's warnings (W0132), and is a note here, the
-// shape reached: the image is written with exit 0, under --strict too,
-// where a warning would exit 4 on every diagram given a shape and write
-// none of them under --strict.
+// back among the server's notes (W0132), and is a note here, the shape
+// reached: the image is written with exit 0, under --strict too, where a
+// warning would exit 4 on every diagram given a shape and write none of
+// them under --strict.
 func TestRenderWrapsADiagramTowardAShape(t *testing.T) {
 	inTempDir(t, map[string]string{"flow.mmd": chainDiagram})
 	srv := serveRecorded(t, "diagram_wrapped")
@@ -138,11 +138,11 @@ func TestTheMCPToolsWrapADiagramTowardAShape(t *testing.T) {
 
 	content, isError := c.call("render_diagram", `{"source":`+source+`,"shape":"16:9"}`)
 	if isError || len(content) != 2 || content[0]["type"] != "image" ||
-		content[1]["text"] != "drawn at 476 by 400 pixels, pixel ratio 1, with nothing to warn about\n"+wrappedSaid+"\n" {
+		content[1]["text"] != "drawn at 476 by 400 pixels, pixel ratio 1, with nothing to warn about\nnote: "+wrappedSaid+" (W0132)\n" {
 		t.Errorf("render_diagram: %v %v", isError, content[len(content)-1])
 	}
 	content, isError = c.call("validate_diagram", `{"source":`+source+`,"shape":"16:9"}`)
-	if isError || len(content) != 1 || content[0]["text"] != "ok\n"+wrappedSaid+"\n" {
+	if isError || len(content) != 1 || content[0]["text"] != "ok\nnote: "+wrappedSaid+" (W0132)\n" {
 		t.Errorf("validate_diagram: %v %v", isError, content)
 	}
 	content, isError = c.call("validate_diagram", `{"source":`+source+`,"shape":"16:9"}`)

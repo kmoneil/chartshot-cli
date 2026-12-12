@@ -32,20 +32,25 @@ func TestADiagramIsSentAsWrittenWithOnlyWhatWasAsked(t *testing.T) {
 }
 
 // A shape goes as it was asked, a string for the server to read, when
-// drawn and when checked: what it reached comes back among the warnings
-// (W0132), and one the server does not read is its refusal.
+// drawn and when checked: what it reached comes back as a note (W0132),
+// none of the warnings since chartshot/t154, and one the server does not
+// read is its refusal.
 func TestADiagramsShapeIsSentAsAsked(t *testing.T) {
 	const chain = "flowchart LR\n    a --> b --> c\n"
 	f := serve(t, "diagram_wrapped", "validate_diagram_wrapped", "diagram_bad_shape")
 	a, err := f.client.RenderDiagram(ctx, DiagramRequest{Source: []byte(chain), Format: "png", Shape: "16:9"})
-	if err != nil || len(a.Warnings) != 1 || a.Warnings[0].Code != "W0132" || !strings.HasPrefix(a.Warnings[0].Message, "wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked") {
-		t.Fatalf("drawn: %+v, %v", a, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Warnings) != 0 || len(a.Notes) != 1 || a.Notes[0].Code != "W0132" || a.Notes[0].Severity != "note" ||
+		a.Notes[0].Message != "wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked" {
+		t.Fatalf("drawn: warnings %+v, notes %+v", a.Warnings, a.Notes)
 	}
 	if got, want := f.seen[0].body, `{"source":"flowchart LR\n    a --> b --> c\n","format":"png","shape":"16:9"}`; got != want {
 		t.Errorf("sent %s, want %s", got, want)
 	}
 	v, err := f.client.ValidateDiagram(ctx, DiagramRequest{Source: []byte(chain), Format: "svg", Shape: "1.78"})
-	if err != nil || !v.OK || len(v.Warnings) != 1 || v.Warnings[0].Code != "W0132" {
+	if err != nil || !v.OK || len(v.Warnings) != 0 || len(v.Notes) != 1 || v.Notes[0].Code != "W0132" {
 		t.Fatalf("checked: %+v, %v", v, err)
 	}
 	if got, want := f.seen[1].body, `{"source":"flowchart LR\n    a --> b --> c\n","shape":"1.78"}`; got != want {

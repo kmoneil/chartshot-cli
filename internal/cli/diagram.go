@@ -111,32 +111,41 @@ func (o *diagramOptions) request(chart *chartOptions, source []byte, format stri
 	return r
 }
 
-// codeWrapped is the server's code for a diagram wrapped toward the
-// shape asked, with the shape it reached: "wrapped into 4 rows: drawn
-// 1.25 to 1, where 1.78 to 1 was asked". The server sends it among the
-// warnings, and it is none here: the wrap is what --shape asked for,
-// nothing in the source is to be fixed, and as a warning every diagram
-// given a shape would exit 4 and none would be written under --strict.
-// A diagram left whole where a shape was asked (W0133) stays a warning.
-const codeWrapped = "W0132"
-
-// wrapSaid parts what the server found in a diagram into what it says of
-// a wrap done as asked, in its words, and the rest.
-func wrapSaid(ws []api.Warning) (said []string, rest []api.Warning) {
-	for _, w := range ws {
-		if w.Code == codeWrapped && w.Severity != "error" {
-			said = append(said, w.Message)
-			continue
-		}
-		rest = append(rest, w)
+// noteMessages is what the server says of a diagram that is nothing to
+// fix, in its words: the shape it was wrapped to as asked, "wrapped into
+// 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked" (W0132). The
+// server sends these as notes beside its warnings, and counts none of
+// them (chartshot/t154): a diagram given a shape exits 0 and is written
+// under --strict. Before, it sent the wrap among the warnings, and this
+// command took it out of them by its code. A diagram left whole where a
+// shape was asked (W0133) is a warning.
+func noteMessages(notes []api.Warning) []string {
+	said := make([]string, len(notes))
+	for i, n := range notes {
+		said[i] = n.Message
 	}
-	return said, rest
+	return said
 }
 
-// wrapNoted is rep with what the server said of a wrap done as asked as
-// notes of command's, each naming its input: lines on stderr, and
-// --json's notes.
-func wrapNoted(rep report.Report, command, input string, said []string) report.Report {
+// noteLines is the server's notes on a diagram as the MCP tools write
+// them, a line each after their own: "note: wrapped into 4 rows: ...
+// (W0132)", as the server's tools write them.
+func noteLines(notes []api.Warning) string {
+	var b strings.Builder
+	for _, n := range notes {
+		b.WriteString("note: " + n.Message)
+		if n.Code != "" {
+			b.WriteString(" (" + n.Code + ")")
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// serverNoted is rep with what the server said of a diagram that is
+// nothing to fix as notes of command's, each naming its input: lines on
+// stderr, and --json's notes.
+func serverNoted(rep report.Report, command, input string, said []string) report.Report {
 	notes := make([]string, len(said))
 	for i, s := range said {
 		notes[i] = shownInput(input) + ": " + s
@@ -293,8 +302,7 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 		return failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
 			"asked for %s, and the server's answer is %s", formatName(dest.format), formatName(a.Format()))}, c.BaseURL)
 	}
-	wrapped, found := wrapSaid(a.Warnings)
-	warnings := diagnosticsOf(found, input)
+	warnings := diagnosticsOf(a.Warnings, input)
 	d := drawing{
 		bytes:    a.Bytes(),
 		warnings: warnings,
@@ -308,7 +316,7 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 	if dest.format == "txt" {
 		d.text = a.Text
 	}
-	return wrapNoted(d.write(inv, dest, file, strict), inv.Command.Name, input, wrapped)
+	return serverNoted(d.write(inv, dest, file, strict), inv.Command.Name, input, noteMessages(a.Notes))
 }
 
 // diagramSize is a drawn diagram's size as a chart's is reported: its
@@ -345,14 +353,13 @@ func formatName(format string) string {
 
 // validateDiagram asks the server what is wrong with the diagram r, read
 // from input, for command: what it says of a wrap done as --shape asked
-// is a note of command's and no warning (codeWrapped).
+// is a note of command's and no warning (noteMessages).
 func validateDiagram(ctx context.Context, c *api.Client, r api.DiagramRequest, command, input string, strict bool) report.Report {
 	v, err := c.ValidateDiagram(ctx, r)
 	if err != nil {
 		return diagramFailure(err, c.BaseURL, input)
 	}
-	wrapped, found := wrapSaid(v.Warnings)
-	return wrapNoted(checkedDiagram(v.OK, diagnosticsOf(found, input), strict), command, input, wrapped)
+	return serverNoted(checkedDiagram(v.OK, diagnosticsOf(v.Warnings, input), strict), command, input, noteMessages(v.Notes))
 }
 
 // checkedDiagram is validate's report of a diagram the server checked:

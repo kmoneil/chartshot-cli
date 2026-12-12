@@ -19,8 +19,12 @@ notes, and will not publish a version without one (RELEASING.md).
   (`wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked`),
   with exit 0, under `--strict` too: the wrap is what was asked. A
   diagram the server leaves whole is a warning that says why, and a
-  shape it does not read is refused in its words. `chartshot mcp`'s
-  `render_diagram` and `validate_diagram` take `shape` too.
+  shape it does not read is refused in its words. The server sends the
+  shape reached as a note, beside its warnings and counted in none of
+  them, and any note it sends is said the same way. `chartshot mcp`'s
+  `render_diagram` and `validate_diagram` take `shape` too, and say the
+  shape reached on a line after their own (`note: wrapped into 4 rows:
+  ... (W0132)`).
 - `chartshot panels FILE FILE...` lays several charts side by side as
   one figure, in one option: `chartshot panels sales.json costs.json
   mix.json --title "Q3" -o q3.png`. Each file is a chart as csv, an

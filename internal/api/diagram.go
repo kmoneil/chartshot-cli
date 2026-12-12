@@ -105,7 +105,11 @@ type DiagramAnswer struct {
 	Height     int       `json:"height"`
 	PixelRatio float64   `json:"pixelRatio"`
 	Warnings   []Warning `json:"warnings"`
-	RenderMs   int64     `json:"renderMs"`
+	// Notes are what the server says that is nothing to fix, at severity
+	// "note": the shape a diagram was wrapped to as asked (W0132). They
+	// came among the warnings before chartshot/t154.
+	Notes    []Warning `json:"notes"`
+	RenderMs int64     `json:"renderMs"`
 }
 
 // Format is "png", "svg" or "txt", from the answer's media type, or ""

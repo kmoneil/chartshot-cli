@@ -2,4 +2,4 @@ HTTP 200
 cache-control: no-store
 content-type: application/json
 
-{"ok":true,"warnings":[{"severity":"warning","message":"wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked; mermaid.js lays it out whole, as it is here asked for no shape","code":"W0132"}]}
+{"ok":true,"warnings":[],"notes":[{"severity":"note","message":"wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked","code":"W0132"}]}
