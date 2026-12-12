@@ -386,7 +386,7 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 		o, targets = p.bandedTargets(o, series[1].(obj))
 		out = append(out, targets...)
 	} else {
-		out[0] = append(values, g.marks(valueAxis, p.kind == "bar-horizontal")...)
+		out[0] = append(values, g.marks(valueAxis, p.kind == "bar-horizontal", p.roomUnder(o, valueAxis, true))...)
 		o = p.reaching(o, valueAxis, true)
 	}
 	if label := p.missLabel(len(missed)); label != "" {
@@ -501,14 +501,23 @@ const rangeBand = "rgba(107,114,128,0.12)"
 // end, over it; where the line stands upright (sideways), past its top,
 // at its start, so it reads across and not sideways (t228); its end is
 // at the axis's labels.
-func (g target) marks(valueAxis string, sideways bool) obj {
+//
+// lowUnder has a range's low end label under its line, outside the
+// range as the high end's is, where the numbers held within it are
+// not: over the line, "limit 100" was drawn on a line of 120 to 376 at
+// 400 by 300 and on a slide, and the server warned of it (t268). It is
+// csvPlot.roomUnder, there being room on the axis for it.
+func (g target) marks(valueAxis string, sideways, lowUnder bool) obj {
 	line := obj{{"type", "dashed"}, {"width", targetWidth}, {"color", targetColour}}
 	under := obj{{"type", "solid"}, {"width", targetWidth}, {"color", targetUnder}}
-	position := "insideEndTop"
-	if sideways {
-		position = "start"
-	}
 	label := func(level float64) obj {
+		position := "insideEndTop"
+		switch {
+		case sideways:
+			position = "start"
+		case lowUnder && g.ranged && level == g.low:
+			position = "insideEndBottom"
+		}
 		return obj{{"formatter", g.word() + " " + formatNumber(level)}, {"position", position}}
 	}
 	if !g.ranged {
@@ -540,37 +549,74 @@ func (g target) marks(valueAxis string, sideways bool) obj {
 // whether the axis starts at 0, as bars' does.
 func (p csvPlot) reaching(o obj, valueAxis string, fromZero bool) obj {
 	g := *p.target
-	if g.column || p.logs("y") {
-		return o
-	}
-	least, most := math.Inf(1), math.Inf(-1)
-	for _, row := range p.t.rows {
-		if v, gap, ok := p.t.cell(p.ys[0], row[p.ys[0]]); ok && !gap {
-			least, most = min(least, v), max(most, v)
-		}
-	}
-	low := g.level
-	if g.ranged {
-		low = g.low
-	}
-	if math.IsInf(least, 0) || g.level <= most && low >= least {
+	s, ok := p.targetAxis(o, valueAxis, fromZero)
+	if !ok || g.level <= s.most && s.low >= s.least {
 		return o
 	}
 	axis := keyOf(o, valueAxis).(obj)
-	scaled := keyOf(axis, "scale") == true
-	bottom := least
-	if fromZero || !scaled {
-		bottom = min(0, least)
+	if g.level > s.most {
+		axis = setKey(axis, "max", tidy(math.Ceil((g.level+s.step/2)/s.step)*s.step))
 	}
-	lo, hi := min(bottom, low), max(most, g.level)
-	step := niceInterval((hi - lo) / 5)
-	if g.level > most {
-		axis = setKey(axis, "max", tidy(math.Ceil((g.level+step/2)/step)*step))
-	}
-	if low < least && (scaled || low < 0) {
-		axis = setKey(axis, "min", tidy(math.Floor((low-step/2)/step)*step))
+	if s.lowered() {
+		axis = setKey(axis, "min", tidy(math.Floor((s.low-s.step/2)/s.step)*s.step))
 	}
 	return setKey(o, valueAxis, axis)
+}
+
+// roomUnder is whether a range's low end has room under its line for its
+// label (t268): half a step of the axis's, as reaching leaves past an
+// end. A low end at the axis's bottom, or near it, keeps its label over
+// the line: under it, "limit 0" was drawn on the axis's labels.
+func (p csvPlot) roomUnder(o obj, valueAxis string, fromZero bool) bool {
+	s, ok := p.targetAxis(o, valueAxis, fromZero)
+	return ok && p.target.ranged && (s.lowered() || s.low-s.bottom >= s.step/2)
+}
+
+// targetAxis is what reaching and roomUnder reckon of the value axis a target
+// is drawn on, and false where they reckon nothing: a target from a
+// column, or a log axis.
+type targetAxis struct {
+	// least and most are the numbers', low the target's low end (its
+	// number, but for a range).
+	least, most, low float64
+	// bottom is where the server's axis starts, or under it: 0 where it
+	// starts from zero, else the least number; step is a step of the
+	// server's for the span.
+	bottom, step float64
+	scaled       bool
+}
+
+// lowered is whether reaching takes the axis half a step under the low
+// end, which the numbers do not reach: where the axis is about the
+// numbers, or goes under 0.
+func (s targetAxis) lowered() bool { return s.low < s.least && (s.scaled || s.low < 0) }
+
+// targetAxis reckons it.
+func (p csvPlot) targetAxis(o obj, valueAxis string, fromZero bool) (targetAxis, bool) {
+	g := *p.target
+	if g.column || p.logs("y") {
+		return targetAxis{}, false
+	}
+	s := targetAxis{least: math.Inf(1), most: math.Inf(-1), low: g.level}
+	for _, row := range p.t.rows {
+		if v, gap, ok := p.t.cell(p.ys[0], row[p.ys[0]]); ok && !gap {
+			s.least, s.most = min(s.least, v), max(s.most, v)
+		}
+	}
+	if math.IsInf(s.least, 0) {
+		return targetAxis{}, false
+	}
+	if g.ranged {
+		s.low = g.low
+	}
+	s.scaled = keyOf(keyOf(o, valueAxis).(obj), "scale") == true
+	s.bottom = s.least
+	if fromZero || !s.scaled {
+		s.bottom = min(0, s.least)
+	}
+	lo, hi := min(s.bottom, s.low), max(s.most, g.level)
+	s.step = niceInterval((hi - lo) / 5)
+	return s, true
 }
 
 // tidy is v without the last digits a sum of steps leaves (1.4000000000000001).

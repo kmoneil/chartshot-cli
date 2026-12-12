@@ -164,6 +164,52 @@ func TestCSVTheAxisReachesTheTarget(t *testing.T) {
 	}
 }
 
+// A range's low end has its label under its line, outside the range as
+// the high end's is (t268): over it, "limit 100" was drawn on a line of
+// 120 to 376, and the server warned. Where the low end is at the axis's
+// bottom, or within half a step of it, its label stays over the line,
+// off the axis's labels; one sideways is at the line's start, as before.
+func TestCSVARangesLowLabelIsUnderItsLine(t *testing.T) {
+	positions := func(o map[string]any) string {
+		var at []string
+		for _, d := range path(t, o, "series", 0, "markLine", "data").([]any) {
+			label, _ := d.(map[string]any)["label"].(map[string]any)
+			if p, ok := label["position"].(string); ok {
+				at = append(at, p)
+			}
+		}
+		if len(at) == 0 {
+			// One number's label is the line's own.
+			at = append(at, path(t, o, "series", 0, "markLine", "label", "position").(string))
+		}
+		return strings.Join(at, ",")
+	}
+	latency := minutes(40, func(i int) float64 { return 120 + float64(i%8)*7 + float64(i/39)*256 })
+	const teams = "team,spend\nA,52\nB,47\nC,61\nD,55\nE,58\n"
+	for _, c := range []struct {
+		csv  string
+		args []string
+		want string
+	}{
+		{latency, []string{"--limit", "100,200"}, "insideEndBottom,insideEndTop"},
+		{latency, []string{"--limit", "50,200"}, "insideEndBottom,insideEndTop"},
+		// At the axis's 0, and a step of 100's tenth over it.
+		{latency, []string{"--limit", "0,200"}, "insideEndTop,insideEndTop"},
+		{latency, []string{"--limit", "10,200"}, "insideEndTop,insideEndTop"},
+		// Under the numbers, the axis goes half a step under the low end.
+		{latency, []string{"--limit", "-100,200"}, "insideEndBottom,insideEndTop"},
+		{teams, []string{"--limit", "50,60"}, "insideEndBottom,insideEndTop"},
+		{teams, []string{"--limit", "0,60"}, "insideEndTop,insideEndTop"},
+		{teams, []string{"--limit", "50,60", "--type", "bar-horizontal"}, "start,start"},
+		// One number's label is over its line.
+		{latency, []string{"--limit", "200"}, "insideEndTop"},
+	} {
+		if got := positions(optionOf(t, csvIn(c.csv, c.args...))); got != c.want {
+			t.Errorf("%s: %s, want %s", strings.Join(c.args, " "), got, c.want)
+		}
+	}
+}
+
 // A column of targets is drawn across each bar's whole band, on a
 // hidden axis of numbers (t185); sideways, up the side, inverse as the
 // names are. A file laid over with one x axis of its own, a category

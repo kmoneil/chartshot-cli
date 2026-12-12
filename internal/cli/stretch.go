@@ -72,7 +72,7 @@ func (p csvPlot) targetLine() (obj, []string) {
 	if g.column {
 		out = append(out, steppedTargets(p.t.header[p.ys[1]], series[1].(obj))...)
 	} else {
-		values = append(values, g.marks("yAxis", false)...)
+		values = append(values, g.marks("yAxis", false, p.roomUnder(o, "yAxis", false))...)
 		o = p.reaching(o, "yAxis", false)
 	}
 	if keyOf(values, "showSymbol") == true {

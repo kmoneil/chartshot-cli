@@ -212,6 +212,14 @@ notes, and will not publish a version without one (RELEASING.md).
   several rows is rows to put into one, and no such column is looked
   for; `--every` still finds it. With `--by` given, the refusal says
   that `--by` left each name one row and to leave it out.
+- `chartshot csv --limit 100,200` wrote both of a range's labels over
+  their lines, so the low end's, `limit 100`, stood inside the range
+  where the line runs: on a latency of 120 to 376 ms at 400 by 300, and
+  on a slide, it was drawn on the line, and the server warned. The low
+  end's label is now under its line, outside the range as the high
+  end's is, unless the low end is at the axis's bottom or within half a
+  step of it (`--limit 0,200`), where under it would be on the axis's
+  labels; it stays over its line there, as before.
 
 ## [0.4.1] - 2026-12-11
 
