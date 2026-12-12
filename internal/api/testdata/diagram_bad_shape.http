@@ -1,0 +1,5 @@
+HTTP 400
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#bad_parameter","title":"A parameter is wrong","status":400,"detail":"shape is the shape to wrap a long chain toward, its width to its height: 16:9, or a number from 0.01 to 100 (1.78)","code":"bad_parameter","request_id":"recorded0request"}

@@ -192,7 +192,8 @@ const (
 	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given."},
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base"], "description": "The theme: default, neutral, dark, forest or base; default when not given."},
-	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."}`
+	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."},
+	"shape": {"type": "string", "description": "A shape to wrap a long chain toward, its width to its height: \"16:9\" for a slide, \"11:8.5\" for a letter page on its side, or one number, 0.01 to 100. A flowchart, class, state, ER or requirement diagram whose ranks run long is cut into rows (or columns) to come near it; a warning says the shape reached (W0132), or why it was left whole (W0133). Laid out whole when not given; not read as text."}`
 	diagramTextArgs = `"columns": {"type": "integer", "description": "As text: the width to fit, in columns, 20 to 200: 80 when not given. Labels wrap to fit."},
 	"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (+-|<>) in place of box-drawing characters."}`
 )
@@ -248,7 +249,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 			Title: "Check a chart's option",
 			Description: "Says what in a chart the server would not draw as asked, and where in its " +
 				"option, without drawing it: ok, ok with warnings, or not ok with an error. " +
-				"Text over other text, and text the image's edge cuts, depend on the size: check at the width and height to draw, " +
+				"Text over other text or a series' line, and text the image's edge cuts, depend on the size: check at the width and height to draw, " +
 				"and with format txt at the columns and rows, for what text leaves out.",
 			InputSchema: chartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
@@ -308,16 +309,17 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				if err != nil {
 					return diagramToolFailure("validate_diagram", err, c.BaseURL)
 				}
-				warnings := diagnosticsOf(v.Warnings, "")
+				wrapped, found := wrapSaid(v.Warnings)
+				warnings := diagnosticsOf(found, "")
 				errs, others := tally(warnings)
 				text := verdict(v.OK, errs, others) + "\n"
 				switch {
 				case !v.OK:
 					text += "the diagram is not drawn while it has an error; fix each where it points\n"
 				case len(warnings) > 0:
-					text += diagramHint
+					text += diagramHintFor(warnings)
 				}
-				return mcp.Result{Content: []mcp.Content{mcp.Text(text + diagnosticLines(warnings))}}
+				return mcp.Result{Content: []mcp.Content{mcp.Text(text + diagnosticLines(warnings) + eachOnALine(wrapped))}}
 			},
 		},
 	}
@@ -334,6 +336,7 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 		PixelRatio *float64 `json:"pixelRatio"`
 		Theme      string   `json:"theme"`
 		Background string   `json:"background"`
+		Shape      string   `json:"shape"`
 		Columns    *int     `json:"columns"`
 		ASCII      bool     `json:"ascii"`
 	}
@@ -364,6 +367,7 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 		PixelRatio: a.PixelRatio,
 		Theme:      a.Theme,
 		Background: a.Background,
+		Shape:      a.Shape,
 		Columns:    a.Columns,
 		ASCII:      a.ASCII,
 	}, ""
@@ -384,12 +388,16 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 		return toolFailure("render_diagram", failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
 			"asked for %s, and the server's answer is %s", formatName(r.Format), formatName(a.Format()))}, c.BaseURL))
 	}
-	warnings := diagnosticsOf(a.Warnings, "")
+	// A wrap done as shape asked is said after the rest, in the server's
+	// words, and is nothing to warn about (codeWrapped).
+	wrapped, rest := wrapSaid(a.Warnings)
+	warnings := diagnosticsOf(rest, "")
 	found := ", with nothing to warn about\n"
 	if len(warnings) > 0 {
 		errs, others := tally(warnings)
-		found = ", with " + findings(errs, others) + ": " + diagramHint + diagnosticLines(warnings)
+		found = ", with " + findings(errs, others) + ": " + diagramHintFor(warnings) + diagnosticLines(warnings)
 	}
+	found += eachOnALine(wrapped)
 	if r.Format == "txt" {
 		columns := api.DefaultColumns
 		if r.Columns != nil {
@@ -411,6 +419,14 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 		text = fmt.Sprintf("drawn at %d by %d pixels, pixel ratio %g", w, h, ratio)
 	}
 	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(text + found)}}
+}
+
+// eachOnALine is lines, each with its newline: "" for none.
+func eachOnALine(lines []string) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // textHint closes a tool's note on a drawing as text.
@@ -482,11 +498,16 @@ func diagramToolFailure(tool string, err error, baseURL string) mcp.Result {
 
 // diagnosticLines is each finding in a diagram, a line each, in the
 // words the server's own tools use: `error line 2, column 11: message
-// (E0100)`. A tool is given no file to name.
+// (E0100)`, and `warning: message (W0133)` for one of the whole diagram,
+// at no line of it. A tool is given no file to name.
 func diagnosticLines(ws []report.Warning) string {
 	var b strings.Builder
 	for _, w := range ws {
-		fmt.Fprintf(&b, "%s line %d, column %d: %s", w.Severity, w.Line, w.Column, w.Message)
+		if w.Line > 0 {
+			fmt.Fprintf(&b, "%s line %d, column %d: %s", w.Severity, w.Line, w.Column, w.Message)
+		} else {
+			fmt.Fprintf(&b, "%s: %s", w.Severity, w.Message)
+		}
 		if w.Code != "" {
 			b.WriteString(" (" + w.Code + ")")
 		}

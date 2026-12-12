@@ -8,6 +8,19 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render flow.mmd --shape 16:9` wraps a diagram's long chain
+  into rows, or columns, toward a shape, its width to its height: `16:9`
+  for a slide, `11:8.5` for a page on its side, or one number. A
+  pipeline bound for a PDF took three layouts by hand (top to bottom at
+  1 to 2.4, left to right at 9 to 1) to reach a shape a page holds. It
+  is for a flowchart, a class, state, ER or requirement diagram drawn as
+  a PNG or an SVG; `validate` checks it and `url` puts it in the link.
+  The shape reached is a line on stderr and in `--json`'s `notes`
+  (`wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked`),
+  with exit 0, under `--strict` too: the wrap is what was asked. A
+  diagram the server leaves whole is a warning that says why, and a
+  shape it does not read is refused in its words. `chartshot mcp`'s
+  `render_diagram` and `validate_diagram` take `shape` too.
 - `chartshot panels FILE FILE...` lays several charts side by side as
   one figure, in one option: `chartshot panels sales.json costs.json
   mix.json --title "Q3" -o q3.png`. Each file is a chart as csv, an

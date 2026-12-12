@@ -72,9 +72,9 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	// Five tools: three keys each, and their 38 properties.
-	if len(keys) != 53 {
-		t.Errorf("compared %d, want 53: %q", len(keys), keys)
+	// Five tools: three keys each, and their 40 properties.
+	if len(keys) != 55 {
+		t.Errorf("compared %d, want 55: %q", len(keys), keys)
 	}
 	for _, k := range keys {
 		pair, why := differ[k], ahead[k]

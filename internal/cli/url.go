@@ -44,7 +44,8 @@ var urlCommand = Command{
 		"\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid: its link holds its source, and draws it at its layout's\n" +
-		"own size, or at -w's width. --txt links to the diagram as text (--cols,\n" +
+		"own size, or at -w's width, a long chain wrapped toward --shape's (16:9\n" +
+		"for a slide). --txt links to the diagram as text (--cols,\n" +
 		"--ascii), for a terminal's curl and not for an image. A diagram with an\n" +
 		"error in it prints no link: each error is a line on stderr, and exit 3.\n" +
 		"\n" +
@@ -67,7 +68,7 @@ func bindURL(fs *flag.FlagSet) Run {
 	fs.BoolVar(&ask.ansi, "ansi", false, "link to the chart as text in 24-bit colour, for a terminal")
 	fs.BoolVar(&ask.dark, "dark", false, "with --html, a <picture> of two links: the dark theme's for a reader whose page is dark, and this one otherwise")
 	fs.StringVar(&ask.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
-	ask.bindMermaid(fs)
+	ask.bindDiagram(fs)
 	fs.BoolVar(&ask.strict, "strict", false, "print no link, and exit 5, when the server finds a warning")
 	fs.BoolVar(&ask.noCheck, "no-check", false, "print the link without asking the server about the option first")
 	chart := bindChart(fs)
@@ -92,7 +93,7 @@ type urlAsk struct {
 	// darkBg is that one's background.
 	dark   bool
 	darkBg string
-	// diagramOptions are a diagram's: --mermaid.
+	// diagramOptions are a diagram's: --mermaid and --shape.
 	diagramOptions
 }
 
@@ -141,7 +142,7 @@ func (a urlAsk) mistake(args []string, chart *chartOptions) string {
 	case a.darkBg != "" && !a.dark:
 		return "--dark-bg is the background of --dark's link: give --dark with it"
 	}
-	return chart.textMistake(a.format(), a.isDiagram(args[0]), args[0])
+	return cmp.Or(chart.textMistake(a.format(), a.isDiagram(args[0]), args[0]), a.shapeMistake(args[0], a.format()))
 }
 
 // runURL is url's work: the option in inv.Args[0], checked with the
@@ -299,7 +300,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 	// size is the image's, in the pixels a page shows it at, once drawn.
 	var size [2]int
 	if !ask.noCheck {
-		if out = validateDiagram(ctx, c, r, input, ask.strict); out.Error != nil {
+		if out = validateDiagram(ctx, c, r, inv.Command.Name, input, ask.strict); out.Error != nil {
 			out.Text = ""
 			return out
 		}
@@ -322,7 +323,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 		dark = api.DiagramLink(c.BaseURL, d, len(api.DiagramLink(c.BaseURL, d, false)) > api.MaxLink)
 		if !ask.noCheck {
 			var drawn bool
-			if out, drawn = withDark(out, validateDiagram(ctx, c, d, input, ask.strict)); !drawn {
+			if out, drawn = withDark(out, validateDiagram(ctx, c, d, inv.Command.Name, input, ask.strict)); !drawn {
 				return out
 			}
 		}

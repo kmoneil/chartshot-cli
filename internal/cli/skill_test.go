@@ -339,6 +339,8 @@ func serveTheGuide(t *testing.T) string {
 				name = "diagram_txt"
 			case has(`"format":"svg"`):
 				name = "diagram_svg"
+			case has(`"shape"`):
+				name = "diagram_wrapped"
 			default:
 				name = "diagram_png"
 			}

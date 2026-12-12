@@ -27,7 +27,7 @@ type batch struct {
 	// svg, png, txt and ansi each ask for a format; none is a PNG, or
 	// what -o's file is named.
 	svg, png, txt, ansi bool
-	// diagramOptions are a diagram's: --mermaid.
+	// diagramOptions are a diagram's: --mermaid and --shape.
 	diagramOptions
 	// dir is where the images go, "" for the working directory.
 	dir      string

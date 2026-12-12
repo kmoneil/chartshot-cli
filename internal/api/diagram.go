@@ -33,6 +33,11 @@ type DiagramRequest struct {
 	PixelRatio *float64
 	Theme      string
 	Background string
+	// Shape is the shape to wrap a long chain toward, its width to its
+	// height, as it was asked: "16:9", or one number. It is sent as a
+	// string for the server to read, so that what it does not read is
+	// refused in its words. An image's alone: text reads none.
+	Shape string
 	// Columns and ASCII are the text form's: the width to fit, and plain
 	// ASCII in place of box-drawing characters.
 	Columns *int
@@ -60,6 +65,10 @@ func (r DiagramRequest) body() []byte {
 	}
 	if r.PixelRatio != nil {
 		b.WriteString(`,"pixelRatio":` + strconv.FormatFloat(*r.PixelRatio, 'g', -1, 64))
+	}
+	if r.Shape != "" {
+		b.WriteString(`,"shape":`)
+		b.Write(jsonString(r.Shape))
 	}
 	if r.Columns != nil {
 		fmt.Fprintf(&b, `,"columns":%d`, *r.Columns)
@@ -226,10 +235,11 @@ type rawText []byte
 //
 // The path names the format (.png, .svg or .txt). A diagram is drawn at
 // its layout's own size, so w is there only when a width was asked for,
-// as dpr, theme and bg are when they are not the server's defaults, and
-// cols and ascii for a text. d comes last: the source as written but for
-// the blank space after its last line, so one source gives one link,
-// percent-encoded, or as base64url when asBase64.
+// as dpr, theme and bg are when they are not the server's defaults,
+// shape for an image when one was asked (its colon left as it is, to be
+// read: shape=16:9), and cols and ascii for a text. d comes last: the
+// source as written but for the blank space after its last line, so one
+// source gives one link, percent-encoded, or as base64url when asBase64.
 func DiagramLink(base string, r DiagramRequest, asBase64 bool) string {
 	format := r.Format
 	if format == "" {
@@ -255,6 +265,8 @@ func DiagramLink(base string, r DiagramRequest, asBase64 bool) string {
 		if r.ASCII {
 			params = append(params, "ascii=1")
 		}
+	} else if r.Shape != "" {
+		params = append(params, "shape="+strings.ReplaceAll(QueryEscape(r.Shape), "%3A", ":"))
 	}
 	source := LinkSource(r.Source)
 	if asBase64 {

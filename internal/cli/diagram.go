@@ -19,17 +19,37 @@ import (
 )
 
 // diagramOptions are what render, validate and url take for a diagram in
-// Mermaid beside a chart's: that the input is one whatever its name. The
-// text form's width and characters are chartOptions', a chart's too.
+// Mermaid beside a chart's: that the input is one whatever its name, and
+// the shape to wrap it toward. The text form's width and characters are
+// chartOptions', a chart's too.
 type diagramOptions struct {
 	// mermaid reads every input as a diagram; without it, a file named
 	// .mmd or .mermaid is one.
 	mermaid bool
+	// shape is --shape as given: the server reads it, and refuses what
+	// it does not read in its own words.
+	shape string
 }
 
-// bindMermaid declares --mermaid.
-func (o *diagramOptions) bindMermaid(fs *flag.FlagSet) {
+// bindDiagram declares --mermaid and --shape.
+func (o *diagramOptions) bindDiagram(fs *flag.FlagSet) {
 	fs.BoolVar(&o.mermaid, "mermaid", false, "read FILE as a diagram in Mermaid, as one named .mmd or .mermaid is read: for stdin, and other names")
+	fs.StringVar(&o.shape, "shape", "", "wrap a diagram's long chain into rows or columns toward a shape, its width to its height: `W:H`, as 16:9 for a slide or 11:8.5 for a page on its side, or one number (1.78)")
+}
+
+// shapeMistake is what is wrong with --shape for the input, drawn or
+// checked as format, or "": it wraps a diagram, and one drawn as an
+// image, where the server reads none for text and would pass it over
+// without a word.
+func (o *diagramOptions) shapeMistake(input, format string) string {
+	switch {
+	case o.shape == "":
+	case !o.isDiagram(input):
+		return fmt.Sprintf("--shape wraps a diagram's long chain, and %s is a chart, whose shape is its -w by -h", shownInput(input))
+	case format == "txt":
+		return fmt.Sprintf("--shape wraps a diagram drawn as an image, and %s as text is fitted to --cols: leave out --shape, or --txt", shownInput(input))
+	}
+	return ""
 }
 
 // isDiagram is whether the input is a diagram in Mermaid and not a
@@ -85,8 +105,43 @@ func (o *diagramOptions) request(chart *chartOptions, source []byte, format stri
 	}
 	if format == "txt" {
 		r.Columns, r.ASCII = chart.cols.v, chart.ascii
+	} else {
+		r.Shape = o.shape
 	}
 	return r
+}
+
+// codeWrapped is the server's code for a diagram wrapped toward the
+// shape asked, with the shape it reached: "wrapped into 4 rows: drawn
+// 1.25 to 1, where 1.78 to 1 was asked". The server sends it among the
+// warnings, and it is none here: the wrap is what --shape asked for,
+// nothing in the source is to be fixed, and as a warning every diagram
+// given a shape would exit 4 and none would be written under --strict.
+// A diagram left whole where a shape was asked (W0133) stays a warning.
+const codeWrapped = "W0132"
+
+// wrapSaid parts what the server found in a diagram into what it says of
+// a wrap done as asked, in its words, and the rest.
+func wrapSaid(ws []api.Warning) (said []string, rest []api.Warning) {
+	for _, w := range ws {
+		if w.Code == codeWrapped && w.Severity != "error" {
+			said = append(said, w.Message)
+			continue
+		}
+		rest = append(rest, w)
+	}
+	return said, rest
+}
+
+// wrapNoted is rep with what the server said of a wrap done as asked as
+// notes of command's, each naming its input: lines on stderr, and
+// --json's notes.
+func wrapNoted(rep report.Report, command, input string, said []string) report.Report {
+	notes := make([]string, len(said))
+	for i, s := range said {
+		notes[i] = shownInput(input) + ": " + s
+	}
+	return noted(rep, command, notes)
 }
 
 // readSource reads a diagram's source from the file name, or from stdin
@@ -238,18 +293,22 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 		return failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
 			"asked for %s, and the server's answer is %s", formatName(dest.format), formatName(a.Format()))}, c.BaseURL)
 	}
+	wrapped, found := wrapSaid(a.Warnings)
+	warnings := diagnosticsOf(found, input)
 	d := drawing{
 		bytes:    a.Bytes(),
-		warnings: diagnosticsOf(a.Warnings, input),
+		warnings: warnings,
 		renderMs: a.RenderMs,
 		noun:     "diagram",
-		hint:     diagramHint,
+		// A diagram left whole where a shape was asked (W0133) is at no
+		// line of it, as a text too wide for --cols is.
+		hint: diagramHintFor(warnings),
 	}
 	d.width, d.height, d.pixelRatio = diagramSize(a, r)
 	if dest.format == "txt" {
 		d.text = a.Text
 	}
-	return d.write(inv, dest, file, strict)
+	return wrapNoted(d.write(inv, dest, file, strict), inv.Command.Name, input, wrapped)
 }
 
 // diagramSize is a drawn diagram's size as a chart's is reported: its
@@ -285,21 +344,28 @@ func formatName(format string) string {
 }
 
 // validateDiagram asks the server what is wrong with the diagram r, read
-// from input.
-func validateDiagram(ctx context.Context, c *api.Client, r api.DiagramRequest, input string, strict bool) report.Report {
+// from input, for command: what it says of a wrap done as --shape asked
+// is a note of command's and no warning (codeWrapped).
+func validateDiagram(ctx context.Context, c *api.Client, r api.DiagramRequest, command, input string, strict bool) report.Report {
 	v, err := c.ValidateDiagram(ctx, r)
 	if err != nil {
 		return diagramFailure(err, c.BaseURL, input)
 	}
-	warnings := diagnosticsOf(v.Warnings, input)
+	wrapped, found := wrapSaid(v.Warnings)
+	return wrapNoted(checkedDiagram(v.OK, diagnosticsOf(found, input), strict), command, input, wrapped)
+}
+
+// checkedDiagram is validate's report of a diagram the server checked:
+// ok is its word, and warnings what it found.
+func checkedDiagram(ok bool, warnings []report.Warning, strict bool) report.Report {
 	errs, others := tally(warnings)
 	rep := report.Report{
 		Exit:     exitcode.OK,
 		Warnings: warnings,
-		Text:     verdict(v.OK, errs, others) + "\n",
+		Text:     verdict(ok, errs, others) + "\n",
 	}
 	switch {
-	case !v.OK:
+	case !ok:
 		rep.Exit = exitcode.MalformedInput
 		rep.Error = &report.Error{
 			Code:   report.CodeInvalidDiagram,

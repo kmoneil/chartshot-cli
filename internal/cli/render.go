@@ -85,7 +85,12 @@ var renderCommand = Command{
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
 		"SVG at its layout's own size, or at -w's width; --dpr, --theme (default,\n" +
 		"neutral, dark, forest, base) and --bg work as they do for a chart, and\n" +
-		"-h is a chart's alone. --txt draws it as text, in box-drawing characters,\n" +
+		"-h is a chart's alone. --shape wraps a long chain into rows, or columns,\n" +
+		"toward a shape, its width to its height: 16:9 for a slide, 11:8.5 for a\n" +
+		"page on its side, or one number. It is for a flowchart, a class, state,\n" +
+		"ER or requirement diagram, drawn as an image: stderr says the shape it\n" +
+		"reached, and one left whole is a warning that says why.\n" +
+		"--txt draws it as text, in box-drawing characters,\n" +
 		"as a chart is: --cols is the width to fit, and --ascii keeps to plain\n" +
 		"ASCII; --ansi and --rows are a chart's alone. Only some types draw as\n" +
 		"text (`chartshot capabilities` lists each type's formats). A diagram\n" +
@@ -103,7 +108,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.png, "png", false, "draw a PNG, which is what is drawn when no format is asked for")
 	fs.BoolVar(&b.txt, "txt", false, "draw it as text, for a terminal or a code block: to stdout, or to -o's file")
 	fs.BoolVar(&b.ansi, "ansi", false, "draw a chart as text in 24-bit colour, for a terminal: to stdout, or to -o's file")
-	b.bindMermaid(fs)
+	b.bindDiagram(fs)
 	fs.BoolVar(&b.strict, "strict", false, "write nothing, and exit 5, when the server finds a warning")
 	fs.StringVar(&b.dir, "d", "", "draw each FILE into `dir`, named as its input")
 	fs.IntVar(&b.jobs, "jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
@@ -295,7 +300,7 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 	case out == "-" && asJSON && !api.IsText(format):
 		return destination{}, "--json and `-o -` both want stdout: write the image to a file, or leave out --json"
 	case out == "-":
-		return textChecked(destination{path: "-", format: format, diagram: diagram, crop: b.crop.box}, chart, input)
+		return b.checked(destination{path: "-", format: format, diagram: diagram, crop: b.crop.box}, chart, input)
 	case out == "" && input == "-":
 		return destination{}, aNoun(noun) + " read from stdin needs `-o FILE`, or `-o -` for the image on stdout"
 	case out == "":
@@ -323,7 +328,7 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 	if input != "-" && sameFile(input, out) {
 		return destination{}, fmt.Sprintf("the image would be written over the %s in %s: name another file with -o", noun, input)
 	}
-	return textChecked(destination{path: out, format: named, diagram: diagram, crop: b.crop.box}, chart, input)
+	return b.checked(destination{path: out, format: named, diagram: diagram, crop: b.crop.box}, chart, input)
 }
 
 // aNoun is "an option" or "a diagram".
@@ -334,10 +339,10 @@ func aNoun(noun string) string {
 	return "a " + noun
 }
 
-// textChecked is d, or what is wrong with the text form's options given
-// for its drawing (textMistake).
-func textChecked(d destination, chart *chartOptions, input string) (destination, string) {
-	if bad := chart.textMistake(d.format, d.diagram, input); bad != "" {
+// checked is d, or what is wrong with the text form's options given for
+// its drawing (textMistake), or with --shape for it (shapeMistake).
+func (b batch) checked(d destination, chart *chartOptions, input string) (destination, string) {
+	if bad := cmp.Or(chart.textMistake(d.format, d.diagram, input), b.shapeMistake(input, d.format)); bad != "" {
 		return destination{}, bad
 	}
 	return d, ""

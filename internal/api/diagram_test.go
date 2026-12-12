@@ -31,6 +31,33 @@ func TestADiagramIsSentAsWrittenWithOnlyWhatWasAsked(t *testing.T) {
 	}
 }
 
+// A shape goes as it was asked, a string for the server to read, when
+// drawn and when checked: what it reached comes back among the warnings
+// (W0132), and one the server does not read is its refusal.
+func TestADiagramsShapeIsSentAsAsked(t *testing.T) {
+	const chain = "flowchart LR\n    a --> b --> c\n"
+	f := serve(t, "diagram_wrapped", "validate_diagram_wrapped", "diagram_bad_shape")
+	a, err := f.client.RenderDiagram(ctx, DiagramRequest{Source: []byte(chain), Format: "png", Shape: "16:9"})
+	if err != nil || len(a.Warnings) != 1 || a.Warnings[0].Code != "W0132" || !strings.HasPrefix(a.Warnings[0].Message, "wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked") {
+		t.Fatalf("drawn: %+v, %v", a, err)
+	}
+	if got, want := f.seen[0].body, `{"source":"flowchart LR\n    a --> b --> c\n","format":"png","shape":"16:9"}`; got != want {
+		t.Errorf("sent %s, want %s", got, want)
+	}
+	v, err := f.client.ValidateDiagram(ctx, DiagramRequest{Source: []byte(chain), Format: "svg", Shape: "1.78"})
+	if err != nil || !v.OK || len(v.Warnings) != 1 || v.Warnings[0].Code != "W0132" {
+		t.Fatalf("checked: %+v, %v", v, err)
+	}
+	if got, want := f.seen[1].body, `{"source":"flowchart LR\n    a --> b --> c\n","shape":"1.78"}`; got != want {
+		t.Errorf("checked: sent %s, want %s", got, want)
+	}
+	_, err = f.client.ValidateDiagram(ctx, DiagramRequest{Source: []byte(chain), Shape: "wide"})
+	var p *Problem
+	if !errors.As(err, &p) || p.Code != "bad_parameter" || p.Detail != "shape is the shape to wrap a long chain toward, its width to its height: 16:9, or a number from 0.01 to 100 (1.78)" {
+		t.Errorf("a shape it does not read: %v", err)
+	}
+}
+
 func TestADiagramAsTextIsItsText(t *testing.T) {
 	f := serve(t, "diagram_txt")
 	a, err := f.client.RenderDiagram(ctx, DiagramRequest{Source: []byte(hello), Format: "txt"})
@@ -118,8 +145,13 @@ func TestDiagramLink(t *testing.T) {
 		"plain":    {DiagramRequest{Source: []byte(hello)}, false, base + "/v1/diagram.png?d=" + d},
 		"defaults": {DiagramRequest{Source: []byte(hello), Format: "svg", PixelRatio: floatp(1), Theme: "default", Background: "auto", Columns: intp(40), ASCII: true}, false, base + "/v1/diagram.svg?d=" + d},
 		"all":      {DiagramRequest{Source: []byte(hello), Width: intp(300), PixelRatio: floatp(2), Theme: "dark", Background: "#fff"}, false, base + "/v1/diagram.png?w=300&dpr=2&theme=dark&bg=%23fff&d=" + d},
-		"text":     {DiagramRequest{Source: []byte(hello), Format: "txt", Columns: intp(40), ASCII: true}, false, base + "/v1/diagram.txt?cols=40&ascii=1&d=" + d},
-		"base64":   {DiagramRequest{Source: []byte("pie\n \"a\": 1\n\n")}, true, base + "/v1/diagram.png?d=cGllCiAiYSI6IDE"},
+		// A shape, its colon as it was written, and whatever else it
+		// holds escaped; none in a text's link, which reads none.
+		"a shape":         {DiagramRequest{Source: []byte(hello), Background: "#fff", Shape: "16:9"}, false, base + "/v1/diagram.png?bg=%23fff&shape=16:9&d=" + d},
+		"a shape, odd":    {DiagramRequest{Source: []byte(hello), Format: "svg", Shape: "a&b 1"}, false, base + "/v1/diagram.svg?shape=a%26b%201&d=" + d},
+		"a shape as text": {DiagramRequest{Source: []byte(hello), Format: "txt", Shape: "16:9"}, false, base + "/v1/diagram.txt?d=" + d},
+		"text":            {DiagramRequest{Source: []byte(hello), Format: "txt", Columns: intp(40), ASCII: true}, false, base + "/v1/diagram.txt?cols=40&ascii=1&d=" + d},
+		"base64":          {DiagramRequest{Source: []byte("pie\n \"a\": 1\n\n")}, true, base + "/v1/diagram.png?d=cGllCiAiYSI6IDE"},
 	} {
 		if got := DiagramLink(base, c.r, c.b64); got != c.want {
 			t.Errorf("%s: %s\nwant %s", name, got, c.want)

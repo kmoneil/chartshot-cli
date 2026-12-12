@@ -22,8 +22,8 @@
 # 0. Recording again then shows a difference only where the API's answer
 # changed.
 #
-# What it costs, without an account: ten renders of the day's hundred,
-# three of them diagrams and two charts as text.
+# What it costs, without an account: eleven renders of the day's hundred,
+# four of them diagrams and two charts as text.
 # The rest are refusals and validates, which count toward the minute only.
 # The requests are paced under the minute's limit, and the last case then
 # spends the burst on purpose, with validates, to record the 429.
@@ -132,6 +132,17 @@ record validate_diagram_error /v1/validate "{\"source\":\"$broken\"}"
 # as text, the server lays it out and warns of the width it is drawn at.
 four='sequenceDiagram\n    Client->>Gateway: request\n    Gateway->>Service: forward\n    Service->>Database: query\n'
 record validate_diagram_narrow /v1/validate "{\"source\":\"$four\",\"format\":\"txt\",\"columns\":40}"
+# A chain of eight steps asked for a slide's shape: cut into rows, with
+# the shape it reached said in a warning (W0132), drawn and checked; and
+# a shape the server does not read, refused in its words and costing
+# nothing.
+chain='flowchart LR\n    a[Fetch] --> b[Parse] --> c[Check] --> d[Plan] --> e[Build] --> f[Test] --> g[Pack] --> h[Ship]\n'
+record diagram_wrapped          /v1/diagram  "{\"source\":\"$chain\",\"format\":\"png\",\"shape\":\"16:9\"}"
+record validate_diagram_wrapped /v1/validate "{\"source\":\"$chain\",\"shape\":\"16:9\"}"
+record diagram_bad_shape        /v1/validate "{\"source\":\"$chain\",\"shape\":\"wide\"}"
+# Two steps top down, nearer the shape as they are than wrapped: left
+# whole, with why in a warning (W0133).
+record validate_diagram_whole   /v1/validate '{"source":"flowchart TD\n    a[Fetch the feed] --> b[Parse it]\n","shape":"16:9"}'
 # A diagram that lays out past the canvas, refused and drawn nothing:
 # thirty messages at a pixel ratio of 3, where a lower ratio fits, and two
 # hundred at 1, where only a narrower width does.

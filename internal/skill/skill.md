@@ -446,9 +446,9 @@ FILE, stdin too, with `--mermaid`.
 
 ```
 chartshot render FILE.mmd... [-o OUT | -d DIR] [--svg | --txt] [-w PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
-                          [--dark [--dark-bg COLOUR]] [--cols COLUMNS] [--ascii] [--strict]
-chartshot validate FILE.mmd [-w PIXELS] [--dpr RATIO]
-chartshot url FILE.mmd [--markdown | --html] [--alt TEXT] [--svg | --txt]
+                          [--shape W:H] [--dark [--dark-bg COLOUR]] [--cols COLUMNS] [--ascii] [--strict]
+chartshot validate FILE.mmd [-w PIXELS] [--dpr RATIO] [--shape W:H]
+chartshot url FILE.mmd [--markdown | --html] [--alt TEXT] [--svg | --txt] [--shape W:H]
 ```
 
 ```console
@@ -483,6 +483,12 @@ hello.png
 - A PNG or an SVG is drawn at the layout's own size: `-w` scales it to
   a width, and its height follows (`-h` is a usage error). `--theme` is
   `default`, `neutral`, `dark`, `forest` or `base`, not a chart's.
+- For a slide or a page, `--shape 16:9` (`11:8.5`, or one number, width
+  over height): a flowchart, class, state, ER or requirement diagram
+  whose chain runs long, 9 to 1 left to right, is cut into rows toward
+  it, where a source rewritten by hand takes several tries. stderr says
+  the shape reached, with exit 0; one left whole is a warning that
+  says why. An image's: not with `--txt`.
 - `--txt` draws it in box-drawing characters, to stdout, or to `-o`'s
   `.txt`: a picture for a terminal or a code block, read back as text,
   in a monospace font.

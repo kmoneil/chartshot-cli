@@ -47,6 +47,7 @@ var validateCommand = Command{
 		"error is not drawn, so `not ok` and exit 3 mean render would refuse it.\n" +
 		"--txt checks it as text is drawn, at --cols and with --ascii: the server\n" +
 		"lays the text out, and warns when it cannot fit the columns asked.\n" +
+		"--shape is checked as render wraps it: stderr says the shape reached.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help validate`.",
 	Bind: bindValidate,
@@ -58,7 +59,7 @@ func bindValidate(fs *flag.FlagSet) Run {
 	txt := fs.Bool("txt", false, "check as text is drawn, at --cols and --rows (a diagram's at --cols)")
 	ansi := fs.Bool("ansi", false, "check a chart as text in colour is drawn")
 	var diagram diagramOptions
-	diagram.bindMermaid(fs)
+	diagram.bindDiagram(fs)
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
 	chart.bindText(fs)
@@ -87,6 +88,7 @@ func bindValidate(fs *flag.FlagSet) Run {
 		default:
 			bad = chart.textMistake(asked, false, input)
 		}
+		bad = cmp.Or(bad, diagram.shapeMistake(input, asked))
 		if bad != "" {
 			return inv.usagef("%s", bad)
 		}
@@ -99,7 +101,7 @@ func bindValidate(fs *flag.FlagSet) Run {
 			if rep != nil {
 				return *rep
 			}
-			return validateDiagram(ctx, c, diagram.request(chart, source, asked), input, *strict)
+			return validateDiagram(ctx, c, diagram.request(chart, source, asked), inv.Command.Name, input, *strict)
 		}
 		style, said, rep := readStyle(ctx, inv, chart.style, inv.Args)
 		if rep != nil {
