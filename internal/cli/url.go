@@ -45,9 +45,11 @@ var urlCommand = Command{
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid: its link holds its source, and draws it at its layout's\n" +
 		"own size, or at -w's width, a long chain wrapped toward --shape's (16:9\n" +
-		"for a slide). --txt links to the diagram as text (--cols,\n" +
-		"--ascii), for a terminal's curl and not for an image. A diagram with an\n" +
-		"error in it prints no link: each error is a line on stderr, and exit 3.\n" +
+		"for a slide), printed on --page's page (a4, slide, 6.5x9in), with\n" +
+		"--legend's row of a flowchart's roles. --txt links to the diagram as\n" +
+		"text (--cols, --ascii), for a terminal's curl and not for an image. A\n" +
+		"diagram with an error in it prints no link: each error is a line on\n" +
+		"stderr, and exit 3.\n" +
 		"\n" +
 		"--html --dark prints a <picture> of two links, the chart again in the dark\n" +
 		"theme for a reader whose page is dark, as a README on GitHub is shown;\n" +
@@ -142,7 +144,7 @@ func (a urlAsk) mistake(args []string, chart *chartOptions) string {
 	case a.darkBg != "" && !a.dark:
 		return "--dark-bg is the background of --dark's link: give --dark with it"
 	}
-	return cmp.Or(chart.textMistake(a.format(), a.isDiagram(args[0]), args[0]), a.shapeMistake(args[0], a.format()))
+	return cmp.Or(chart.textMistake(a.format(), a.isDiagram(args[0]), args[0]), a.imageMistake(args[0], a.format()))
 }
 
 // runURL is url's work: the option in inv.Args[0], checked with the

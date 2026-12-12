@@ -89,7 +89,13 @@ var renderCommand = Command{
 		"toward a shape, its width to its height: 16:9 for a slide, 11:8.5 for a\n" +
 		"page on its side, or one number. It is for a flowchart, a class, state,\n" +
 		"ER or requirement diagram, drawn as an image: stderr says the shape it\n" +
-		"reached, and one left whole is a warning that says why.\n" +
+		"reached, and one left whole is a warning that says why. --page\n" +
+		"a4-landscape prints it on a page (letter, legal, tabloid, a3, a4 or\n" +
+		"a5, each -landscape or -portrait; slide; or a box, as 6.5x9in) at its\n" +
+		"own size or smaller to fit, a long chain wrapped to the page first:\n" +
+		"stderr and --json say the size it prints at, and text printed under\n" +
+		"6 pt is a warning. --legend draws a row under a flowchart of each role\n" +
+		"it names (external, topic, compute, store, broken: api[API]:::compute).\n" +
 		"--txt draws it as text, in box-drawing characters,\n" +
 		"as a chart is: --cols is the width to fit, and --ascii keeps to plain\n" +
 		"ASCII; --ansi and --rows are a chart's alone. Only some types draw as\n" +
@@ -340,9 +346,9 @@ func aNoun(noun string) string {
 }
 
 // checked is d, or what is wrong with the text form's options given for
-// its drawing (textMistake), or with --shape for it (shapeMistake).
+// its drawing (textMistake), or with --shape for it (imageMistake).
 func (b batch) checked(d destination, chart *chartOptions, input string) (destination, string) {
-	if bad := cmp.Or(chart.textMistake(d.format, d.diagram, input), b.shapeMistake(input, d.format)); bad != "" {
+	if bad := cmp.Or(chart.textMistake(d.format, d.diagram, input), b.imageMistake(input, d.format)); bad != "" {
 		return destination{}, bad
 	}
 	return d, ""
@@ -429,6 +435,8 @@ type drawing struct {
 	// noun is what the warnings point into, "option" or "diagram", and
 	// hint the line that follows them.
 	noun, hint string
+	// printed is the size a diagram given a page prints at, or nil.
+	printed *report.Printed
 }
 
 // write puts the drawing in its destination, file or stdout, and is the
@@ -475,6 +483,7 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 		PixelRatio: d.pixelRatio,
 		Columns:    d.columns,
 		Rows:       d.rows,
+		Printed:    d.printed,
 	}
 	switch {
 	case file == nil && inv.JSON && d.noun == "diagram":

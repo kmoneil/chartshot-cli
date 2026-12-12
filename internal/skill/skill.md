@@ -492,6 +492,12 @@ hello.png
   it, where a source rewritten by hand takes several tries. stderr says
   the shape reached, with exit 0; one left whole is a warning that
   says why. An image's: not with `--txt`.
+- `--page a4-landscape` (a3 to a5, letter, legal, tabloid, each
+  `-portrait` too; `slide`; or `6.5x9in`) prints it at its own size or
+  smaller, wrapped to the page first: stderr says the size, and text
+  under 6 pt is a warning. `--legend` adds a row naming the roles a
+  flowchart uses, classes with no `classDef`: `api[API]:::compute`
+  (`external`, `topic`, `store`, `broken`). Images only.
 - `--txt` draws it in box-drawing characters, to stdout, or to `-o`'s
   `.txt`: a picture for a terminal or a code block, read back as text,
   in a monospace font.

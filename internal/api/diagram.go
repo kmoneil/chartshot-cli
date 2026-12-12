@@ -38,6 +38,13 @@ type DiagramRequest struct {
 	// string for the server to read, so that what it does not read is
 	// refused in its words. An image's alone: text reads none.
 	Shape string
+	// Page is the page to print it on, as it was asked: a name the server
+	// knows (a4-landscape, slide) or the size of a box (6.5x9in), sent as
+	// a string for the server to read, as Shape is. Legend draws a row
+	// under a flowchart of each role it names (compute, store ...). An
+	// image's alone, as Shape is.
+	Page   string
+	Legend bool
 	// Columns and ASCII are the text form's: the width to fit, and plain
 	// ASCII in place of box-drawing characters.
 	Columns *int
@@ -69,6 +76,13 @@ func (r DiagramRequest) body() []byte {
 	if r.Shape != "" {
 		b.WriteString(`,"shape":`)
 		b.Write(jsonString(r.Shape))
+	}
+	if r.Page != "" {
+		b.WriteString(`,"page":`)
+		b.Write(jsonString(r.Page))
+	}
+	if r.Legend {
+		b.WriteString(`,"legend":true`)
 	}
 	if r.Columns != nil {
 		fmt.Fprintf(&b, `,"columns":%d`, *r.Columns)
@@ -108,8 +122,22 @@ type DiagramAnswer struct {
 	// Notes are what the server says that is nothing to fix, at severity
 	// "note": the shape a diagram was wrapped to as asked (W0132). They
 	// came among the warnings before chartshot/t154.
-	Notes    []Warning `json:"notes"`
-	RenderMs int64     `json:"renderMs"`
+	Notes []Warning `json:"notes"`
+	// Printed is the size a diagram given a page prints at, or nil
+	// without one.
+	Printed  *Printed `json:"printed"`
+	RenderMs int64    `json:"renderMs"`
+}
+
+// Printed is the size a diagram prints at on the page asked, in points:
+// its own (a pixel to 0.75 pt), or smaller to fit, never larger; how
+// much of its own that is, in percent; and the size its smallest text
+// prints at, which the server warns of under 6 pt (W0134).
+type Printed struct {
+	Width        float64 `json:"width"`
+	Height       float64 `json:"height"`
+	Percent      float64 `json:"percent"`
+	SmallestText float64 `json:"smallestText"`
 }
 
 // Format is "png", "svg" or "txt", from the answer's media type, or ""
@@ -241,7 +269,8 @@ type rawText []byte
 // its layout's own size, so w is there only when a width was asked for,
 // as dpr, theme and bg are when they are not the server's defaults,
 // shape for an image when one was asked (its colon left as it is, to be
-// read: shape=16:9), and cols and ascii for a text. d comes last: the
+// read: shape=16:9), as page and legend=1 are, and cols and ascii for a
+// text. d comes last: the
 // source as written but for the blank space after its last line, so one
 // source gives one link, percent-encoded, or as base64url when asBase64.
 func DiagramLink(base string, r DiagramRequest, asBase64 bool) string {
@@ -269,8 +298,16 @@ func DiagramLink(base string, r DiagramRequest, asBase64 bool) string {
 		if r.ASCII {
 			params = append(params, "ascii=1")
 		}
-	} else if r.Shape != "" {
-		params = append(params, "shape="+strings.ReplaceAll(QueryEscape(r.Shape), "%3A", ":"))
+	} else {
+		if r.Shape != "" {
+			params = append(params, "shape="+strings.ReplaceAll(QueryEscape(r.Shape), "%3A", ":"))
+		}
+		if r.Page != "" {
+			params = append(params, "page="+strings.ReplaceAll(QueryEscape(r.Page), "%3A", ":"))
+		}
+		if r.Legend {
+			params = append(params, "legend=1")
+		}
 	}
 	source := LinkSource(r.Source)
 	if asBase64 {

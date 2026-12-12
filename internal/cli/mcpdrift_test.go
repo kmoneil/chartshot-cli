@@ -23,14 +23,9 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 	// Where the CLI's words lead the server's, and why: none since the
 	// server took t213's, t218's and t238's (chartshot/t139, 2026-12-11).
 	ahead := map[string]string{}
-	// Where the server's lead the CLI's: its diagrams' page and legend,
-	// deployed 2026-12-12 (chartshot t152, t143).
-	behind := map[string]string{
-		"render_diagram.page":     "t269",
-		"render_diagram.legend":   "t269",
-		"validate_diagram.page":   "t269",
-		"validate_diagram.legend": "t269",
-	}
+	// Where the server's words lead the CLI's, and the card here that
+	// follows them: none since t269 took the diagrams' page and legend.
+	behind := map[string]string{}
 	type property struct{ Type, Description string }
 	type tool struct {
 		Name, Title, Description string

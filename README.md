@@ -207,6 +207,14 @@ steps.png
 chartshot render: stdin: wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked
 ```
 
+For print, `--page a4-landscape` (or `letter`, `slide`, `6.5x9in` and
+the rest) prints it on a page at its own size or smaller, wrapped to the
+page's shape first, and says the size it prints at and its smallest
+text's; text under 6 pt is a warning. `--legend` draws a row under a
+flowchart of each role it names, the classes `external`, `topic`,
+`compute`, `store` and `broken` (`api[API]:::compute`), which need no
+`classDef`.
+
 ## For AI agents
 
 chartshot carries its guide for agents in the binary, so the guide is

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -19,35 +20,52 @@ import (
 )
 
 // diagramOptions are what render, validate and url take for a diagram in
-// Mermaid beside a chart's: that the input is one whatever its name, and
-// the shape to wrap it toward. The text form's width and characters are
-// chartOptions', a chart's too.
+// Mermaid beside a chart's: that the input is one whatever its name, the
+// shape to wrap it toward, the page to print it on and its roles'
+// legend. The text form's width and characters are chartOptions', a
+// chart's too.
 type diagramOptions struct {
 	// mermaid reads every input as a diagram; without it, a file named
 	// .mmd or .mermaid is one.
 	mermaid bool
-	// shape is --shape as given: the server reads it, and refuses what
-	// it does not read in its own words.
-	shape string
+	// shape and page are --shape and --page as given: the server reads
+	// them, and refuses what it does not read in its own words.
+	shape, page string
+	// legend is --legend: a row under a flowchart of each role it names.
+	legend bool
 }
 
-// bindDiagram declares --mermaid and --shape.
+// bindDiagram declares --mermaid, --shape, --page and --legend.
 func (o *diagramOptions) bindDiagram(fs *flag.FlagSet) {
 	fs.BoolVar(&o.mermaid, "mermaid", false, "read FILE as a diagram in Mermaid, as one named .mmd or .mermaid is read: for stdin, and other names")
 	fs.StringVar(&o.shape, "shape", "", "wrap a diagram's long chain into rows or columns toward a shape, its width to its height: `W:H`, as 16:9 for a slide or 11:8.5 for a page on its side, or one number (1.78)")
+	fs.StringVar(&o.page, "page", "", "print a diagram on a `PAGE`, at its own size or smaller to fit: letter, legal, tabloid, a3, a4 or a5, each -landscape or -portrait, slide or slide-4:3; or a box, as 6.5x9in or 160x100mm")
+	fs.BoolVar(&o.legend, "legend", false, "draw a row under a flowchart of each role it names: the classes external, topic, compute, store and broken (api[API]:::compute)")
 }
 
-// shapeMistake is what is wrong with --shape for the input, drawn or
-// checked as format, or "": it wraps a diagram, and one drawn as an
-// image, where the server reads none for text and would pass it over
-// without a word.
-func (o *diagramOptions) shapeMistake(input, format string) string {
-	switch {
-	case o.shape == "":
-	case !o.isDiagram(input):
-		return fmt.Sprintf("--shape wraps a diagram's long chain, and %s is a chart, whose shape is its -w by -h", shownInput(input))
-	case format == "txt":
-		return fmt.Sprintf("--shape wraps a diagram drawn as an image, and %s as text is fitted to --cols: leave out --shape, or --txt", shownInput(input))
+// imageMistake is what is wrong with --shape, --page or --legend for the
+// input, drawn or checked as format, or "": each is a diagram's, and
+// one drawn as an image's, where the server reads none of them for text
+// and would pass it over without a word.
+func (o *diagramOptions) imageMistake(input, format string) string {
+	for _, f := range []struct {
+		given bool
+		flag  string
+		// chart and text are what is said for a chart, and for a diagram
+		// as text: what the flag does, and what the input is or does.
+		chart, text [2]string
+	}{
+		{o.shape != "", "--shape", [2]string{"wraps a diagram's long chain", "whose shape is its -w by -h"}, [2]string{"wraps a diagram drawn as an image", "fitted to --cols"}},
+		{o.page != "", "--page", [2]string{"prints a diagram on a page", "whose size is its -w by -h"}, [2]string{"prints a diagram drawn as an image", "fitted to --cols"}},
+		{o.legend, "--legend", [2]string{"draws a row under a flowchart of its roles", "whose legend is its option's"}, [2]string{"draws a row under a diagram drawn as an image", "drawn without one"}},
+	} {
+		switch {
+		case !f.given:
+		case !o.isDiagram(input):
+			return fmt.Sprintf("%s %s, and %s is a chart, %s", f.flag, f.chart[0], shownInput(input), f.chart[1])
+		case format == "txt":
+			return fmt.Sprintf("%s %s, and %s as text is %s: leave out %s, or --txt", f.flag, f.text[0], shownInput(input), f.text[1], f.flag)
+		}
 	}
 	return ""
 }
@@ -106,7 +124,7 @@ func (o *diagramOptions) request(chart *chartOptions, source []byte, format stri
 	if format == "txt" {
 		r.Columns, r.ASCII = chart.cols.v, chart.ascii
 	} else {
-		r.Shape = o.shape
+		r.Shape, r.Page, r.Legend = o.shape, o.page, o.legend
 	}
 	return r
 }
@@ -316,7 +334,24 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 	if dest.format == "txt" {
 		d.text = a.Text
 	}
-	return serverNoted(d.write(inv, dest, file, strict), inv.Command.Name, input, noteMessages(a.Notes))
+	if a.Printed != nil {
+		p := report.Printed(*a.Printed)
+		d.printed = &p
+	}
+	rep := d.write(inv, dest, file, strict)
+	said := noteMessages(a.Notes)
+	if a.Printed != nil && rep.Error == nil {
+		said = append(said, printedSaid(*a.Printed))
+	}
+	return serverNoted(rep, inv.Command.Name, input, said)
+}
+
+// printedSaid is the size a diagram given a page prints at, in the words
+// of the server's own tool: printed at 468 by 263.3 pt (62% of its size),
+// its smallest text 7.4 pt.
+func printedSaid(p api.Printed) string {
+	pt := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+	return fmt.Sprintf("printed at %s by %s pt (%s%% of its size), its smallest text %s pt", pt(p.Width), pt(p.Height), pt(p.Percent), pt(p.SmallestText))
 }
 
 // diagramSize is a drawn diagram's size as a chart's is reported: its

@@ -1,0 +1,5 @@
+HTTP 400
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#bad_parameter","title":"A parameter is wrong","status":400,"detail":"page is a page to print on: letter, legal, tabloid, a3, a4 or a5, each -landscape or -portrait, slide or slide-4:3; or a size, a width and a height in in, mm, cm or pt, as 6.5x9in","code":"bad_parameter","request_id":"recorded0request"}

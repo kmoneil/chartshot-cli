@@ -48,6 +48,8 @@ var validateCommand = Command{
 		"--txt checks it as text is drawn, at --cols and with --ascii: the server\n" +
 		"lays the text out, and warns when it cannot fit the columns asked.\n" +
 		"--shape is checked as render wraps it: stderr says the shape reached.\n" +
+		"--page and --legend are checked as render draws them: text a page\n" +
+		"prints under 6 pt is a warning, at the label that is smallest.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help validate`.",
 	Bind: bindValidate,
@@ -88,7 +90,7 @@ func bindValidate(fs *flag.FlagSet) Run {
 		default:
 			bad = chart.textMistake(asked, false, input)
 		}
-		bad = cmp.Or(bad, diagram.shapeMistake(input, asked))
+		bad = cmp.Or(bad, diagram.imageMistake(input, asked))
 		if bad != "" {
 			return inv.usagef("%s", bad)
 		}

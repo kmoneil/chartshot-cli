@@ -8,6 +8,21 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render flow.mmd --page a4-landscape` prints a diagram on
+  a page: `letter`, `legal`, `tabloid`, `a3`, `a4` or `a5`, each
+  `-landscape` or `-portrait`, `slide` or `slide-4:3`, or a box, as
+  `6.5x9in` or `160x100mm`. It is drawn at its own size or smaller to
+  fit, never larger, a long chain wrapped to the page's shape first;
+  stderr says `printed at 357 by 286.5 pt (100% of its size), its
+  smallest text 12 pt`, and `--json`'s output carries it as `printed`.
+  Text printed under 6 pt is a warning at the label that is smallest,
+  so `validate --page` tells before a PDF does. `--legend` draws a row
+  under a flowchart of each role it names: the classes `external`,
+  `topic`, `compute`, `store` and `broken` (`api[API]:::compute`), which
+  need no `classDef`. Both are an image's, refused with a chart or with
+  `--txt`, which the server would draw without a word of them; `url`
+  puts them in the link, and `chartshot mcp`'s `render_diagram` and
+  `validate_diagram` take `page` and `legend`.
 - `chartshot render flow.mmd --shape 16:9` wraps a diagram's long chain
   into rows, or columns, toward a shape, its width to its height: `16:9`
   for a slide, `11:8.5` for a page on its side, or one number. A

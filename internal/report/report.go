@@ -178,6 +178,18 @@ type Output struct {
 	// Columns and Rows are a chart's size as text.
 	Columns int `json:"columns,omitempty"`
 	Rows    int `json:"rows,omitempty"`
+	// Printed is the size a diagram given a page prints at.
+	Printed *Printed `json:"printed,omitempty"`
+}
+
+// Printed is the size a diagram prints at on the page asked, in points,
+// as the server says it: its width and height, how much of its own size
+// that is, in percent, and the size its smallest text prints at.
+type Printed struct {
+	Width        float64 `json:"width"`
+	Height       float64 `json:"height"`
+	Percent      float64 `json:"percent"`
+	SmallestText float64 `json:"smallestText"`
 }
 
 // Warning is one thing the renderer found: in a chart's option, at its
