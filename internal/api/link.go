@@ -62,6 +62,10 @@ func Link(base string, r Request, asBase64 bool) string {
 	if r.Locale != "" && !strings.EqualFold(r.Locale, "en") {
 		b.WriteString("&locale=" + QueryEscape(r.Locale))
 	}
+	// UTC by any name draws as no zone does, with the same ETag.
+	if r.TimeZone != "" && !strings.EqualFold(r.TimeZone, "UTC") && r.TimeZone != "Z" {
+		b.WriteString("&tz=" + QueryEscape(r.TimeZone))
+	}
 	if IsText(format) {
 		if r.Columns != nil {
 			b.WriteString("&cols=" + strconv.Itoa(*r.Columns))

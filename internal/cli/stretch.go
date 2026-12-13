@@ -154,7 +154,7 @@ func steppedTargets(name string, aims obj) []any {
 func (p csvPlot) bands(runs []stretch) []any {
 	at := func(r int) any {
 		if p.timeAxis() {
-			ms, _ := when(p.t.rows[r][p.xi])
+			ms, _ := p.t.when(p.t.rows[r][p.xi])
 			return ms
 		}
 		return p.xNames()[r]

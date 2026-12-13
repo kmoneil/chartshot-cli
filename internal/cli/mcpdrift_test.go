@@ -27,12 +27,8 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 		"render_diagram.strict": "chartshot/t167",
 	}
 	// Where the server's words lead the CLI's, and the card here that
-	// follows them: the chart tools' timeZone (chartshot/t164), which
-	// csv --tz takes up.
-	behind := map[string]string{
-		"render_chart.timeZone":   "t323",
-		"validate_chart.timeZone": "t323",
-	}
+	// follows them: none since t323 took the chart tools' timeZone.
+	behind := map[string]string{}
 	type property struct{ Type, Description string }
 	type tool struct {
 		Name, Title, Description string

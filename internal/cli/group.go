@@ -97,7 +97,7 @@ const countName = "count"
 // the row has that name; the names in the order they are met. Summed by
 // name or by period, as any column is, a one a row is a count.
 func (t *csvTable) ones(xi int, by string) (*csvTable, *report.Report) {
-	out := &csvTable{shown: t.shown, header: []string{t.header[xi], countName}, lines: t.lines, above: t.above, below: t.below}
+	out := &csvTable{shown: t.shown, header: []string{t.header[xi], countName}, lines: t.lines, above: t.above, below: t.below, clock: t.clock}
 	if by == "" {
 		for _, row := range t.rows {
 			out.rows = append(out.rows, []string{row[xi], "1"})
@@ -160,7 +160,7 @@ func byName(cell string) string {
 // table with names for periods. A row with nothing in column xi has no
 // name to go under and is left out: blank is how many.
 func (t *csvTable) byNames(xi int, ys []int, how string) (out *csvTable, blank int) {
-	out = &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below, numbers: t.unitsOf(ys)}
+	out = &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below, numbers: t.unitsOf(ys), clock: t.clock}
 	if how != "" {
 		out.lowHigh = lowHighs{}
 	}

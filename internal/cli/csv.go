@@ -113,8 +113,10 @@ var csvCommand = Command{
 		"weekday, Mon 30, Tue 1, and the axis named for its dates, 30 Nov –\n" +
 		"6 Dec 2026. Anything else is a label, in the file's order.\n" +
 		"A time with no zone is drawn as written. One with its zone\n" +
-		"(2026-10-25T00:00:00Z, +02:00) is drawn in UTC, or on --tz's clock,\n" +
-		"Europe/Berlin or +02:00, a change of that clock among them said.\n" +
+		"(2026-10-25T00:00:00Z, +02:00) is drawn at its instant, labelled in\n" +
+		"UTC, or on --tz's clock, Europe/Berlin or +02:00, which the file\n" +
+		"carries: the hour the clocks go back is drawn twice, an hour apart,\n" +
+		"and a change of the clock among them is said.\n" +
 		"Months drawn as labels (--type pie, --target and --limit) are written\n" +
 		"by name, in --locale's language: Mrz with de.\n" +
 		"\n" +
@@ -532,7 +534,7 @@ var csvCommand = Command{
 		var missing listFlag
 		fs.Var(&missing, "missing", "read each cell of these `NUMBERS` as a gap, after commas (-999,85.0): the values a logger writes for a fault, compared as numbers in every column but x, and counted on stderr")
 		dates := fs.String("dates", "", "how dates written with slashes are read where no cell says (a number past 12 does): `ORDER` is month-first, 11/30/2026 as the US writes it, or day-first, 30/11/2026")
-		tz := fs.String("tz", "", "draw times written with their zone (Z, +02:00) on the clock of `ZONE`, Europe/Berlin or +02:00, and --mark's too; in UTC when not given")
+		fs.StringVar(&set.timeZone, "tz", "", "label a time axis on the clock of `ZONE`, Europe/Berlin or +02:00, which the file carries likewise: a time written with its zone (Z, +02:00) is drawn at its instant, and one without, and --mark's, read on this clock; UTC when not given")
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
 			case 1:
@@ -581,11 +583,17 @@ var csvCommand = Command{
 			if setBad != "" {
 				return inv.usagef("%s", setBad)
 			}
-			table, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: *dates, tz: *tz, decimal: mark, gaps: *gaps})
+			over, bad := readOver(ctx, inv, *overFile, inv.Args[0])
 			if bad != nil {
 				return *bad
 			}
-			over, bad := readOver(ctx, inv, *overFile, inv.Args[0])
+			// Last month's file's clock, where no --tz is given: its
+			// times were drawn on it, and this month's are read on it.
+			tz := set.timeZone
+			if tz == "" && over != nil {
+				tz = over.set.timeZone
+			}
+			table, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps})
 			if bad != nil {
 				return *bad
 			}
@@ -615,7 +623,7 @@ var csvCommand = Command{
 			ask.units = units
 			ask.marks, ask.markBad = marksOf(marked)
 			for i := range ask.marks {
-				ask.marks[i].at = zonedMark(isoMark(ask.marks[i].at, table.slashOrder), table.clock)
+				ask.marks[i].at = isoMark(ask.marks[i].at, table.slashOrder)
 			}
 			ask.title, ask.subtitle, ask.overTitled = over.titled(ask.title, ask.subtitle)
 			ask.footnote = over.footnoted(ask.footnote)
@@ -767,14 +775,11 @@ type csvTable struct {
 	// readDates is the notes of columns of dates written with slashes,
 	// read as ISO 8601 or left as labels (readSlashedDates), and of times
 	// written with their zone (onClock); slashOrder the order one was
-	// read in, "" for none; and clock --tz's, nil for none.
+	// read in, "" for none; and clock --tz's, which a time with no zone
+	// is read on (when), nil for UTC.
 	readDates  []string
 	slashOrder string
 	clock      *time.Location
-	// wentBack is the columns, by name, whose times --tz's clock went
-	// back among, their rows in the order of their instants: kept so
-	// (inDateOrder), where sorted by the clock they interleaved (t314).
-	wentBack map[string]bool
 	// comma is what the file's cells are divided by: a comma, a semicolon
 	// or a tab.
 	comma rune
@@ -1276,25 +1281,46 @@ var dottedLayouts = []string{"2.1.2006", "01.2006", "2.1.2006 15:04:05", "2.1.20
 // of four years as wide as one (t52).
 var year = regexp.MustCompile(`^[12]\d{3}$`)
 
-// when is a cell read as a date: milliseconds since 1970, UTC, which is
-// what the server's time axis reads (it does not read the strings yet).
-func when(s string) (int64, bool) {
+// when is a cell of t read as a date: milliseconds since 1970, which is
+// what the server's time axis reads. One written with no zone is read on
+// --tz's clock, or UTC's (t323).
+func (t *csvTable) when(s string) (int64, bool) {
+	return whenIn(s, t.zone())
+}
+
+// zone is the clock t's times with no zone are read on: --tz's, or UTC.
+func (t *csvTable) zone() *time.Location {
+	if t.clock != nil {
+		return t.clock
+	}
+	return time.UTC
+}
+
+// whenIn is a cell read as a date, a time with no zone read on loc's
+// clock: milliseconds since 1970.
+func whenIn(s string, loc *time.Location) (int64, bool) {
 	s = strings.TrimSpace(s)
 	if year.MatchString(s) {
 		y, _ := strconv.Atoi(s)
-		return time.Date(y, time.January, 1, 0, 0, 0, 0, time.UTC).UnixMilli(), true
+		return time.Date(y, time.January, 1, 0, 0, 0, 0, loc).UnixMilli(), true
 	}
 	for _, layout := range timeLayouts {
-		if t, err := time.ParseInLocation(layout, s, time.UTC); err == nil {
+		if t, err := time.ParseInLocation(layout, s, loc); err == nil {
 			return t.UnixMilli(), true
 		}
 	}
 	for _, layout := range dottedLayouts {
-		if t, err := time.ParseInLocation(layout, s, time.UTC); err == nil && t.Year() >= 1000 && t.Year() <= 2999 {
+		if t, err := time.ParseInLocation(layout, s, loc); err == nil && t.Year() >= 1000 && t.Year() <= 2999 {
 			return t.UnixMilli(), true
 		}
 	}
 	return 0, false
+}
+
+// midnight is whether t is the start of its day, on its own clock: a
+// day on --tz's clock is no whole number of days since 1970 in UTC.
+func midnight(t time.Time) bool {
+	return t.Hour() == 0 && t.Minute() == 0 && t.Second() == 0 && t.Nanosecond() == 0
 }
 
 // dateStep is the least step between the labels of a time axis along
@@ -1396,7 +1422,7 @@ func closest(stamps []time.Time) time.Duration {
 // monthStarts is whether every date is the start of a month.
 func monthStarts(stamps []time.Time) bool {
 	for _, s := range stamps {
-		if s.Day() != 1 || !s.Equal(s.Truncate(24*time.Hour)) {
+		if s.Day() != 1 || !midnight(s) {
 			return false
 		}
 	}
@@ -1419,7 +1445,7 @@ func (t *csvTable) xKind(i int) string {
 	dates, times, numbers := true, true, true
 	for _, row := range t.rows {
 		v := strings.TrimSpace(row[i])
-		if _, ok := when(v); !ok {
+		if _, ok := t.when(v); !ok {
 			dates = false
 		}
 		if !timeish.MatchString(v) {
@@ -2077,16 +2103,11 @@ func numberLike(s string) bool {
 // stood out of order, with nothing said (t49). Rows of one date keep the
 // file's order.
 func (t *csvTable) inDateOrder(xi int) (*csvTable, []string) {
-	// Times the clock went back among, in the order of their instants:
-	// the hour that comes twice is drawn once either side of the change,
-	// where sorted by the clock its two hours alternated minute by minute
-	// (t314).
-	if t.wentBack[t.header[xi]] {
-		return t, nil
-	}
+	// Times are their instants, so the hour the clock goes back comes
+	// twice in order, once either side of the change (t314, t323).
 	stamps := make([]int64, len(t.rows))
 	for r, row := range t.rows {
-		stamps[r], _ = when(row[xi])
+		stamps[r], _ = t.when(row[xi])
 	}
 	first := 0
 	for r := 1; r < len(stamps) && first == 0; r++ {
@@ -2102,7 +2123,7 @@ func (t *csvTable) inDateOrder(xi int) (*csvTable, []string) {
 		order[r] = r
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(stamps[a], stamps[b]) })
-	out := &csvTable{shown: t.shown, comma: t.comma, header: t.header, numbers: t.numbers, gapped: t.gapped}
+	out := &csvTable{shown: t.shown, comma: t.comma, header: t.header, numbers: t.numbers, gapped: t.gapped, clock: t.clock}
 	for _, r := range order {
 		out.rows = append(out.rows, t.rows[r])
 		out.lines = append(out.lines, t.lines[r])
@@ -2520,7 +2541,7 @@ func (p csvPlot) along() string {
 func (t *csvTable) sameDates(xi int, bars bool) []string {
 	stamps := make([]int64, len(t.rows))
 	for r, row := range t.rows {
-		stamps[r], _ = when(row[xi])
+		stamps[r], _ = t.when(row[xi])
 	}
 	// runs are the rows, from and to, of each date on more than one.
 	var runs [][2]int
@@ -2545,11 +2566,6 @@ func (t *csvTable) sameDates(xi int, bars bool) []string {
 		strings.Join(shown[:len(shown)-1], ", "), shown[len(shown)-1])
 	if others := len(runs) - 1; others > 0 {
 		note += fmt.Sprintf(" (%d other %s on more than one line too)", others, plural(others, "date is", "dates are"))
-	}
-	if t.wentBack[t.header[xi]] {
-		// Two instants an hour apart, the hour --tz's clock showed twice:
-		// no rows to sum or average into one (t314).
-		return []string{note + ", times the clock showed twice as it went back, each drawn at its place along x"}
 	}
 	if bars {
 		note += ", and their bars are drawn one over the other: "
@@ -2879,7 +2895,7 @@ func (p csvPlot) fromMonth(x obj) obj {
 	if start, ok := monthStart(first, last); ok {
 		x, first = append(x, kv{"min", start.UnixMilli()}), start
 	}
-	if first.Year() == last.Year() && first.YearDay() == 1 && first.Equal(first.Truncate(24*time.Hour)) {
+	if first.Year() == last.Year() && first.YearDay() == 1 && midnight(first) {
 		x = setKey(x, "axisLabel", setKey(objOf(keyOf(x, "axisLabel")), "formatter", obj{{"year", "{MMM}"}}))
 	}
 	return x
@@ -3713,7 +3729,7 @@ func (t *csvTable) seriesData(xi, i int, timeAxis bool) compact {
 	var data compact
 	for _, row := range t.rows {
 		if timeAxis {
-			ms, _ := when(row[xi])
+			ms, _ := t.when(row[xi])
 			data = append(data, compact{ms, t.value(i, row[i])})
 		} else {
 			data = append(data, t.value(i, row[i]))
@@ -3957,7 +3973,7 @@ func (t *csvTable) badDates(i int) []badCell {
 	dated := false
 	for r, row := range t.rows {
 		s := strings.TrimSpace(row[i])
-		if _, ok := when(s); ok {
+		if _, ok := t.when(s); ok {
 			dated = true
 		} else if dateShaped.MatchString(s) {
 			cells = append(cells, badCell{t.lines[r], s})

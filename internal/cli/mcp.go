@@ -183,6 +183,7 @@ var chartArgFlags = map[string]string{
 	"theme":        "theme",
 	"bg":           "background",
 	"locale":       "locale",
+	"tz":           "timeZone",
 	"check-colors": "checkColors",
 	"cols":         "columns",
 	"rows":         "rows",
@@ -217,6 +218,7 @@ func chartSchemaWith(more string) json.RawMessage {
 		"theme": {"type": "string", "enum": %s, "description": "The theme: %s; default when not given. A colour the option writes palette(N) is the theme's Nth, from 0, and follows the theme."},
 		"background": {"type": "string", "description": "The background where the option sets no backgroundColor: a CSS colour, or transparent; it wins over a theme's ground. Theme dark with transparent is the dark theme's light text and no ground, for a dark page."},
 		"locale": {"type": "string", "enum": %s, "description": "The language of month and weekday names, and how a value axis's numbers are written: %s; en when not given. de, es and pt-br write 1.234,5 and fr 1 234,5, where en, ja and zh write 1,234.5. A label's own value and {c} take the decimal mark and no grouping (1234,5 for de, beside an axis's 1.234,5), and a point's two values part with \"; \" where the mark is a comma (1500; 0,5). A category axis's labels are written as the option writes them: put dates on a time axis for month names."},
+		"timeZone": {"type": "string", "description": "The clock a time axis puts its ticks on and labels in, and reads a date written with no zone on: an IANA name such as Europe/Berlin or America/New_York (in any case), UTC, or an offset from UTC such as +02:00, -0530 or +2, to 14 hours; UTC when not given. A zone labels each side of a daylight saving change in its own time. An option's useUTC labels in UTC whatever this is."},
 		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given, when only text under 3:1, close to unreadable, is warned of."},
 		"columns": {"type": "integer", "description": "As text: its width in columns, 40 to 200: %d when not given."},
 		"rows": {"type": "integer", "description": "As text: its height in rows, 8 to 100. When not given, as many as keep the aspect of width by height, a row being twice as tall as a column is wide."},
@@ -659,6 +661,7 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 		Theme       string          `json:"theme"`
 		Background  string          `json:"background"`
 		Locale      string          `json:"locale"`
+		TimeZone    string          `json:"timeZone"`
 		CheckColors bool            `json:"checkColors"`
 		Columns     *int            `json:"columns"`
 		Rows        *int            `json:"rows"`
@@ -696,6 +699,7 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 		Theme:       a.Theme,
 		Background:  a.Background,
 		Locale:      a.Locale,
+		TimeZone:    a.TimeZone,
 		CheckColors: a.CheckColors,
 		Columns:     a.Columns,
 		Rows:        a.Rows,

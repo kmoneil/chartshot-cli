@@ -14,13 +14,16 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
-// A time written with a zone, 2026-10-25T00:00:00Z or +02:00, is read as
-// its instant, and the server writes a time axis in UTC: a logger's file
-// for a room in Berlin, across the night its clocks went back, drew
-// midnight at 22:00, and nothing said the axis was UTC (t232). --tz puts
-// the times on a clock of their own: each zoned cell is written again as
-// the time that clock showed, and the rest of csv (the axis, --every's
-// days, --mark) reads it as it reads a time with no zone, as written.
+// A time written with a zone, 2026-10-25T00:00:00Z or +02:00, is its
+// instant, and the server labels a time axis in UTC unless told a zone:
+// a logger's file for a room in Berlin, across the night its clocks went
+// back, drew midnight at 22:00, and nothing said the axis was UTC (t232).
+// --tz names the clock. csv reads each time written with no zone on it,
+// draws every time at its instant, and the file carries the zone as
+// timeZone, which the server labels the axis on (chartshot/t164). The
+// hour the clocks go back is drawn twice, an hour apart, as it happened,
+// where csv wrote each time again as the wall clock showed it and the
+// two hours fell on one another (t314, t323).
 
 // offsetZone is --tz given as an offset from UTC: +02:00, -0530, +2.
 var offsetZone = regexp.MustCompile(`^([+-])(\d{1,2})(?::?(\d{2}))?$`)
@@ -79,11 +82,10 @@ func (t *csvTable) zonedCells(i int) bool {
 	return found
 }
 
-// onClock writes each column of times with their zones again as loc's
-// clock showed them, and says what it did: with no --tz, that they are
-// drawn in UTC; with it, each change of loc's clock among them, an hour
-// that comes twice or not at all. A time with no zone is left as it is
-// written, on the clock it was read off.
+// onClock says how the times of each column written with their zones
+// are drawn: with no --tz, on a clock of UTC; with it, at their instants
+// and labelled on loc's clock, each change of that clock among them
+// named. A time with no zone is read on loc's clock, or UTC's.
 func (t *csvTable) onClock(loc *time.Location, given string) []string {
 	var notes []string
 	zoned := false
@@ -96,66 +98,45 @@ func (t *csvTable) onClock(loc *time.Location, given string) []string {
 			notes = append(notes, fmt.Sprintf("%s's times are written with their zone, and drawn on a clock of UTC, as the server writes a time axis: --tz Europe/Berlin, or +02:00, draws them on that clock", name))
 			continue
 		}
-		for _, note := range t.toClock(i, loc, given) {
+		for _, note := range t.clockChanges(i, loc, given) {
 			if !slices.Contains(notes, note) {
 				notes = append(notes, note)
 			}
 		}
-		notes = append(notes, fmt.Sprintf("%s's times are drawn on the clock of %s (--tz)", name, given))
+		notes = append(notes, fmt.Sprintf("%s's times are drawn at their instants, labelled on the clock of %s (--tz)", name, given))
 	}
 	if loc != nil && !zoned {
-		notes = append(notes, "--tz puts times written with their zone (Z, +02:00) on its clock, and no column holds them: the times are drawn as written")
+		notes = append(notes, fmt.Sprintf("no column has times written with their zone (Z, +02:00): its times are read on the clock of %s (--tz), and drawn as written", given))
 	}
 	return notes
 }
 
-// toClock writes column i's times with their zones again as loc's clock
-// showed them, and says each change of that clock among them. Where it
-// went back among times in the order of their instants, the column is
-// named in wentBack, its rows kept in that order.
-func (t *csvTable) toClock(i int, loc *time.Location, given string) []string {
-	var notes []string
-	var last time.Time
-	back, ordered := false, true
+// clockChanges says each change of loc's clock among column i's times
+// written with their zones, in the order of their instants.
+func (t *csvTable) clockChanges(i int, loc *time.Location, given string) []string {
+	type stamp struct {
+		at   time.Time
+		line int
+	}
+	var stamps []stamp
 	for r, row := range t.rows {
-		at, ok := zonedTime(row[i])
-		if !ok {
-			continue
+		if at, ok := zonedTime(row[i]); ok {
+			stamps = append(stamps, stamp{at.In(loc), t.lines[r]})
 		}
-		local := at.In(loc)
-		if !last.IsZero() {
-			notes = append(notes, nonEmpty([]string{clockChange(last, local, t.lines[r], given)})...)
-			_, was := last.Zone()
-			_, is := local.Zone()
-			back, ordered = back || is < was, ordered && !local.Before(last)
-		}
-		last = local
-		row[i] = wallClock(local).Format(clockLayout)
 	}
-	if back && ordered {
-		if t.wentBack == nil {
-			t.wentBack = map[string]bool{}
-		}
-		t.wentBack[t.header[i]] = true
+	slices.SortStableFunc(stamps, func(a, b stamp) int { return a.at.Compare(b.at) })
+	var notes []string
+	for n := 1; n < len(stamps); n++ {
+		notes = append(notes, nonEmpty([]string{clockChange(stamps[n-1].at, stamps[n].at, stamps[n].line, given)})...)
 	}
 	return notes
-}
-
-// clockLayout is how a time on --tz's clock is written again: with no
-// zone, as a time is that csv draws as written, and its fraction of a
-// second where it has one, which a time with no zone is read with.
-const clockLayout = "2006-01-02T15:04:05.999999999"
-
-// wallClock is the time a clock showed at t, written as UTC writes its
-// own: read back as csv reads a time, the axis writes it as that clock
-// did.
-func wallClock(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), time.UTC)
 }
 
 // clockChange says when the clock of zone changed between two times one
-// after the other, the second at line: put back, an hour of its times
-// comes twice on the axis; put forward, an hour has none. "" for none.
+// after the other, the second at line: put back, an hour came twice, and
+// each is drawn at its own place; put forward, an hour never came, and
+// the axis runs from before it to after it with nothing between. "" for
+// none.
 func clockChange(before, after time.Time, line int, zone string) string {
 	_, was := before.Zone()
 	_, is := after.Zone()
@@ -176,25 +157,16 @@ func clockChange(before, after time.Time, line int, zone string) string {
 	}
 	wall := wallClock(hi.Truncate(time.Minute).In(after.Location()))
 	if by < 0 {
-		return fmt.Sprintf("the clocks of %s went back %s on %s, at line %d: %s to %s comes twice on the axis, once either side of the change",
-			zone, howLong(-by), wall.Format("2 Jan 2006"), line, wall.Format("15:04"), wall.Add(-by-time.Minute).Format("15:04"))
+		return fmt.Sprintf("the clocks of %s went back %s on %s, at line %d: %s to %s came twice, and each is drawn at its own time, %s apart",
+			zone, howLong(-by), wall.Format("2 Jan 2006"), line, wall.Format("15:04"), wall.Add(-time.Minute).Add(-by).Format("15:04"), howLong(-by))
 	}
-	return fmt.Sprintf("the clocks of %s went forward %s on %s, at line %d: %s to %s has no times on the axis",
-		zone, howLong(by), wall.Format("2 Jan 2006"), line, wall.Add(-by).Format("15:04"), wall.Add(-time.Minute).Format("15:04"))
+	return fmt.Sprintf("the clocks of %s went forward %s on %s, at line %d: %s to %s never came, and the axis runs from %s to %s with nothing between",
+		zone, howLong(by), wall.Format("2 Jan 2006"), line, wall.Add(-by).Format("15:04"), wall.Add(-time.Minute).Format("15:04"),
+		wall.Add(-time.Minute).Add(-by).Format("15:04"), wall.Format("15:04"))
 }
 
-// zonedMark is a --mark's place, or each end of a band's, on loc's
-// clock where it is written with its zone, as the times of the file
-// are; as written where not.
-func zonedMark(at string, loc *time.Location) string {
-	if loc == nil {
-		return at
-	}
-	ends := strings.Split(at, "/")
-	for n, end := range ends {
-		if t, ok := zonedTime(end); ok {
-			ends[n] = wallClock(t.In(loc)).Format(clockLayout)
-		}
-	}
-	return strings.Join(ends, "/")
+// wallClock is the time a clock showed at t, as UTC writes its own: an
+// hour added to it is an hour on that clock, across a change of it too.
+func wallClock(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), time.UTC)
 }

@@ -347,7 +347,7 @@ func csvCells(data []byte) (cols []map[string]bool, dates []map[float64]bool, re
 				cols, dates = append(cols, map[string]bool{}), append(dates, map[float64]bool{})
 			}
 			cols[c][strings.TrimSpace(cell)] = true
-			if ms, ok := when(cell); ok {
+			if ms, ok := whenIn(cell, time.UTC); ok {
 				dates[c][float64(ms)] = true
 				// Its month by name, as a label is written where the
 				// column's dates are months (csvPlot.xNames).

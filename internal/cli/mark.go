@@ -170,7 +170,7 @@ func (p csvPlot) markAxis() markedAxis {
 		cells[r] = strings.TrimSpace(row[p.xi])
 	}
 	if p.timeAxis() {
-		return datesAxis(cells)
+		return datesAxis(cells, p.t.when)
 	}
 	if p.valueX() {
 		return p.numbersAxis(cells)
@@ -182,7 +182,7 @@ func (p csvPlot) markAxis() markedAxis {
 	a := markedAxis{names: names, first: at(0), last: at(len(names) - 1), low: names[0], high: names[len(names)-1]}
 	// A mark's text is looked up once: a thousand marks on a thousand
 	// rows took seconds (found by FuzzCSV).
-	row := rowNamed([][]string{names, p.monthNames("")}, cells)
+	row := rowNamed([][]string{names, p.monthNames("")}, cells, p.t.when)
 	found := map[string]int{}
 	a.find = func(s string) (stand, bool) {
 		r, known := found[s]
@@ -198,9 +198,10 @@ func (p csvPlot) markAxis() markedAxis {
 	return a
 }
 
-// datesAxis is a time axis of cells, a column's dates, for --mark: a
-// mark on it is a date, and its ends are the first and last of them.
-func datesAxis(cells []string) markedAxis {
+// datesAxis is a time axis of cells, a column's dates as when reads
+// them, for --mark: a mark on it is a date, and its ends are the first
+// and last of them.
+func datesAxis(cells []string, when func(string) (int64, bool)) markedAxis {
 	a := markedAxis{dates: true, find: func(s string) (stand, bool) {
 		ms, ok := when(s)
 		return stand{ms, ms}, ok
@@ -220,8 +221,8 @@ func datesAxis(cells []string) markedAxis {
 // rowNamed is how text finds its row on an axis of labels, -1 for none:
 // the first of lists, the row's names one way and another, to have it,
 // and then the first of cells that is its date. Each cell's date is read
-// once, not once a mark.
-func rowNamed(lists [][]string, cells []string) func(string) int {
+// once, not once a mark. when reads a date.
+func rowNamed(lists [][]string, cells []string, when func(string) (int64, bool)) func(string) int {
 	dated := map[int64]int{}
 	for r, cell := range cells {
 		if ms, date := when(cell); date {
@@ -445,7 +446,7 @@ func (p csvPlot) gapsAt(at stand, dates bool) map[int]float64 {
 	for r, row := range p.t.rows {
 		rows[r], order[r] = r, int64(r)
 		if dates {
-			order[r], _ = when(strings.TrimSpace(row[p.xi]))
+			order[r], _ = p.t.when(strings.TrimSpace(row[p.xi]))
 		}
 	}
 	slices.SortStableFunc(rows, func(a, b int) int { return int(min(max(order[a]-order[b], -1), 1)) })
@@ -622,7 +623,7 @@ func (p csvPlot) slot(at stand) (from, to any, ok bool) {
 	}
 	var dates []int64
 	for _, row := range p.t.rows {
-		if ms, ok := when(strings.TrimSpace(row[p.xi])); ok {
+		if ms, ok := p.t.when(strings.TrimSpace(row[p.xi])); ok {
 			dates = append(dates, ms)
 		}
 	}

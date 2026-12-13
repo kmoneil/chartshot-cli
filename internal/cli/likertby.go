@@ -82,7 +82,7 @@ func (t *csvTable) byGroups(qs []int, ask csvAsk) (*csvTable, []int, *likertGrou
 	for _, g := range groups {
 		most = max(most, len(answers[g]))
 	}
-	out := &csvTable{shown: t.shown, header: groups, lines: make([]int, most)}
+	out := &csvTable{shown: t.shown, header: groups, lines: make([]int, most), clock: t.clock}
 	for r := range most {
 		row := make([]string, len(groups))
 		for c, g := range groups {

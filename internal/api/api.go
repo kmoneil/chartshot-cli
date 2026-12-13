@@ -225,6 +225,10 @@ type Request struct {
 	// written in, and whose month names a time axis has: de, fr, and
 	// the rest the server's capabilities list; "" for its own, en.
 	Locale string
+	// TimeZone is the clock a time axis puts its ticks on and labels in,
+	// and reads a date written with no zone on: an IANA name, UTC, or an
+	// offset, +02:00; "" for UTC (chartshot/t164).
+	TimeZone string
 	// CheckColors asks for warnings of text under WCAG AA contrast and of
 	// series colours that look alike, plainly or to a colour-blind reader.
 	CheckColors bool
@@ -267,7 +271,7 @@ func (r Request) body() []byte {
 		b.WriteString(`,"pixelRatio":` + strconv.FormatFloat(*r.PixelRatio, 'g', -1, 64))
 	}
 	for _, f := range []struct{ name, value string }{
-		{"format", r.Format}, {"theme", r.Theme}, {"background", r.Background}, {"locale", r.Locale},
+		{"format", r.Format}, {"theme", r.Theme}, {"background", r.Background}, {"locale", r.Locale}, {"timeZone", r.TimeZone},
 	} {
 		if f.value != "" {
 			quoted, _ := json.Marshal(f.value)

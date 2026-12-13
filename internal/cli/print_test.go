@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -164,7 +165,7 @@ func TestCSVPrintHeadsAPanelsSeriesWithItsName(t *testing.T) {
 func TestAHeatmapsTableHasARowForEachPlaceAlongX(t *testing.T) {
 	o, _ := orderedObject([]byte(`{"xAxis":{"type":"category","data":["Mon","Tue","Mon"]},"yAxis":{"type":"category","data":["am","pm"]},
 		"series":[{"type":"heatmap","data":[[0,0,1],[0,1,2],[1,0,3],[1,1,4],[2,0,5],[2,1,6]]}]}`))
-	got := drawnTable(o, "day").text()
+	got := drawnTable(o, "day", time.UTC).text()
 	if want := "day  am  pm\nMon   1   2\nTue   3   4\nMon   5   6\n\n"; !strings.HasPrefix(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

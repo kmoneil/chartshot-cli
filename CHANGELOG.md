@@ -8,6 +8,19 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- A time axis labelled in a zone. `chartshot csv --tz Europe/Berlin`
+  draws each time at its instant and writes the zone into the file as
+  `timeZone`, the clock the server labels the axis on, where it wrote
+  each time again as the wall clock showed it, in UTC. A time with no
+  zone, a `--mark`'s, and `--every`'s days, weeks and months are read
+  on that clock, and `--print` writes the times on it. The hour the
+  clocks go back is drawn twice, an hour apart (`02:00 to 02:59 came
+  twice, and each is drawn at its own time, 1 hour apart`), and the
+  hour they go forward is no gap. `render`, `validate` and `url` send a
+  file's `timeZone`, `--tz` wins over it, and a link carries it as
+  `tz`; the MCP `render_chart` and `validate_chart` take `timeZone`, as
+  the server's tools do. `csv --over` reads this month's times on last
+  month's file's clock where no `--tz` is given.
 - A diagram drawn as a PNG or an SVG says how large its smallest text
   shows, in CSS pixels as drawn, on stderr (`chartshot render:
   flow.mmd: its smallest text shows at 9.1 CSS pixels`) and as
@@ -299,11 +312,12 @@ notes, and will not publish a version without one (RELEASING.md).
   says so.
 - `chartshot csv --tz Europe/Berlin` across the night the clocks go
   back drew the hour that comes twice as a sawtooth: both 02:00 to
-  02:59 hours stand at the same places along x, and putting the rows in
-  date order interleaved them minute by minute. Where the file has its
-  times in order, they now stay in it, each hour drawn once either side
-  of the change as the note says; and two rows the clock showed at one
-  time are no longer said to be rows to sum or average into one.
+  02:59 hours stood at the same places along x, and putting the rows in
+  date order interleaved them minute by minute. Each time is now drawn
+  at its instant, so the two hours stand an hour apart, in order, and a
+  spring night has no empty hour (see `--tz` under Added); two rows the
+  clock showed at one time are no longer said to be rows to sum or
+  average into one.
 - The legend's entry for the bars past `--target` or `--limit` (`spend
   > plan`) was paler than the red bars it names, drawn at a scatter's
   0.8 opacity. It is as red as they are.

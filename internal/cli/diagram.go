@@ -92,6 +92,8 @@ func chartOnlyOptions(input string, chart *chartOptions) string {
 		return fmt.Sprintf("-h sets a chart's height, and %s is a diagram, whose height follows its width: give -w alone", shownInput(input))
 	case chart.locale != "":
 		return fmt.Sprintf("--locale is the language of a chart's axis numbers, and %s is a diagram, whose words are its own", shownInput(input))
+	case chart.timeZone != "":
+		return fmt.Sprintf("--tz is the clock a chart's time axis is labelled on, and %s is a diagram, which has none", shownInput(input))
 	case chart.checkColors:
 		return fmt.Sprintf("--check-colors reads a chart's colours, and %s is a diagram, whose colours are its theme's", shownInput(input))
 	case chart.style != "":

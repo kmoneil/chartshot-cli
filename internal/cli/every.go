@@ -13,21 +13,23 @@ import (
 // periods is what csv --every takes, shortest first.
 var periods = []string{"day", "week", "month", "quarter", "year"}
 
-// periodStart is the first instant of the period that holds t, in UTC. A
-// week starts on a Monday, as ISO 8601 has it.
+// periodStart is the first instant of the period that holds t, on t's
+// clock: UTC's, or --tz's, whose days the periods are (t323). A week
+// starts on a Monday, as ISO 8601 has it.
 func periodStart(period string, t time.Time) time.Time {
-	y, m, d := t.UTC().Date()
+	y, m, d := t.Date()
+	loc := t.Location()
 	switch period {
 	case "day":
-		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+		return time.Date(y, m, d, 0, 0, 0, 0, loc)
 	case "week":
-		return time.Date(y, m, d-(int(t.UTC().Weekday())+6)%7, 0, 0, 0, 0, time.UTC)
+		return time.Date(y, m, d-(int(t.Weekday())+6)%7, 0, 0, 0, 0, loc)
 	case "month":
-		return time.Date(y, m, 1, 0, 0, 0, 0, time.UTC)
+		return time.Date(y, m, 1, 0, 0, 0, 0, loc)
 	case "quarter":
-		return time.Date(y, m-(m-1)%3, 1, 0, 0, 0, 0, time.UTC)
+		return time.Date(y, m-(m-1)%3, 1, 0, 0, 0, 0, loc)
 	case "year":
-		return time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC)
+		return time.Date(y, 1, 1, 0, 0, 0, 0, loc)
 	}
 	panic("csv: no period " + period)
 }
@@ -121,12 +123,13 @@ func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs) 
 	return t.periodTable(buckets, ys, period, how, months), notes, ""
 }
 
-// stamps is the date of each row, from column xi, in UTC.
+// stamps is the date of each row, from column xi, on t's clock: UTC's,
+// or --tz's.
 func (t *csvTable) stamps(xi int) []time.Time {
 	stamps := make([]time.Time, len(t.rows))
 	for r, row := range t.rows {
-		ms, _ := when(row[xi])
-		stamps[r] = time.UnixMilli(ms).UTC()
+		ms, _ := t.when(row[xi])
+		stamps[r] = time.UnixMilli(ms).In(t.zone())
 	}
 	return stamps
 }
@@ -211,7 +214,7 @@ func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, peri
 // periodX writes it, then each column's sum or mean, in its unit.
 func (t *csvTable) periodTable(buckets []*bucket, ys []int, period, how string, months monthsAs) *csvTable {
 	years := buckets[0].start.Year() != buckets[len(buckets)-1].start.Year()
-	out := &csvTable{shown: t.shown, header: []string{period}, numbers: t.unitsOf(ys)}
+	out := &csvTable{shown: t.shown, header: []string{period}, numbers: t.unitsOf(ys), clock: t.clock}
 	for _, i := range ys {
 		out.header = append(out.header, t.header[i])
 	}

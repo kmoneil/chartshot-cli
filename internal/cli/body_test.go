@@ -56,6 +56,30 @@ func TestAChartsFileMayCarryItsSettings(t *testing.T) {
 	}
 }
 
+// A file's timeZone, csv --tz's, is the clock its time axis is labelled
+// on (t323): render and validate send it, url puts it in the link as tz
+// (UTC, as no zone draws, left out), and --tz wins over it.
+func TestAChartsFileCarriesItsClock(t *testing.T) {
+	inTempDir(t, map[string]string{"zoned.json": `{"option": ` + bars + `, "timeZone": "Europe/Berlin"}`})
+	srv := serveRecorded(t, "render_clean", "render_clean", "validate_clean")
+	if r := srv.chartshot("render", "zoned.json", "-o", "chart.png"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	srv.chartshot("render", "zoned.json", "-o", "chart.png", "--tz", "-05:00")
+	srv.chartshot("validate", "zoned.json")
+	sent := srv.requests()
+	if len(sent) != 3 || sent[0].body != `{"option":`+bars+`,"format":"png","timeZone":"Europe/Berlin"}` ||
+		!strings.HasSuffix(sent[1].body, `"timeZone":"-05:00"}`) || sent[2].body != `{"option":`+bars+`,"timeZone":"Europe/Berlin"}` {
+		t.Errorf("sent %+v", sent)
+	}
+	if r := chartshot("url", "zoned.json", "--no-check"); r.code != 0 || !strings.Contains(r.stdout, "&tz=Europe%2FBerlin") {
+		t.Errorf("url: %+v", r)
+	}
+	if r := chartshot("url", "zoned.json", "--no-check", "--tz", "utc"); r.code != 0 || strings.Contains(r.stdout, "tz=") {
+		t.Errorf("url --tz utc: %+v", r)
+	}
+}
+
 // A body the server does not read is refused in words, and nothing is
 // sent.
 func TestABodyTheServerDoesNotReadIsRefused(t *testing.T) {

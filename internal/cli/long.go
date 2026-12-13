@@ -507,7 +507,7 @@ func (wide *csvTable) averageRuns(runs map[[2]int][]float64, how string, places 
 // each reading its numbers as its measure does in t.
 func (t *csvTable) wideHeader(xi int, names []string, ms []int) *csvTable {
 	wide := &csvTable{
-		shown: t.shown, comma: t.comma, above: t.above, below: t.below,
+		shown: t.shown, comma: t.comma, above: t.above, below: t.below, clock: t.clock,
 		header:  []string{t.header[xi]},
 		numbers: []columnNumbers{t.numbers[xi]},
 		gapped:  map[int]bool{},

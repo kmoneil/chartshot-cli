@@ -34,7 +34,9 @@ type settings struct {
 	width, height             optInt
 	dpr                       optFloat
 	format, theme, bg, locale string
-	checkColors               bool
+	// timeZone is the clock a time axis is labelled on (t323).
+	timeZone    string
+	checkColors bool
 	// columns, rows and ascii are a chart's as text.
 	columns, rows optInt
 	ascii         bool
@@ -42,7 +44,7 @@ type settings struct {
 
 // bodyFields are the server's body's fields, as its POST /v1/chart
 // reads them.
-var bodyFields = []string{"option", "width", "height", "pixelRatio", "format", "theme", "background", "locale", "checkColors", "columns", "rows", "ascii"}
+var bodyFields = []string{"option", "width", "height", "pixelRatio", "format", "theme", "background", "locale", "timeZone", "checkColors", "columns", "rows", "ascii"}
 
 // chartFile is a chart's file as read: its option as written, and where
 // the file is a body, the body in the order it is written and the
@@ -113,6 +115,7 @@ func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Re
 		field("theme", &s.theme, "a theme's name"),
 		field("background", &s.bg, "a colour, or transparent"),
 		field("locale", &s.locale, "a language, such as de"),
+		field("timeZone", &s.timeZone, "a time zone, such as Europe/Berlin"),
 		field("checkColors", &check, "true or false"),
 		field("columns", &columns, "a whole number of columns"),
 		field("rows", &rows, "a whole number of rows"),
@@ -136,7 +139,7 @@ func badBody(detail string) *report.Report {
 		Title:  "The file is not a body the server reads",
 		Detail: detail,
 		Hint: "a file whose top level has option is the server's body: option, and beside it width, height, pixelRatio, format, " +
-			"theme, background, locale, checkColors, columns, rows and ascii; nothing was sent to the server",
+			"theme, background, locale, timeZone, checkColors, columns, rows and ascii; nothing was sent to the server",
 	}}
 }
 
@@ -160,7 +163,7 @@ func (s settings) or(file settings) settings {
 	}
 	s.ascii = s.ascii || file.ascii
 	for _, f := range []struct{ mine, theirs *string }{
-		{&s.format, &file.format}, {&s.theme, &file.theme}, {&s.bg, &file.bg}, {&s.locale, &file.locale},
+		{&s.format, &file.format}, {&s.theme, &file.theme}, {&s.bg, &file.bg}, {&s.locale, &file.locale}, {&s.timeZone, &file.timeZone},
 	} {
 		if *f.mine == "" {
 			*f.mine = *f.theirs
@@ -174,12 +177,12 @@ func (s settings) or(file settings) settings {
 // one.
 func (o *chartOptions) with(file settings) *chartOptions {
 	mine := settings{
-		width: o.width, height: o.height, dpr: o.dpr, theme: o.theme, bg: o.bg, locale: o.locale, checkColors: o.checkColors,
+		width: o.width, height: o.height, dpr: o.dpr, theme: o.theme, bg: o.bg, locale: o.locale, timeZone: o.timeZone, checkColors: o.checkColors,
 		columns: o.cols, rows: o.rows, ascii: o.ascii,
 	}.or(file)
 	out := *o
 	out.width, out.height, out.dpr = mine.width, mine.height, mine.dpr
-	out.theme, out.bg, out.locale, out.checkColors = mine.theme, mine.bg, mine.locale, mine.checkColors
+	out.theme, out.bg, out.locale, out.timeZone, out.checkColors = mine.theme, mine.bg, mine.locale, mine.timeZone, mine.checkColors
 	out.cols, out.rows, out.ascii = mine.columns, mine.rows, mine.ascii
 	return &out
 }
@@ -197,7 +200,7 @@ func (s settings) fields() obj {
 	if s.dpr.v != nil {
 		o = append(o, kv{"pixelRatio", *s.dpr.v})
 	}
-	for _, f := range []kv{{"format", s.format}, {"theme", s.theme}, {"background", s.bg}, {"locale", s.locale}} {
+	for _, f := range []kv{{"format", s.format}, {"theme", s.theme}, {"background", s.bg}, {"locale", s.locale}, {"timeZone", s.timeZone}} {
 		if f.v != "" {
 			o = append(o, f)
 		}

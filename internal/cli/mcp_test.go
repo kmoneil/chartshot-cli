@@ -163,7 +163,7 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 		t.Errorf("tools %q", names)
 	}
 
-	content, isError := c.call("render_chart", `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2,"checkColors":true}`)
+	content, isError := c.call("render_chart", `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2,"timeZone":"Europe/Berlin","checkColors":true}`)
 	if isError || len(content) != 2 || content[0]["type"] != "image" || content[0]["mimeType"] != "image/png" {
 		t.Fatalf("%v", content)
 	}
@@ -179,7 +179,7 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 	}
 	sent := srv.requests()
 	if len(sent) != 1 || sent[0].path != "/v1/chart" ||
-		sent[0].body != `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2,"format":"png","checkColors":true}` {
+		sent[0].body != `{"option":`+bars+`,"width":320,"height":200,"pixelRatio":2,"format":"png","timeZone":"Europe/Berlin","checkColors":true}` {
 		t.Errorf("sent %+v", sent)
 	}
 	if code, rest, stderr := c.end(); code != 0 || rest != "" || stderr != "" {

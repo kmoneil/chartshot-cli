@@ -49,7 +49,7 @@ func (t *csvTable) commentMarks(xi int, ask csvAsk) (*csvTable, int, []mark, *re
 		if words == "" || where == "" {
 			continue
 		}
-		where = zonedMark(isoMark(where, t.slashOrder), t.clock)
+		where = isoMark(where, t.slashOrder)
 		if n, ok := at[where]; ok {
 			if !slices.Contains(strings.Split(out[n].label, "; "), words) {
 				out[n].label += "; " + words
@@ -305,7 +305,7 @@ func (p csvPlot) markPlace(axis markedAxis, along float64) func(stand) float64 {
 		}
 		dates := make([]float64, len(p.t.rows))
 		for r, row := range p.t.rows {
-			ms, _ := when(strings.TrimSpace(row[p.xi]))
+			ms, _ := p.t.when(strings.TrimSpace(row[p.xi]))
 			dates[r] = float64(ms)
 		}
 		band, _ := bands(dates, along)

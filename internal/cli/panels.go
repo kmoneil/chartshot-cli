@@ -343,7 +343,7 @@ func (a panelAsk) carried(files []panelFile, g panelGrid) (settings, []string) {
 			name   string
 			mine   *string
 			theirs string
-		}{{"theme", &set.theme, f.set.theme}, {"background", &set.bg, f.set.bg}, {"locale", &set.locale, f.set.locale}} {
+		}{{"theme", &set.theme, f.set.theme}, {"background", &set.bg, f.set.bg}, {"locale", &set.locale, f.set.locale}, {"timeZone", &set.timeZone, f.set.timeZone}} {
 			switch {
 			case s.theirs == "":
 			case *s.mine == "":

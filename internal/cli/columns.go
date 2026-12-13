@@ -92,7 +92,7 @@ func (t *csvTable) columnRead(i int) report.Column {
 	switch {
 	case len(cells) == 0:
 		c.Reads, c.Said = "empty", "no cell holds anything"
-	case allOf(func(s string) bool { _, ok := when(s); return ok }):
+	case allOf(func(s string) bool { _, ok := t.when(s); return ok }):
 		c.Reads, c.Said = "dates", t.datesSaid(i, c.Blank)
 	case allOf(timeish.MatchString):
 		c.Reads, c.Said = "time", fmt.Sprintf("%s to %s, kept as labels", cells[0], cells[len(cells)-1])
@@ -118,7 +118,7 @@ func (t *csvTable) columnRead(i int) report.Column {
 func (t *csvTable) datesSaid(i, blank int) string {
 	var stamps []int64
 	for _, row := range t.rows {
-		if ms, ok := when(row[i]); ok {
+		if ms, ok := t.when(row[i]); ok {
 			stamps = append(stamps, ms)
 		}
 	}
@@ -133,7 +133,7 @@ func (t *csvTable) datesSaid(i, blank int) string {
 // dateCell is the cell of column i whose date is ms, as the file writes it.
 func dateCell(t *csvTable, i int, ms int64) string {
 	for _, row := range t.rows {
-		if at, ok := when(row[i]); ok && at == ms {
+		if at, ok := t.when(row[i]); ok && at == ms {
 			return strings.TrimSpace(row[i])
 		}
 	}

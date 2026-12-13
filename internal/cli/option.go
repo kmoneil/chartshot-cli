@@ -40,6 +40,9 @@ type chartOptions struct {
 	// locale is the language a chart's axis numbers and month names are
 	// written in.
 	locale string
+	// timeZone is the clock a time axis puts its ticks on and labels in,
+	// and reads a date written with no zone on: --tz (t323).
+	timeZone string
 	// checkColors is render's and validate's alone (bindCheckColors): a
 	// link has no reader of its warnings.
 	checkColors bool
@@ -82,6 +85,7 @@ func bindChart(fs *flag.FlagSet) *chartOptions {
 	fs.Var(&o.dpr, "dpr", "the pixel `ratio`, 1 to 3: 2 for a PNG that is sharp on a high-density screen")
 	fs.StringVar(&o.theme, "theme", "", "the `name` of a theme, such as dark; the server's default when not given")
 	fs.StringVar(&o.locale, "locale", "", "the `language` a chart's axis numbers and month names are written in: de for 80.000, fr, es, pt-br, ja, zh; en when not given")
+	fs.StringVar(&o.timeZone, "tz", "", "the clock a time axis is labelled on, `ZONE`: Europe/Berlin, America/New_York, UTC or +02:00; a time with its zone (Z, +02:00) is drawn at its instant, one without read on this clock; UTC when not given")
 	fs.StringVar(&o.bg, "bg", "", "the background `colour` where the option sets none: a CSS colour, or transparent; it wins over a theme's ground")
 	bindSecondNames(fs)
 	return o
@@ -133,6 +137,7 @@ func (o *chartOptions) request(option []byte, format string) api.Request {
 		Theme:       o.theme,
 		Background:  o.bg,
 		Locale:      o.locale,
+		TimeZone:    o.timeZone,
 		CheckColors: o.checkColors,
 	}
 	if api.IsText(format) {

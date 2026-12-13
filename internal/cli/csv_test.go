@@ -4458,64 +4458,100 @@ func TestCSVUnitForEachColumn(t *testing.T) {
 }
 
 // Times written with their zone are drawn in UTC, as the server writes a
-// time axis, and stderr says so; --tz draws them on a clock of its own,
-// a zone's name or an offset, --mark's too, and names each change of
-// that clock among them (t232): a logger's UTC file for a room in Berlin
-// drew midnight at 22:00, and nothing said why.
+// time axis, and stderr says so (t232): a logger's UTC file for a room in
+// Berlin drew midnight at 22:00, and nothing said why. --tz names a clock,
+// a zone's name or an offset, which the file carries as timeZone for the
+// server to label the axis on: each time is drawn at its instant, one
+// with no zone (and --mark's) read on that clock, and each change of it
+// among them is said. The hour the clocks go back is drawn twice, an
+// hour apart, where csv wrote each time as the wall clock showed it and
+// the two hours fell on one another (t314, t323).
 func TestCSVTimeZones(t *testing.T) {
 	const logger = "at,temp\n2026-10-24T22:00:00Z,4.1\n2026-10-25T00:30:00Z,4.2\n2026-10-25T01:30:00Z,4.4\n2026-10-25T02:30:00Z,4.0\n"
 	r := csvIn(logger)
 	if !strings.Contains(r.stderr, "at's times are written with their zone, and drawn on a clock of UTC, as the server writes a time axis: --tz Europe/Berlin, or +02:00, draws them on that clock\n") {
 		t.Errorf("UTC unsaid: %s", r.stderr)
 	}
-	ms := func(s string) float64 {
-		at, _ := time.Parse("2006-01-02T15:04", s)
+	if strings.Contains(r.stdout, "timeZone") {
+		t.Errorf("no --tz, and a zone carried: %s", r.stdout)
+	}
+	instant := func(s string) float64 {
+		at, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			t.Fatal(err)
+		}
 		return float64(at.UnixMilli())
 	}
 	r = csvIn(logger, "--tz", "Europe/Berlin", "--mark", "2026-10-25T00:30:00Z=door")
-	o := optionOf(t, r)
+	body := optionOf(t, r)
+	o := chartOf(body)
+	if body["timeZone"] != "Europe/Berlin" {
+		t.Errorf("the file carries %v", body["timeZone"])
+	}
+	// Each at its instant: 00:30Z and 01:30Z are both 02:30 in Berlin,
+	// an hour apart, the first summer time and the second winter time.
 	data := path(t, o, "series", 0, "data").([]any)
-	// 22:00Z is midnight in Berlin (+02:00); 00:30Z 02:30 and 01:30Z
-	// 02:30 again, an hour after, past 03:00 summer time, now +01:00.
-	for n, want := range []string{"2026-10-25T00:00", "2026-10-25T02:30", "2026-10-25T02:30", "2026-10-25T03:30"} {
-		if got := data[n].([]any)[0]; got != ms(want) {
+	for n, want := range []string{"2026-10-24T22:00:00Z", "2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z", "2026-10-25T02:30:00Z"} {
+		if got := data[n].([]any)[0]; got != instant(want) {
 			t.Errorf("row %d at %v, want %s", n, got, want)
 		}
 	}
-	if got := path(t, o, "series", 0, "markLine", "data", 0, "xAxis"); got != ms("2026-10-25T02:30") {
+	if got := path(t, o, "series", 0, "markLine", "data", 0, "xAxis"); got != instant("2026-10-25T00:30:00Z") {
 		t.Errorf("--mark at %v", got)
 	}
 	for _, want := range []string{
-		"the clocks of Europe/Berlin went back 1 hour on 25 Oct 2026, at line 4: 02:00 to 02:59 comes twice on the axis, once either side of the change\n",
-		"at's times are drawn on the clock of Europe/Berlin (--tz)\n",
-		"2026-10-25T02:30:00 is on lines 3 and 4",
+		"the clocks of Europe/Berlin went back 1 hour on 25 Oct 2026, at line 4: 02:00 to 02:59 came twice, and each is drawn at its own time, 1 hour apart\n",
+		"at's times are drawn at their instants, labelled on the clock of Europe/Berlin (--tz)\n",
 	} {
 		if !strings.Contains(r.stderr, want) {
 			t.Errorf("stderr wants %q:\n%s", want, r.stderr)
 		}
 	}
-	if strings.Contains(r.stderr, "sum or average") {
-		t.Errorf("two instants to put into one row: %s", r.stderr)
+	if strings.Contains(r.stderr, "is on lines") || strings.Contains(r.stderr, "sum or average") {
+		t.Errorf("two instants are not one date: %s", r.stderr)
 	}
-	// Across the clock going back, the rows stay in the order of their
-	// instants, each hour drawn once either side of the change: sorted by
-	// the clock, the two hours alternated, a sawtooth (t314).
+	// Across the clock going back, the rows are in the order of their
+	// instants: sorted by the clock, the two hours alternated (t314).
 	night := "at,temp\n2026-10-25T00:10:00Z,1\n2026-10-25T00:40:00Z,2\n2026-10-25T01:10:00Z,3\n2026-10-25T01:40:00Z,4\n"
 	r = csvIn(night, "--tz", "Europe/Berlin")
-	at := func(s string) int64 { return int64(ms(s)) }
-	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != fmt.Sprintf("[[%d,1],[%d,2],[%d,3],[%d,4]]",
-		at("2026-10-25T02:10"), at("2026-10-25T02:40"), at("2026-10-25T02:10"), at("2026-10-25T02:40")) || strings.Contains(r.stderr, "drawn in date order") {
+	at := func(s string) int64 { return int64(instant(s)) }
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 0, "data")); got != fmt.Sprintf("[[%d,1],[%d,2],[%d,3],[%d,4]]",
+		at("2026-10-25T00:10:00Z"), at("2026-10-25T00:40:00Z"), at("2026-10-25T01:10:00Z"), at("2026-10-25T01:40:00Z")) || strings.Contains(r.stderr, "drawn in date order") {
 		t.Errorf("the night: %s\n%s", got, r.stderr)
 	}
 	spring := "at,n\n2026-03-29T00:30:00+00:00,1\n2026-03-29T01:30:00+00:00,2\n"
-	if r := csvIn(spring, "--tz", "Europe/Berlin"); !strings.Contains(r.stderr, "the clocks of Europe/Berlin went forward 1 hour on 29 Mar 2026, at line 3: 02:00 to 02:59 has no times on the axis\n") {
+	if r := csvIn(spring, "--tz", "Europe/Berlin"); !strings.Contains(r.stderr, "the clocks of Europe/Berlin went forward 1 hour on 29 Mar 2026, at line 3: 02:00 to 02:59 never came, and the axis runs from 01:59 to 03:00 with nothing between\n") {
 		t.Errorf("spring: %s", r.stderr)
 	}
-	if got := path(t, optionOf(t, csvIn(logger, "--tz", "-05:00")), "series", 0, "data", 0).([]any)[0]; got != ms("2026-10-24T17:00") {
-		t.Errorf("an offset: %v", got)
+	// An offset is carried as given; the instants are the same on any
+	// clock.
+	body = optionOf(t, csvIn(logger, "--tz", "-05:00"))
+	if got := path(t, chartOf(body), "series", 0, "data", 0).([]any)[0]; got != instant("2026-10-24T22:00:00Z") || body["timeZone"] != "-05:00" {
+		t.Errorf("an offset: %v, %v", got, body["timeZone"])
 	}
-	if r := csvIn("at,n\n2026-10-25T00:30:00,1\n2026-10-25T01:30:00,2\n", "--tz", "Europe/Berlin"); !strings.Contains(r.stderr, "no column holds them: the times are drawn as written") {
+	// A time with no zone, and a mark's, are read on --tz's clock: 00:30
+	// in Berlin is 22:30 the day before in UTC.
+	r = csvIn("at,n\n2026-10-25T00:30:00,1\n2026-10-25T01:30:00,2\n", "--tz", "Europe/Berlin", "--mark", "2026-10-25T01:30=fan")
+	o = chartOf(optionOf(t, r))
+	if got := path(t, o, "series", 0, "data", 0).([]any)[0]; got != instant("2026-10-24T22:30:00Z") {
+		t.Errorf("no zone: at %v", got)
+	}
+	if got := path(t, o, "series", 0, "markLine", "data", 0, "xAxis"); got != instant("2026-10-24T23:30:00Z") {
+		t.Errorf("no zone: --mark at %v", got)
+	}
+	if !strings.Contains(r.stderr, "no column has times written with their zone (Z, +02:00): its times are read on the clock of Europe/Berlin (--tz), and drawn as written\n") {
 		t.Errorf("no zone: %s", r.stderr)
+	}
+	// --every's days are the clock's: 22:30Z on the 24th is 00:30 on
+	// the 25th in Berlin, the same day as 10:00Z.
+	days := "at,n\n2026-10-24T22:30:00Z,1\n2026-10-25T10:00:00Z,2\n2026-10-26T10:00:00Z,4\n"
+	if got := jsonOf(path(t, chartOf(optionOf(t, csvIn(days, "--tz", "Europe/Berlin", "--every", "day"))), "series", 0, "data")); got != fmt.Sprintf("[[%d,3],[%d,4]]",
+		at("2026-10-24T22:00:00Z"), at("2026-10-25T23:00:00Z")) {
+		t.Errorf("--every day on Berlin's clock: %s", got)
+	}
+	// --print writes the times on the clock the axis labels them on.
+	if r := csvIn(logger, "--tz", "Europe/Berlin", "--print"); !strings.Contains(r.stdout, "2026-10-25 ") || !strings.Contains(r.stdout, "2026-10-25 02:30") || strings.Contains(r.stdout, "2026-10-24") {
+		t.Errorf("--print: %s", r.stdout)
 	}
 	for _, bad := range []string{"Europe/Berlinn", "Local", "+25:00"} {
 		if r := csvIn(logger, "--tz", bad); r.code != exitUsage || !strings.Contains(r.stderr, "--tz takes a zone's name") {

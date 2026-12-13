@@ -78,16 +78,23 @@ func printed(rep report.Report, x string) report.Report {
 		return *bad
 	}
 	o, _ := orderedObject(f.option)
-	t := drawnTable(o, x)
+	// Its times on the clock the file carries, as the axis labels them
+	// (t323).
+	loc, _ := zoneNamed(f.set.timeZone)
+	if loc == nil {
+		loc = time.UTC
+	}
+	t := drawnTable(o, x, loc)
 	rep.Option, rep.Settings, rep.Files = nil, nil, nil
 	rep.Text = t.text()
 	rep.Table = t.report()
 	return rep
 }
 
-// drawnTable is the table the option o draws, x naming what lies along it.
-func drawnTable(o obj, x string) printedTable {
-	b := &tableBuilder{t: printedTable{x: x}, rowAt: map[rowKey]int{}}
+// drawnTable is the table the option o draws, x naming what lies along
+// it, its times written on loc's clock.
+func drawnTable(o obj, x string, loc *time.Location) printedTable {
+	b := &tableBuilder{t: printedTable{x: x}, rowAt: map[rowKey]int{}, loc: loc}
 	all := anyList(keyOf(o, "series"))
 	b.heads = panelHeads(o, all)
 	for n, s := range all {
@@ -112,7 +119,7 @@ func drawnTable(o obj, x string) printedTable {
 		slices.SortStableFunc(t.rows, func(a, b printedRow) int { return cmp.Compare(a.at, b.at) })
 	}
 	if b.timed {
-		t.rows = byPeriod(t.rows)
+		t.rows = byPeriod(t.rows, loc)
 	}
 	for i := range t.rows {
 		t.rows[i].label = oneLine(t.rows[i].label)
@@ -129,6 +136,8 @@ func drawnTable(o obj, x string) printedTable {
 // tableBuilder puts a chart's series into a table, a series at a time.
 type tableBuilder struct {
 	t printedTable
+	// loc is the clock its times are written on.
+	loc *time.Location
 	// rowAt is the row of each coming of a label, and seen how many
 	// times a label has come in the series being put. A row is a point
 	// drawn, not a label: a name twice along x, a slice's name twice,
@@ -288,7 +297,7 @@ func (b *tableBuilder) point(pair []any, timed bool, col int) {
 	at, _ := strconv.ParseFloat(cellText(pair[0]), 64)
 	label := cellText(pair[0])
 	if timed {
-		label = timeLabel(at)
+		label = timeLabel(at, b.loc)
 	}
 	b.ordered, b.timed = true, b.timed || timed
 	b.put(label, b.next(label), at, col, cellText(pair[1]))
@@ -525,10 +534,10 @@ func placeIn(v any, labels []string) int {
 // where each is a month's start, 2026-01, or a year's, 2026: written
 // 2026-01-01, a month read as its first day where the chart said Jan
 // (t302).
-func byPeriod(rows []printedRow) []printedRow {
+func byPeriod(rows []printedRow, loc *time.Location) []printedRow {
 	layout := "2006"
 	for _, r := range rows {
-		at := time.UnixMilli(int64(r.at)).UTC()
+		at := time.UnixMilli(int64(r.at)).In(loc)
 		if at.Day() != 1 || at.Hour() != 0 || at.Minute() != 0 || at.Second() != 0 || at.Nanosecond() != 0 {
 			return rows
 		}
@@ -537,7 +546,7 @@ func byPeriod(rows []printedRow) []printedRow {
 		}
 	}
 	for i := range rows {
-		rows[i].label = time.UnixMilli(int64(rows[i].at)).UTC().Format(layout)
+		rows[i].label = time.UnixMilli(int64(rows[i].at)).In(loc).Format(layout)
 	}
 	return rows
 }
@@ -558,9 +567,9 @@ func oneLine(label string) string {
 }
 
 // timeLabel is a time of a time axis, milliseconds since 1970, as a
-// date, with its time of day where it has one.
-func timeLabel(ms float64) string {
-	t := time.UnixMilli(int64(ms)).UTC()
+// date on loc's clock, with its time of day where it has one.
+func timeLabel(ms float64, loc *time.Location) string {
+	t := time.UnixMilli(int64(ms)).In(loc)
 	if t.Hour() == 0 && t.Minute() == 0 && t.Second() == 0 {
 		return t.Format("2006-01-02")
 	}
