@@ -100,6 +100,9 @@ notes, and will not publish a version without one (RELEASING.md).
   times in order, they now stay in it, each hour drawn once either side
   of the change as the note says; and two rows the clock showed at one
   time are no longer said to be rows to sum or average into one.
+- The legend's entry for the bars past `--target` or `--limit` (`spend
+  > plan`) was paler than the red bars it names, drawn at a scatter's
+  0.8 opacity. It is as red as they are.
 
 ## [0.4.2] - 2026-12-13
 

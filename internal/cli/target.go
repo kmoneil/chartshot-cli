@@ -390,7 +390,9 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 		o = p.reaching(o, valueAxis, true)
 	}
 	if label := p.missLabel(len(missed)); label != "" {
-		out = append(out, obj{{"name", label}, {"type", "scatter"}, {"data", []any{}}, {"itemStyle", obj{{"color", missedColour}}}})
+		// At opacity 1: a scatter's are drawn at 0.8, and its swatch was
+		// paler than the red bars it names (t276).
+		out = append(out, obj{{"name", label}, {"type", "scatter"}, {"data", []any{}}, {"itemStyle", obj{{"color", missedColour}, {"opacity", 1}}}})
 		icon := map[bool]string{false: "rect", true: "circle"}[points]
 		o = setKey(o, "legend", setKey(keyOf(o, "legend").(obj), "data", p.legendData(label, icon)))
 	}

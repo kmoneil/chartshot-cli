@@ -3057,7 +3057,8 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 	// across a dark page (t142). Each month's is across its whole band,
 	// on a hidden axis of numbers (t185), where it ran from the middle of
 	// the first bar to the middle of the last; and the legend says what
-	// the red is, in the file's words.
+	// the red is, in the file's words; its swatch at opacity 1, as red as
+	// the bars, where a scatter's 0.8 drew it paler (t276).
 	plan := `[[-0.5,55],[0.5,55],[0.5,55],[1.5,55],[1.5,60],[2.5,60]]`
 	if path(t, o, "series", 0, "type") != "bar" || path(t, o, "series", 2, "type") != "line" || path(t, o, "series", 2, "xAxisIndex") != 1.0 ||
 		jsonOf(path(t, o, "series", 2, "data")) != plan || path(t, o, "series", 2, "name") != "plan" ||
@@ -3065,7 +3066,7 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 		jsonOf(path(t, o, "series", 1, "lineStyle")) != `{"color":"rgba(0,0,0,0.25)","type":"solid","width":2}` ||
 		jsonOf(path(t, o, "series", 2, "lineStyle")) != `{"color":"#6b7280","type":"dashed","width":2}` ||
 		jsonOf(path(t, o, "xAxis", 1)) != `{"max":2.5,"min":-0.5,"show":false,"type":"value"}` ||
-		jsonOf(path(t, o, "series", 3)) != `{"data":[],"itemStyle":{"color":"#d8312e"},"name":"spend \u003e plan","type":"scatter"}` ||
+		jsonOf(path(t, o, "series", 3)) != `{"data":[],"itemStyle":{"color":"#d8312e","opacity":1},"name":"spend \u003e plan","type":"scatter"}` ||
 		jsonOf(path(t, o, "legend", "data")) != `["spend","plan",{"icon":"rect","name":"spend \u003e plan"}]` {
 		t.Errorf("a column of limits: %s", jsonOf(o))
 	}
