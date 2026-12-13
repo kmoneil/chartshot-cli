@@ -179,7 +179,7 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, short [
 			data = append(data, nil)
 			continue
 		}
-		low, high = min(low, v), max(high, v)
+		low, high = p.reach(row, v, low, high)
 		aim, has := g.level, true
 		if g.column {
 			var none bool
@@ -194,7 +194,7 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, short [
 		if g.ranged {
 			low = min(low, g.low)
 		}
-		if missing, at := g.past(v, aim); missing {
+		if missing, at := p.misses(row, v, aim); missing {
 			aim = at
 			missed = append(missed, names[r])
 			miss := obj{{"value", v}, {"itemStyle", obj{{"color", missedColour}}}}
@@ -366,13 +366,18 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	values := slices.Clone(series[0].(obj))
 	values[len(values)-1].v = compact(data)
 	// Close together and far from 0: a tenth of the largest, or less,
-	// between the least and the largest.
-	points := low > 0 && high-low <= high/10
-	if points {
+	// between the least and the largest. Or with --low and --high, each
+	// an interval, read by whether it crosses the line (a forest plot).
+	points := low > 0 && high-low <= high/10 || p.t.interval != nil
+	switch {
+	case p.t.interval != nil:
+		values = asPoints(o, values, valueAxis)
+		notes = append(notes, p.intervalNote(true))
+	case points:
 		values = asPoints(o, values, valueAxis)
 		notes = append(notes, fmt.Sprintf("the numbers lie close together, %s to %s, so they are drawn as points on a scale about them: bars from 0 would all look alike",
 			strconv.FormatFloat(low, 'f', -1, 64), strconv.FormatFloat(high, 'f', -1, 64)))
-	} else {
+	default:
 		values[len(values)-1].v = compact(p.inside(data, short, high))
 	}
 	// The target's line crosses the bars, and a grey one is lost on
@@ -397,7 +402,7 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 		o = setKey(o, "legend", setKey(keyOf(o, "legend").(obj), "data", p.legendData(label, icon)))
 	}
 	o[len(o)-1].v = out
-	return o, notes, nil
+	return p.withLowHigh(o), notes, nil
 }
 
 // missLabel is the legend's name for the red of a bar that misses (t185):

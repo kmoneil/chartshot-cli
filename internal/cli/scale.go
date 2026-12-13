@@ -18,13 +18,20 @@ import (
 // cannot know a column is a rate, but its name can say so (per_min,
 // /s, rps), and a column in % summed is never a percent.
 
-// prepared is t with --gaps' cells read as gaps and --scale's columns
-// multiplied, and what stderr says of the second.
-func (t *csvTable) prepared(xi int, ask csvAsk) ([]string, *report.Report) {
+// prepared is t with --gaps' cells read as gaps, --scale's columns
+// multiplied, and --low's and --high's taken out as each row's interval
+// (intervalColumns); x's place in it after, and what stderr says of the
+// scaling.
+func (t *csvTable) prepared(xi int, ask csvAsk) (int, []string, *report.Report) {
 	if ask.gaps {
 		t.gapBadCells(xi)
 	}
-	return t.scaled(ask.scale)
+	notes, bad := t.scaled(ask.scale)
+	if bad != nil {
+		return xi, nil, bad
+	}
+	xi, bad = t.intervalColumns(xi, ask)
+	return xi, notes, bad
 }
 
 // scaled is t with the columns pairs names, COLUMN=FACTOR and more after

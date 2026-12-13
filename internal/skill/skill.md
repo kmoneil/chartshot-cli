@@ -609,6 +609,9 @@ render does; the option is then not kept.
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` stay under (`2,8` within): misses in red; a log of
   dates is a line, stretches named.
+- `--low lo95 --high hi95`: each row's interval, whiskers on bars or a
+  band about a line; with `--type bar-horizontal --target 0` (1 for a
+  ratio), an A/B result's forest plot, red where all of one misses.
 - A line far from 0 is drawn about its numbers; `--from-zero` keeps 0,
   `--log y` (x, xy) a log scale.
 - A decimal comma's file: `--locale de` (es, fr, pt-br) writes the
@@ -682,7 +685,7 @@ example to start from.
 | answers on a scale, agree to disagree | bars stacked both ways from the middle | `bar-likert` |
 | how two measures go together | a scatter; bubbles for a third | `scatter`, `scatter-groups`, `scatter-bubbles` |
 | how values spread | a histogram for one set; boxplots or violins to compare sets; a beeswarm to show every point | `bar-histogram`, `boxplot`, `violin`, `scatter-beeswarm` |
-| a value and the range around it | bars with error bars | `bar-error` |
+| a value and the range around it | bars with error bars; a forest plot | `bar-error`, csv's --low |
 | a value for each cell of a grid, or each day | a heatmap with its scale, or a calendar | `heatmap-scale`, `calendar` |
 | a value for each state, with no map | a tile map, a square a state | `heatmap-tiles` |
 | routes between places | lines | `lines` |

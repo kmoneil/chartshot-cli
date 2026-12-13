@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --low COLUMN --high COLUMN` draws each row's interval
+  from two columns of the file, a confidence interval's ends: whiskers
+  on bars, a band about a line. Against `--target`, each row is a point
+  with its whisker, red only where all of its interval lies past the
+  line: with `--type bar-horizontal --target 0`, a forest plot of an
+  A/B result. `chartshot help csv interval` has it, and the guide.
 - `chartshot csv --median` puts the rows of one name along x, or of a
   period with `--every`, into their middle, as `--mean` puts them into
   their mean: benchmark runs of a commit. With `--low-high`, the rows

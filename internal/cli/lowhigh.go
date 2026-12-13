@@ -41,7 +41,7 @@ const lowHighOpacity = 0.18
 // the series' colour: its own, where it was given one, else the
 // theme's for its place. o as it is without --low-high.
 func (p csvPlot) withLowHigh(o obj) obj {
-	if p.lowHigh == "" || p.t.lowHigh == nil {
+	if (p.lowHigh == "" || p.t.lowHigh == nil) && p.t.interval == nil {
 		return o
 	}
 	series := slices.Clone(keyOf(o, "series").([]any))
@@ -134,6 +134,9 @@ func (p csvPlot) bandFoot(o obj, least float64) obj {
 			most = max(most, lh[1])
 		}
 	}
+	for _, lh := range p.t.interval {
+		most = max(most, lh[1])
+	}
 	step := niceInterval((most - least) / 5)
 	return setKey(o, "yAxis", setKey(setKey(y, "min", math.Floor(least/step)*step), "interval", step))
 }
@@ -155,6 +158,9 @@ func dataList(v any) []any {
 // the table has them, a row of it for each of data's.
 func (p csvPlot) lowsAndHighs(i int, data []any) (lows, highs []*float64, ok bool) {
 	byPeriod := p.t.lowHigh[p.t.header[i]]
+	if p.t.interval != nil && i == p.ys[0] {
+		byPeriod = p.t.interval
+	}
 	if byPeriod == nil || len(data) != len(p.t.rows) {
 		return nil, nil, false
 	}
@@ -169,6 +175,9 @@ func (p csvPlot) lowsAndHighs(i int, data []any) (lows, highs []*float64, ok boo
 
 // lowHighNote says what --low-high drew about each series, "" for none.
 func (p csvPlot) lowHighNote() string {
+	if p.t.interval != nil {
+		return p.intervalNote(false)
+	}
 	if p.lowHigh == "" || p.t.lowHigh == nil {
 		return ""
 	}
