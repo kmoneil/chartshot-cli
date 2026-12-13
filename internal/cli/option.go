@@ -33,7 +33,10 @@ const maxOption = 64 << 20
 type chartOptions struct {
 	width, height optInt
 	dpr           optFloat
-	theme, bg     string
+	// dpi is --dpi, render's and csv's drawing's: the dots to the inch
+	// written in the PNG, its ratio in dpr; 0 for none.
+	dpi       int
+	theme, bg string
 	// locale is the language a chart's axis numbers and month names are
 	// written in.
 	locale string
@@ -75,8 +78,7 @@ func (o *chartOptions) textMistake(format string, diagram bool, input string) st
 // bindChart declares them on a command's options.
 func bindChart(fs *flag.FlagSet) *chartOptions {
 	o := &chartOptions{}
-	fs.Var(&o.width, "w", "the width in `pixels`; the server's default when not given")
-	fs.Var(&o.height, "h", "the height in `pixels` (-h is not help here: that is --help)")
+	sizeFlags(fs, &o.width, &o.height, "; the server's default when not given", "")
 	fs.Var(&o.dpr, "dpr", "the pixel `ratio`, 1 to 3: 2 for a PNG that is sharp on a high-density screen")
 	fs.StringVar(&o.theme, "theme", "", "the `name` of a theme, such as dark; the server's default when not given")
 	fs.StringVar(&o.locale, "locale", "", "the `language` a chart's axis numbers and month names are written in: de for 80.000, fr, es, pt-br, ja, zh; en when not given")
@@ -139,8 +141,12 @@ func (o *chartOptions) request(option []byte, format string) api.Request {
 	return r
 }
 
-// optInt is a whole number that may be left unset.
-type optInt struct{ v *int }
+// optInt is a whole number that may be left unset; -w's and -h's keep
+// the length on paper they were given as (89mm), "" for pixels.
+type optInt struct {
+	v      *int
+	length string
+}
 
 func (o *optInt) String() string {
 	if o == nil || o.v == nil {

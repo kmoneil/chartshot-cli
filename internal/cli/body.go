@@ -122,9 +122,9 @@ func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Re
 			return bad
 		}
 	}
-	s.width, s.height, s.dpr = optInt{width}, optInt{height}, optFloat{dpr}
+	s.width, s.height, s.dpr = optInt{v: width}, optInt{v: height}, optFloat{dpr}
 	s.checkColors = check != nil && *check
-	s.columns, s.rows = optInt{columns}, optInt{rows}
+	s.columns, s.rows = optInt{v: columns}, optInt{v: rows}
 	s.ascii = ascii != nil && *ascii
 	return nil
 }
@@ -320,11 +320,11 @@ func (a csvAsk) carried(tall int) settings {
 	s := a.set
 	if a.slideSized() {
 		w, h := slideBox(tall)
-		s.width, s.height = optInt{&w}, optInt{&h}
+		s.width, s.height = optInt{v: &w}, optInt{v: &h}
 	}
 	if a.stack > 0 && s.height.v == nil {
 		h := a.stack
-		s.height = optInt{&h}
+		s.height = optInt{v: &h}
 	}
 	if a.kind == "sparkline" || a.kind == "number" {
 		// A sparkline's size, or a number tile's, where -w or -h gives
@@ -334,10 +334,10 @@ func (a csvAsk) carried(tall int) settings {
 			w, h = tileWidth, tileHeight
 		}
 		if s.width.v == nil {
-			s.width = optInt{&w}
+			s.width = optInt{v: &w}
 		}
 		if s.height.v == nil {
-			s.height = optInt{&h}
+			s.height = optInt{v: &h}
 		}
 	}
 	if a.over != nil {

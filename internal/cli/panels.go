@@ -96,8 +96,8 @@ func bindPanels(fs *flag.FlagSet) Run {
 	fs.StringVar(&ask.title, "title", "", "a `TITLE` over the whole figure")
 	fs.IntVar(&ask.gap, "gap", 0, "the room between panels, in `pixels`: none when not given, each chart having its own margins")
 	out := fs.String("o", "", "write the figure's option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, or as text .txt (.ansi in colour)")
-	fs.Var(&ask.set.width, "w", "the figure's width in `pixels`, which its panels share; when not given, the panels are each as wide as the widest size a file carries, or 600")
-	fs.Var(&ask.set.height, "h", "the figure's height in `pixels`, likewise; when not given, each panel is as high as the highest size a file carries, or 400 (-h is not help here: that is --help)")
+	sizeFlags(fs, &ask.set.width, &ask.set.height, ": the figure's, which its panels share; when not given, the panels are each as wide as the widest size a file carries, or 600",
+		": the figure's; when not given, each panel is as high as the highest size a file carries, or 400")
 	fs.Var(&ask.set.dpr, "dpr", "the pixel `ratio` it is drawn at, which the file carries: 2 for a PNG sharp on a high-density screen")
 	bindSecondNames(fs)
 	draw := bindCSVDraw(fs)
@@ -111,7 +111,7 @@ func bindPanels(fs *flag.FlagSet) Run {
 		drawn := draw.asked(*out)
 		if drawn {
 			var bad string
-			if dest, bad = draw.destination("figure.json", *out, "", inv.JSON); bad != "" {
+			if dest, bad = draw.destination("figure.json", *out, "", inv.JSON, &ask.set); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 		} else if bad := draw.optionOnly(fs, "panels"); bad != "" {
@@ -335,7 +335,7 @@ func (a panelAsk) figure(files []panelFile) report.Report {
 // its size, the pixel ratio asked for, and each of the files' own that
 // the first to carry one has, with a note where another's differs.
 func (a panelAsk) carried(files []panelFile, g panelGrid) (settings, []string) {
-	set := settings{width: optInt{&g.width}, height: optInt{&g.height}, dpr: a.set.dpr}
+	set := settings{width: optInt{v: &g.width}, height: optInt{v: &g.height}, dpr: a.set.dpr}
 	var notes []string
 	from := map[string]string{}
 	for _, f := range files {

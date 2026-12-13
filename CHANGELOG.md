@@ -8,6 +8,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- Print sizes. `-w` and `-h` take a length on paper, `89mm`, `8.9cm`,
+  `3.5in` or `252pt`, laid out at 96 pixels to the inch, so 12 px text
+  prints at 9 pt (render, validate, url, csv and panels). `--dpi N`
+  (render, and csv and panels drawing) draws a PNG at the pixel ratio
+  N/96 and writes N in the PNG's pHYs chunk, where the server's PNG says
+  nothing and is read as 72 dpi; at a length with no `--dpi` it says 96
+  to a pixel of the ratio. An SVG drawn at a length carries it as its
+  width and height. The server's ratio stops at 3, so `--dpi` past 288
+  is refused, naming the SVG.
 - `chartshot csv --type treemap` draws a table of paths and sizes, such
   as du's output with a header line added, as boxes in boxes: each path
   split at /, its box as big as its size inside its parent's, its name

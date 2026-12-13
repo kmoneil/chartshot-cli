@@ -346,7 +346,7 @@ func TestRenderUsageMistakesSendNothing(t *testing.T) {
 		{[]string{"render", "option.json", "-o", "chart"}, "`-o chart`: the file's extension is the format"},
 		{[]string{"render", "chart.png", "-o", "./chart.png"}, "the image would be written over the option in chart.png"},
 		{[]string{"render", "option.json", "--dpr", "NaN"}, "option `--dpr` does not take \"NaN\": want a number"},
-		{[]string{"render", "option.json", "-w", "1.5"}, "option `-w` does not take \"1.5\": want a whole number"},
+		{[]string{"render", "option.json", "-w", "1.5"}, "option `-w` does not take \"1.5\": want pixels, 600, or a length on paper"},
 		{[]string{"render", "option.json", "-h"}, "option `-h` needs a value"},
 	}
 	srv := serveRecorded(t, "render_clean")

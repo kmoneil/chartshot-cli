@@ -520,8 +520,7 @@ var csvCommand = Command{
 		fs.Var(&ranges, "ranges", "put the numbers along x into ranges that start at `NUMBERS`, comma-separated (3,6,11: 0–2, 3–5, 6–10 and 11+), or --ranges again, before --count, --sum or --mean")
 		share := fs.Bool("share", false, "draw --count's counts as percents of the rows: with --by, of each series' rows, and stacked, of each bar's")
 		var set settings
-		fs.Var(&set.width, "w", "the width in `pixels` it is drawn at, which the file carries beside the option (the server's body), so render and url need no -w")
-		fs.Var(&set.height, "h", "the height in `pixels`, which the file carries likewise (-h is not help here: that is --help)")
+		sizeFlags(fs, &set.width, &set.height, ", which the file carries in pixels beside the option (the server's body), so render and url need no -w", ", which the file carries likewise")
 		fs.Var(&set.dpr, "dpr", "the pixel `ratio` it is drawn at, 1 to 3, which the file carries likewise: 2 for a PNG sharp on a high-density screen")
 		fs.StringVar(&set.locale, "locale", "", "the `language` of its axis numbers and month names, and where a currency's sign goes, which the file carries likewise: de for 80.000 € (€80,000 unless told), fr, es, pt-br, ja, zh")
 		bindSecondNames(fs)
@@ -552,7 +551,7 @@ var csvCommand = Command{
 			drawn := draw.asked(*out)
 			if drawn {
 				var bad string
-				if dest, bad = draw.destination(inv.Args[0], *out, *dir, inv.JSON); bad != "" {
+				if dest, bad = draw.destination(inv.Args[0], *out, *dir, inv.JSON, &set); bad != "" {
 					return inv.usagef("%s", bad)
 				}
 			} else if bad := draw.optionOnly(fs, csvName); bad != "" {

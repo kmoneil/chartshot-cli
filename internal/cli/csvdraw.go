@@ -32,6 +32,7 @@ func bindCSVDraw(fs *flag.FlagSet) *csvDraw {
 	fs.StringVar(&d.chart.theme, "theme", "", "drawing, the `name` of a theme, such as dark; the server's default when not given")
 	fs.StringVar(&d.chart.bg, "bg", "", "drawing, the background `colour`: a CSS colour, or transparent; it wins over a theme's ground")
 	d.chart.bindText(fs)
+	d.chart.bindDPI(fs)
 	d.net = bindNet(fs)
 	return d
 }
@@ -61,7 +62,7 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 	var given []string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "strict", "theme", "bg", "cols", "rows", "ascii", "comment", "timeout", "no-retry":
+		case "strict", "theme", "bg", "cols", "rows", "ascii", "comment", "timeout", "no-retry", "dpi":
 			given = append(given, "--"+f.Name)
 		}
 	})
@@ -76,11 +77,17 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 }
 
 // destination is where csv's drawing of the CSV in input goes, given -o,
-// or what is wrong with how it was asked for.
-func (d *csvDraw) destination(input, out, dir string, asJSON bool) (destination, string) {
+// or what is wrong with how it was asked for. set is what the file
+// carries: --dpi's ratio goes in it, and the image says -w's and -h's
+// lengths on paper, which it carries in pixels.
+func (d *csvDraw) destination(input, out, dir string, asJSON bool, set *settings) (destination, string) {
 	if dir != "" {
 		return destination{}, "-d writes an option for each column, and one call draws one chart: chartshot render DIR/*.json -d DIR draws them"
 	}
+	if bad := d.chart.dpiRatio(&set.dpr); bad != "" {
+		return destination{}, bad
+	}
+	d.chart.width.length, d.chart.height.length = set.width.length, set.height.length
 	b := batch{out: out, txt: d.txt, ansi: d.ansi, comment: d.comment}
 	if b.out == "" {
 		// Text with nowhere named goes to stdout, as render's does.

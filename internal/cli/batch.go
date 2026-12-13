@@ -176,7 +176,7 @@ func withNarrowTwins(jobs []job) ([]job, string) {
 		out = append(out, twins...)
 		ext := filepath.Ext(first.dest.path)
 		for _, t := range twins {
-			t.narrow = true
+			t.narrow, t.dest.paper = true, [2]string{}
 			t.dest.path = strings.TrimSuffix(first.dest.path, ext) + map[bool]string{false: "-narrow", true: "-narrow-dark"}[t.dark] + ext
 			if was, ok := taken[strings.ToLower(filepath.Clean(t.dest.path))]; ok {
 				return nil, fmt.Sprintf("%s under --narrow and %s would both be drawn to %s: rename one", first.input, was, t.dest.path)

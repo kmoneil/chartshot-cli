@@ -40,7 +40,7 @@ var renderCommand = Command{
 		"not at all, so a failure never leaves half an image or replaces a good one.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
-	Parts: []string{"text", "body", "style", "several", "dark", "diagram"},
+	Parts: []string{"text", "body", "style", "several", "dark", "print", "diagram"},
 	More: "As text (--txt, --ansi, --cols, --rows, --ascii):\n" +
 		"--txt draws the chart as text, for a terminal or a code block, which can\n" +
 		"be read back: bars and areas fill with a pattern a series, lines draw in\n" +
@@ -104,6 +104,17 @@ var renderCommand = Command{
 		"failure, else 4 if any had warnings, so 0 and 4 still mean every image\n" +
 		"was written. With --json, inputs has a row for each.\n" +
 		"\n" +
+		"On paper (-w 89mm, --dpi):\n" +
+		"-w and -h take a length on paper, 89mm, 8.9cm, 3.5in or 252pt, laid out\n" +
+		"at 96 pixels to the inch, so type keeps its size in print: 12 px text\n" +
+		"prints at 9 pt, and a journal's 7 pt is 9.3 px. --dpi 288 draws a PNG at\n" +
+		"the pixel ratio 288/96 and writes 288 in it, which a document reads to\n" +
+		"place it at -w's length; at a length with no --dpi it says 96 to a pixel\n" +
+		"of the ratio. The server's ratio stops at 3, so 288 is the finest at\n" +
+		"true size, and --dpi past it is refused: an SVG drawn at a length\n" +
+		"carries it as its width and height, and prints sharp at any size. csv\n" +
+		"and panels take them too, their files carrying the pixels.\n" +
+		"\n" +
 		"A diagram in Mermaid (--mermaid, --shape, --page, --legend):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
@@ -151,6 +162,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.grey, "grey", false, greyHelp)
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
+	chart.bindDPI(fs)
 	chart.bindCheckColors(fs)
 	chart.bindText(fs)
 	chart.bindStyle(fs)
@@ -164,7 +176,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		}
 		// --dark-source is --dark's image from a file of its own (t295).
 		b.dark = b.dark || b.darkSource != ""
-		if bad := cmp.Or(b.pairMistake(inv.Args, chart), b.cropMistake(inv.Args)); bad != "" {
+		if bad := cmp.Or(chart.dpiRatio(&chart.dpr), b.pairMistake(inv.Args, chart), b.cropMistake(inv.Args)); bad != "" {
 			return inv.usagef("%s", bad)
 		}
 		var bad string
@@ -247,10 +259,10 @@ func (b batch) darkened(chart *chartOptions, j job) *chartOptions {
 	}
 	if j.narrow {
 		w := b.narrow[0]
-		twin.width = optInt{&w}
+		twin.width = optInt{v: &w}
 		if b.narrow[1] > 0 {
 			h := b.narrow[1]
-			twin.height = optInt{&h}
+			twin.height = optInt{v: &h}
 		}
 	}
 	return &twin
@@ -317,6 +329,10 @@ type destination struct {
 	comment string
 	// grey is --grey: a PNG in greys beside the one drawn.
 	grey bool
+	// dpi is --dpi, written in a PNG, and paper -w's and -h's lengths on
+	// paper as asked, an SVG's width and height (pngDPI, svgOnPaper).
+	dpi   int
+	paper [2]string
 }
 
 // destinationOf is where the image of the option or the diagram in input
@@ -398,8 +414,11 @@ func (b batch) checked(d destination, chart *chartOptions, input string) (destin
 		return destination{}, fmt.Sprintf("--grey writes a PNG's greys beside it, and %s is drawn here: draw a .png", aFormat(d.format))
 	case b.grey && d.path == "-":
 		return destination{}, "--grey writes NAME-grey.png beside the image, and `-o -` writes the image to stdout: name a file"
+	case chart.dpi > 0 && d.format != "png":
+		return destination{}, fmt.Sprintf("--dpi is how fine a PNG is, and %s is drawn here: an SVG prints sharp at any size, -w 89mm its size on paper", aFormat(d.format))
 	}
 	d.comment, d.grey = b.comment, b.grey
+	d.dpi, d.paper = chart.dpi, [2]string{chart.width.length, chart.height.length}
 	return d, ""
 }
 
@@ -574,6 +593,12 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 		if d.bytes, d.width, d.height, bad = cropped(d.bytes, *dest.crop, d.pixelRatio); bad != "" {
 			return usage(inv.Command.Name, bad)
 		}
+	}
+	switch dpi := dest.pngDPI(d.pixelRatio); {
+	case dest.format == "png" && dpi > 0:
+		d.bytes = withDPI(d.bytes, dpi)
+	case dest.format == "svg":
+		d.bytes = svgOnPaper(d.bytes, dest.paper, d.width, d.height)
 	}
 	rep := report.Report{
 		Exit:     exitcode.OK,

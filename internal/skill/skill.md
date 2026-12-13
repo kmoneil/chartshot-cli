@@ -87,7 +87,8 @@ In place of a script (`chartshot skill csv` has each):
    out at 600 by 400 unless `-w` and `-h` say otherwise: give the size
    it will be shown at. `--dpr 2` draws twice the pixels each way, sharp
    on a high-density screen or a slide; `chartshot skill render` says
-   how each kind of page shows it. Then look at the image: open the PNG
+   how each kind of page shows it. Print: `-w 89mm` (cm, in, pt) is
+   96 px an inch, 12 px text 9 pt; `--dpi 288`, the most, is in the PNG. Then look at the image: open the PNG
    and read it, to see that the chart says what it should (`--crop
    300,0,300,120 --dpr 3` writes one region large, to read small
    text; no script is needed to cut a PNG). An SVG is
