@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -43,8 +44,11 @@ type batch struct {
 	// html prints each image's tag, a <picture> of the two with dark.
 	dark   bool
 	darkBg string
-	html   bool
-	alt    string
+	// darkSource is --dark-source's file, which --dark's image is drawn
+	// from in place of the input, "" for the input itself.
+	darkSource string
+	html       bool
+	alt        string
 	// src is where a page finds the images, in place of the path each
 	// was written to.
 	src srcFlag
@@ -119,9 +123,10 @@ func planJobs(inputs []string, b batch, chart *chartOptions, asJSON bool) ([]job
 }
 
 // withDarkTwins is jobs with --dark's second drawing after each: the
-// same input, into a file named -dark beside the first. A twin whose
-// file another input is drawn to is refused before anything is sent.
-func withDarkTwins(jobs []job) ([]job, string) {
+// same input, or --dark-source's file (source), into a file named -dark
+// beside the first. A twin whose file another input is drawn to is
+// refused before anything is sent.
+func withDarkTwins(jobs []job, source string) ([]job, string) {
 	taken := map[string]string{}
 	for _, j := range jobs {
 		taken[strings.ToLower(filepath.Clean(j.dest.path))] = j.input
@@ -134,7 +139,7 @@ func withDarkTwins(jobs []job) ([]job, string) {
 		if first, ok := taken[strings.ToLower(filepath.Clean(twin.path))]; ok {
 			return nil, fmt.Sprintf("%s under --dark and %s would both be drawn to %s: rename one", j.input, first, twin.path)
 		}
-		out = append(out, j, job{input: j.input, dest: twin, dark: true})
+		out = append(out, j, job{input: cmp.Or(source, j.input), dest: twin, dark: true})
 	}
 	return out, ""
 }
@@ -148,7 +153,7 @@ func renderSeveral(ctx context.Context, inv *Invocation, net *netOptions, chart 
 	}
 	planned, bad := planJobs(inv.Args, b, chart, inv.JSON)
 	if bad == "" && b.dark {
-		planned, bad = withDarkTwins(planned)
+		planned, bad = withDarkTwins(planned, b.darkSource)
 	}
 	if bad == "" && b.sheet {
 		bad = sheetFree(b.dir)

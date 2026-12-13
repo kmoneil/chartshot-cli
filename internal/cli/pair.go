@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,12 @@ import (
 func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 	stdin := slices.Contains(inputs, "-")
 	switch {
+	case b.darkSource != "" && len(inputs) > 1:
+		return fmt.Sprintf("--dark-source is the dark image's own file of one input, and %d were given: render each pair in a call of its own", len(inputs))
+	case b.darkSource == "-":
+		return "--dark-source is a file, and stdin is the input's alone: save it to a file first"
+	case b.darkSource != "" && len(inputs) == 1 && b.isDiagram(b.darkSource) != b.isDiagram(inputs[0]):
+		return fmt.Sprintf("--dark-source %s and %s are drawn as a pair, and one is a diagram, the other a chart: give two of a kind", b.darkSource, inputs[0])
 	case b.darkBg != "" && !b.dark:
 		return "--dark-bg is the background of --dark's image: give --dark with it"
 	case b.alt != "" && !b.html:

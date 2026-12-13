@@ -76,7 +76,9 @@ var renderCommand = Command{
 		"\n" +
 		"Two themes, and HTML (--dark, --dark-bg, --html, --src, --table):\n" +
 		"--dark draws each FILE a second time under the dark theme, into NAME-dark\n" +
-		"beside NAME (--dark-bg is its background, to match the page's), and --html\n" +
+		"beside NAME (--dark-bg is its background, to match the page's);\n" +
+		"--dark-source FILE draws that one from a file of its own, as a diagram\n" +
+		"with classDefs for a dark ground, for one input. --html\n" +
 		"prints each image's <img> with its width and height, a <picture> of the\n" +
 		"two with --dark: what a README shown in two themes takes. A tag names its\n" +
 		"image by the path it was written to, right for a page beside -d's directory:\n" +
@@ -131,6 +133,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.changed, "changed", false, "skip a FILE whose image was drawn from what would be sent now (recorded in .chartshot-drawn.json beside the images), or with no record, is newer than it")
 	fs.BoolVar(&b.dark, "dark", false, "draw each FILE under the dark theme too, into NAME-dark beside NAME: a pair for a page with two themes")
 	fs.StringVar(&b.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
+	fs.StringVar(&b.darkSource, "dark-source", "", "draw --dark's image from `FILE`, under the dark theme, in place of the input: a diagram with classDefs of its own for a dark ground; it implies --dark, for one input")
 	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
 	fs.Var(&b.src, "src", "with --html, where the page finds the images: each tag's src is `DIR` and the image's file name, in place of the path it was written to (--src . for a page in -d's directory, --src /img/charts for a site)")
 	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
@@ -149,6 +152,8 @@ func bindRender(fs *flag.FlagSet) Run {
 		if b.jobs < 1 || b.jobs > maxJobs {
 			return inv.usagef("--jobs is 1 or %d, and was given %d: the server draws two at once", maxJobs, b.jobs)
 		}
+		// --dark-source is --dark's image from a file of its own (t295).
+		b.dark = b.dark || b.darkSource != ""
 		if bad := cmp.Or(b.pairMistake(inv.Args, chart), b.cropMistake(inv.Args)); bad != "" {
 			return inv.usagef("%s", bad)
 		}

@@ -666,6 +666,50 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 	}
 }
 
+// --dark-source FILE draws --dark's image from a file of its own, under
+// the dark theme (t295): a diagram with classDefs of its own for a dark
+// ground, where the one source drawn twice had the light one's. It is
+// named for the input, as --dark's is, implies --dark, and is one
+// input's: several are refused, as a pair of a chart and a diagram is.
+func TestRenderDrawsTheDarkImageFromASourceOfItsOwn(t *testing.T) {
+	dark := "sequenceDiagram\n    %%{init: {'themeVariables': {'actorBkg': '#222'}}}%%\n    Alice->>Bob: Hello\n"
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram, "hello-night.mmd": dark, "sales.json": bars, "sales-night.json": `{"title":{"text":"night"},` + bars[1:]})
+	srv := serveDiagram(t, "validate_diagram_clean")
+	r := srv.chartshot("render", "hello.mmd", "--dark-source", "hello-night.mmd", "--html")
+	if r.code != 0 || !strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="hello-dark.png"><img src="hello.png" `) {
+		t.Fatalf("%+v", r)
+	}
+	var drawn []sentRequest
+	for _, s := range srv.requests() {
+		if s.path == "/v1/diagram" {
+			drawn = append(drawn, s)
+		}
+	}
+	if len(drawn) != 2 || strings.Contains(drawn[0].body, "#222") || strings.Contains(drawn[0].body, `"theme"`) ||
+		!strings.Contains(drawn[1].body, "#222") || !strings.Contains(drawn[1].body, `"theme":"dark"`) {
+		t.Errorf("drawn %+v", drawn)
+	}
+
+	charts := serveRecorded(t, "render_clean")
+	if r := charts.chartshot("render", "sales.json", "--dark-source", "sales-night.json"); r != (result{0, "sales.png\nsales-dark.png\n", ""}) {
+		t.Errorf("a chart: %+v", r)
+	}
+	if sent := charts.requests(); len(sent) < 2 || !strings.Contains(sent[len(sent)-1].body, `"night"`) || strings.Contains(sent[len(sent)-2].body, `"night"`) {
+		t.Errorf("sent %+v", sent)
+	}
+
+	for argv, want := range map[string]string{
+		"render hello.mmd sales.json --dark-source hello-night.mmd": "--dark-source is the dark image's own file of one input, and 2 were given: render each pair in a call of its own",
+		"render hello.mmd --dark-source sales-night.json":           "--dark-source sales-night.json and hello.mmd are drawn as a pair, and one is a diagram, the other a chart: give two of a kind",
+		"render hello.mmd --dark-source -":                          "--dark-source is a file, and stdin is the input's alone",
+		"render hello.mmd --dark-source hello-night.mmd --txt":      "--txt and --ansi draw text",
+	} {
+		if r := srv.chartshot(strings.Fields(argv)...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)
+		}
+	}
+}
+
 // --table lays --html's tags out in a table (t160): a row a name, csv
 // -d's sparkline and number tile of a column in one, named as the
 // column; the columns line up where a row lacks one.

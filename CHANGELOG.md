@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render --dark-source FILE` draws `--dark`'s image from a
+  file of its own, under the dark theme, into NAME-dark beside NAME as
+  `--dark` does: a diagram with classDefs of its own for a dark ground,
+  where one source drawn twice kept the light one's. It implies
+  `--dark`, and `--html` prints the `<picture>` of the two. It is one
+  input's: with several it is refused, as a chart paired with a diagram
+  is.
 - `--comment PREFIX` on `render` and on `csv` when it draws: with
   `--txt`, each line of the chart or diagram begins with PREFIX and a
   space, an empty one is PREFIX alone, and no line ends in spaces, to
