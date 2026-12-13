@@ -262,3 +262,28 @@ func TestARefusalSaysWhatToChange(t *testing.T) {
 		t.Errorf("render_too_large: %q", h)
 	}
 }
+
+// The edge's 429, its own JSON and no code of chartshot's, is said as a
+// rate limit in chartshot's words, where it was passed through as
+// http_429, "Error 1015: ... the website owner's configuration" (t306).
+func TestAnEdgeRateLimitIsSaidAsOne(t *testing.T) {
+	edge := func(wait string) func(http.ResponseWriter) {
+		return func(w http.ResponseWriter) {
+			w.Header().Set("Content-Type", "application/json")
+			if wait != "" {
+				w.Header().Set("Retry-After", wait)
+			}
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = io.WriteString(w, `{"type":"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1015/","title":"Error 1015: You are being rate limited","status":429,"detail":"You are being rate-limited by the website owner's configuration.","error_code":1015}`)
+		}
+	}
+	r, _ := askWith(t, []func(http.ResponseWriter){edge("")})
+	if r.code != exitcode.Limit.Int() || !strings.Contains(r.stderr, "Too many requests at once: the edge in front of the server refused a burst of requests") ||
+		!strings.Contains(r.stderr, "(rate_limited)\nsend fewer at once, and wait a few seconds before the next\n") || strings.Contains(r.stderr, "1015") {
+		t.Errorf("no wait: %+v", r)
+	}
+	r, _ = askWith(t, []func(http.ResponseWriter){edge("10")}, "--no-retry")
+	if r.code != exitcode.Limit.Int() || !strings.Contains(r.stderr, "(rate_limited)\ntry again in 10 s\nsend fewer at once\nsee http://") || !strings.HasSuffix(r.stderr, "/docs/errors#rate_limited\n") {
+		t.Errorf("a wait: %+v", r)
+	}
+}

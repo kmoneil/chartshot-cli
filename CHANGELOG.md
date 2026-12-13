@@ -16,6 +16,12 @@ notes, and will not publish a version without one (RELEASING.md).
   cloud read `lineHeight` now, so the list of what the server does not
   draw yet is shorter. The MCP tools' `theme` says that a colour written
   `palette(N)` is the theme's Nth, as the server's tools say.
+- A 429 from the edge in front of the server, its limit on a burst of
+  requests, is said as a rate limit in chartshot's words, with the code
+  `rate_limited` (exit 7 as before), what to do, and a link to
+  chartshot's page on it. It was passed through as `http_429` in
+  Cloudflare's words, `Error 1015: ... the website owner's
+  configuration`.
 
 ### Fixed
 
