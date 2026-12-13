@@ -31,7 +31,7 @@ func TestHelpCSVComesAPartAtATime(t *testing.T) {
 	// options is every option, as the help of a command in one part
 	// lists them, and nothing else.
 	options := chartshot("help", "csv", "options").stdout
-	if !strings.HasPrefix(options, "options:\n  --ansi ") || !strings.Contains(options, "\n  -y COLUMNS ") || !strings.HasSuffix(options, "  --help                      print this\n") {
+	if !strings.HasPrefix(options, "options:\n  --across ") || !strings.Contains(options, "\n  -y COLUMNS ") || !strings.HasSuffix(options, "  --help                      print this\n") {
 		t.Errorf("help csv options:\n%s", options)
 	}
 	if got := chartshot("csv", "--help", "options").stdout; got != options {

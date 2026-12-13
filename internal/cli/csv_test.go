@@ -1089,8 +1089,8 @@ func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
 			"-y names 2 columns of a long table, drawn in a panel for each name in Region, as lines or bars, and --type is stacked-bars: give -y one of them, for a series each"},
 		{"m,r,a,b,c,d,e\n1,x,1,1,1,1,1\n1,y,1,1,1,1,1\n2,x,1,1,1,1,1\n2,y,1,1,1,1,1\n", []string{"--by", "r", "-y", "a,b,c,d,e"}, exitUsage,
 			"a long table draws a panel for each name in r, with a series in each of each column -y names, up to 4, and -y names 5: give -y fewer"},
-		{"m,r,a,b\n1,p,1,1\n1,q,1,1\n1,s,1,1\n1,u,1,1\n1,v,1,1\n2,p,1,1\n", []string{"--by", "r", "-y", "a,b"}, exitUsage,
-			"-y names 2 columns of a long table, drawn in a panel for each name in r, up to 4, and it holds 5 (p, q, s, u, v): give -y one of them, for a series each"},
+		{"m,r,a,b\n" + thirteenNames, []string{"--by", "r", "-y", "a,b"}, exitUsage,
+			"-y names 2 columns of a long table, drawn in a panel for each name in r, up to 12, and it holds 13 (n01, n02, n03, n04, n05, n06 and 7 more): give -y one of them, for a series each"},
 		{long, []string{"--by", "Regio"}, exitUsage, "did you mean `Region`?"},
 		{"d,who,n\n2026-01-01,A,1\n2026-01-01,A,2\n", []string{"--by", "who"}, exitMalformed,
 			"stdin, line 3: A is beside 2026-01-01 on line 2 too, and --by draws one value for each d and name"},
@@ -2153,8 +2153,18 @@ func TestCSVLeavesRoomForTheWidestLabel(t *testing.T) {
 	}
 }
 
+// thirteenNames is a long table's rows of a name each, n01 to n13: one
+// past the panels --split draws.
+var thirteenNames = func() string {
+	var b strings.Builder
+	for n := 1; n <= 13; n++ {
+		fmt.Fprintf(&b, "1,n%02d,1,1\n", n)
+	}
+	return b.String()
+}()
+
 func TestCSVSplitMistakes(t *testing.T) {
-	five := "x,a,b,c,d,e\nP,1,2,3,4,5\n"
+	thirteen := "x,a,b,c,d,e,f,g,h,i,j,k,l,m\nP,1,2,3,4,5,6,7,8,9,10,11,12,13\n"
 	for _, c := range []struct {
 		csv  string
 		args []string
@@ -2163,7 +2173,7 @@ func TestCSVSplitMistakes(t *testing.T) {
 		{signupsCSV, []string{"--split", "--type", "line-stacked"}, "--split takes --type line or bar, and was given line-stacked: a stack is one whole"},
 		{signupsCSV, []string{"--split", "--type", "pie", "-y", "free"}, "--split takes --type line or bar, and was given pie"},
 		{signupsCSV, []string{"--split", "-y", "pro"}, "--split puts each series in its own panel, and there is one to draw, pro"},
-		{five, []string{"--split"}, "--split draws up to 4 panels, and 5 series are to be drawn (a, b, c, d, e): give -y up to 4 of them"},
+		{thirteen, []string{"--split"}, "--split draws up to 12 panels, and 13 series are to be drawn (a, b, c, d, e, f, g, h, i, j, k, l, m): give -y up to 12 of them"},
 	} {
 		r := csvIn(c.csv, c.args...)
 		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {

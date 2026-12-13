@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --split` draws up to twelve panels, where four was the
+  most. Past four they stand in rows, three across, or two in a canvas
+  under 480 wide; `--across N` stands N in a row (`--across 4 -w 620`).
+  Panels under 240 wide are small multiples: one y scale, its numbers
+  left of the first column alone, the x labels under the bottom row,
+  and with no `-h` the file carries the height laid out for them.
 - `chartshot render --html --table --headings A,B,C` heads the table's
   columns in its own words, one for each, in order, where the headings
   it found (Name, Trend, Sum) are not what the page calls them.

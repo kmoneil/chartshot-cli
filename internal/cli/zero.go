@@ -97,7 +97,8 @@ func (a csvAsk) fromZeroMistake() string {
 // one axis's, or those of --split's panels, each by its own numbers, but
 // for --same-scale's one scale, which keeps 0.
 func (p csvPlot) offZeroNotes() []string {
-	if !p.split {
+	// Small multiples have one y axis, as one plot has (compactScale).
+	if !p.split || p.layout(p.splitLeft()).compact {
 		if p.offZero(p.ys) {
 			return []string{p.offZeroNote(p.ys)}
 		}

@@ -389,9 +389,9 @@ func (t *csvTable) measure(xi, bi int, y string) (ms []int, others []string, bad
 			return nil, nil, bad
 		case slices.Contains(ys, bi):
 			return nil, nil, csvUsage("-y names %s, the column of names --by splits by", t.header[bi])
-		case len(ys) > maxPanels:
+		case len(ys) > perPanel:
 			return nil, nil, csvUsage("a long table draws a panel for each name in %s, with a series in each of each column -y names, up to %d, and -y names %d: give -y fewer",
-				t.header[bi], maxPanels, len(ys))
+				t.header[bi], perPanel, len(ys))
 		}
 		return ys, nil, nil
 	}
