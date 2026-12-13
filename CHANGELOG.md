@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --missing VALUES` reads the numbers a logger writes
+  for a fault (`--missing -999,85.0`) as gaps, in every column but x,
+  compared as numbers (85,0 in a German file is 85.0), and before the
+  numbers are read, so a fault's 85.0 gives a column of whole numbers
+  no decimal place. A note for each column says how many cells and on
+  which lines, among those that come first; a value found in no cell is
+  said too. `--gaps` reads only cells that are not numbers.
 - `chartshot csv --mark-from COLUMN` carries a column of comments onto
   the chart: each cell with words is a mark at its row, as `--mark`
   writes one, and the column is not drawn. Comments at one place (a long

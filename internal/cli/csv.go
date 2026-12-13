@@ -39,7 +39,7 @@ var csvTasks = []Task{
 	{"numbers", "numbers as a spreadsheet writes them", "--decimal"},
 	{"numbers", "the value axis's ends, as a score's scale", "--max, --min, --from-zero, --log"},
 	{"numbers", "a column multiplied, a rate made a count", "--scale"},
-	{"gaps", "cells that are not numbers, as gaps", "--gaps"},
+	{"gaps", "cells that are not numbers, or a fault's, as gaps", "--gaps, --missing"},
 	{"long", "a series for each name in a long table", "--by"},
 	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, -n, --ranges"},
 	{"every", "dates put into months, weeks or days", "--every"},
@@ -143,7 +143,10 @@ var csvCommand = Command{
 		"said in a word), and so is a formula that failed (#DIV/0!), which\n" +
 		"stderr counts too. A column of numbers with a cell that is not one (1O\n" +
 		"for 10) is left out with a warning, and the exit is 4; --gaps keeps\n" +
-		"it, reading each such cell as a gap, and stderr names them.\n" +
+		"it, reading each such cell as a gap, and stderr names them. --missing\n" +
+		"-999,85.0 reads each cell of those numbers as a gap, in every column\n" +
+		"but x: the values a logger writes for a fault, which are numbers and\n" +
+		"would be drawn as readings; stderr counts them in each column.\n" +
 		"\n" +
 		"A long table (--by):\n" +
 		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
@@ -461,6 +464,8 @@ var csvCommand = Command{
 		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
 		columns := fs.Bool("columns", false, "print each column as csv reads it, what it holds (dates, numbers and their unit, labels, answers on a scale) and its blanks, and draw nothing")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
+		var missing listFlag
+		fs.Var(&missing, "missing", "read each cell of these `NUMBERS` as a gap, after commas (-999,85.0): the values a logger writes for a fault, compared as numbers in every column but x, and counted on stderr")
 		dates := fs.String("dates", "", "how dates written with slashes are read where no cell says (a number past 12 does): `ORDER` is month-first, 11/30/2026 as the US writes it, or day-first, 30/11/2026")
 		tz := fs.String("tz", "", "draw times written with their zone (Z, +02:00) on the clock of `ZONE`, Europe/Berlin or +02:00, and --mark's too; in UTC when not given")
 		return func(ctx context.Context, inv *Invocation) report.Report {
@@ -537,6 +542,9 @@ var csvCommand = Command{
 			}
 			units, unitBad := unitPairs(unit)
 			if unitBad != "" {
+				return inv.usagef("%s", unitBad)
+			}
+			if ask.missing, unitBad = missingValues(missing); unitBad != "" {
 				return inv.usagef("%s", unitBad)
 			}
 			ask.units = units
@@ -1407,6 +1415,8 @@ type csvAsk struct {
 	// labels writes the numbers on the bars; unit is --unit's, the
 	// numbers' unit; and slide makes the text larger.
 	highlight []string
+	// missing is --missing's numbers, each read as a gap.
+	missing []missingValue
 	// marks are --mark's, and markBad what is wrong with one as given;
 	// markFrom is --mark-from's column of comments, each a mark.
 	marks    []mark
@@ -1496,7 +1506,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Said of the file's own table, before it is put wide, in date order
 	// or into periods, each a table of its own (t92).
 	around := t.aroundNote()
-	readNotes := slices.Concat(nonEmpty([]string{t.readAs}), t.readDates, t.readNumbers(ask.decimal, xi))
+	t, missed := t.withoutMissing(ask.missing, ask.decimal, xi)
+	readNotes := slices.Concat(nonEmpty([]string{t.readAs}), t.readDates, missed, t.readNumbers(ask.decimal, xi))
 	scaled, bad := t.prepared(xi, ask)
 	if bad != nil {
 		return *bad

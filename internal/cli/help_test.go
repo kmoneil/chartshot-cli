@@ -13,12 +13,12 @@ import (
 func TestHelpCSVComesAPartAtATime(t *testing.T) {
 	short := chartshot("help", "csv").stdout
 	if strings.Contains(short, "\nGaps:\n") || strings.Contains(short, "\noptions:\n") ||
-		!strings.Contains(short, "\n  gaps      cells that are not numbers, as gaps") ||
+		!strings.Contains(short, "\n  gaps      cells that are not numbers, or a fault's, as gaps") ||
 		!strings.HasSuffix(short, "\n\nA part: chartshot help csv PART (options for every option, all for the whole).\n") {
 		t.Errorf("help csv:\n%s", short)
 	}
 	gaps := chartshot("help", "csv", "gaps").stdout
-	if !strings.HasPrefix(gaps, "Gaps:\nAn empty cell,") || !strings.HasSuffix(gaps, "names them.\n") || strings.Contains(gaps, "options:") {
+	if !strings.HasPrefix(gaps, "Gaps:\nAn empty cell,") || !strings.HasSuffix(gaps, "counts them in each column.\n") || strings.Contains(gaps, "options:") {
 		t.Errorf("help csv gaps:\n%s", gaps)
 	}
 	// --help with a part is the same; with a file, the help without one.

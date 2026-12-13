@@ -573,7 +573,8 @@ render does; the option is then not kept.
   axis, the first when not given. `-y` is the columns drawn,
   comma-separated: when not given, every one but x that holds numbers.
   A column of numbers left out for a cell that is not one (`1O`) is a
-  warning, and exit 4; `--gaps` draws such cells as gaps.
+  warning, and exit 4; `--gaps` draws such cells as gaps, and
+  `--missing -999` a logger's fault values.
 - `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
   `bar-horizontal`, `scatter`, `pie`, `sankey`, `likert`, `sparkline` or `number`: `line` along
   dates, months, years, quarters or times of day; else `bar`. A scatter
