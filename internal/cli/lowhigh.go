@@ -21,8 +21,8 @@ func (a csvAsk) lowHighMistake() string {
 	switch {
 	case !a.lowHigh:
 		return ""
-	case a.every == "" || !a.mean:
-		return "--low-high draws each period's lowest and highest row about its mean: give --every PERIOD --mean"
+	case !a.mean:
+		return "--low-high draws the lowest and highest of the rows put into one about their mean or median: give --mean or --median, with --every PERIOD or for the rows of one name"
 	case a.split:
 		return "--low-high draws a band about each line, or whiskers on each bar, in one plot: leave out --split"
 	case a.kind != "" && a.kind != "line" && a.kind != "bar":

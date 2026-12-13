@@ -18,10 +18,26 @@ func (a csvAsk) grouped() bool {
 	return a.every == "" && (a.count || a.sum || a.mean)
 }
 
+// averaging is how the rows put into one are averaged: "median" with
+// --median, "mean" with --mean, else "" (summed or counted).
+func (a csvAsk) averaging() string {
+	switch {
+	case a.median:
+		return "median"
+	case a.mean:
+		return "mean"
+	}
+	return ""
+}
+
 // groupMistake is what is wrong with --count, --sum and --mean as they
 // were given together, or "".
 func (a csvAsk) groupMistake() string {
 	switch {
+	case a.median && (a.count || a.sum):
+		return "--median takes the middle of a column's numbers for each name, and --count and --sum count or add them up: give one"
+	case a.median && (a.kind == "number" || a.kind == "sparkline"):
+		return "--median is of the rows put into one along x, and a tile or a sparkline draws a column alone: --mean or --last"
 	case a.count && (a.sum || a.mean):
 		return "--count counts the rows of each name, and --sum and --mean are of a column's numbers: give one"
 	case a.sum && a.mean:
@@ -139,12 +155,15 @@ func byName(cell string) string {
 }
 
 // byNames is t with the rows of one name in column xi put into one: the
-// name, then each of the columns ys summed, or averaged with mean, in its
-// unit; a row a name, in the order the names are met. It is --every's
+// name, then each of the columns ys summed, or with how their mean or
+// median, in its unit, the lowest and highest of each kept; a row a name, in the order the names are met. It is --every's
 // table with names for periods. A row with nothing in column xi has no
 // name to go under and is left out: blank is how many.
-func (t *csvTable) byNames(xi int, ys []int, mean bool) (out *csvTable, blank int) {
+func (t *csvTable) byNames(xi int, ys []int, how string) (out *csvTable, blank int) {
 	out = &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below, numbers: t.unitsOf(ys)}
+	if how != "" {
+		out.lowHigh = lowHighs{}
+	}
 	// Its names are x's cells as written, read with x's decimal mark: 1,5
 	// and 10,5 of a file of semicolons are numbers to inNumberOrder.
 	out.numbers[0].mark = t.mark(xi)
@@ -174,7 +193,10 @@ func (t *csvTable) byNames(xi int, ys []int, mean bool) (out *csvTable, blank in
 	for n, b := range buckets {
 		row := []string{names[n]}
 		for c := range ys {
-			row = append(row, b.text(c, places[c], mean))
+			row = append(row, b.text(c, places[c], how))
+			if how != "" && b.counts[c] > 0 {
+				out.lowHigh.put(t.header[ys[c]], names[n], b.lows[c], b.high[c])
+			}
 		}
 		out.rows = append(out.rows, row)
 		out.lines = append(out.lines, b.line)
@@ -210,6 +232,8 @@ func (a csvAsk) groupedHow() string {
 	switch {
 	case a.count:
 		return "counted"
+	case a.median:
+		return "as medians"
 	case a.mean:
 		return "averaged"
 	}
@@ -259,7 +283,10 @@ func (t *csvTable) nothingToGroup(xi int, xKind string, ask csvAsk) *report.Repo
 		return nil
 	}
 	flag, does, done := "--sum", "adds up", "added up"
-	if ask.mean {
+	switch {
+	case ask.median:
+		flag, does, done = "--median", "takes the middle of", "taken as their middle"
+	case ask.mean:
 		flag, does, done = "--mean", "averages", "averaged"
 	}
 	if ask.by != "" {

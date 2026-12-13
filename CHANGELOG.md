@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --median` puts the rows of one name along x, or of a
+  period with `--every`, into their middle, as `--mean` puts them into
+  their mean: benchmark runs of a commit. With `--low-high`, the rows
+  of one name are drawn too, as a period's are: whiskers from their
+  lowest to their highest on bars, a band about a line. With `--by`, a
+  long table's name beside one x on several rows is put into one by
+  `--mean` or `--median`, where it was refused, with `-n`'s counts.
 - `chartshot csv --every PERIOD --mean --low-high` draws each period's
   lowest and highest row about its mean: on a line, a faint band in
   the line's colour under it (two lines stacked and unseen, the space

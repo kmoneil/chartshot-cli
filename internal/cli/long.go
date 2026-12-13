@@ -36,7 +36,7 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 	if bad != nil || len(ms) == 0 {
 		return nil, nil, nil, nil, bad
 	}
-	wide, names, nameless, bad := t.widen(xi, bi, ms)
+	wide, names, nameless, bad := t.widen(xi, bi, ms, map[bool]string{true: ask.averaging()}[ask.grouped()])
 	if bad != nil {
 		return nil, nil, nil, nil, bad
 	}
@@ -417,7 +417,7 @@ func (t *csvTable) measure(xi, bi int, y string) (ms []int, others []string, bad
 // in t does. A row with no name is left out, and its line is in
 // nameless; a name twice beside one x is an error: --by draws one value
 // for each.
-func (t *csvTable) widen(xi, bi int, ms []int) (wide *csvTable, names []string, nameless []int, bad *report.Report) {
+func (t *csvTable) widen(xi, bi int, ms []int, how string) (wide *csvTable, names []string, nameless []int, bad *report.Report) {
 	// column is each row's column in wide, found over every row before
 	// any is written, so each name has one; 0 for a row with no name.
 	column := make([]int, len(t.rows))
@@ -437,7 +437,76 @@ func (t *csvTable) widen(xi, bi int, ms []int) (wide *csvTable, names []string, 
 	if len(names) == 0 {
 		return nil, nil, nil, invalidCSV(fmt.Sprintf("%s's %s has no names to draw a series for", t.shown, t.header[bi]), "")
 	}
-	wide = &csvTable{
+	wide = t.wideHeader(xi, names, ms)
+	at := map[string]int{}
+	from := map[[2]string]int{}
+	// runs is each cell's numbers, by its row and column in wide, where
+	// how puts a name's repeats beside one x into one.
+	runs := map[[2]int][]float64{}
+	for r, row := range t.rows {
+		if column[r] == 0 {
+			continue
+		}
+		x, name := strings.TrimSpace(row[xi]), strings.TrimSpace(row[bi])
+		if first, twice := from[[2]string{x, name}]; twice && how == "" {
+			return nil, nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: %s is beside %s on line %d too, and --by draws one value for each %s and name",
+				t.shown, t.lines[r], name, x, first, t.header[xi]), "one row for each: --mean or --median puts them into one, or sum or pick them first")
+		}
+		from[[2]string{x, name}] = t.lines[r]
+		w, ok := at[x]
+		if !ok {
+			w = len(wide.rows)
+			at[x] = w
+			wide.rows = append(wide.rows, append([]string{row[xi]}, make([]string, len(names)*len(ms))...))
+			wide.lines = append(wide.lines, t.lines[r])
+		}
+		for k, m := range ms {
+			c := (column[r]-1)*len(ms) + k + 1
+			wide.rows[w][c] = row[m]
+			if v, gap, ok := t.cell(m, row[m]); how != "" && ok && !gap {
+				runs[[2]int{w, c}] = append(runs[[2]int{w, c}], v)
+			}
+		}
+	}
+	wide.averageRuns(runs, how, t.places(ms), len(ms))
+	return wide, names, nameless, nil
+}
+
+// averageRuns is --mean's or --median's of a long table's names beside
+// one x on several rows (how), runs by the row and column of wide each
+// is in: their mean or median written in the cell, their lowest and
+// highest kept, for --low-high, and how many each is of, for -n.
+// Nothing where no name repeats.
+func (wide *csvTable) averageRuns(runs map[[2]int][]float64, how string, places []int, measures int) {
+	for at, values := range runs {
+		if len(values) < 2 {
+			continue
+		}
+		if wide.lowHigh == nil {
+			wide.lowHigh = lowHighs{}
+		}
+		w, c := at[0], at[1]
+		wide.rows[w][c] = averaged(values, places[(c-1)%measures], how)
+		wide.lowHigh.put(wide.header[c], strings.TrimSpace(wide.rows[w][0]), slices.Min(values), slices.Max(values))
+	}
+	if wide.lowHigh == nil {
+		return
+	}
+	wide.counted = map[string][]int{}
+	for w, row := range wide.rows {
+		counts := make([]int, len(wide.header))
+		for c := 1; c < len(counts); c++ {
+			counts[c] = len(runs[[2]int{w, c}])
+		}
+		wide.counted[strings.TrimSpace(row[0])] = counts
+	}
+}
+
+// wideHeader is the table a long one is put wide into, with no rows
+// yet: x, then a column for each name and measure ms, named as in t,
+// each reading its numbers as its measure does in t.
+func (t *csvTable) wideHeader(xi int, names []string, ms []int) *csvTable {
+	wide := &csvTable{
 		shown: t.shown, comma: t.comma, above: t.above, below: t.below,
 		header:  []string{t.header[xi]},
 		numbers: []columnNumbers{t.numbers[xi]},
@@ -459,30 +528,7 @@ func (t *csvTable) widen(xi, bi int, ms []int) (wide *csvTable, names []string, 
 			wide.numbers = append(wide.numbers, t.numbers[m])
 		}
 	}
-	at := map[string]int{}
-	from := map[[2]string]int{}
-	for r, row := range t.rows {
-		if column[r] == 0 {
-			continue
-		}
-		x, name := strings.TrimSpace(row[xi]), strings.TrimSpace(row[bi])
-		if first, twice := from[[2]string{x, name}]; twice {
-			return nil, nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: %s is beside %s on line %d too, and --by draws one value for each %s and name",
-				t.shown, t.lines[r], name, x, first, t.header[xi]), "one row for each: sum or pick them first")
-		}
-		from[[2]string{x, name}] = t.lines[r]
-		w, ok := at[x]
-		if !ok {
-			w = len(wide.rows)
-			at[x] = w
-			wide.rows = append(wide.rows, append([]string{row[xi]}, make([]string, len(names)*len(ms))...))
-			wide.lines = append(wide.lines, t.lines[r])
-		}
-		for k, m := range ms {
-			wide.rows[w][(column[r]-1)*len(ms)+k+1] = row[m]
-		}
-	}
-	return wide, names, nameless, nil
+	return wide
 }
 
 // lineList is line numbers as a note gives them: 4; 4 and 9; or the

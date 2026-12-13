@@ -447,6 +447,8 @@ func (a csvAsk) aggregated(kind string, names []string) string {
 		// A name that says it already is written as it is: --name's
 		// 'Mean satisfaction' read 'mean Mean satisfaction' (t194).
 		return names[0]
+	case a.median:
+		return "median " + names[0]
 	case a.mean:
 		return "mean " + names[0]
 	}

@@ -79,19 +79,21 @@ func periodX(period string, start time.Time, months monthsAs, years bool) string
 }
 
 // bucket is one period's rows: each column's sum, how many of its cells
-// were numbers rather than gaps, and the lowest and highest of them.
+// were numbers rather than gaps, the lowest and highest of them, and the
+// numbers themselves, for a median.
 type bucket struct {
 	start      time.Time
 	line       int
 	sums       []float64
 	counts     []int
 	lows, high []float64
+	values     [][]float64
 }
 
 // newBucket is a period, or a name's rows, from start, whose first row
 // is on line, for n columns.
 func newBucket(start time.Time, line, n int) *bucket {
-	return &bucket{start: start, line: line, sums: make([]float64, n), counts: make([]int, n), lows: make([]float64, n), high: make([]float64, n)}
+	return &bucket{start: start, line: line, sums: make([]float64, n), counts: make([]int, n), lows: make([]float64, n), high: make([]float64, n), values: make([][]float64, n)}
 }
 
 // every sums each of the columns ys over each period of the dates in
@@ -102,7 +104,7 @@ func newBucket(start time.Time, line, n int) *bucket {
 // dip, and notes say so.
 // problem is set, and nothing else, when the dates are already a period
 // or more apart and no period holds two rows.
-func (t *csvTable) every(xi int, ys []int, period string, mean bool, months monthsAs) (out *csvTable, notes []string, problem string) {
+func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs) (out *csvTable, notes []string, problem string) {
 	stamps := t.stamps(xi)
 	step := spacing(stamps)
 	buckets := t.bucketize(stamps, ys, period)
@@ -113,10 +115,10 @@ func (t *csvTable) every(xi int, ys []int, period string, mean bool, months mont
 	}
 	// A date written no finer than the period (2026-03 for a month) is a
 	// whole one, never part of one.
-	if !mean && step > 0 && t.dateStep(xi) < shortest[period] {
+	if how == "" && step > 0 && t.dateStep(xi) < shortest[period] {
 		buckets, notes = partPeriods(buckets, stamps, step, period)
 	}
-	return t.periodTable(buckets, ys, period, mean, months), notes, ""
+	return t.periodTable(buckets, ys, period, how, months), notes, ""
 }
 
 // stamps is the date of each row, from column xi, in UTC.
@@ -166,6 +168,7 @@ func (b *bucket) add(t *csvTable, row []string, ys []int) {
 			}
 			b.sums[c] += v
 			b.counts[c]++
+			b.values[c] = append(b.values[c], v)
 		}
 	}
 }
@@ -206,26 +209,22 @@ func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, peri
 
 // periodTable is the table every makes of its periods: each period as
 // periodX writes it, then each column's sum or mean, in its unit.
-func (t *csvTable) periodTable(buckets []*bucket, ys []int, period string, mean bool, months monthsAs) *csvTable {
+func (t *csvTable) periodTable(buckets []*bucket, ys []int, period, how string, months monthsAs) *csvTable {
 	years := buckets[0].start.Year() != buckets[len(buckets)-1].start.Year()
 	out := &csvTable{shown: t.shown, header: []string{period}, numbers: t.unitsOf(ys)}
 	for _, i := range ys {
 		out.header = append(out.header, t.header[i])
 	}
 	places := t.places(ys)
-	if mean {
-		out.lowHigh = map[string]map[string][2]float64{}
+	if how != "" {
+		out.lowHigh = lowHighs{}
 	}
 	for _, b := range buckets {
 		row := []string{periodX(period, b.start, months, years)}
 		for c := range ys {
-			row = append(row, b.text(c, places[c], mean))
-			if mean && b.counts[c] > 0 {
-				name := t.header[ys[c]]
-				if out.lowHigh[name] == nil {
-					out.lowHigh[name] = map[string][2]float64{}
-				}
-				out.lowHigh[name][row[0]] = [2]float64{b.lows[c], b.high[c]}
+			row = append(row, b.text(c, places[c], how))
+			if how != "" && b.counts[c] > 0 {
+				out.lowHigh.put(t.header[ys[c]], row[0], b.lows[c], b.high[c])
 			}
 		}
 		out.rows = append(out.rows, row)
@@ -249,17 +248,48 @@ func (t *csvTable) places(ys []int) []int {
 }
 
 // text is the period's cell of column c: empty when the column had no
-// number in it, else its sum rounded to places, or its mean rounded to
-// four figures or to places, whichever keeps more.
-func (b *bucket) text(c, places int, mean bool) string {
+// number in it, else its sum rounded to places, or with how its mean or
+// median (averaged).
+func (b *bucket) text(c, places int, how string) string {
 	switch {
 	case b.counts[c] == 0:
 		return ""
-	case mean:
-		v := b.sums[c] / float64(b.counts[c])
-		return strconv.FormatFloat(roundTo(v, max(places, 3-magnitude(v))), 'f', -1, 64)
+	case how != "":
+		return averaged(b.values[c], places, how)
 	}
 	return strconv.FormatFloat(roundTo(b.sums[c], places), 'f', -1, 64)
+}
+
+// averaged is the mean of values, or with how "median" their median,
+// rounded to four figures or to places, whichever keeps more.
+func averaged(values []float64, places int, how string) string {
+	v := 0.0
+	if how == "median" {
+		sorted := slices.Sorted(slices.Values(values))
+		n := len(sorted)
+		v = sorted[n/2]
+		if n%2 == 0 {
+			v = (sorted[n/2-1] + sorted[n/2]) / 2
+		}
+	} else {
+		for _, x := range values {
+			v += x
+		}
+		v /= float64(len(values))
+	}
+	return strconv.FormatFloat(roundTo(v, max(places, 3-magnitude(v))), 'f', -1, 64)
+}
+
+// lowHighs is the lowest and the highest of the rows put into one, by
+// the column's name and the place along x as x writes it (--low-high).
+type lowHighs map[string]map[string][2]float64
+
+// put keeps low and high of the column named at x.
+func (lh lowHighs) put(column, x string, low, high float64) {
+	if lh[column] == nil {
+		lh[column] = map[string][2]float64{}
+	}
+	lh[column][x] = [2]float64{low, high}
 }
 
 // spacing is how far apart the dates usually are: the median of the steps

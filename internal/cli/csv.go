@@ -41,7 +41,7 @@ var csvTasks = []Task{
 	{"numbers", "a column multiplied, a rate made a count", "--scale"},
 	{"gaps", "cells that are not numbers, or a fault's, as gaps", "--gaps, --missing"},
 	{"long", "a series for each name in a long table", "--by"},
-	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, -n, --ranges"},
+	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, --median, -n, --ranges"},
 	{"every", "dates put into months, weeks or days, lows and highs", "--every, --low-high"},
 	{"every", "a noisy series as its rolling mean", "--rolling"},
 	{"names", "a series named, a title and a subtitle", "--name, --title, --subtitle, --footnote"},
@@ -159,13 +159,17 @@ var csvCommand = Command{
 		"Umsatz=Revenue renames a column in every panel and the legend, and\n" +
 		"--name Nord=North a panel.\n" +
 		"\n" +
-		"A row a thing (--count, --sum, --mean):\n" +
+		"A row a thing (--count, --sum, --mean, --median):\n" +
 		"A table of a row a thing (a row an answer, an order, an error) is put\n" +
 		"into a row a name first: --count draws how many rows each name along x\n" +
 		"has, and with --by a series for each name in a second column (answers\n" +
 		"by team); --sum adds up the rows of each name, and --mean averages\n" +
 		"them, and with -n writes under each name how many rows its mean is\n" +
-		"of, n = 12. With --every, --count is how many rows each period has.\n" +
+		"of, n = 12; --median takes their middle. --low-high draws the lowest\n" +
+		"and highest of each name's rows about it: whiskers on bars, a band\n" +
+		"about a line (benchmark runs of a commit, as a median with their\n" +
+		"range). With --by, a name repeated beside one x is put into one so.\n" +
+		"With --every, --count is how many rows each period has.\n" +
 		"Names that are numbers go in number order, and rows with no name are\n" +
 		"left out. Names along x are in the file's order: --order Low,Medium,High\n" +
 		"puts them in another, and the answers of a scale csv knows (Strongly\n" +
@@ -458,7 +462,8 @@ var csvCommand = Command{
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series), side by side where -w and -h are wide", maxPanels))
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
 		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
-		lowHigh := fs.Bool("low-high", false, "with --every and --mean, draw each period's lowest and highest row about its mean: a band about a line, whiskers on bars")
+		median := fs.Bool("median", false, "as --mean, the middle of the rows put into one in place of their mean: benchmark runs, a skewed spread")
+		lowHigh := fs.Bool("low-high", false, "with --mean or --median, draw the lowest and the highest of the rows put into each one about it, a period's (--every) or a name's: a band about a line, whiskers on bars")
 		withN := fs.Bool("n", false, "with --mean, write under each name along x how many rows its mean is of: n = 12")
 		var scales listFlag
 		fs.Var(&scales, "scale", "multiply a column's numbers by a factor, `COLUMN=FACTOR`: requests_per_min=5 for a rate a minute in rows 5 minutes apart, ms=0.001 for seconds; more after commas, or --scale again")
@@ -543,7 +548,7 @@ var csvCommand = Command{
 			commas := table.commaNames()
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
-			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
+			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: *rolling, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh}
 			for i, m := range marked {
@@ -733,7 +738,7 @@ type csvTable struct {
 	// lowHigh is the lowest and the highest number of the rows --every
 	// --mean put into each period, by the column's name and the period
 	// as x writes it, for --low-high; nil for a table of no periods.
-	lowHigh map[string]map[string][2]float64
+	lowHigh lowHighs
 	header  []string
 	rows    [][]string
 	// lines is the line each row starts on, for an error to point at.
@@ -1421,6 +1426,9 @@ type csvAsk struct {
 	sameScale bool
 	every     string
 	mean      bool
+	// median is --median, which sets mean too: the middle of the rows
+	// put into one, not their mean.
+	median bool
 	// sum and count, and mean without every, put the rows of one name
 	// along x into one: added up, counted, or averaged.
 	sum, count bool
@@ -1628,7 +1636,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count}
 	p.ys = p.drawnOrder()
 	p.markFrom = ask.markFrom
-	p.lowHigh = map[bool]string{true: ask.every}[ask.lowHigh]
+	p.lowHigh = map[bool]string{true: cmp.Or(ask.every, t.header[xi])}[ask.lowHigh]
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1749,12 +1757,14 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 			xKind = "time"
 		}
 		return t, xi, ys, xKind, notes, nil
-	case ask.grouped():
+	case ask.grouped() && t.lowHigh == nil:
+		// A long table's repeats are averaged as it is put wide (widen),
+		// each name's lowest and highest kept: not again here.
 		if bad := t.nothingToGroup(xi, xKind, ask); bad != nil {
 			return nil, 0, nil, "", nil, bad
 		}
 		var blank int
-		t, blank = t.byNames(xi, ys, ask.mean)
+		t, blank = t.byNames(xi, ys, ask.averaging())
 		if blank > 0 {
 			notes = append(notes, doubt(fmt.Sprintf("left out %d %s with nothing in %s", blank, plural(blank, "row", "rows"), header)))
 		}
@@ -2072,7 +2082,7 @@ func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		return nil, nil, invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
 			"-x names a column of dates (2026-01-05)")
 	}
-	out, notes, problem := t.every(xi, ys, ask.every, ask.mean, ask.namesMonths())
+	out, notes, problem := t.every(xi, ys, ask.every, ask.averaging(), ask.namesMonths())
 	if problem != "" {
 		return nil, nil, csvUsage("%s", problem)
 	}
@@ -2581,6 +2591,8 @@ func (a csvAsk) counted(n, rows int) string {
 	switch {
 	case a.count:
 		verb = "counted"
+	case a.median:
+		verb = "as medians"
 	case a.mean:
 		verb = "averaged"
 	}

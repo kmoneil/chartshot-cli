@@ -52,13 +52,57 @@ func TestCSVDrawsEachPeriodsLowAndHigh(t *testing.T) {
 	}
 
 	for argv, want := range map[string]string{
-		"--every day --low-high": "--low-high draws each period's lowest and highest row about its mean: give --every PERIOD --mean",
-		"--low-high":             "give --every PERIOD --mean",
+		"--every day --low-high": "--low-high draws the lowest and highest of the rows put into one about their mean or median: give --mean or --median",
+		"--low-high":             "give --mean or --median, with --every PERIOD or for the rows of one name",
 		"--every day --mean --low-high --type pie":      "--low-high draws a band about a line or whiskers on bars, and --type pie is neither",
 		"--every day --mean --low-high --split -y temp": "leave out --split",
 	} {
 		if r := csvIn(readings, strings.Fields(argv)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
 			t.Errorf("%s: %+v\nwant %q", argv, r, want)
 		}
+	}
+}
+
+// Rows that repeat one x, benchmark runs of a commit, are drawn as their
+// mean or --median's middle with --low-high's whiskers from the lowest
+// to the highest (t290), as a period's are; a long table's names beside
+// one x on several rows too, where --by refused them, with -n's counts.
+func TestCSVDrawsRepeatedRowsAsAMedianAndTheirRange(t *testing.T) {
+	const runs = "commit,ms\na1,120\na1,130\na1,125\nb2,110\nb2,140\nb2,100\n"
+	r := csvIn(runs, "--median", "--low-high")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != "[125,110]" {
+		t.Errorf("medians: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "errorBar")); got != `{"data":[[120,130],[100,140]]}` {
+		t.Errorf("whiskers: %s", got)
+	}
+	if got := path(t, o, "title", "text"); got != "median ms by commit" {
+		t.Errorf("title %v", got)
+	}
+	for _, note := range []string{"bar of ms by commit (labels), 2 names as medians from 6 rows\n", "the whisker on each bar runs from the lowest row of its commit to the highest (--low-high)\n"} {
+		if !strings.Contains(r.stderr, note) {
+			t.Errorf("stderr %s\nwant %q", r.stderr, note)
+		}
+	}
+	if got := jsonOf(path(t, optionOf(t, csvIn(runs, "--mean")), "series", 0, "data")); got != "[125,116.7]" {
+		t.Errorf("means: %s", got)
+	}
+
+	const variants = "commit,variant,ms\na1,cold,120\na1,cold,130\na1,warm,80\na1,warm,90\nb2,cold,110\nb2,cold,140\nb2,warm,70\nb2,warm,75\n"
+	o = optionOf(t, csvIn(variants, "--by", "variant", "--mean", "--low-high", "-n"))
+	for n, want := range []string{`[125,125] {"data":[[120,130],[110,140]]}`, `[85,72.5] {"data":[[80,90],[70,75]]}`} {
+		if got := jsonOf(path(t, o, "series", n, "data")) + " " + jsonOf(path(t, o, "series", n, "errorBar")); got != want {
+			t.Errorf("%s: %s, want %s", path(t, o, "series", n, "name"), got, want)
+		}
+	}
+	if got := jsonOf(path(t, o, "xAxis", "data")); got != `["a1\nn = 2","b2\nn = 2"]` {
+		t.Errorf("-n: %s", got)
+	}
+	if r := csvIn(variants, "--by", "variant"); r.code == exitOK || !strings.Contains(r.stderr, "one row for each: --mean or --median puts them into one") {
+		t.Errorf("--by alone: %+v", r)
+	}
+	if r := csvIn(runs, "--median", "--sum"); r.code != exitUsage || !strings.Contains(r.stderr, "--median takes the middle of a column's numbers for each name, and --count and --sum count or add them up: give one") {
+		t.Errorf("--median --sum: %+v", r)
 	}
 }
