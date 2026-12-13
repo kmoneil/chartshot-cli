@@ -35,6 +35,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot help csv tiles` and the guide say that a sparkline is 240
+  wide and a number tile 200, and that the same `-w` on both calls
+  (`-w 240`) gives every file of a `-d` set one width, for a column of
+  both that lines up.
 - `chartshot csv`'s notes on stderr come in two groups after the line
   saying what was drawn: first those that say the chart may not show
   the file's numbers (a total that does not match its column, rows

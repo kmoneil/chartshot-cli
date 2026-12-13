@@ -346,7 +346,8 @@ var csvCommand = Command{
 		"but short past a million ($2.6M) unless --full, and in a -d set with\n" +
 		"one past a million, past a hundred thousand too (886K), one style for\n" +
 		"the set. It is 200 by 60, and -d names each beside its sparkline:\n" +
-		"gateway-number.json.\n" +
+		"gateway-number.json. A column of both lines up at one width: give each\n" +
+		"call the same -w (-w 240), which every file of its set carries.\n" +
 		"\n" +
 		"Panels (--split):\n" +
 		"--split puts each series in its own panel, one above the next, each\n" +

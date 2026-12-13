@@ -90,6 +90,30 @@ func TestCSVWritesANumberTileAColumn(t *testing.T) {
 	}
 }
 
+// A sparkline is 240 wide and a tile 200, so a page that stacks a set
+// of both in one column was ragged (t322): -w given to each call is the
+// width every file of both sets carries, and help's tiles part says so.
+func TestCSVSparklinesAndTilesOfASetAtOneWidth(t *testing.T) {
+	inTempDir(t, map[string]string{"signups.csv": signupsCSV})
+	widths := map[string]float64{}
+	for _, kind := range []string{"sparkline", "number"} {
+		if r := runCSV("signups.csv", "--type", kind, "-d", "tiles", "-w", "240"); r.code != exitOK {
+			t.Fatalf("%s: exit %d, %q", kind, r.code, r.stderr)
+		}
+	}
+	for _, name := range []string{"free", "pro", "team", "free-number", "pro-number", "team-number"} {
+		widths[name], _ = fileJSON(t, filepath.Join("tiles", name+".json"))["width"].(float64)
+	}
+	for name, w := range widths {
+		if w != 240 {
+			t.Errorf("%s is %v wide: %v", name, w, widths)
+		}
+	}
+	if r := chartshot("help", "csv", "tiles"); !strings.Contains(r.stdout, "A column of both lines up at one width: give each\ncall the same -w (-w 240)") {
+		t.Errorf("help csv tiles:\n%s", r.stdout)
+	}
+}
+
 // A set of tiles is written in one style: with one past a million, those
 // past a hundred thousand are short too, 886K beside 13.2M, where they
 // were whole beside it (t180). A smaller one stays whole.

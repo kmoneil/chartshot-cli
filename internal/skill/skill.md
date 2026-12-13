@@ -670,7 +670,7 @@ example to start from.
 |---|---|---|
 | how something changed over time | a line; steps for a value that jumps; a bump chart for ranks | `line`, `line-steps`, `line-bump` |
 | two times compared, item by item | a slope, or dumbbells | `line-slope`, `scatter-dumbbell` |
-| a trend in a table cell or a line of text | a sparkline (`csv --type sparkline -d DIR`: one a column); its total as a tile, `--type number` | `sparkline` |
+| a trend in a table cell or a line of text | a sparkline (`csv --type sparkline -d DIR`: one a column); its total as a tile, `--type number` (200 wide to its 240: `-w 240` on both) | `sparkline` |
 | amounts compared | bars, sorted largest first unless the order means something | `bar`, `bar-horizontal` for long names |
 | above or below zero, or a target | bars both ways from the line; a bullet for one value | `bar-diverging`, `bar-bullet` |
 | how a total is reached | a waterfall | `bar-waterfall` |
