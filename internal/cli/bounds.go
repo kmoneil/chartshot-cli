@@ -80,8 +80,10 @@ func (p csvPlot) bounded(o obj) (obj, []string, *report.Report) {
 		return nil, nil, csvUsage("--min %s starts the axis above 0, and a bar's length is its number from 0, so the bars would read short: under bars --min is 0 or under, or --type line draws the numbers as points", formatNumber(*b.bottom))
 	}
 	for _, key := range []string{"xAxis", "yAxis"} {
-		if p.kind == "scatter" && key == "xAxis" {
-			continue // a scatter's x is a column's, not the one drawn
+		if key == "xAxis" && (p.kind == "scatter" || p.valueX()) {
+			// A scatter's x, and a line's along numbers (t310), is the x
+			// column's, not the one --min and --max are of.
+			continue
 		}
 		o = setKey(o, key, eachAxis(keyOf(o, key), func(axis obj) obj {
 			// Not a hidden axis's (bandedTargets), which is the bars'.

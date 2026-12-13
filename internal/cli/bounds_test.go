@@ -28,6 +28,12 @@ func TestCSVSetsTheValueAxissEnds(t *testing.T) {
 	if path(t, o, "yAxis", "max") != 10.0 || strings.Contains(jsonOf(path(t, o, "xAxis")), "max") {
 		t.Errorf("scatter: %s", jsonOf(o))
 	}
+	// So is a line's along numbers (t310): steps 0 to 3000 drew on an x
+	// axis cut to 0.05 and 30, most of the loss curve off it, exit 0.
+	o = optionOf(t, csvIn("step,loss\n0,2.3\n1000,0.4\n2000,0.2\n3000,0.1\n", "--type", "line", "--min", "0.05", "--max", "30"))
+	if path(t, o, "yAxis", "max") != 30.0 || path(t, o, "yAxis", "min") != 0.05 || jsonOf(path(t, o, "xAxis", "min")) != "null" || jsonOf(path(t, o, "xAxis", "max")) != "null" {
+		t.Errorf("a line along numbers: %s", jsonOf(o))
+	}
 	// Each panel's, and a stack's total is what reaches past it.
 	const months = "month,a,b\nJan,3,4\nFeb,5,6\nMar,-2,1\n"
 	r = csvIn(months, "--split", "--max", "8")

@@ -17,6 +17,12 @@ notes, and will not publish a version without one (RELEASING.md).
   says `left out last.json's data of 1 series and end number of 1
   series`. The label's colour and font stay the file's, and a label of
   one's own in a template (`{a}`) stays as it is.
+- `chartshot csv --type line --min 0.05 --max 30` along a column of
+  numbers (steps 0 to 3000) put the two ends on the x axis too, so most
+  of a loss curve fell off the chart with exit 0. Since 0.4.1 a line
+  along numbers draws them on a value axis, and `--min` and `--max`
+  went on every value axis but a scatter's x. They are the values'
+  alone again, as on a scatter.
 
 ## [0.4.2] - 2026-12-13
 
