@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -29,16 +30,25 @@ func (a csvAsk) footnoteMistake() string {
 	return ""
 }
 
-// footnoteText is the text of the footnote in o's graphic, "" for none.
+// footnoteText is the text of the footnote in o's graphic, its lines
+// one, "" for none.
 func footnoteText(o obj) string {
+	var lines []string
 	for _, e := range listOf(keyOf(o, "graphic")) {
-		if keyOf(e, "id") == footnoteID {
+		if isFootnote(e) {
 			style, _ := keyOf(e, "style").(obj)
 			text, _ := keyOf(style, "text").(string)
-			return strings.ReplaceAll(text, "\n", " ")
+			lines = append(lines, strings.Fields(text)...)
 		}
 	}
-	return ""
+	return strings.Join(lines, " ")
+}
+
+// isFootnote is whether e is a line of the footnote: footnoteID, or the
+// second line's footnote-2 and so on (footnoteLines).
+func isFootnote(e obj) bool {
+	id, _ := keyOf(e, "id").(string)
+	return id == footnoteID || strings.HasPrefix(id, footnoteID+"-")
 }
 
 // footnoted is the footnote, --footnote's or else the file's (--over).
@@ -98,9 +108,26 @@ func footnoted(o obj, ask csvAsk) obj {
 		}
 		o = setKey(o, "series", series)
 	}
-	note := obj{{"id", footnoteID}, {"type", "text"}, {"left", 16}, {"bottom", 8}, {"silent", true},
-		{"style", obj{{"text", strings.Join(lines, "\n")}, {"fontSize", size}, {"fill", footnoteColour}}}}
-	return setKey(o, "graphic", append(withoutFootnote(listOf(keyOf(o, "graphic"))), note))
+	return setKey(o, "graphic", append(withoutFootnote(listOf(keyOf(o, "graphic"))), footnoteLines(lines, size)...))
+}
+
+// footnoteLines is a graphic text for each of the footnote's lines, the
+// last 8 pixels over the bottom edge and each before it a line higher.
+// One text of two lines, held by its bottom, was placed by the server as
+// if one line tall, and its second line ran past the edge, cut, with a
+// warning (t277); a line of its own is placed where it is asked to be.
+func footnoteLines(lines []string, size float64) []any {
+	step := int(math.Round(size * 1.3))
+	out := make([]any, len(lines))
+	for n, line := range lines {
+		id := footnoteID
+		if n > 0 {
+			id = fmt.Sprintf("%s-%d", footnoteID, n+1)
+		}
+		out[n] = obj{{"id", id}, {"type", "text"}, {"left", 16}, {"bottom", 8 + step*(len(lines)-1-n)}, {"silent", true},
+			{"style", obj{{"text", line}, {"fontSize", size}, {"fill", footnoteColour}}}}
+	}
+	return out
 }
 
 // lowestBottom is the least bottom of the grids, the one or the panels':
@@ -121,7 +148,7 @@ func lowestBottom(grids any) any {
 func withoutFootnote(elements []obj) []any {
 	var out []any
 	for _, e := range elements {
-		if keyOf(e, "id") != footnoteID {
+		if !isFootnote(e) {
 			out = append(out, e)
 		}
 	}

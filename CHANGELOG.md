@@ -54,6 +54,12 @@ notes, and will not publish a version without one (RELEASING.md).
   columns `Umsatz, Kosten, Umsatz [3], Kosten [4]`, and which region
   `[3]` was said nowhere. Each is now headed with its panel's name
   first, `Nord Umsatz`, `Süd Umsatz`.
+- A `--footnote` long enough to wrap lost its second line at the
+  bottom edge, and the server warned that it ran past it (exit 4 under
+  `--strict`): one text of two lines held by its bottom is placed as if
+  one line tall. Each line is now a text of its own, the last 8 pixels
+  over the edge and each before it a line higher, and `--over` reads a
+  file of either kind as one footnote.
 
 ## [0.4.2] - 2026-12-13
 

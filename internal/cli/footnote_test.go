@@ -18,13 +18,30 @@ func TestCSVFootnote(t *testing.T) {
 	if got := path(t, o, "grid", "bottom"); got != 44.0+21 {
 		t.Errorf("the plot's bottom: %v", got)
 	}
+	// Two lines are two texts, each held by its bottom a line apart: one
+	// text of two lines was placed by the server as if one line tall, and
+	// its second line was cut at the edge (t277).
 	long := strings.Repeat("A source of many words, ", 5)
 	o = optionOf(t, csvIn(spend, "--footnote", long))
-	if text := path(t, o, "graphic", 0, "style", "text").(string); strings.Count(text, "\n") != 1 {
-		t.Errorf("not two lines: %q", text)
+	lines := path(t, o, "graphic").([]any)
+	if len(lines) != 2 || path(t, o, "graphic", 0, "id") != "footnote" || path(t, o, "graphic", 1, "id") != "footnote-2" ||
+		path(t, o, "graphic", 0, "bottom") != 22.0 || path(t, o, "graphic", 1, "bottom") != 8.0 || strings.Contains(jsonOf(lines), `\n`) {
+		t.Errorf("not two lines: %s", jsonOf(lines))
 	}
 	if got := path(t, o, "grid", "bottom"); got != 44.0+35 {
 		t.Errorf("two lines' room: %v", got)
+	}
+	// Carried whole by --over, and a file of one text of two lines, as
+	// 0.4.2 wrote it, read as one footnote.
+	inTempDir(t, map[string]string{
+		"two.json": csvIn(spend, "--footnote", long).stdout,
+		"old.json": `{"graphic": [{"id": "footnote", "type": "text", "left": 16, "bottom": 8, "style": {"text": "Source: the old\nledger"}}]}`,
+	})
+	if got := jsonOf(path(t, optionOf(t, csvIn(spend, "--over", "two.json")), "graphic")); got != jsonOf(lines) {
+		t.Errorf("carried:\n got %s\nwant %s", got, jsonOf(lines))
+	}
+	if got := jsonOf(path(t, optionOf(t, csvIn(spend, "--over", "old.json")), "graphic")); got != `[{"bottom":8,"id":"footnote","left":16,"silent":true,"style":{"fill":"#6b7280","fontSize":11,"text":"Source: the old ledger"},"type":"text"}]` {
+		t.Errorf("an old file: %s", got)
 	}
 
 	// Carried by --over's file, and replaced by --footnote.

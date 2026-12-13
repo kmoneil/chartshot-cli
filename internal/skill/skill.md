@@ -584,7 +584,7 @@ render does; the option is then not kept.
   itself.
 - `--name COLUMN=NAME,...` names series; `--subtitle TEXT`;
   `--footnote TEXT` a source line at the bottom (by hand, a `graphic`
-  text at `bottom` 8, the grid raised); `--unit
+  text a line, the last at `bottom` 8, the grid raised); `--unit
   ms`, the unit where the cells have none (`COLUMN=UNIT,...`, each its own).
 - `--highlight NAME` draws a series, or one series' bar, in colour and
   the rest grey; `--labels` writes numbers on bars and at a line's end
