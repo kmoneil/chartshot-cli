@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -164,7 +165,7 @@ func (t *csvTable) byNames(xi int, ys []int, mean bool) (out *csvTable, blank in
 			n = len(buckets)
 			at[name] = n
 			names = append(names, name)
-			buckets = append(buckets, &bucket{line: t.lines[r], sums: make([]float64, len(ys)), counts: make([]int, len(ys))})
+			buckets = append(buckets, newBucket(time.Time{}, t.lines[r], len(ys)))
 		}
 		buckets[n].add(t, row, ys)
 	}

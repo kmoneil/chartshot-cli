@@ -78,13 +78,20 @@ func periodX(period string, start time.Time, months monthsAs, years bool) string
 	return start.Format("2006-01-02")
 }
 
-// bucket is one period's rows: each column's sum, and how many of its
-// cells were numbers rather than gaps.
+// bucket is one period's rows: each column's sum, how many of its cells
+// were numbers rather than gaps, and the lowest and highest of them.
 type bucket struct {
-	start  time.Time
-	line   int
-	sums   []float64
-	counts []int
+	start      time.Time
+	line       int
+	sums       []float64
+	counts     []int
+	lows, high []float64
+}
+
+// newBucket is a period, or a name's rows, from start, whose first row
+// is on line, for n columns.
+func newBucket(start time.Time, line, n int) *bucket {
+	return &bucket{start: start, line: line, sums: make([]float64, n), counts: make([]int, n), lows: make([]float64, n), high: make([]float64, n)}
 }
 
 // every sums each of the columns ys over each period of the dates in
@@ -136,7 +143,7 @@ func (t *csvTable) bucketize(stamps []time.Time, ys []int, period string) []*buc
 		start := periodStart(period, stamps[r])
 		b := byStart[start]
 		if b == nil {
-			b = &bucket{start: start, line: t.lines[r], sums: make([]float64, len(ys)), counts: make([]int, len(ys))}
+			b = newBucket(start, t.lines[r], len(ys))
 			byStart[start] = b
 		}
 		b.add(t, row, ys)
@@ -151,6 +158,12 @@ func (t *csvTable) bucketize(stamps []time.Time, ys []int, period string) []*buc
 func (b *bucket) add(t *csvTable, row []string, ys []int) {
 	for c, i := range ys {
 		if v, gap, _ := t.cell(i, row[i]); !gap {
+			if b.counts[c] == 0 || v < b.lows[c] {
+				b.lows[c] = v
+			}
+			if b.counts[c] == 0 || v > b.high[c] {
+				b.high[c] = v
+			}
 			b.sums[c] += v
 			b.counts[c]++
 		}
@@ -200,10 +213,20 @@ func (t *csvTable) periodTable(buckets []*bucket, ys []int, period string, mean 
 		out.header = append(out.header, t.header[i])
 	}
 	places := t.places(ys)
+	if mean {
+		out.lowHigh = map[string]map[string][2]float64{}
+	}
 	for _, b := range buckets {
 		row := []string{periodX(period, b.start, months, years)}
 		for c := range ys {
 			row = append(row, b.text(c, places[c], mean))
+			if mean && b.counts[c] > 0 {
+				name := t.header[ys[c]]
+				if out.lowHigh[name] == nil {
+					out.lowHigh[name] = map[string][2]float64{}
+				}
+				out.lowHigh[name][row[0]] = [2]float64{b.lows[c], b.high[c]}
+			}
 		}
 		out.rows = append(out.rows, row)
 		out.lines = append(out.lines, b.line)

@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --every PERIOD --mean --low-high` draws each period's
+  lowest and highest row about its mean: on a line, a faint band in
+  the line's colour under it (two lines stacked and unseen, the space
+  between filled), the axis begun at the band's foot; on bars, an error
+  bar on each. Neither is in the legend, and stderr says what they are.
+  Not with `--split`, nor a chart other than a line or bars.
 - `chartshot csv --type waterfall` draws a column of steps up and down,
   each a bar floating from the running total to the next, green up and
   red down, each written with its sign (+30, −35), as the embedded
