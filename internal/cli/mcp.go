@@ -640,6 +640,11 @@ func toolHint(tool string, e *report.Error) string {
 			return diagramTooLarge
 		}
 		return "send fewer points: sum or average the data into fewer, or keep fewer of each long line's points, its highs and lows among them"
+	case "render_too_large":
+		if diagram {
+			return "draw it smaller: a lower width or pixelRatio, or a smaller diagram"
+		}
+		return "draw it smaller (a lower width and height, or pixelRatio), or with fewer points: a render's memory grows with both"
 	}
 	return e.Hint
 }

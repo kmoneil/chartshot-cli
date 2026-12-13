@@ -111,6 +111,10 @@ notes, and will not publish a version without one (RELEASING.md).
   averaged shares of different questions. Its summary is now each
   answer's least and greatest share and where, in the text and in
   `--json`.
+- A render refused for needing more than 256 MB said only `draw fewer
+  points`, where a large image takes the memory as points do: about
+  700 points at 4110 by 1649 drew at half that size. The hint now names
+  the size and `--dpr` beside the points, in the CLI and the MCP tools.
 
 ## [0.4.2] - 2026-12-13
 

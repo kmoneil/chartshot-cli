@@ -255,4 +255,10 @@ func TestARefusalSaysWhatToChange(t *testing.T) {
 			t.Errorf("%s: %q", code, r.stderr)
 		}
 	}
+	// The memory a render takes grows with its pixels as with its points,
+	// and the server does not say which: 700 points at 4110 by 1649 drew
+	// at half the size, where the hint said to draw fewer points (t305).
+	if h := hints["render_too_large"]; !strings.Contains(h, "--dpr") || !strings.Contains(h, "fewer points") {
+		t.Errorf("render_too_large: %q", h)
+	}
 }
