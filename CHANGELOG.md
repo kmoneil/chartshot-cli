@@ -197,7 +197,7 @@ notes, and will not publish a version without one (RELEASING.md).
   labels draw at their points' 0.8 opacity unless `itemStyle.opacity`
   is 1.
 - The built-in examples, the ones chartshot falls back on when it
-  cannot ask the server, are the server's of 2026-12-12. Six are new:
+  cannot ask the server, are the server's of 2026-12-13. Six are new:
   `dashboard` (several charts in one image), `bar-departments`,
   `heatmap-matrix` (a confusion matrix), `heatmap-returns`, `line-log`
   and `line-roc`. Three of the old copies had begun to warn: the

@@ -1,9 +1,9 @@
 architecture-beta
-    service reader[Browser]
-    service edge[Cache]
-    group host[One machine]
-    service server[Server] in host
-    service db[Database] in host
+    service reader(internet)[Browser]
+    service edge(cloud)[Cache]
+    group host(server)[One machine]
+    service server(server)[Server] in host
+    service db(database)[Database] in host
     reader:R --> L:edge
     edge:R --> L:server
     server:R -- L:db
