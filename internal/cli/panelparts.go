@@ -164,7 +164,11 @@ func (f *figureOption) add(file panelFile, c panelCell) string {
 			return fmt.Sprintf("%s has %s, and a figure's panels are each one chart", file.shown, r.v)
 		}
 	}
-	o = withServerParts(o)
+	o, fitted := withServerParts(file, c)
+	if note := fmt.Sprintf("%s has no grid, and the server's, 65 over the plot and 80 under it, leaves too little of a panel %s high: its grid is laid out for the panel, the axes' labels inside it",
+		file.shown, shownValue(pixels(c.h))); fitted && !slices.Contains(f.notes, note) {
+		f.notes = append(f.notes, note)
+	}
 	m := &panelMove{fig: f, file: file, cell: c, base: map[string]int{}, own: map[string]int{}, series: len(listOf(keyOf(o, "series")))}
 	for _, part := range panelParts {
 		m.base[part.key] = len(f.lists[part.key])
@@ -208,17 +212,64 @@ func unlisted(o obj) string {
 	return ""
 }
 
-// withServerParts is o with the parts the server draws though the
-// option names none written: the grid of axes with none, at the place
-// the server gives it, and the polar of an angle axis with none.
-func withServerParts(o obj) obj {
+// withServerParts is file's option with the parts the server draws
+// though the option names none written: the grid of axes with none, at
+// the place the server gives it or fitted to the cell c (fittedGrid),
+// and the polar of an angle axis with none. fitted is whether the grid
+// was fitted.
+func withServerParts(file panelFile, c panelCell) (o obj, fitted bool) {
+	o = file.option
 	if keyOf(o, "grid") == nil && (keyOf(o, "xAxis") != nil || keyOf(o, "yAxis") != nil) {
-		o = setKey(o, "grid", slices.Clone(serverGrid))
+		grid := fittedGrid(file, c.w, c.h)
+		o, fitted = setKey(o, "grid", grid), keyOf(grid, "containLabel") == true
 	}
 	if keyOf(o, "polar") == nil && (keyOf(o, "angleAxis") != nil || keyOf(o, "radiusAxis") != nil) {
 		o = setKey(o, "polar", obj{})
 	}
-	return o
+	return o, fitted
+}
+
+// fittedGrid is the grid of a file with none, in a cell w by h: the
+// server's (serverGrid), 65 over the plot and 80 under it, where that
+// leaves half the cell to the plot; else as csv lays a chart out, room
+// for the file's titles over the plot and its legend under or over it,
+// and the axes' labels inside its box (containLabel). In a cell 125
+// high the server's left no plot, its lines flat and its labels on each
+// other, and the note blamed a grid the file did not have (t313).
+func fittedGrid(f panelFile, w, h float64) obj {
+	if h-65-80 >= h/2 {
+		return slices.Clone(serverGrid)
+	}
+	top, bottom := 10.0, 10.0
+	for _, t := range listOf(keyOf(f.option, "title")) {
+		if size, ok := titleSize(t); ok && keyOf(t, "bottom") == nil {
+			at, ok := lengthOf(keyOf(t, "top"), h)
+			if !ok {
+				at = 15
+			}
+			top = max(top, at+size.leadY+size.h+8)
+		}
+	}
+	for _, l := range listOf(keyOf(f.option, "legend")) {
+		if keyOf(l, "show") == false {
+			continue
+		}
+		// One whose names are not written is a row of them, here.
+		size, ok := legendSize(l, f.lines, legendRoom(l, w))
+		if !ok {
+			size = drawnSize{h: 14, leadY: 5}
+		}
+		if at, ok := lengthOf(keyOf(l, "top"), h); ok {
+			top = max(top, at+size.leadY+size.h+8)
+			continue
+		}
+		at, ok := lengthOf(keyOf(l, "bottom"), h)
+		if !ok {
+			at = 15
+		}
+		bottom = max(bottom, at+size.leadY+size.h+8)
+	}
+	return obj{{"left", 10}, {"top", pixels(top)}, {"right", 10}, {"bottom", pixels(bottom)}, {"containLabel", true}}
 }
 
 // moved is a part's entries, as the file has them in v, each moved into

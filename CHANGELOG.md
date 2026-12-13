@@ -75,6 +75,13 @@ notes, and will not publish a version without one (RELEASING.md).
   cents, and a place more while two numbers would read alike, so
   `99.999` and `99.995` stay apart. Numbers of few places are written
   as before.
+- `chartshot panels` gave a chart with no grid the server's, 65 pixels
+  over the plot and 80 under it, in any cell: in a cell 125 high that
+  left no plot, the lines flat and the labels on each other, and the
+  note blamed the file's grid. Where the server's leaves less than half
+  the cell, panels now lays the grid out for the cell, with room for
+  the chart's title and legend and the axes' labels inside it, and
+  says so.
 
 ## [0.4.2] - 2026-12-13
 

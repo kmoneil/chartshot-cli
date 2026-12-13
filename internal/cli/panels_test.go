@@ -562,3 +562,34 @@ func TestPanelsWriteTheFigureOrDrawIt(t *testing.T) {
 		t.Errorf("sent %s (%v)", srv.requests()[0].body, err)
 	}
 }
+
+// A file with no grid is given the server's, 65 over the plot and 80
+// under it, where that leaves half the cell to the plot; in a cell too
+// small for it, one laid out for the cell, with room for its title and
+// its legend and the axes' labels inside it (t313). The server's left a
+// panel 125 high no plot, and the note blamed the file's grid.
+func TestPanelsFitAFileWithNoGridToASmallCell(t *testing.T) {
+	inTempDir(t, map[string]string{
+		"m.json":      `{"title":{"text":"A"},"xAxis":{"type":"category","data":["a","b","c"]},"yAxis":{},"series":[{"type":"line","data":[1,3,2]}]}`,
+		"legend.json": `{"legend":{"data":["n"]},"xAxis":{"type":"category","data":["a"]},"yAxis":{},"series":[{"name":"n","type":"bar","data":[1]}]}`,
+	})
+	r := chartshot("panels", "m.json", "m.json", "-w", "420", "-h", "125")
+	o, _, _ := figureOf(t, r)
+	if got := jsonOf(path(t, o, "grid", 0)); got != `{"bottom":10,"containLabel":true,"left":10,"right":220,"top":46}` {
+		t.Errorf("the grid: %s", got)
+	}
+	note := "chartshot panels: m.json has no grid, and the server's, 65 over the plot and 80 under it, leaves too little of a panel 125 high: its grid is laid out for the panel, the axes' labels inside it\n"
+	if strings.Count(r.stderr, note) != 1 || strings.Contains(r.stderr, "laid out for a larger chart") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+	// A legend at the server's place, under the plot, has its room there.
+	o, _, _ = figureOf(t, chartshot("panels", "legend.json", "m.json", "-w", "420", "-h", "125"))
+	if got := jsonOf(path(t, o, "grid", 0)); got != `{"bottom":42,"containLabel":true,"left":10,"right":220,"top":10}` {
+		t.Errorf("a legend's room: %s", got)
+	}
+	// Large enough, the server's, as before.
+	o, _, _ = figureOf(t, chartshot("panels", "m.json", "m.json", "-w", "800", "-h", "400"))
+	if got := jsonOf(path(t, o, "grid", 0, "top")); got != "65" {
+		t.Errorf("the server's: %s", got)
+	}
+}
