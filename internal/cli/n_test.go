@@ -60,3 +60,19 @@ func TestCSVWritesEachMeansCountUnderItsName(t *testing.T) {
 		t.Errorf("two lines: %g", textWidth("frontend\nn = 12", 12))
 	}
 }
+
+// The axis's name goes under -n's second line, where at 30 it was on it,
+// and on a slide, at 40, flush under it (t320). One line keeps 30.
+func TestCSVPutsTheAxisNameUnderTheCounts(t *testing.T) {
+	const years = "years,score\n0–1,3\n0–1,4\n2–4,5\n5–9,6\n10+,7\n"
+	gap := func(o map[string]any) any { return path(t, o, "xAxis", "nameGap") }
+	if g := gap(optionOf(t, csvIn(years, "--mean", "-n", "--title", "Scores"))); g != 44.0 {
+		t.Errorf("-n: %v", g)
+	}
+	if g := gap(chartOf(optionOf(t, csvIn(years, "--mean", "-n", "--title", "Scores", "--slide")))); g != 58.0 {
+		t.Errorf("-n --slide: %v", g)
+	}
+	if g := gap(optionOf(t, csvIn(years, "--mean", "--title", "Scores"))); g != 30.0 {
+		t.Errorf("one line: %v", g)
+	}
+}

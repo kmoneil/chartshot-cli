@@ -132,6 +132,9 @@ notes, and will not publish a version without one (RELEASING.md).
   go is written in the file, and `render -w 800` drew it wider with
   them still on the bands. The note now names the width it was laid
   out for and says it is csv's `-w`.
+- `chartshot csv -n` put the x axis's name on the second line of the
+  names along x, `n = 55`, and with `--slide` flush under it. Its gap
+  now counts each name's lines.
 
 ## [0.4.2] - 2026-12-13
 

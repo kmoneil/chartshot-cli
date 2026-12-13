@@ -144,11 +144,24 @@ func (p csvPlot) plots(grid obj) (flat, drawn int) {
 	return flat, flat - int(room)
 }
 
+// flatReach is how far names drawn flat reach down, 15 pixels a line
+// of the most any has: under -n's two lines, the axis's name 30 under the
+// axis was on the second, or flush with it on a slide (t320). One line's
+// 15 leaves the name at 30, as it was.
+func flatReach(names []string) int {
+	lines := 1
+	for _, n := range names {
+		lines = max(lines, strings.Count(n, "\n")+1)
+	}
+	return 15 * lines
+}
+
 // nameTurn is how far the names along x of p's bars are turned, in
 // degrees, for each to be drawn in grid (plots), and how far down they
-// then reach: 0 and 0 where the widest fits flat in its share, or they
-// are not names under bars, or all are told by their neighbours (years,
-// quarters, months); -1 where even upright they have no room.
+// then reach: 0 where the widest fits flat in its share, or they are not
+// names under bars, or all are told by their neighbours (years,
+// quarters, months), and as far down as their lines go (flatReach); -1
+// where even upright they have no room.
 // The server shows each name where 1.3 times the widest is under its
 // share: payments, the widest of eight services at 52 px, was left out
 // at a share of 67.5 and drawn at 68.1, where 1.3 times it is 67.6. csv
@@ -157,7 +170,7 @@ func (p csvPlot) plots(grid obj) (flat, drawn int) {
 func (p csvPlot) nameTurn(grid obj) (degrees, height int) {
 	names := p.xNames()
 	if p.nameShares(true) == 0 || p.timeAxis() || p.xKind != "labels" || !slices.ContainsFunc(names, func(n string) bool { return !told(n) }) {
-		return 0, 0
+		return 0, flatReach(names)
 	}
 	scale := p.textScale()
 	widest := 0.0
@@ -166,7 +179,7 @@ func (p csvPlot) nameTurn(grid obj) (degrees, height int) {
 	}
 	flat, drawn := p.plots(grid)
 	if 1.3*1.02*widest < float64(flat)/float64(p.nameShares(true)) {
-		return 0, 0
+		return 0, flatReach(names)
 	}
 	shares := float64(p.nameShares(false))
 	for _, step := range turnSteps {
