@@ -8,6 +8,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --type candlestick` draws a broker's export of prices
+  as candles in date order, each row's open, high, low and close, green
+  up and red down. The columns are found by their headers (Open, High,
+  Low, Close; Close/Last and Price too), or `-y` names them in that
+  order; an Adj Close is the close only where `-y` names it so. A Volume
+  column is bars in a panel under the candles, coloured as each candle.
+  `--rolling 20` draws the close's 20-day mean over them, and
+  `--rolling 20,50` two. stderr names the rows whose low and high do
+  not hold their open and close, as `-y` in another order makes.
 - `chartshot csv --low COLUMN --high COLUMN` draws each row's interval
   from two columns of the file, a confidence interval's ends: whiskers
   on bars, a band about a line. Against `--target`, each row is a point

@@ -211,8 +211,11 @@ func (t *csvTable) wholeRun(xi int, fill string) *csvTable {
 // the order first seen (Tue, Mon, Wed); and named so on stderr, which
 // named them in the file's order (t309).
 func (p csvPlot) drawnOrder() []int {
-	if p.kind == "heatmap" && p.across {
+	switch {
+	case p.kind == "heatmap" && p.across:
 		return calendarOrdered(p.t, p.ys)
+	case p.kind == "candlestick":
+		return p.candleColumns()
 	}
 	return p.ys
 }

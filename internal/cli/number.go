@@ -684,7 +684,8 @@ func (t *csvTable) unit(i int) string {
 // the bottom, and the axis's numbers are neither. "" when they share one,
 // or have their own axes (--split), or are a pie's one column.
 func (t *csvTable) unitNote(ys []int, kind string, split bool) string {
-	if split || kind == "pie" || kind == "sparkline" || kind == "number" {
+	if split || kind == "pie" || kind == "sparkline" || kind == "number" || kind == "candlestick" {
+		// A candlestick's volume is in a panel of its own.
 		return ""
 	}
 	var units []string

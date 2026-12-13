@@ -37,6 +37,7 @@ var kindNames = map[string]string{
 	"pie":            "Pie chart",
 	"heatmap":        "Heatmap",
 	"waterfall":      "Waterfall chart",
+	"candlestick":    "Candlestick chart",
 	"sankey":         "Sankey chart",
 	"likert":         "Likert chart",
 }
@@ -66,6 +67,8 @@ func (p csvPlot) describe(names []string) string {
 		return altFitted(lead+fmt.Sprintf(", %d %s.", len(t.rows), plural(len(t.rows), "point", "points")), nil)
 	case p.kind == "waterfall":
 		return altFitted(lead+p.waterfallSaid(), nil)
+	case p.kind == "candlestick":
+		return altFitted(p.candleSaid(kind), nil)
 	}
 	unordered := p.unorderedX()
 	if unordered {

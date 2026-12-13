@@ -132,6 +132,8 @@ func (p csvPlot) intervalNotes() []string {
 			outside = append(outside, t.lines[r])
 		}
 	}
+	slices.Sort(none)
+	slices.Sort(outside)
 	low, high := t.intervalEnds[0], t.intervalEnds[1]
 	var notes []string
 	if len(none) > 0 {

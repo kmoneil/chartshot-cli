@@ -50,6 +50,7 @@ var csvTasks = []Task{
 	{"heatmap", "a grid of cells coloured by their numbers", "--type heatmap"},
 	{"likert", "a survey's answers as shares", "--type likert, --totals"},
 	{"waterfall", "steps up and down from a start to a total", "--type waterfall"},
+	{"candles", "a broker's prices as candles, volume under them", "--type candlestick"},
 	{"target", "against a target, or under a limit", "--target, --limit"},
 	{"interval", "a number with its interval, a forest plot", "--low, --high"},
 	{"mark", "a release, an outage or a comment on the chart", "--mark, --mark-from"},
@@ -84,7 +85,7 @@ var csvCommand = Command{
 		"numbers (a total that does not match, a gap), then how the file was\n" +
 		"read. Unless it draws, nothing is sent: it needs no network.",
 	Tasks: csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "draw"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "candles", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "draw"},
 	More: "The file:\n" +
 		"A table written another way is read too, and stderr says as what:\n" +
 		"JSON, a list of objects (a row each, their keys the columns), a list\n" +
@@ -260,6 +261,16 @@ var csvCommand = Command{
 		"the rows; a last row that is where the steps before it end is drawn\n" +
 		"as it (stderr says so); else a closing total is added. One column of\n" +
 		"numbers, at 0 and over all through.\n" +
+		"\n" +
+		"Candlesticks (--type candlestick):\n" +
+		"A broker's export of prices, a row a day, is drawn as candles in date\n" +
+		"order: each row's open, high, low and close, green up and red down.\n" +
+		"The columns are found by their headers (Open, High, Low, Close, in\n" +
+		"any case; Close/Last and Price too), or -y names them in that order;\n" +
+		"an Adj Close is the close only where -y names it so. A Volume column\n" +
+		"is bars in a panel under the candles, each coloured as its candle.\n" +
+		"--rolling 20 draws the close's 20-day mean over them, and --rolling\n" +
+		"20,50 two. The file's name is the title: AAPL.csv, AAPL.\n" +
 		"\n" +
 		"Against a target (--target, --limit):\n" +
 		"--target draws the one column of numbers against what it should reach,\n" +
@@ -446,7 +457,8 @@ var csvCommand = Command{
 		footnote := fs.String("footnote", "", "write `TEXT` small at the chart's bottom left, its source or a note (Fiscal year starts in April); --over's file carries it")
 		logAxes := fs.String("log", "", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01)")
 		largest := fs.Int("top", 0, "keep the `N` largest series by their sum, and add the rest into one, Other (in the chart's language); with one series of bars or a pie, its N largest names along x")
-		rolling := fs.Int("rolling", 0, "draw each series as the mean of its row and the `N`-1 before it, a line, the numbers themselves faint behind: 7 for a week of days")
+		var rolling windows
+		fs.Var(&rolling, "rolling", "draw each series as the mean of its row and the `N`-1 before it, a line, the numbers themselves faint behind: 7 for a week of days; over candles, the close's, and 20,50 draws two")
 		var top, bottom optFloat
 		fs.Var(&top, "max", "the value axis's top, a `NUMBER`: 10 for the means of a score out of 10, where the axis would end at the largest drawn")
 		fs.Var(&bottom, "min", "the value axis's bottom, a `NUMBER`: under bars, 0 or under, as a bar's length is its number from 0")
@@ -561,7 +573,7 @@ var csvCommand = Command{
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: *rolling, top: *largest,
+				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.first(), averages: rolling, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, low: *low, high: *high}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
@@ -606,7 +618,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.waterfallMistake(), ask.intervalMistake(), ask.lowHighMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.lowHighMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep, setBad := setInReport(fromCSV(table, ask), sets)
@@ -683,7 +695,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "sankey", "likert", "waterfall", "sparkline", "number"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "sankey", "likert", "waterfall", "candlestick", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
@@ -1510,8 +1522,10 @@ type csvAsk struct {
 	// footnote is --footnote's line under the chart, or --over's file's
 	// (footnoted).
 	footnote string
-	// rolling is --rolling's N, each series a mean of N rows (rolled).
-	rolling int
+	// rolling is --rolling's N, each series a mean of N rows (rolled);
+	// averages all it was given, 20,50, two means over candles.
+	rolling  int
+	averages windows
 	// byGiven is whether --by was given, or found, before rows were put
 	// into one by it (acrossX).
 	byGiven bool
@@ -1653,8 +1667,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count}
+	p.markFrom, p.yGiven, p.yOrder, p.averages = ask.markFrom, ask.y != "", splitNames(ask.y), ask.averages
 	p.ys = p.drawnOrder()
-	p.markFrom = ask.markFrom
 	p.lowHigh = map[bool]string{true: cmp.Or(ask.every, t.header[xi])}[ask.lowHigh]
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
@@ -2175,6 +2189,12 @@ type csvPlot struct {
 	// lowHigh is --every's period when --low-high draws each period's
 	// lowest and highest about its mean, "" for none.
 	lowHigh string
+	// yGiven is whether -y named the columns, and yOrder its names in
+	// its order, which ys keep in the file's; averages is --rolling's
+	// Ns, each a mean over candles.
+	yGiven   bool
+	yOrder   []string
+	averages []int
 	// subtitle is --subtitle's line, which may say the year (yearName).
 	subtitle string
 	// fromZero is --from-zero: a line's y axis from 0 (offZero).
@@ -2387,6 +2407,8 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		return p.heatmapOption()
 	case "waterfall":
 		return p.waterfallOption()
+	case "candlestick":
+		return p.candleOption()
 	case "scatter":
 		option, notes = p.scatterOption()
 		return p.recoloured(option), append(notes, p.t.unitNotes(p.ys, false)...), nil
@@ -2433,6 +2455,8 @@ func (p csvPlot) along() string {
 		return "slices"
 	case "scatter":
 		return "numbers"
+	case "candlestick":
+		return "a candle a row"
 	}
 	axis := "labels"
 	if p.valueX() {

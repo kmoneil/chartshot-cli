@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -13,12 +14,53 @@ import (
 // rolling mean: read on a white page and a dark one.
 const rawOpacity = 0.4
 
+// windows is --rolling's Ns, as given: 7, or 20,50 (or --rolling 20
+// --rolling 50) for two means over candles.
+type windows []int
+
+// String is the Ns as --rolling takes them.
+func (w *windows) String() string {
+	if w == nil {
+		return ""
+	}
+	parts := make([]string, len(*w))
+	for k, n := range *w {
+		parts[k] = strconv.Itoa(n)
+	}
+	return strings.Join(parts, ",")
+}
+
+// Set reads one --rolling, an N or Ns after commas.
+func (w *windows) Set(s string) error {
+	for part := range strings.SplitSeq(s, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil {
+			return fmt.Errorf("%q is not a whole number of rows", strings.TrimSpace(part))
+		}
+		*w = append(*w, n)
+	}
+	return nil
+}
+
+// first is the first N, 0 for none.
+func (w windows) first() int {
+	if len(w) == 0 {
+		return 0
+	}
+	return w[0]
+}
+
 // rollingMistake is what is wrong with --rolling as it was given, or "".
 func (a csvAsk) rollingMistake() string {
 	switch {
 	case a.rolling == 0:
-	case a.rolling < 2:
-		return fmt.Sprintf("--rolling N draws each point as the mean of its row and the N-1 before it, so N is 2 or more, and was given %d", a.rolling)
+	case slices.Min(a.averages) < 2:
+		return fmt.Sprintf("--rolling N draws each point as the mean of its row and the N-1 before it, so N is 2 or more, and was given %d", slices.Min(a.averages))
+	case len(a.averages) > 2:
+		return fmt.Sprintf("--rolling draws one mean, or over candles two, and was given %d: %s", len(a.averages), a.averages.String())
+	case len(a.averages) > 1 && a.kind != "candlestick":
+		return "--rolling " + a.averages.String() + " draws two means of the close over candles (--type candlestick), and each series here is drawn as one: give one N"
+	case a.kind == "candlestick":
 	case a.kind != "" && a.kind != "line":
 		return "--rolling draws each series as a line of its means, and --type " + a.kind + " is not a line: give --type line, or leave --type out"
 	case a.target != "" || a.limit != "":
