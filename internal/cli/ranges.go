@@ -431,9 +431,16 @@ func (a csvAsk) aggregated(kind string, names []string) string {
 	if len(names) != 1 || kind == "scatter" {
 		return ""
 	}
+	// --name's for the count or the share is said in its place: People,
+	// where the title and the y axis said count of a series named
+	// People (t279).
 	switch {
+	case a.share && names[0] != shareName:
+		return names[0]
 	case a.share:
 		return "share of rows"
+	case a.count && names[0] != countName:
+		return names[0]
 	case a.count:
 		return "count"
 	case a.mean && saysMean(names[0]):

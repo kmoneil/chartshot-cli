@@ -63,6 +63,9 @@ notes, and will not publish a version without one (RELEASING.md).
 - A number tile under `--scale gateway=5` said in its alternative text
   `gateway: 13,232,585, the sum of its 288 rows`, five times the sum
   of the file's cells. It now says `..., each multiplied by 5`.
+- `chartshot csv --count --name count=People` named the bars People
+  and left the title `count by role`, and under `--title` the y axis
+  `count`. Both now say People; so for `--share --name share=...`.
 
 ## [0.4.2] - 2026-12-13
 

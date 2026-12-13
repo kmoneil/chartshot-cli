@@ -3941,6 +3941,25 @@ func TestCSVNamesTheAxesWhereTheTitleNoLongerSaysThem(t *testing.T) {
 			t.Errorf("--name %s: %v\n%s", c.name, got, r.stderr)
 		}
 	}
+	// A count or a share --name names is said as it names it, where the
+	// title and the y axis said count of a series named People (t279).
+	for _, c := range []struct {
+		args          []string
+		title, y, why string
+	}{
+		{[]string{"--name", "count=People"}, "People by years", "", "count"},
+		{[]string{"--name", "count=People", "--title", "Who"}, "Who", "People", "count, titled"},
+		{[]string{"--share", "--name", "share=Anteil"}, "Anteil by years", "", "share"},
+		{[]string{"--share"}, "share of rows by years", "", "share unnamed"},
+	} {
+		o := optionOf(t, csvIn(years, append([]string{"-x", "years", "--count"}, c.args...)...))
+		if got := path(t, o, "title", "text"); got != c.title {
+			t.Errorf("%s: title %v", c.why, got)
+		}
+		if c.y != "" && path(t, o, "yAxis", "name") != c.y {
+			t.Errorf("%s: y %v", c.why, path(t, o, "yAxis", "name"))
+		}
+	}
 	if got := path(t, optionOf(t, csvIn(strings.Replace(years, "score", "mean_score", 1), "-x", "years", "-y", "mean_score", "--mean", "--ranges", "3,6,11")), "title", "text"); got != "mean_score by years" {
 		t.Errorf("a column that says it: %v", got)
 	}
