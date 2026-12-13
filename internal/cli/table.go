@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -35,16 +36,22 @@ type tableRow struct {
 // columns line up. Its first row heads the columns (headingOf); and the
 // rows from a directory csv -d wrote are in its order (inOrderFiles),
 // which said says where it moved them.
-func imageTable(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag) (table string, said []string) {
-	order, byKey, heads := imageRows(jobs, tagsOf(jobs, rows, drawn, alt, src))
+func imageTable(jobs []job, rows []report.Input, drawn []report.Report, asked batch) (table string, said []string) {
+	order, byKey, heads := imageRows(jobs, tagsOf(jobs, rows, drawn, asked.alt, asked.src, asked.classes))
 	order, said = inOrderFiles(order)
-	var b strings.Builder
-	b.WriteString("<table>\n")
-	b.WriteString(`<thead><tr><th scope="col">Name</th>`)
+	headings := []string{"Name"}
 	for _, kind := range []string{"", tileSuffix} {
 		if heads[kind] != nil {
-			b.WriteString(`<th scope="col">` + htmlText(columnHeading(kind, heads[kind])) + "</th>")
+			headings = append(headings, columnHeading(kind, heads[kind]))
 		}
+	}
+	if asked.headings != nil {
+		headings = asked.headings
+	}
+	var b strings.Builder
+	b.WriteString("<table>\n<thead><tr>")
+	for _, h := range headings {
+		b.WriteString(`<th scope="col">` + htmlText(strings.TrimSpace(h)) + "</th>")
 	}
 	b.WriteString("</tr></thead>\n")
 	for _, key := range order {
@@ -59,6 +66,39 @@ func imageTable(jobs []job, rows []report.Input, drawn []report.Report, alt stri
 	}
 	b.WriteString("</table>\n")
 	return b.String(), said
+}
+
+// headingsMistake is what is wrong with --headings for jobs' table, or
+// "": a heading for each of its columns, the names' and one for each
+// kind of image (tableKinds).
+func headingsMistake(jobs []job, headings []string) string {
+	kinds := tableKinds(jobs)
+	if want := 1 + len(kinds); len(headings) != want {
+		return fmt.Sprintf("--headings gives %d, and the table has %d columns, the names, then %s: give one for each, in that order",
+			len(headings), want, listed(kinds))
+	}
+	return ""
+}
+
+// tableKinds is the columns of images jobs' table has after its names,
+// as a heading list says them: sparklines or charts, then number tiles.
+func tableKinds(jobs []job) []string {
+	var own, tiles bool
+	for _, j := range jobs {
+		if j.dark {
+			continue
+		}
+		_, tile := strings.CutSuffix(strings.TrimSuffix(j.input, filepath.Ext(j.input)), tileSuffix)
+		own, tiles = own || !tile, tiles || tile
+	}
+	var kinds []string
+	if own {
+		kinds = append(kinds, "charts")
+	}
+	if tiles {
+		kinds = append(kinds, "number tiles")
+	}
+	return kinds
 }
 
 // imageRows is imageTable's rows: each one's key, in the order of its

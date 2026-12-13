@@ -76,21 +76,26 @@ var renderCommand = Command{
 		"image side by side, each on its own); under --html, whose tags stdout is,\n" +
 		"its path is on stderr.\n" +
 		"\n" +
-		"Two themes, and HTML (--dark, --dark-bg, --html, --src, --table):\n" +
+		"Two themes, and HTML (--dark, --dark-bg, --html, --src, --table, --classes):\n" +
 		"--dark draws each FILE a second time under the dark theme, into NAME-dark\n" +
 		"beside NAME (--dark-bg is its background, to match the page's);\n" +
 		"--dark-source FILE draws that one from a file of its own, as a diagram\n" +
 		"with classDefs for a dark ground, for one input. --html\n" +
 		"prints each image's <img> with its width and height, a <picture> of the\n" +
-		"two with --dark: what a README shown in two themes takes. A tag names its\n" +
+		"two with --dark: what a README shown in two themes takes. --classes\n" +
+		"light-only,dark-only writes the two <img>s each with its class in its\n" +
+		"place, for a page whose own class picks its theme, its CSS hiding one;\n" +
+		"for one ground alone, draw without --dark, under --theme dark (and\n" +
+		"--bg) for a dark one. A tag names its\n" +
 		"image by the path it was written to, right for a page beside -d's directory:\n" +
 		"--src DIR names it DIR and its file name (--src . for a page in that\n" +
 		"directory, --src /img/charts for a site that serves it there). --html --table\n" +
 		"prints them in a <table>, a row a name: csv -d's sparkline of a column\n" +
 		"and its number tile (NAME.json, NAME-number.json) in one row, named as\n" +
 		"the column, for a page of status tiles, under a row of headings (Trend,\n" +
-		"Sum), the rows in the order csv -d wrote to DIR/order.txt, which you\n" +
-		"may edit. Each warning names its input; the exit is the worst\n" +
+		"Sum; --headings Service,Trend,Requests gives its own), the rows in the\n" +
+		"order csv -d wrote to DIR/order.txt, which you may edit. Each warning\n" +
+		"names its input; the exit is the worst\n" +
 		"failure, else 4 if any had warnings, so 0 and 4 still mean every image\n" +
 		"was written. With --json, inputs has a row for each.\n" +
 		"\n" +
@@ -139,6 +144,14 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
 	fs.Var(&b.src, "src", "with --html, where the page finds the images: each tag's src is `DIR` and the image's file name, in place of the path it was written to (--src . for a page in -d's directory, --src /img/charts for a site)")
 	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
+	fs.Func("headings", "with --table, its headings, one a column after commas, in order: `Service,Last 24h,Requests` for its names, sparklines and tiles", func(s string) error {
+		b.headings = splitList(s)
+		return nil
+	})
+	fs.Func("classes", "with --dark and --html, the class of each of the two images, `LIGHT,DARK`, both written in place of a <picture>: for a page whose own class picks its theme (light-only,dark-only, its CSS hiding one)", func(s string) error {
+		b.classes = splitList(s)
+		return nil
+	})
 	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv writes one of each chart, its numbers said), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
 	fs.Var(&b.crop, "crop", cropHelp)
 	fs.BoolVar(&b.grey, "grey", false, greyHelp)

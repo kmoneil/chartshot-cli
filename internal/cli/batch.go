@@ -52,8 +52,13 @@ type batch struct {
 	// src is where a page finds the images, in place of the path each
 	// was written to.
 	src srcFlag
-	// table lays --html's tags out in a table, a row a name.
-	table bool
+	// table lays --html's tags out in a table, a row a name; headings
+	// are --headings', its own over its columns, in order.
+	table    bool
+	headings []string
+	// classes is --classes': the class of --dark's image and of the dark
+	// one, each tag written with its own in place of a <picture>.
+	classes []string
 	// sheet writes dir's index.html, a page of every image.
 	sheet bool
 	// crop is --crop's region of the one image drawn.
@@ -160,6 +165,9 @@ func renderSeveral(ctx context.Context, inv *Invocation, net *netOptions, chart 
 	if bad == "" && b.sheet {
 		bad = sheetFree(b.dir)
 	}
+	if bad == "" && b.headings != nil {
+		bad = headingsMistake(planned, b.headings)
+	}
 	if bad != "" {
 		return inv.usagef("%s", bad)
 	}
@@ -247,10 +255,10 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 // asTags is rep with stdout the images' tags, --html's, laid out in a
 // table with --table, and what is said of them as command.
 func (b batch) asTags(rep report.Report, jobs []job, rows []report.Input, drawn []report.Report, command string) report.Report {
-	rep.HTML = imageTags(jobs, rows, drawn, b.alt, b.src)
+	rep.HTML = imageTags(jobs, rows, drawn, b.alt, b.src, b.classes)
 	if b.table {
 		var said []string
-		rep.HTML, said = imageTable(jobs, rows, drawn, b.alt, b.src)
+		rep.HTML, said = imageTable(jobs, rows, drawn, b)
 		for _, n := range said {
 			rep.Notes = append(rep.Notes, n)
 			rep.Aside += fmt.Sprintf("chartshot %s: %s\n", command, n)

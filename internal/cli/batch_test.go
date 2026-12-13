@@ -750,6 +750,41 @@ func TestRenderLaysTheTilesOutAsATable(t *testing.T) {
 	}
 }
 
+// --headings names --table's columns, and --classes writes --dark's two
+// images, each with its class, in place of a <picture> (t287): a page
+// with its own theme switch, or a light part and a dark one, picks the
+// image by its class, where a <picture> follows the reader's system.
+// Two runs wrote their own page for each.
+func TestRenderTableTakesItsHeadingsAndTheImagesTheirClasses(t *testing.T) {
+	spark := `{"series":[{"name":"p95 (ms)","type":"line","data":[1,2]}]}`
+	tile := `{"option":{"title":{"text":"2.6M"}},"width":200,"height":60}`
+	inTempDir(t, map[string]string{"t/p95-ms.json": spark, "t/p95-ms-number.json": tile})
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshot("render", "t/p95-ms.json", "t/p95-ms-number.json", "-d", "t", "--html", "--table", "--headings", "Service, Last 24h ,Requests")
+	if !strings.Contains(r.stdout, `<thead><tr><th scope="col">Service</th><th scope="col">Last 24h</th><th scope="col">Requests</th></tr></thead>`) {
+		t.Errorf("--headings: %+v", r)
+	}
+	r = srv.chartshot("render", "t/p95-ms.json", "-d", "t", "--dark", "--html", "--classes", "light-only,dark-only")
+	if r.code != 0 || strings.Contains(r.stdout, "<picture>") || !strings.HasPrefix(r.stdout, `<img class="light-only" src="t/p95-ms.png" width="`) ||
+		!strings.Contains(r.stdout, `><img class="dark-only" src="t/p95-ms-dark.png" width="`) {
+		t.Errorf("--classes: %+v", r)
+	}
+	r = srv.chartshot("render", "t/p95-ms.json", "t/p95-ms-number.json", "-d", "t", "--dark", "--html", "--table", "--classes", "light-only,dark-only")
+	if strings.Count(r.stdout, `class="dark-only"`) != 2 || strings.Contains(r.stdout, "<picture>") {
+		t.Errorf("--classes in a table: %+v", r)
+	}
+	for argv, want := range map[string]string{
+		"t/p95-ms.json t/p95-ms-number.json --html --table --headings Service,Trend": "--headings gives 2, and the table has 3 columns, the names, then charts and number tiles: give one for each, in that order",
+		"t/p95-ms.json --html --headings Service,Trend":                              "--headings are --table's, over its columns: give --html --table with it",
+		"t/p95-ms.json --html --classes a,b":                                         "--classes are the classes of --dark's two images in --html's tags: give --dark and --html with it",
+		"t/p95-ms.json --dark --html --classes light-only":                           "--classes is the light image's class, a comma, then the dark one's",
+	} {
+		if r := srv.chartshot(append([]string{"render", "-d", "t"}, strings.Fields(argv)...)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant %q", argv, r, want)
+		}
+	}
+}
+
 // csv -d's sparklines and tiles say their numbers, and the order of
 // their columns, which render --table keeps (t206): a run's table was
 // in the alphabet's order, as DIR/*.json is, its tiles' text the

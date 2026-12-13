@@ -30,6 +30,12 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 		return "--src is where --html's tags find the images: give --html with it"
 	case b.table && !b.html:
 		return "--table lays --html's tags out in a table: give --html with it"
+	case b.headings != nil && !b.table:
+		return "--headings are --table's, over its columns: give --html --table with it"
+	case b.classes != nil && (!b.dark || !b.html):
+		return "--classes are the classes of --dark's two images in --html's tags: give --dark and --html with it"
+	case b.classes != nil && (len(b.classes) != 2 || strings.TrimSpace(b.classes[0]) == "" || strings.TrimSpace(b.classes[1]) == ""):
+		return "--classes is the light image's class, a comma, then the dark one's: --classes light-only,dark-only"
 	case b.alt != "" && len(inputs) > 1:
 		return "--alt is one image's text, and several are drawn: each has its own title"
 	case (b.dark || b.html) && b.out == "-":
@@ -45,9 +51,9 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 }
 
 // imageTags is an HTML tag for each input drawn, a line each (tagsOf).
-func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag) string {
+func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag, classes []string) string {
 	var b strings.Builder
-	for _, tag := range tagsOf(jobs, rows, drawn, alt, src) {
+	for _, tag := range tagsOf(jobs, rows, drawn, alt, src, classes) {
 		if tag != "" {
 			b.WriteString(tag + "\n")
 		}
@@ -57,10 +63,11 @@ func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt strin
 
 // tagsOf is the HTML tag of each job's image, by its index: an <img>
 // with the size it is shown at, and where --dark drew a second, a
-// <picture> that gives a reader whose page is dark that one. --dark's
+// <picture> that gives a reader whose page is dark that one, or with
+// classes the two <img>s, each with its class (classed). --dark's
 // second drawing, and an image that was not drawn, have "". An image is
 // named as it was written, or as src names it.
-func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag) []string {
+func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag, classes []string) []string {
 	tags := make([]string, len(jobs))
 	for i, j := range jobs {
 		if j.dark || rows[i].Output == "" {
@@ -76,8 +83,18 @@ func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string, 
 			dark = src.of(rows[i+1].Output)
 		}
 		tags[i] = picture(dark, img)
+		if classes != nil && dark != "" {
+			tags[i] = classed(img, classes[0]) + classed(strings.Replace(img, `src="`+htmlText(src.of(rows[i].Output))+`"`, `src="`+htmlText(dark)+`"`, 1), classes[1])
+		}
 	}
 	return tags
+}
+
+// classed is the <img> tag img with the class attribute class: --dark's
+// two images, both in the page, for one whose own class picks its theme,
+// where a <picture> follows the reader's system (t287).
+func classed(img, class string) string {
+	return `<img class="` + htmlText(strings.TrimSpace(class)) + `"` + strings.TrimPrefix(img, "<img")
 }
 
 // altOf is an image's alternative text: alt when it was given, a

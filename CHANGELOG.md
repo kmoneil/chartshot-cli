@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render --html --table --headings A,B,C` heads the table's
+  columns in its own words, one for each, in order, where the headings
+  it found (Name, Trend, Sum) are not what the page calls them.
+- `chartshot render --dark --html --classes LIGHT,DARK` writes the two
+  images, each `<img>` with its class, in place of a `<picture>`: for a
+  page whose own class picks its theme, or with a light part and a dark
+  one, where a `<picture>` follows the reader's system. In a table too.
 - `chartshot csv --type candlestick` draws a broker's export of prices
   as candles in date order, each row's open, high, low and close, green
   up and red down. The columns are found by their headers (Open, High,
