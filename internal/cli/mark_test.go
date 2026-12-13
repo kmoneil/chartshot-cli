@@ -434,3 +434,28 @@ func TestCSVTargetWritesANearMissInsideItsBar(t *testing.T) {
 		t.Errorf("under a limit: %s", jsonOf(path(t, o, "series", 0, "data")))
 	}
 }
+
+// A band of --mark's is added to --limit's, each with its own colour and
+// name: a second markArea took the place of --limit's, whose band between
+// its numbers went undrawn, exit 0 (t315).
+func TestCSVMarksABandBesideALimitsBand(t *testing.T) {
+	const days = "d,v\n2026-01-01,5\n2026-01-02,9\n2026-01-03,10\n2026-01-04,4\n2026-01-05,1\n2026-01-06,5\n"
+	r := csvIn(days, "--type", "line", "--limit", "2,8", "--mark", "2026-01-04/2026-01-05=outage")
+	if n := strings.Count(r.stdout, `"markArea"`); n != 1 {
+		t.Errorf("%d markArea keys:\n%s", n, r.stdout)
+	}
+	o := optionOf(t, r)
+	want := fmt.Sprintf(`[[{"yAxis":2},{"yAxis":8}],[{"itemStyle":{"color":"rgba(138,147,163,0.18)"},"label":{"position":"insideTop","show":true},"name":"outage","xAxis":%d},{"xAxis":%d}]]`, msOf("2026-01-04"), msOf("2026-01-05"))
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != want {
+		t.Errorf("the bands:\n got %s\nwant %s", got, want)
+	}
+	// The limit's band keeps its own colour, and --slide's name is as
+	// large as a band's of its own.
+	if got := path(t, o, "series", 0, "markArea", "itemStyle", "color"); got != "rgba(107,114,128,0.12)" {
+		t.Errorf("the limit's colour: %v", got)
+	}
+	o = chartOf(optionOf(t, csvIn(days, "--type", "line", "--limit", "2,8", "--mark", "2026-01-04/2026-01-05=outage", "--slide")))
+	if got := path(t, o, "series", 0, "markArea", "data", 1, 0, "label", "fontSize"); got != 15.0 {
+		t.Errorf("--slide: %v", got)
+	}
+}

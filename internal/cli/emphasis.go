@@ -840,10 +840,18 @@ func slideStyle(k string, v obj) obj {
 		if at := index(v, "label"); at >= 0 {
 			v = setKey(v, "label", setKey(v[at].v.(obj), "fontSize", slideLabel))
 		}
-		// A line's own name, of a mark where the axis begins, as large.
+		// A line's own name, of a mark where the axis begins, as large;
+		// and a band's own, beside --limit's band (withBands), at the first
+		// of its pair.
 		if at := index(v, "data"); at >= 0 {
 			v = setKey(v, "data", eachObj(v[at].v, func(_ int, item obj) obj {
 				if label := objOf(keyOf(item, "label")); index(label, "formatter") >= 0 {
+					return setKey(item, "label", setKey(label, "fontSize", slideLabel))
+				}
+				return item
+			}))
+			v = setKey(v, "data", eachPair(keyOf(v, "data"), func(item obj) obj {
+				if label, ok := keyOf(item, "label").(obj); ok {
 					return setKey(item, "label", setKey(label, "fontSize", slideLabel))
 				}
 				return item
@@ -930,4 +938,24 @@ func setKey(o obj, k string, v any) obj {
 		return o
 	}
 	return append(o, kv{k, v})
+}
+
+// eachPair is v, a markArea's data, with the first end of each pair put
+// through f: where a band's own name and colour are.
+func eachPair(v any, f func(obj) obj) any {
+	list, ok := v.([]any)
+	if !ok {
+		return v
+	}
+	out := slices.Clone(list)
+	for n, e := range list {
+		if pair, ok := e.([]any); ok && len(pair) > 0 {
+			if first, ok := pair[0].(obj); ok {
+				pair = slices.Clone(pair)
+				pair[0] = f(slices.Clone(first))
+				out[n] = pair
+			}
+		}
+	}
+	return out
 }

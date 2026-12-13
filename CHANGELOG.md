@@ -31,6 +31,11 @@ notes, and will not publish a version without one (RELEASING.md).
   too, where it named the column's first good date as one that was not
   a number. A column of no real date (`2025-26`, a fiscal year) is
   labels as before.
+- `chartshot csv --limit 2,8 --mark START/END=outage` drew the outage
+  and lost the limit's band between 2 and 8, with exit 0: the series
+  carried two `markArea` keys, and the second won. The outage is now
+  added to the limit's band, with its own colour and name, as a line of
+  `--mark`'s is added to the limit's lines.
 
 ## [0.4.2] - 2026-12-13
 

@@ -564,9 +564,29 @@ func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
 			position = "top"
 		}
 		inside := obj{{"show", named}, {"position", position}}
-		s = append(s, kv{"markArea", obj{{"silent", true}, {"itemStyle", obj{{"color", markBand}}}, {"label", inside}, {"data", bands}}})
+		s = withBands(s, bands, inside)
 	}
 	return s
+}
+
+// withBands is s with --mark's bands, under label: a markArea of their
+// own, or added to one s has, --limit's band between its two numbers,
+// each band with its colour and name, as --target's stretches are. A
+// second markArea of --mark's took the place of --limit's, which went
+// undrawn, and its red stretches with it (t315).
+func withBands(s obj, bands []any, label obj) obj {
+	area, held := keyOf(s, "markArea").(obj)
+	if !held {
+		return append(s, kv{"markArea", obj{{"silent", true}, {"itemStyle", obj{{"color", markBand}}}, {"label", label}, {"data", bands}}})
+	}
+	own := make([]any, len(bands))
+	for n, b := range bands {
+		pair := slices.Clone(b.([]any))
+		pair[0] = append(slices.Clone(pair[0].(obj)), kv{"itemStyle", obj{{"color", markBand}}}, kv{"label", label})
+		own[n] = pair
+	}
+	was, _ := keyOf(area, "data").([]any)
+	return setKey(s, "markArea", setKey(area, "data", slices.Concat(was, own)))
 }
 
 // numbered is whether p writes a number at each place along x, each
