@@ -202,7 +202,7 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	}
 	close(work)
 	wg.Wait()
-	rep := batchReport(rows, drawn)
+	rep := noted(batchReport(rows, drawn), inv.Command.Name, keptNotes(jobs, run.kept, b.style))
 	if note := run.record.save(); note != "" {
 		rep.Notes = append(rep.Notes, note)
 		rep.Aside += fmt.Sprintf("chartshot %s: %s\n", inv.Command.Name, note)
@@ -270,7 +270,11 @@ type batchRun struct {
 	// that holds that input.
 	rows  []report.Input
 	drawn []report.Report
-	stop  runStop
+	// kept is the keys each image's input keeps where --style's differ,
+	// by the image's path, said once for the run (keptNotes).
+	kept   map[string][]string
+	keptMu sync.Mutex
+	stop   runStop
 	// record is --changed's, of what drew each image (drawnFile).
 	record *drawnRecord
 }
@@ -398,7 +402,39 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 	if !send() {
 		return report.Report{}, false, hash, ""
 	}
-	return noted(r.b.draw(r.ctx, r.inv, r.c, chart, j, data), r.inv.Command.Name, kept), true, hash, ""
+	r.keptMu.Lock()
+	if r.kept == nil {
+		r.kept = map[string][]string{}
+	}
+	r.kept[j.dest.path] = kept
+	r.keptMu.Unlock()
+	return r.b.draw(r.ctx, r.inv, r.c, chart, j, data), true, hash, ""
+}
+
+// keptNotes is a note for each set of keys the inputs keep where
+// --style's differ, naming the inputs that keep them: a file csv wrote
+// keeps its title's left and top, and twelve said so twelve times, each
+// line alike (t301).
+func keptNotes(jobs []job, kept map[string][]string, style *overlay) []string {
+	var sets []string
+	inputs := map[string][]string{}
+	for i, j := range jobs {
+		// --dark's second drawing keeps what the first does.
+		k := kept[j.dest.path]
+		if len(k) == 0 || j.dark {
+			continue
+		}
+		key := strings.Join(k, "\x00")
+		if _, ok := inputs[key]; !ok {
+			sets = append(sets, key)
+		}
+		inputs[key] = append(inputs[key], jobs[i].input)
+	}
+	var notes []string
+	for _, key := range sets {
+		notes = append(notes, keptNote(inputs[key], strings.Split(key, "\x00"), style)...)
+	}
+	return notes
 }
 
 // stopsTheRun is whether a failure is one every input after it would

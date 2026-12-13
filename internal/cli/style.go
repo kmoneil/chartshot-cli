@@ -96,6 +96,29 @@ func some(items []string, most int) string {
 // note of the keys the chart keeps where the style's differ. A file
 // whose option is no object is left as it is, for the server to refuse.
 func styled(f chartFile, style *overlay, input string) (chartFile, []string) {
+	f, kept := keptKeys(f, style)
+	return f, keptNote([]string{input}, kept, style)
+}
+
+// keptNote says of the files inputs that each keeps its own keys kept
+// where style's differ, or nothing where none is kept.
+func keptNote(inputs, kept []string, style *overlay) []string {
+	if len(kept) == 0 {
+		return nil
+	}
+	if len(inputs) == 1 {
+		return []string{fmt.Sprintf("%s keeps its own %s, where %s's differs", shownInput(inputs[0]), some(kept, 6), style.shown)}
+	}
+	shown := make([]string, len(inputs))
+	for n, in := range inputs {
+		shown[n] = shownInput(in)
+	}
+	return []string{fmt.Sprintf("%s keep their own %s, where %s's differs", some(shown, 3), some(kept, 6), style.shown)}
+}
+
+// keptKeys is styled's work: the file with style laid under it, and the
+// keys it keeps where the style's differ.
+func keptKeys(f chartFile, style *overlay) (chartFile, []string) {
 	if style == nil {
 		return f, nil
 	}
@@ -124,10 +147,7 @@ func styled(f chartFile, style *overlay, input string) (chartFile, []string) {
 	var b strings.Builder
 	writeJSON(&b, out)
 	f.option = []byte(b.String())
-	if len(kept) == 0 {
-		return f, nil
-	}
-	return f, []string{fmt.Sprintf("%s keeps its own %s, where %s's differs", shownInput(input), some(kept, 6), style.shown)}
+	return f, kept
 }
 
 // styleAdds is whether a style's key k, which the chart o has none of,

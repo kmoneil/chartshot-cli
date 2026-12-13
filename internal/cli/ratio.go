@@ -108,7 +108,7 @@ func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []str
 		out.rows[r] = slices.Clone(row)
 	}
 	var drawn []int
-	var notes []string
+	var notes, zeroNotes []string
 	for _, pair := range ratios {
 		of, per := ys[pair.of], ys[pair.per]
 		zeros := 0
@@ -141,11 +141,16 @@ func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []str
 		drawn = append(drawn, len(out.header)-1)
 		notes = append(notes, fmt.Sprintf("%s is %s as a percent of %s", name, t.header[of], t.header[per]))
 		if zeros > 0 {
-			notes = append(notes, fmt.Sprintf("%s: %d %s 0 in %s, and nothing to be a percent of: drawn as %s",
+			zeroNotes = append(zeroNotes, fmt.Sprintf("%s: %d %s 0 in %s, and nothing to be a percent of: drawn as %s",
 				name, zeros, plural(zeros, "row has", "rows have"), t.header[per], plural(zeros, "a gap", "gaps")))
 		}
 	}
-	return &out, drawn, notes
+	if len(ratios) > 1 {
+		// One line for them all: twelve ratios said twelve lines alike,
+		// and buried the rest (t301).
+		notes = []string{fmt.Sprintf("each of the %d ratios, A / B, is A as a percent of B", len(ratios))}
+	}
+	return &out, drawn, append(notes, zeroNotes...)
 }
 
 // sorted is t with its rows in the order of their numbers in column i,

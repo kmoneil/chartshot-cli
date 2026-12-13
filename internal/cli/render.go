@@ -173,7 +173,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		return noted(b.draw(ctx, inv, c, chart.with(set), j, data), inv.Command.Name, append(said, kept...))
+		return noted(b.draw(ctx, inv, c, chart.with(set), j, data), inv.Command.Name, append(said, keptNote([]string{input}, kept, b.style)...))
 	}
 }
 
@@ -181,7 +181,7 @@ func bindRender(fs *flag.FlagSet) Run {
 // file carries where it is the server's body (t136); or a diagram's
 // source. The image's format is the one its file's name says, or a
 // flag's, and not a body's: -o names it. A chart is read with --style's
-// file laid under it, and kept is the note of what it keeps (styled).
+// file laid under it, and kept is the keys it keeps (keptKeys).
 func (j job) read(ctx context.Context, inv *Invocation, style *overlay, sets []setting) (data []byte, set settings, kept []string, bad *report.Report) {
 	if j.dest.diagram {
 		source, bad := readSource(ctx, inv, j.input)
@@ -191,7 +191,7 @@ func (j job) read(ctx context.Context, inv *Invocation, style *overlay, sets []s
 	if bad != nil {
 		return nil, settings{}, nil, bad
 	}
-	f, kept = styled(f, style, j.input)
+	f, kept = keptKeys(f, style)
 	if len(sets) > 0 {
 		if f, bad = f.edited(sets, inv.Command.Name, j.input); bad != nil {
 			return nil, settings{}, nil, bad

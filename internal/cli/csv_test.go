@@ -2932,6 +2932,11 @@ func TestCSVDrawsAColumnAsAPercentOfAnotherAndSortsRows(t *testing.T) {
 			t.Errorf("stderr %q\nwant %q", r.stderr, want)
 		}
 	}
+	// Several ratios are said in one line, where each had its own (t301).
+	r = csvIn("m,s,a,b\nJan,10,1,4\nFeb,10,3,4\n", "--ratio", "a/s", "--ratio", "b/s")
+	if !strings.Contains(r.stderr, "chartshot csv: each of the 2 ratios, A / B, is A as a percent of B\n") || strings.Contains(r.stderr, "a / s is") {
+		t.Errorf("two ratios: %q", r.stderr)
+	}
 	// Row by row, and named for the legend.
 	o = optionOf(t, csvIn("m,a,b\nJan,1,4\nFeb,3,4\n", "--ratio", "a/b", "--name", "a/b=share"))
 	if got := jsonOf(path(t, o, "series", 0, "name")) + jsonOf(path(t, o, "series", 0, "data")); got != `"share"[25,75]` {
@@ -3971,10 +3976,14 @@ func TestCSVNamesTheAxesWhereTheTitleNoLongerSaysThem(t *testing.T) {
 	if !strings.Contains(r.stderr, "chartshot csv: --title takes the place of csv's own, mean score by years, so the axes are named: --name COLUMN=NAME renames either\n") {
 		t.Errorf("stderr %q", r.stderr)
 	}
-	// --name names x as it names a series.
-	o = optionOf(t, csvIn(years, append(mean, "--title", "Scores", "--name", "years=Years of experience,score=score (1-10)")...))
-	if got := names(o); got != "Years of experience/middle mean score (1-10)/middle" {
+	// --name names x as it names a series; given, it is not offered again
+	// (t301).
+	r = csvIn(years, append(mean, "--title", "Scores", "--name", "years=Years of experience,score=score (1-10)")...)
+	if got := names(optionOf(t, r)); got != "Years of experience/middle mean score (1-10)/middle" {
 		t.Errorf("--name: %s", got)
+	}
+	if !strings.Contains(r.stderr, "so the axes are named\n") || strings.Contains(r.stderr, "--name") {
+		t.Errorf("--name given: %q", r.stderr)
 	}
 	// A name that says it is a mean already is written as it is (t194):
 	// 'mean Mean satisfaction' read twice over. The title says it so too.

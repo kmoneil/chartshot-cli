@@ -161,3 +161,18 @@ func TestRenderValidateAndURLLayAStyleUnderTheChart(t *testing.T) {
 		}
 	}
 }
+
+// A run of several files that keep the same keys where the style's
+// differ says so once, naming them: a file csv wrote keeps its title's
+// left and top, and twelve said so in twelve lines alike (t301).
+func TestRenderSaysOnceWhatSeveralFilesKeep(t *testing.T) {
+	own := `{"title":{"text":"A","left":16,"top":12},"xAxis":{"type":"category","data":["a"]},"yAxis":{},"series":[{"type":"bar","data":[1]}]}`
+	inTempDir(t, map[string]string{"a.json": own, "b.json": own, "c.json": own, "d.json": bars,
+		"house.json": `{"title":{"left":"center","top":8}}`})
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshot("render", "a.json", "b.json", "c.json", "d.json", "-d", "img", "--style", "house.json")
+	said := "chartshot render: a.json, b.json and c.json keep their own title.left and title.top, where house.json's differs\n"
+	if r.code != 0 || strings.Count(r.stderr, said) != 1 || strings.Contains(r.stderr, "keeps its own") {
+		t.Errorf("%+v", r)
+	}
+}

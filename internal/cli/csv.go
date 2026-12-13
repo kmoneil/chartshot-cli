@@ -2802,9 +2802,14 @@ func (p csvPlot) axesNote(ask csvAsk, titled []string) []string {
 	if ask.overTitled {
 		given = ask.over.shown + "'s title"
 	}
+	how := ": --name COLUMN=NAME renames either"
+	if ask.name != "" {
+		// Said to a run that had given --name, it was noise (t301).
+		how = ""
+	}
 	ask.title = ""
-	return []string{fmt.Sprintf("%s takes the place of csv's own, %s, so the axes are named: --name COLUMN=NAME renames either",
-		given, ask.titleFor(p.kind, titled, p.t.header[p.xi]))}
+	return []string{fmt.Sprintf("%s takes the place of csv's own, %s, so the axes are named%s",
+		given, ask.titleFor(p.kind, titled, p.t.header[p.xi]), how)}
 }
 
 // valuesNamed is the value axis named yName, and o with room for it:

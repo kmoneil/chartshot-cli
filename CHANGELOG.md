@@ -158,6 +158,12 @@ notes, and will not publish a version without one (RELEASING.md).
   `--labels` on a sankey says to leave it out, and `render --crop` with
   `--dark` names `--theme dark` and `--bg`, which draw the dark one
   alone.
+- Fewer notes said again. `chartshot csv --title` no longer offers
+  `--name` once it was given; several `--ratio`s are said in one line,
+  where each had its own; and `chartshot render` of several files under
+  `--style` says once which files keep which of their own keys
+  (`a.json, b.json and 10 more keep their own title.left`), where it
+  said so for each.
 
 ## [0.4.2] - 2026-12-13
 
