@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-13
+
 ### Added
 
 - `chartshot render flow.mmd --page a4-landscape` prints a diagram on
