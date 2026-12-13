@@ -138,7 +138,7 @@ func TestTheMCPToolsWrapADiagramTowardAShape(t *testing.T) {
 
 	content, isError := c.call("render_diagram", `{"source":`+source+`,"shape":"16:9"}`)
 	if isError || len(content) != 2 || content[0]["type"] != "image" ||
-		content[1]["text"] != "drawn at 476 by 400 pixels, pixel ratio 1, with nothing to warn about\nnote: "+wrappedSaid+" (W0132)\n" {
+		content[1]["text"] != "drawn at 476 by 400, pixel ratio 1, with nothing to warn about\nnote: "+wrappedSaid+" (W0132)\n" {
 		t.Errorf("render_diagram: %v %v", isError, content[len(content)-1])
 	}
 	content, isError = c.call("validate_diagram", `{"source":`+source+`,"shape":"16:9"}`)

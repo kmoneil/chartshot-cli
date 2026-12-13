@@ -40,6 +40,7 @@ import (
 	"io"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -639,6 +640,12 @@ func (s *Server) call(ctx context.Context, params json.RawMessage, modern bool) 
 			args = json.RawMessage("{}")
 		}
 		r := t.Call(ctx, args)
+		if r.IsError {
+			// A line in the host's log too: a 429 or a server out of reach
+			// was said to the model alone, and a host's stderr, often its
+			// only log, had nothing (t308).
+			s.log("chartshot mcp: %s failed: %s\n", t.Name, firstLine(r.Content))
+		}
 		content := r.Content
 		if content == nil {
 			content = []Content{}
@@ -691,6 +698,18 @@ func (s *Server) write(v any) {
 	if err != nil {
 		s.log("chartshot mcp: a reply could not be written: %v\n", err)
 	}
+}
+
+// firstLine is the first line of a result's first text, what a failure
+// says of itself before its hint.
+func firstLine(content []Content) string {
+	for _, c := range content {
+		if c.Type == "text" {
+			line, _, _ := strings.Cut(c.Text, "\n")
+			return line
+		}
+	}
+	return "(no text)"
 }
 
 // log writes to Log, if there is one, a line at a time.

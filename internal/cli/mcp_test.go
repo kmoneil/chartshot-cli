@@ -298,7 +298,8 @@ func TestChartReferenceListsAndGivesAWorkingOption(t *testing.T) {
 		if text, _ := content[0]["text"].(string); !isError || text != "no example, chart type or diagram type is called \"barz\"; did you mean `bar`?\nchart_reference with no type lists them" {
 			t.Errorf("%s: %v %q", base, isError, text)
 		}
-		if code, _, stderr := c.end(); code != 0 || stderr != "" {
+		// A failed call is a line on stderr, a host's log, as well (t308).
+		if code, _, stderr := c.end(); code != 0 || stderr != "chartshot mcp: chart_reference failed: no example, chart type or diagram type is called \"barz\"; did you mean `bar`?\n" {
 			t.Errorf("%s: exit %d, stderr %q", base, code, stderr)
 		}
 	}
@@ -414,4 +415,24 @@ func at(m any, keys ...string) any {
 		m = o[k]
 	}
 	return m
+}
+
+// A chart's and a diagram's line say their size alike: as width and
+// height give it, and the image's pixels where the ratio makes more. At
+// pixelRatio 2 a chart said 600 by 400 and a diagram 1200 by 800 (t308).
+func TestTheToolsSayASizeAlike(t *testing.T) {
+	for _, c := range []struct {
+		w, h  int
+		ratio float64
+		want  string
+	}{
+		{600, 400, 1, "drawn at 600 by 400, pixel ratio 1"},
+		{600, 400, 0, "drawn at 600 by 400, pixel ratio 1"},
+		{600, 400, 2, "drawn at 600 by 400, pixel ratio 2, an image of 1200 by 800 pixels"},
+		{450, 277, 1.5, "drawn at 450 by 277, pixel ratio 1.5, an image of 675 by 416 pixels"},
+	} {
+		if got := drawnAt(c.w, c.h, c.ratio); got != c.want {
+			t.Errorf("%d by %d at %g: %q", c.w, c.h, c.ratio, got)
+		}
+	}
 }

@@ -119,7 +119,7 @@ func TestTheMCPToolsPrintADiagramOnAPage(t *testing.T) {
 	c.ask("initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}`)
 
 	content, isError := c.call("render_diagram", `{"source":`+source+`,"page":"a4-landscape","legend":true}`)
-	if want := "drawn at 476 by 400 pixels, pixel ratio 1, printed at 357 by 286.5 pt (100% of its size), its smallest text 12 pt, with nothing to warn about\n" +
+	if want := "drawn at 476 by 400, pixel ratio 1, printed at 357 by 286.5 pt (100% of its size), its smallest text 12 pt, with nothing to warn about\n" +
 		"note: " + pageWrapped + " (W0132)\n"; isError || len(content) != 2 || content[1]["text"] != want {
 		t.Errorf("render_diagram: %v %v", isError, content[len(content)-1])
 	}

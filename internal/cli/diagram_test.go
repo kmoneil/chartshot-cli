@@ -341,7 +341,7 @@ func TestTheMCPToolsDrawAndCheckADiagram(t *testing.T) {
 
 	content, isError := c.call("render_diagram", `{"source":`+string(source)+`}`)
 	if isError || len(content) != 2 || content[0]["type"] != "image" || content[0]["mimeType"] != "image/png" ||
-		content[1]["text"] != "drawn at "+itoa(w)+" by "+itoa(h)+" pixels, pixel ratio 1, with nothing to warn about\n" {
+		content[1]["text"] != "drawn at "+itoa(w)+" by "+itoa(h)+", pixel ratio 1, with nothing to warn about\n" {
 		t.Errorf("png: %v %v", isError, content[len(content)-1])
 	}
 	content, isError = c.call("render_diagram", `{"source":`+string(source)+`,"format":"txt","columns":40}`)

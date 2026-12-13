@@ -420,7 +420,9 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 		} else if r.PixelRatio != nil {
 			ratio = *r.PixelRatio
 		}
-		text = fmt.Sprintf("drawn at %d by %d pixels, pixel ratio %g", w, h, ratio)
+		// In the chart's terms, the size before the ratio: this said the
+		// image's pixels, and render_chart the size (t308).
+		text = drawnAt(int(float64(w)/ratio+0.5), int(float64(h)/ratio+0.5), ratio)
 	}
 	if a.Printed != nil {
 		text += ", " + printedSaid(*a.Printed)
@@ -475,8 +477,21 @@ func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) m
 			mcp.Text(fmt.Sprintf("drawn as %stext, %d columns by %d rows", asciiSaid(r.ASCII), a.Columns, a.Rows) + found + textHint),
 		}}
 	}
-	text := fmt.Sprintf("drawn at %d by %d, pixel ratio %g", a.Width, a.Height, a.PixelRatio)
-	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(text + found)}}
+	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(drawnAt(a.Width, a.Height, a.PixelRatio) + found)}}
+}
+
+// drawnAt is the line on an image a tool drew: its size, as width and
+// height give it, and its pixel ratio, with the image's pixels where the
+// ratio makes them more. A chart's and a diagram's say it alike.
+func drawnAt(w, h int, ratio float64) string {
+	if ratio <= 0 {
+		ratio = 1
+	}
+	text := fmt.Sprintf("drawn at %d by %d, pixel ratio %g", w, h, ratio)
+	if ratio != 1 {
+		text += fmt.Sprintf(", an image of %d by %d pixels", int(float64(w)*ratio+0.5), int(float64(h)*ratio+0.5))
+	}
+	return text
 }
 
 // diagramToolFailure is toolFailure for a diagram's tool: a diagram with

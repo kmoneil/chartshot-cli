@@ -164,6 +164,12 @@ notes, and will not publish a version without one (RELEASING.md).
   `--style` says once which files keep which of their own keys
   (`a.json, b.json and 10 more keep their own title.left`), where it
   said so for each.
+- `chartshot mcp`: a tool call that fails is a line on stderr, the
+  host's log, as well as the model's answer; a 429 or a server out of
+  reach left the log empty. `render_diagram`'s line on its image gave
+  the image's pixels where `render_chart`'s gives the size asked for: at
+  pixelRatio 2 both say `drawn at 600 by 400, pixel ratio 2, an image of
+  1200 by 800 pixels`.
 
 ## [0.4.2] - 2026-12-13
 
