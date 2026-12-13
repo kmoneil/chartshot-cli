@@ -104,7 +104,7 @@ func (a csvAsk) markMistake() string {
 func (a csvAsk) markKindMistake() string {
 	const draws = "--mark draws a line or a band at a place along x, and "
 	switch a.kind {
-	case "pie", "sankey", "likert":
+	case "pie", "sankey", "likert", "treemap":
 		return draws + "a " + a.kind + " has no x axis"
 	case "bar-horizontal":
 		return draws + "--type bar-horizontal has its names up the side: --highlight picks out a bar"

@@ -8,6 +8,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --type treemap` draws a table of paths and sizes, such
+  as du's output with a header line added, as boxes in boxes: each path
+  split at /, its box as big as its size inside its parent's, its name
+  and size written on it where they fit. A row others are under is
+  their total, as du's is, its own files a box of its name inside it,
+  or, where some row is less than those under it, its own size; stderr
+  says which. A path's rows are added up. `help csv treemap` gives the
+  du call.
 - `chartshot render --narrow 360` (or `360x640`) draws each file again
   at a phone's size into NAME-narrow, and with `--dark` NAME-narrow-dark
   too. Under `--html`, the `<picture>` gives a screen 480 pixels wide or

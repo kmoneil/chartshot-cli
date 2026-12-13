@@ -22,7 +22,7 @@ type bounds struct{ top, bottom *float64 }
 func (b bounds) given() bool { return b.top != nil || b.bottom != nil }
 
 // noValueAxis is the types --max and --min have nothing to set on.
-var noValueAxis = []string{"pie", "sankey", "number", "sparkline"}
+var noValueAxis = []string{"pie", "sankey", "treemap", "number", "sparkline"}
 
 // boundsMistake is what is wrong with --max and --min as they were
 // given, or "".

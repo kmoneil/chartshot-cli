@@ -39,6 +39,7 @@ var kindNames = map[string]string{
 	"waterfall":      "Waterfall chart",
 	"candlestick":    "Candlestick chart",
 	"sankey":         "Sankey chart",
+	"treemap":        "Treemap",
 	"likert":         "Likert chart",
 }
 

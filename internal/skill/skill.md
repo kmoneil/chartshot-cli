@@ -577,7 +577,7 @@ render does; the option is then not kept.
   warning, and exit 4; `--gaps` draws such cells as gaps, and
   `--missing -999` a logger's fault values.
 - `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
-  `bar-horizontal`, `scatter`, `pie`, `sankey`, `likert`, `waterfall`, `candlestick`, `sparkline` or `number`: `line` along
+  `bar-horizontal`, `scatter`, `pie`, `sankey`, `likert`, `waterfall`, `candlestick`, `treemap`, `sparkline` or `number`: `line` along
   dates, months, years, quarters or times of day; else `bar`. A scatter
   needs numbers along x, and a pie draws one column. A sankey reads a
   row a flow: from, to, value (`-x`, `--to`, `-y`); a colour is a
@@ -607,6 +607,8 @@ render does; the option is then not kept.
   row to a total.
 - `--type candlestick` draws a broker's export (Open, High, Low, Close,
   Volume) as candles, the volume under them; `--rolling 20,50`, means.
+- `--type treemap` draws paths split at / (du's, a header line added)
+  as boxes in boxes; a row others are under is their total.
 - `--type heatmap` colours a grid's cells (a matrix as the file lays it
   out, or `--count -x hour --by weekday`); `--labels`, `--share` a row's.
 - `--target COLUMN|NUMBER` holds one column against what it should

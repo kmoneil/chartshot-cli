@@ -932,6 +932,13 @@ func slideStyle(k string, v obj) obj {
 	switch k {
 	case "label", "endLabel":
 		return setKey(v, "fontSize", slideLabel)
+	case "upperLabel":
+		// A treemap's headers, in a band as much taller.
+		v = setKey(v, "fontSize", slideLabel)
+		if h, ok := keyOf(v, "height").(int); ok {
+			v = setKey(v, "height", h+slideLabel-12)
+		}
+		return v
 	case "lineStyle":
 		if w, ok := keyOf(v, "width").(int); ok && w > 0 {
 			return setKey(v, "width", w+1)
@@ -968,6 +975,9 @@ func slideSize(k string, px int, s obj, grow int) int {
 		return px + 4
 	case k == "barMaxWidth" || k == "barWidth":
 		return px * 4 / 3
+	case k == "top" && keyOf(s, "type") == "treemap":
+		// Under the title, which grows: the boxes were laid out so.
+		return px + grow
 	case keyOf(s, "type") != "sankey":
 	case k == "top":
 		return px + grow

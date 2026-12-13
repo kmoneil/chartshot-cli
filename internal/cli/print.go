@@ -55,10 +55,14 @@ func printMistake(kind, out, dir string, drawn bool) string {
 
 // printedX is what the table's first column is headed: the column
 // along x, -x's or the file's first; a likert's questions, or the
-// groups --by puts them in.
+// groups --by puts them in; a treemap's boxes' paths, which are not its
+// first column's where its sizes are.
 func printedX(kind, by, x, first string) string {
-	if kind == "likert" {
+	switch kind {
+	case "likert":
 		return cmp.Or(by, "question")
+	case "treemap":
+		return cmp.Or(x, "path")
 	}
 	return cmp.Or(x, first)
 }
@@ -95,6 +99,8 @@ func drawnTable(o obj, x string) printedTable {
 		switch kind, _ := keyOf(s, "type").(string); kind {
 		case "sankey":
 			b.flows(s)
+		case "treemap":
+			b.boxes(s)
 		case "heatmap":
 			b.cells(o, s)
 		default:
@@ -189,6 +195,26 @@ func (b *tableBuilder) flows(s obj) {
 		flow := fmt.Sprintf("%v → %v", keyOf(l, "source"), keyOf(l, "target"))
 		b.put(flow, b.next(flow), 0, len(b.t.cols)-1, cellText(keyOf(l, "value")))
 	}
+}
+
+// boxes is a treemap's: a row for each box drawn with its size, its path
+// the names of the boxes it is in and its own, joined by /. A box named
+// as the one it is in holds what of that one is its own.
+func (b *tableBuilder) boxes(s obj) {
+	b.t.cols = append(b.t.cols, cmp.Or(fmt.Sprint(cmp.Or(keyOf(s, "name"), any(""))), "value"))
+	var walk func(items []any, path string)
+	walk = func(items []any, path string) {
+		for _, item := range items {
+			item := objOf(item)
+			at := strings.TrimPrefix(path+"/"+fmt.Sprint(keyOf(item, "name")), "/")
+			if kids := anyList(keyOf(item, "children")); len(kids) > 0 {
+				walk(kids, at)
+				continue
+			}
+			b.put(at, b.next(at), 0, len(b.t.cols)-1, cellText(keyOf(item, "value")))
+		}
+	}
+	walk(anyList(keyOf(s, "data")), "")
 }
 
 // cells is a heatmap's: a row for each label along x, a column for each

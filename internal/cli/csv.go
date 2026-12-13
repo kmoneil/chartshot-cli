@@ -62,6 +62,7 @@ var csvTasks = []Task{
 	{"tiles", "sparklines and number tiles, one a column", "--type sparkline, --type number, -d"},
 	{"split", "a panel for each series, small multiples", "--split, --across"},
 	{"sankey", "flows from one name to another", "--type sankey"},
+	{"treemap", "paths and their sizes, as boxes in boxes (du)", "--type treemap"},
 	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg"},
 }
 
@@ -85,7 +86,7 @@ var csvCommand = Command{
 		"numbers (a total that does not match, a gap), then how the file was\n" +
 		"read. Unless it draws, nothing is sent: it needs no network.",
 	Tasks: csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "candles", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "draw"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "candles", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "treemap", "draw"},
 	More: "The file:\n" +
 		"A table written another way is read too, and stderr says as what:\n" +
 		"JSON, a list of objects (a row each, their keys the columns), a list\n" +
@@ -434,6 +435,22 @@ var csvCommand = Command{
 		"crosses another. --highlight checkout draws that name and the flows\n" +
 		"into and out of it in colour, and the rest faded.\n" +
 		"\n" +
+		"Paths and sizes (--type treemap):\n" +
+		"--type treemap reads a row for each path, split at /, and its size:\n" +
+		"-x is the paths (the first column with a / in it), -y the sizes (the\n" +
+		"one column of numbers). Each path is a box inside its parent's, as\n" +
+		"big as its size, its name and size written on it where they fit. A\n" +
+		"row others are under is their total, as du's is, where each is at\n" +
+		"least what is under it, its own files a box of its name inside it;\n" +
+		"else its own size, added to theirs. stderr says which. du writes the\n" +
+		"size first and no header:\n" +
+		"\n" +
+		"  (printf 'KB\\tpath\\n'; du -k -d 2 .) |\n" +
+		"    chartshot csv - --type treemap -x path -y KB --unit KB -o disk.png\n" +
+		"\n" +
+		"A path's rows are added up, so a table of spending by\n" +
+		"food/groceries is one too.\n" +
+		"\n" +
 		"Drawn in the one call (-o, --txt, --ansi, --theme, --bg):\n" +
 		"-o chart.png or chart.svg sends the option to the server, as render\n" +
 		"does, and writes the image, its path on stdout; -o chart.txt, or --txt\n" +
@@ -618,7 +635,7 @@ var csvCommand = Command{
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := ask.sankeyMistake(); bad != "" {
+			if bad := cmp.Or(ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.sparklineMistake(); bad != "" {
@@ -701,7 +718,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "sankey", "likert", "waterfall", "candlestick", "sparkline", "number"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "sankey", "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
@@ -1575,7 +1592,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if ask.kind == "likert" {
 		return t.likert(ask)
 	}
-	xi, bad := t.xRead(ask.x)
+	xi, bad := t.xRead(t.xAsked(ask))
 	if bad != nil {
 		return *bad
 	}
@@ -1595,8 +1612,11 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	readNotes = append(readNotes, scaled...)
-	if ask.kind == "sankey" {
+	switch ask.kind {
+	case "sankey":
 		return t.sankey(xi, ask, around, readNotes)
+	case "treemap":
+		return t.treemap(xi, ask, around, readNotes)
 	}
 	// All the rows there were, whatever they are put into below; less
 	// those with no name to be counted under.
