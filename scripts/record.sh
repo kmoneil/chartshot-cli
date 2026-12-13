@@ -40,9 +40,23 @@ out=${CHARTSHOT_RECORD_OUT:-$(dirname "$0")/../internal/api/testdata}
 tmp=$(mktemp -d)
 mkdir -p "$out"
 
+# kept is the answers written so far, which a 429 names.
+kept=
+
 # keep NAME STATUS: writes the answer in $tmp/head and $tmp/answer to
-# $out/NAME.http.
+# $out/NAME.http. A 429 where none was asked for (all but rate_limited)
+# is the limit spent, not the case's answer: it stops the run, the file
+# and those after it left as they were. Written over them, a spent day
+# turned fourteen good answers into 429s, sorted out by hand.
 keep() {
+    if [ "$2" = 429 ] && [ "$1" != rate_limited ]; then
+        printf 'record: %s was answered 429, the limit spent: it and the answers after it are left as they were; record again when the limit allows
+' "$1" >&2
+        printf 'record: written before it:%s
+' "${kept:- none}" >&2
+        exit 1
+    fi
+    kept="$kept $1"
     {
         printf 'HTTP %s\n' "$2"
         tr -d '\r' < "$tmp/head" | tr '[:upper:]' '[:lower:]' | grep -E '^(content-type|retry-after|cache-control):' |
