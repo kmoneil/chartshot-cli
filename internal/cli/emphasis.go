@@ -73,7 +73,7 @@ func (a csvAsk) emphasisMistake() string {
 	case lit && (a.target != "" || a.limit != ""):
 		return "--highlight and --target or --limit both colour the bars: give one"
 	case a.labels && a.kind == "sankey":
-		return "--labels writes the numbers on bars and at a line's end, and a sankey's names carry their amounts already"
+		return "--labels writes the numbers on bars and at a line's end, and a sankey's names carry their amounts already: leave out --labels"
 	case a.labels && a.kind == "scatter":
 		return "--labels writes the numbers on bars and at a line's end, and a scatter's points have no room for theirs"
 	case a.unit != "" && a.ratio != "":

@@ -62,7 +62,7 @@ func TestRenderCropMistakes(t *testing.T) {
 		{[]string{"option.json", "-o", "a.svg", "--crop", "0,0,10,10"}, "--crop cuts a region of a PNG's pixels: draw a .png"},
 		{[]string{"option.json", "--txt", "--crop", "0,0,10,10"}, "--crop cuts a region of a PNG's pixels: draw a .png"},
 		{[]string{"option.json", "other.json", "--crop", "0,0,10,10"}, "--crop cuts a region of one image, to look at it closely: draw one FILE, with -o"},
-		{[]string{"option.json", "--dark", "--crop", "0,0,10,10"}, "--crop cuts a region of one image"},
+		{[]string{"option.json", "--dark", "--crop", "0,0,10,10"}, "--crop cuts a region of one image, and --dark draws two: --theme dark draws the dark one alone"},
 	} {
 		r := serveRecorded(t, "render_clean").chartshot(append([]string{"render"}, c.args...)...)
 		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {

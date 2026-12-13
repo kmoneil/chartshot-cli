@@ -145,6 +145,13 @@ notes, and will not publish a version without one (RELEASING.md).
   one is first sent as base64url, which is shorter, and refused only
   past 8000 that way too, as the guide says. `--dpr`'s help gives its
   range, 1 to 3.
+- Advice and refusals name a way that works. A series a tenth of
+  another is no longer said to read as flat on `--log y`, where it does
+  not. Under `--rolling`, which refuses `--split`, the note offers two
+  charts, by the file's column names (it named `-y loss (2-day mean)`).
+  `--labels` on a sankey says to leave it out, and `render --crop` with
+  `--dark` names `--theme dark` and `--bg`, which draw the dark one
+  alone.
 
 ## [0.4.2] - 2026-12-13
 

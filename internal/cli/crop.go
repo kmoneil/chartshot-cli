@@ -53,8 +53,12 @@ func (b batch) cropMistake(inputs []string) string {
 	switch {
 	case b.crop.box == nil:
 		return ""
-	case len(inputs) > 1 || b.dir != "" || b.changed || b.sheet || b.dark || b.html:
+	case len(inputs) > 1 || b.dir != "" || b.changed || b.sheet || b.html:
 		return "--crop cuts a region of one image, to look at it closely: draw one FILE, with -o"
+	case b.dark:
+		// The one that can be had named, where "draw one FILE" did not
+		// say how to have the dark one (t319).
+		return "--crop cuts a region of one image, and --dark draws two: --theme dark draws the dark one alone, with --bg for its ground (#0d1117 for GitHub's)"
 	case b.svg || b.txt || b.ansi || strings.HasSuffix(strings.ToLower(b.out), ".svg") || strings.HasSuffix(strings.ToLower(b.out), ".txt") || strings.HasSuffix(strings.ToLower(b.out), ".ansi"):
 		return "--crop cuts a region of a PNG's pixels: draw a .png"
 	}

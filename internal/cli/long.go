@@ -287,11 +287,11 @@ func (g *grouping) titled(names, of []string) (titled, said []string) {
 // advice is t's advice of its series ys, as kind: none for a long
 // table's measures in panels, whose colours are its measures', no more
 // than four.
-func (g *grouping) advice(t *csvTable, ys []int, kind string, split bool) []string {
+func (g *grouping) advice(t *csvTable, ys []int, kind string, split bool, ask csvAsk) []string {
 	if g != nil {
 		return nil
 	}
-	return t.advice(ys, kind, split)
+	return t.advice(ys, kind, split, ask)
 }
 
 // groupUnitNote says when a grouped table's measures, the columns ms,

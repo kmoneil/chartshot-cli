@@ -1545,7 +1545,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
-	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split), sizeNote(text, xKind, ask.every, lineKind(kind), len(ys)))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split, ask), sizeNote(text, xKind, ask.every, lineKind(kind), len(ys)))
 	var aside strings.Builder
 	for _, n := range notes {
 		aside.WriteString("chartshot csv: " + n + "\n")
@@ -2329,13 +2329,15 @@ func (t *csvTable) sameDates(xi int, bars bool) []string {
 }
 
 // advice is the notes on how the chart will read: more series than there
-// are colours, or one so small beside another that it reads as flat.
-func (t *csvTable) advice(ys []int, kind string, split bool) []string {
+// are colours, or one so small beside another that it reads as flat; but
+// not on a log axis, where a tenth is a step down and keeps its shape.
+// --split is offered where it can be had: --rolling refuses it (t319).
+func (t *csvTable) advice(ys []int, kind string, split bool, ask csvAsk) []string {
 	var notes []string
 	if len(ys) > len(palette) && kind != "heatmap" {
 		notes = append(notes, fmt.Sprintf("%d series is more than the %d colours, which repeat: --top %d adds the smallest into Other, or draw several charts", len(ys), len(palette), len(palette)-1))
 	}
-	if split || (kind != "line" && kind != "bar" && kind != "bar-horizontal" && kind != "scatter") {
+	if split || strings.Contains(ask.log, "y") || (kind != "line" && kind != "bar" && kind != "bar-horizontal" && kind != "scatter") {
 		return notes
 	}
 	big, small := t.flat(ys)
@@ -2355,10 +2357,16 @@ func (t *csvTable) advice(ys []int, kind string, split bool) []string {
 		// Columns in units unlike were told the same a line before, -y
 		// for -y (t237): the size is said, and not the remedy again.
 		note = strings.TrimSuffix(note, ": ") + ", a second reason to draw them apart"
-	case splits(kind, len(ys)):
+	case splits(kind, len(ys)) && ask.rolling == 0:
 		note += "run this again with --split, for each in its own panel with its own axis"
 	default:
-		note += "draw each on its own chart, with " + dashY(append([]int{big}, small...), t.header)
+		// The file's names, which -y takes: "-y loss (2-day mean)" named
+		// a column --rolling made.
+		header := t.header
+		if t.unrolled != nil {
+			header = t.unrolled.header
+		}
+		note += "draw each on its own chart, with " + dashY(append([]int{big}, small...), header)
 	}
 	return append(notes, note)
 }

@@ -1934,6 +1934,16 @@ func TestCSVSaysWhenASeriesWouldReadFlat(t *testing.T) {
 	if r := csvIn(traffic); !strings.HasSuffix(r.stderr, want) {
 		t.Errorf("stderr: %q", r.stderr)
 	}
+	// Advice that can be followed (t319): on a log axis a tenth is a step
+	// down and nothing is said; --rolling refuses --split, so two charts
+	// are offered, by the file's names, which -y takes.
+	loss := "d,loss,lr\n2026-01-01,2.3,0.01\n2026-01-02,1.1,0.01\n2026-01-03,0.5,0.008\n2026-01-04,0.3,0.006\n"
+	if r := csvIn(loss, "--log", "y"); strings.Contains(r.stderr, "flat") {
+		t.Errorf("--log y: %q", r.stderr)
+	}
+	if r := csvIn(loss, "--rolling", "2"); !strings.Contains(r.stderr, "reads as flat: draw each on its own chart, with -y loss and -y lr\n") {
+		t.Errorf("--rolling: %q", r.stderr)
+	}
 	// p50 latency under a p99 that spikes is low, but its rise and fall
 	// run over 4% of the axis, and read: nothing is said (t154).
 	latency := "hour,p50_ms,p95_ms,p99_ms\n2026-11-30T00:00,31,83,163\n2026-11-30T01:00,26,66,118\n" +
@@ -3437,7 +3447,7 @@ func TestCSVLabelsWriteTheNumbersAsTheFileDoes(t *testing.T) {
 		args []string
 		want string
 	}{
-		"a sankey":  {"a,b,n\nx,y,1\n", []string{"--type", "sankey", "--labels"}, "a sankey's names carry their amounts already"},
+		"a sankey":  {"a,b,n\nx,y,1\n", []string{"--type", "sankey", "--labels"}, "a sankey's names carry their amounts already: leave out --labels"},
 		"a scatter": {"a,b\n1,2\n", []string{"--type", "scatter", "--labels"}, "a scatter's points have no room for theirs"},
 		"a survey":  {"id,q\n1,Agree\n", []string{"--type", "likert", "--labels"}, "--type likert counts each question's answers itself"},
 	} {
