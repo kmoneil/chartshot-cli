@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -10,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
 	"github.com/kmoneil/chartshot-cli/internal/cred"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 )
@@ -230,3 +233,43 @@ var mcpCalls = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protoco
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"render_chart","arguments":{"option":` + bars + `}}}
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"validate_chart","arguments":{"option":` + bars + `}}}
 `
+
+// url --html measures a diagram as its link draws when opened, with no
+// key, so with the mark a key's plan may leave off: measured with the
+// key, it said a height 18 pixels short (t280). The check goes with the
+// key. Where this machine's keyless quota is spent, the key's drawing is
+// measured.
+func TestURLMeasuresADiagramAsItsLinkDraws(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram})
+	aConfigOfItsOwn(t)
+	srv := serveDiagram(t, "validate_diagram_clean")
+	env := map[string]string{api.EnvBaseURL: srv.url, cred.EnvKey: testKey}
+	if r := runEnv(env, "url", "hello.mmd", "--html"); r.code != 0 || !strings.HasSuffix(r.stdout, `" width="450" height="277" alt="Sequence diagram">`+"\n") {
+		t.Errorf("%+v", r)
+	}
+	if sent := srv.requests(); len(sent) != 2 || sent[0].path != "/v1/validate" || sent[0].auth != "Bearer "+testKey ||
+		sent[1].path != "/v1/diagram" || sent[1].auth != "" {
+		t.Errorf("sent %+v", sent)
+	}
+
+	limited, drawn, checked := apitest.Load(t, "rate_limited"), apitest.Load(t, "diagram_png"), apitest.Load(t, "validate_diagram_clean")
+	var auths []string
+	spent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth := r.Header.Get("Authorization")
+		auths = append(auths, r.URL.Path+" "+auth)
+		switch {
+		case r.URL.Path == "/v1/validate":
+			checked.Write(w)
+		case auth == "":
+			limited.Write(w)
+		default:
+			drawn.Write(w)
+		}
+	}))
+	defer spent.Close()
+	env[api.EnvBaseURL] = spent.URL
+	if r := runEnv(env, "url", "hello.mmd", "--html", "--no-retry"); r.code != 0 || !strings.Contains(r.stdout, `height="277"`) ||
+		len(auths) != 3 || auths[1] != "/v1/diagram " || auths[2] != "/v1/diagram Bearer "+testKey {
+		t.Errorf("a spent quota: %+v; %q", r, auths)
+	}
+}

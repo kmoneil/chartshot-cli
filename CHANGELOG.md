@@ -135,6 +135,12 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv -n` put the x axis's name on the second line of the
   names along x, `n = 55`, and with `--slide` flush under it. Its gap
   now counts each name's lines.
+- `chartshot url --html` of a diagram, with a key whose plan draws no
+  watermark, gave the height drawn with the key: 259 for a link a
+  reader's browser draws 277 high, its watermark a strip under it. The
+  diagram is measured as its link draws, with no key. Where this
+  machine's own keyless quota is spent, the size drawn with the key is
+  taken.
 
 ## [0.4.2] - 2026-12-13
 
