@@ -50,7 +50,7 @@ var csvTasks = []Task{
 	{"heatmap", "a grid of cells coloured by their numbers", "--type heatmap"},
 	{"likert", "a survey's answers as shares", "--type likert, --totals"},
 	{"target", "against a target, or under a limit", "--target, --limit"},
-	{"mark", "a release or an outage on the chart", "--mark"},
+	{"mark", "a release, an outage or a comment on the chart", "--mark, --mark-from"},
 	{"emphasis", "one series stood out, numbers on the bars", "--highlight, --labels, --unit, --slide"},
 	{"over", "one key set, edits of one's own on new data", "--set, --over"},
 	{"settings", "another language's numbers, a size kept", "--locale, -w, -h, --dpr"},
@@ -255,7 +255,7 @@ var csvCommand = Command{
 		"and, against a number or a range, the line itself red there; stderr\n" +
 		"names each with when it began and ended and how long it lasted.\n" +
 		"\n" +
-		"Events (--mark):\n" +
+		"Events (--mark, --mark-from):\n" +
 		"--mark 2026-03-02=v1.0 draws a grey line at that date and writes v1.0\n" +
 		"over it: a release, a deploy. --mark 2026-03-23/2026-04-06=outage is a\n" +
 		"band between two. A date is written any way the file's may be, to the\n" +
@@ -268,6 +268,10 @@ var csvCommand = Command{
 		"panels under --split. Where --labels writes each bar's number, or\n" +
 		"--labels all each point's, a mark at one place shades the bar's or\n" +
 		"point's place under them, named over it: a line would cross them.\n" +
+		"--mark-from Kommentar writes each cell of that column that has words\n" +
+		"at its row, as --mark does, and does not draw the column: an export's\n" +
+		"comments. Words that would run into another's are left off, and\n" +
+		"stderr names their lines, the width that fits them, and --footnote.\n" +
 		"\n" +
 		"Emphasis (--highlight, --labels, --unit, --slide):\n" +
 		"--highlight checkout draws that series in its colour and the rest grey;\n" +
@@ -426,6 +430,7 @@ var csvCommand = Command{
 		fs.Var(&highlight, "highlight", "draw the series `NAMES` names in colour and the rest grey, comma-separated, or --highlight again; with one series drawn, the bars or slices of those names along x; on a sankey, those names and their flows")
 		var marked marks
 		fs.Var(&marked, "mark", "a line at a place along x and a name by it, `WHEN=LABEL`: a date as the file writes one, or a name; START/END=LABEL is a band; more after commas, or --mark again")
+		markFrom := fs.String("mark-from", "", "a mark at each row whose cell in `COLUMN` has words, the words by it: a column of comments, which is not drawn")
 		var labels labelsFlag
 		fs.Var(&labels, "labels", "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it; --labels all, every point's number too, up to 24 along a line")
 		var unit listFlag
@@ -521,7 +526,7 @@ var csvCommand = Command{
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: *rolling, top: *largest,
-				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme}
+				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
 			}
@@ -1402,10 +1407,12 @@ type csvAsk struct {
 	// labels writes the numbers on the bars; unit is --unit's, the
 	// numbers' unit; and slide makes the text larger.
 	highlight []string
-	// marks are --mark's, and markBad what is wrong with one as given.
-	marks   []mark
-	markBad string
-	labels  bool
+	// marks are --mark's, and markBad what is wrong with one as given;
+	// markFrom is --mark-from's column of comments, each a mark.
+	marks    []mark
+	markBad  string
+	markFrom string
+	labels   bool
 	// everyPoint is --labels all: a number at every point, a line's too.
 	everyPoint bool
 	// unit is --unit as given, every occurrence after commas; units its
@@ -1480,6 +1487,12 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if bad != nil {
 		return *bad
 	}
+	// --mark-from's column of comments is marks, and drawn as nothing else.
+	var from []mark
+	if t, xi, from, bad = t.commentMarks(xi, ask); bad != nil {
+		return *bad
+	}
+	ask.marks = append(slices.Clone(ask.marks), from...)
 	// Said of the file's own table, before it is put wide, in date order
 	// or into periods, each a table of its own (t92).
 	around := t.aroundNote()
@@ -1570,6 +1583,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count}
 	p.ys = p.drawnOrder()
+	p.markFrom = ask.markFrom
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -2080,8 +2094,10 @@ type csvPlot struct {
 	locale string
 	// colours is the palette csv names a colour from (paletteColours).
 	colours []string
-	// marks are --mark's: lines and bands at places along x.
-	marks []mark
+	// marks are --mark's: lines and bands at places along x; and
+	// markFrom the column --mark-from's comments came from.
+	marks    []mark
+	markFrom string
 	// subtitle is --subtitle's line, which may say the year (yearName).
 	subtitle string
 	// fromZero is --from-zero: a line's y axis from 0 (offZero).

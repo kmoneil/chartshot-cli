@@ -25,8 +25,8 @@ func (a csvAsk) heatmapMistake() string {
 	switch {
 	case a.split:
 		return "a heatmap is one grid of cells: leave out --split"
-	case len(a.marks) > 0:
-		return "--mark draws a line across a line or bars, and a heatmap is a grid of cells: leave it out"
+	case len(a.marks) > 0 || a.markFrom != "":
+		return "--mark and --mark-from draw a line across a line or bars, and a heatmap is a grid of cells: leave it out"
 	case len(a.highlight) > 0:
 		return "a heatmap's colours are its numbers, and --highlight would grey some: leave it out"
 	case a.log != "":

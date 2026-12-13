@@ -52,8 +52,12 @@ func (l *listFlag) Set(v string) error {
 
 // mark is one of --mark's: where it stands along x as it was given, a
 // date or a name, or two with a slash between them for a band, and the
-// name written by it, "" for none.
-type mark struct{ at, label string }
+// name written by it, "" for none; and the line of the file a comment
+// --mark-from carried is on, 0 for one given by hand.
+type mark struct {
+	at, label string
+	line      int
+}
 
 // marksOf is --mark's values as marks, or what is wrong with one. A
 // value is WHEN=LABEL, and more after commas, as --name takes them, when
@@ -86,9 +90,18 @@ func marksOf(values []string) ([]mark, string) {
 // markMistake is what is wrong with --mark as it was given, or with the
 // rest, or "": it draws on an x axis along the bottom.
 func (a csvAsk) markMistake() string {
-	if a.markBad != "" || len(a.marks) == 0 {
+	if a.markBad != "" || len(a.marks) == 0 && a.markFrom == "" {
 		return a.markBad
 	}
+	flag := "--mark"
+	if len(a.marks) == 0 {
+		flag = "--mark-from"
+	}
+	return strings.Replace(a.markKindMistake(), "--mark", flag, 1)
+}
+
+// markKindMistake is what is wrong with a mark on a chart of a's kind.
+func (a csvAsk) markKindMistake() string {
 	const draws = "--mark draws a line or a band at a place along x, and "
 	switch a.kind {
 	case "pie", "sankey", "likert":
@@ -322,19 +335,17 @@ func (p csvPlot) draw() (obj, []string, *report.Report) {
 		return o, notes, bad
 	}
 	axis := p.markAxis()
-	var at []placed
-	for _, m := range p.marks {
-		on, note, bad := axis.place(m)
-		if bad != nil {
-			return nil, nil, bad
-		}
-		at, notes = append(at, on), append(notes, nonEmpty([]string{note})...)
+	at, more, bad := p.placedMarks(axis)
+	if bad != nil {
+		return nil, nil, bad
 	}
+	at, crowded := p.uncrowded(o, at, axis)
+	notes = slices.Concat(notes, more, nonEmpty([]string{crowded}))
 	// A mark at a gap that some series have and not all is drawn on
 	// those alone (t182): its line across every one read as an event for
 	// all, where only one had no figure.
-	at, scoped, more := p.scopedMarks(at, axis.dates)
-	notes = append(notes, more...)
+	at, scoped, gapNotes := p.scopedMarks(at, axis.dates)
+	notes = append(notes, gapNotes...)
 	series := slices.Clone(keyOf(o, "series").([]any))
 	// A panel's marks are drawn once, on its first series: a long
 	// table's measures share their name's panel (t179).

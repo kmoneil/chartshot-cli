@@ -8,6 +8,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --mark-from COLUMN` carries a column of comments onto
+  the chart: each cell with words is a mark at its row, as `--mark`
+  writes one, and the column is not drawn. Comments at one place (a long
+  table's names') are one mark. Words that would run into another
+  mark's, or past the chart's edge, are left off, and stderr names their
+  lines, the width that gives each room, and `--footnote`; a comment at
+  a row not drawn is said too. Not with `--every`, `--count`, `--sum` or
+  `--mean`, whose rows are put into periods or names.
 - `chartshot render --dark-source FILE` draws `--dark`'s image from a
   file of its own, under the dark theme, into NAME-dark beside NAME as
   `--dark` does: a diagram with classDefs of its own for a dark ground,
