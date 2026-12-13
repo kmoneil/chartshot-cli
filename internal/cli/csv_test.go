@@ -2144,7 +2144,7 @@ func TestCSVLeavesRoomForTheWidestLabel(t *testing.T) {
 	} {
 		in := "x,n\nP," + strings.ReplaceAll(c.column, "\n", "\nQ,") + "\n"
 		r := csvIn(in)
-		tbl, rep := readCSV(context.Background(), &Invocation{Env: Env{Stdin: strings.NewReader(in)}}, "-", "", "")
+		tbl, rep := readCSV(context.Background(), &Invocation{Env: Env{Stdin: strings.NewReader(in)}}, "-", csvReading{})
 		if rep != nil {
 			t.Fatalf("%q: %+v", in, rep)
 		}
@@ -4278,6 +4278,35 @@ func TestCSVNamesEveryBadRowAndCellAtOnce(t *testing.T) {
 	if r := csvIn(bad); !strings.HasPrefix(r.stderr, `chartshot csv: The CSV is not a table of columns: stdin: seconds is left out, as line 3's "3m41s" and line 4's "abc" are not numbers, and no other column besides date holds numbers to draw`) ||
 		!strings.Contains(r.stderr, "\n--gaps draws them, with a gap at each\n") {
 		t.Errorf("no -y: %s", r.stderr)
+	}
+}
+
+// A file refused for a row of another length names in the same refusal
+// the cells of its other rows that are not numbers (t325): a short line
+// 5 hid a bad cell on line 4, said only on the next run. A column of
+// labels is not called faulty, and with --gaps a bad cell is a gap.
+func TestCSVRefusedForARowNamesItsBadCellsToo(t *testing.T) {
+	const ragged = "date,revenue,cost,notes\n2026-01-01,10,5,a\n2026-01-02,12,6,b\n2026-01-03,3m41s,7,c\n2026-01-04,14\n2026-01-05,15,8,d\n"
+	r := csvIn(ragged)
+	if r.code != 3 || !strings.Contains(r.stderr, `stdin, line 5: 2 fields, and the header has 4; revenue, line 4: "3m41s" is not a number (invalid_csv)`) {
+		t.Errorf("exit %d, %s", r.code, r.stderr)
+	}
+	r = csvIn(ragged + "2026-01-06,abc,9,e\n2026-01-07,16,9,f\n2026-01-08,17,9,g\n")
+	if !strings.Contains(r.stderr, `and the header has 4; revenue: line 4's "3m41s" and line 7's "abc" are not numbers (invalid_csv)`) {
+		t.Errorf("two cells: %s", r.stderr)
+	}
+	if r := csvIn(ragged, "--gaps"); r.code != 3 || !strings.Contains(r.stderr, "and the header has 4 (invalid_csv)") {
+		t.Errorf("--gaps: exit %d, %s", r.code, r.stderr)
+	}
+	// A row of one cell is judged once x is known, and says the same.
+	const one = "date,revenue\n2026-01-01,10\n2026-01-02,3m41s\n2026-01-03\n2026-01-04,12\n2026-01-05,13\n"
+	if r := csvIn(one); r.code != 3 || !strings.Contains(r.stderr, `stdin, line 4: 1 field, and the header has 2; revenue, line 3: "3m41s" is not a number (invalid_csv)`) {
+		t.Errorf("one cell: exit %d, %s", r.code, r.stderr)
+	}
+	// Read with --decimal's mark: 1,5 is a number with --decimal comma.
+	const comma = "date;revenue\n2026-01-01;1,5\n2026-01-02;2,5\n2026-01-03;x\n2026-01-04;3,5;9\n"
+	if r := csvIn(comma, "--decimal", "comma"); !strings.Contains(r.stderr, `stdin, line 5: 3 fields, and the header has 2; revenue, line 4: "x" is not a number (invalid_csv)`) {
+		t.Errorf("--decimal comma: %s", r.stderr)
 	}
 }
 

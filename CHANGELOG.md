@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv` refused for a line of the wrong length names, in the
+  same refusal, each cell of its other lines that is not a number, in
+  a column mostly of numbers: `line 5: 2 fields, and the header has 4;
+  revenue, line 4: "3m41s" is not a number`. A short line hid a bad
+  cell above it, which was said only on the next run. Still exit 3;
+  with `--gaps`, such a cell is a gap and is not named.
 - `chartshot mcp` answers each tool call within 9 seconds when no flag
   says otherwise, as a host that cuts a call at 10 seconds needs. A
   request gives up at what is left of the 9 (or at `--timeout`, where

@@ -497,7 +497,7 @@ var csvCommand = Command{
 			if setBad != "" {
 				return inv.usagef("%s", setBad)
 			}
-			table, bad := readCSV(ctx, inv, inv.Args[0], *dates, *tz)
+			table, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: *dates, tz: *tz, decimal: mark, gaps: *gaps})
 			if bad != nil {
 				return *bad
 			}
@@ -710,6 +710,8 @@ type csvTable struct {
 	// gapped is the columns --gaps keeps, whose cells that are not
 	// numbers are read as gaps (gapBadCells).
 	gapped map[int]bool
+	// reading is how the run was asked to read the cells.
+	reading csvReading
 	// above and below are the rows left out around the table: above its
 	// header, and under its data (footer).
 	above, below []leftRow
@@ -721,15 +723,24 @@ type csvTable struct {
 	counted map[string][]int
 }
 
+// csvReading is how a CSV's cells are read, as the options say: the
+// order of dates written with slashes, --tz's clock, --decimal's mark (0
+// for the file's) and --gaps.
+type csvReading struct {
+	dates, tz string
+	decimal   rune
+	gaps      bool
+}
+
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
 // is returned in its place when it cannot be read (exit 2) or is not a
 // table (exit 3).
-func readCSV(ctx context.Context, inv *Invocation, name, dates, tz string) (*csvTable, *report.Report) {
-	clock, bad := zoneNamed(tz)
+func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) (*csvTable, *report.Report) {
+	clock, bad := zoneNamed(how.tz)
 	if bad != nil {
 		return nil, bad
 	}
-	order, bad := datesOrder(dates)
+	order, bad := datesOrder(how.dates)
 	if bad != nil {
 		return nil, bad
 	}
@@ -794,9 +805,10 @@ func readCSV(ctx context.Context, inv *Invocation, name, dates, tz string) (*csv
 		line, _ := r.FieldPos(0)
 		records, lines = append(records, record), append(lines, line)
 	}
-	t, bad := csvRecords(shown, r.Comma, width, records, lines)
-	if bad != nil {
-		return nil, bad
+	t, ragged := csvRecords(shown, r.Comma, width, records, lines)
+	t.reading = how
+	if ragged != nil {
+		return nil, t.raggedRefusal(ragged, 0)
 	}
 	t.readAs = readAs
 	switch {
@@ -811,7 +823,7 @@ func readCSV(ctx context.Context, inv *Invocation, name, dates, tz string) (*csv
 		return nil, bad
 	}
 	t.clock = clock
-	t.readDates = append(t.readDates, t.onClock(clock, strings.TrimSpace(tz))...)
+	t.readDates = append(t.readDates, t.onClock(clock, strings.TrimSpace(how.tz))...)
 	return t, nil
 }
 
@@ -821,9 +833,10 @@ func readCSV(ctx context.Context, inv *Invocation, name, dates, tz string) (*csv
 // day it was written: a spreadsheet's export has them, t82), and every
 // record with no cell filled left out. A record of another length than
 // the header's is an error, but for one of a cell at most, which footer
-// judges once x is known.
-func csvRecords(shown string, comma rune, width int, records [][]string, lines []int) (*csvTable, *report.Report) {
-	t := &csvTable{shown: shown, comma: comma, short: map[int]int{}}
+// judges once x is known: ragged names each, in the order of their
+// lines, and the table holds the others.
+func csvRecords(shown string, comma rune, width int, records [][]string, lines []int) (t *csvTable, ragged []string) {
+	t = &csvTable{shown: shown, comma: comma, short: map[int]int{}}
 	start := slices.IndexFunc(records, func(r []string) bool { return filled(r) >= 2 && len(r) == width })
 	if start < 0 {
 		start = slices.IndexFunc(records, func(r []string) bool { return filled(r) >= 2 })
@@ -872,11 +885,33 @@ func csvRecords(shown string, comma rune, width int, records [][]string, lines [
 		t.rows = append(t.rows, record)
 		t.lines = append(t.lines, lines[k])
 	}
-	if len(other) > 0 {
-		slices.SortFunc(other, func(a, b string) int { return cmp.Compare(lineOf(a), lineOf(b)) })
-		return nil, invalidCSV(fmt.Sprintf("%s, %s, and the header has %d", shown, shortList(other), len(t.header)), "")
+	slices.SortFunc(other, func(a, b string) int { return cmp.Compare(lineOf(a), lineOf(b)) })
+	return t, other
+}
+
+// raggedRefusal is the refusal of a table with rows of another length
+// than its header's, other naming each. It names too each cell of the
+// other rows that is not a number, in a column mostly of numbers, read
+// as the run reads them (xi its x): a short line hid a bad cell above
+// it, which was said only on the next run (t325). With --gaps such a
+// cell is a gap, and none is named.
+func (t *csvTable) raggedRefusal(other []string, xi int) *report.Report {
+	detail := fmt.Sprintf("%s, %s, and the header has %d", t.shown, shortList(other), len(t.header))
+	if !t.reading.gaps && len(t.rows) > 0 {
+		read := *t // its numbers its own
+		read.readNumbers(t.reading.decimal, xi)
+		for i, name := range read.header {
+			if !read.gappable(i) {
+				continue
+			}
+			if cells := read.nonNumbers(i); len(cells) == 1 {
+				detail += fmt.Sprintf("; %s, line %d: %q is not a number", name, cells[0].line, cells[0].text)
+			} else {
+				detail += fmt.Sprintf("; %s: %s are not numbers", name, badCellList(cells))
+			}
+		}
 	}
-	return t, nil
+	return invalidCSV(detail, "")
 }
 
 // fieldsNote names a row of another length than the header's.
@@ -985,7 +1020,7 @@ func (t *csvTable) footer(xi int) *report.Report {
 		}
 	}
 	if len(other) > 0 {
-		return invalidCSV(fmt.Sprintf("%s, %s, and the header has %d", t.shown, shortList(other), len(t.header)), "")
+		return t.raggedRefusal(other, xi)
 	}
 	return nil
 }
