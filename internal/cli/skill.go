@@ -49,7 +49,9 @@ var skillCommand = Command{
 			case *all && len(inv.Args) > 0:
 				return inv.usagef("--all prints every topic: give it, or the topics, not both")
 			case *all:
-				return inv.guide(skill.Text)
+				rep := inv.guide(skill.Text)
+				rep.Text = strings.TrimSuffix(rep.Text, skill.Text) + wholeGuide() + skill.Text
+				return rep
 			case len(inv.Args) == 0:
 				return inv.guide(skill.Short())
 			}
@@ -72,6 +74,15 @@ var skillCommand = Command{
 			return inv.guide(b.String())
 		}
 	},
+}
+
+// wholeGuide is the line `skill --all` opens with (after a newer
+// release's, which comes first in any guide): a host that keeps the
+// start of a long output shows that this is no first read, and where
+// the shorter ones are (t299). --json's guide is the guide alone.
+func wholeGuide() string {
+	return fmt.Sprintf("This is the whole guide (%d KB), not a first read: `chartshot skill` is the short guide, and `chartshot skill TOPIC` one topic.\n\n",
+		(len(skill.Text)+500)/1000)
 }
 
 // guide is the report of the guide, or a part of it, printed. When the

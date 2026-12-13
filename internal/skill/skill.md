@@ -14,6 +14,9 @@ them: `validate` says what it did not read, and `chartshot
 capabilities` lists what it does not draw. It never draws offline, so
 it needs the network.
 
+Topics, each `chartshot skill TOPIC`: render, validate, url, examples,
+diagram, csv, choose, option, errors, json, skill (each told of at the end).
+
 `chartshot render option.json --txt` prints the chart as text: for a
 terminal, or to paste in a code block where no image shows.
 
@@ -182,9 +185,9 @@ the command line, and an error never prints it.
 
 Every command takes `--json`, for one JSON object on stdout and nothing
 on stderr (`chartshot skill json`). Options may stand before or after
-the file. `chartshot help COMMAND` lists a command's options. When a
-newer chartshot is out, a line on stderr says so once a day, and how to
-upgrade: do, since this guide is the installed one's.
+the file. `chartshot help COMMAND options` lists a command's options.
+When a newer chartshot is out, a line on stderr says so once a day, and
+how to upgrade: do, since this guide is the installed one's.
 
 - `chartshot render FILE -o chart.png`: draw it to a file, PNG or SVG;
   `--txt` prints it as text; `render FILE... -d DIR` draws several. A

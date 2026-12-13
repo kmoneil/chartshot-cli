@@ -94,14 +94,23 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// whole labels and a scatter's opacity (t250), 48,100 since a stack
 	// of panels carries its height (t265), 48,500 since a diagram's --page
 	// and --legend (t269), 48,650 since a colour named by its place,
-	// palette(N) (t271).
-	if len(Text) > 48_650 {
-		t.Errorf("the guide is %d bytes, past its 48,650", len(Text))
+	// palette(N) (t271), 48,800 since the topics are named under the
+	// lead (t299).
+	if len(Text) > 48_800 {
+		t.Errorf("the guide is %d bytes, past its 48,800", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {
 			t.Errorf("the short guide lacks %q", part)
 		}
+	}
+	// The topics are named under the lead as well as at the end, which
+	// is what a host that cuts a long output loses (t299).
+	lead := short[:strings.Index(short, "\n## ")]
+	at := strings.Index(lead, "\nTopics, each `chartshot skill TOPIC`: ")
+	line, _, _ := strings.Cut(lead[max(at, 0):], "\n\n")
+	if at < 0 || strings.Join(strings.Fields(line), " ") != "Topics, each `chartshot skill TOPIC`: "+strings.Join(Topics(), ", ")+" (each told of at the end)." {
+		t.Errorf("the short guide's lead does not name every topic, in order:\n%s", lead)
 	}
 	// One line for each topic, saying how to read it.
 	for _, name := range Topics() {

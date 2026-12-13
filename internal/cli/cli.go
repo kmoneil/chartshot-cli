@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"io"
 	"runtime/debug"
-	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -64,15 +63,22 @@ type Command struct {
 	Summary string
 	// Args is what follows the name in its usage line, "" for nothing.
 	Args string
-	// Help is the body of `chartshot help NAME`, in whole sentences.
+	// Help is the body of `chartshot help NAME`, in whole sentences:
+	// where there are Parts, its lead, what a first read needs.
 	Help string
-	// More is what a long help says after its options, under headings,
-	// so that the options are near the top: "" for most commands.
+	// More is the rest of a long help, under headings, a part each: ""
+	// for most commands.
 	More string
 	// Parts names each headed part of More, in order, for `chartshot
-	// help NAME PART`: where there are some, the help lists them in
-	// More's place, and prints a part when asked (t227).
+	// help NAME PART`. Where there are some, `help NAME` is Help and an
+	// index of them, its options a part of their own (options), so that
+	// a first read fits what a host shows of a command's output (t227,
+	// t299).
 	Parts []string
+	// Tasks are the rows of that index, by what a reader wants done,
+	// each naming its part; where there are none, a row is a part's
+	// heading.
+	Tasks []Task
 	// Bind declares the command's options on fs and returns what runs the
 	// command once they are read. It is called afresh for each run, so a
 	// command keeps no state between runs. --json and --help are every
@@ -218,7 +224,7 @@ func dispatch(ctx context.Context, argv []string, env Env, table []Command) (rep
 		// `csv --help dates` is `help csv dates`; a file named with
 		// --help is no part.
 		part := ""
-		if len(args) == 1 && (args[0] == "all" || slices.Contains(cmd.Parts, args[0])) {
+		if len(args) == 1 && cmd.hasPart(args[0]) {
 			part = args[0]
 		}
 		asJSON = leading || *b.json

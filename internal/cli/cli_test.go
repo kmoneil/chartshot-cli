@@ -79,7 +79,8 @@ func TestCommandHelpIsOneTextHoweverItIsAsked(t *testing.T) {
 		if !strings.HasPrefix(want.stdout, "usage: chartshot "+c.Name) {
 			t.Errorf("help %s does not open with its usage line:\n%s", c.Name, want.stdout)
 		}
-		if !strings.Contains(want.stdout, c.Help) || !strings.Contains(want.stdout, "--help") {
+		// A help in parts has its options in one (t299).
+		if !strings.Contains(want.stdout, c.Help) || (c.Parts == nil) != strings.Contains(want.stdout, "\n  --help ") {
 			t.Errorf("help %s lacks its help text or --help:\n%s", c.Name, want.stdout)
 		}
 		for _, argv := range [][]string{{c.Name, "--help"}, {"--help", c.Name}} {
@@ -303,7 +304,7 @@ func TestTheSizeHasLongNames(t *testing.T) {
 		t.Errorf("request: %+v", req)
 	}
 	for _, name := range []string{"render", "validate", "url"} {
-		help := chartshot("help", name).stdout
+		help := chartshot("help", name, "options").stdout
 		for _, row := range []string{"  -w, --width PIXELS ", "  -h, --height PIXELS ", "  --dpr, --pixel-ratio RATIO "} {
 			if strings.Count(help, row) != 1 {
 				t.Errorf("help %s lacks %q once:\n%s", name, row, help)

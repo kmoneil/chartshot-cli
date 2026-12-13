@@ -28,19 +28,22 @@ var validateCommand = Command{
 		"it as text is drawn, at --cols and --rows, which warns of what text\n" +
 		"leaves out: turned labels, and fills told apart only by colour.\n" +
 		"\n" +
-		bodyHelp + styleHelp +
+		"Each warning is a line on stderr, `severity path: message`. stdout is\n" +
+		"one line, `ok`, `ok, 2 warnings` or `not ok, 1 error, 2 warnings`.\n" +
+		"Exit 0 when there is nothing to say, 4 for warnings, 3 when a warning is\n" +
+		"an error or the file is not JSON, and with --strict 5 for any warning.\n" +
 		"\n" +
+		"-h is the height here, so this help is --help, or `chartshot help validate`.",
+	Parts: []string{"body", "style", "colours", "diagram"},
+	More: bodyHelp + "\n" + styleHelp + "\n" +
+		"Colours hard to read (--check-colors):\n" +
 		"Every chart is checked for text close to unreadable: a colour that\n" +
 		"contrasts under 3:1 with what it is drawn on is a warning, asked for or\n" +
 		"not. --check-colors also warns of text under WCAG AA's 4.5:1 and of\n" +
 		"series colours that look alike, to anyone or to a colour-blind reader:\n" +
 		"worth asking before a chart is shipped.\n" +
 		"\n" +
-		"Each warning is a line on stderr, `severity path: message`. stdout is\n" +
-		"one line, `ok`, `ok, 2 warnings` or `not ok, 1 error, 2 warnings`.\n" +
-		"Exit 0 when there is nothing to say, 4 for warnings, 3 when a warning is\n" +
-		"an error or the file is not JSON, and with --strict 5 for any warning.\n" +
-		"\n" +
+		"A diagram in Mermaid (--mermaid, --txt, --shape, --page, --legend):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid: each thing wrong with it is a line on stderr as a compiler\n" +
 		"writes one, `file:line:column: error: message (code)`. A diagram with an\n" +
@@ -49,9 +52,7 @@ var validateCommand = Command{
 		"lays the text out, and warns when it cannot fit the columns asked.\n" +
 		"--shape is checked as render wraps it: stderr says the shape reached.\n" +
 		"--page and --legend are checked as render draws them: text a page\n" +
-		"prints under 6 pt is a warning, at the label that is smallest.\n" +
-		"\n" +
-		"-h is the height here, so this help is --help, or `chartshot help validate`.",
+		"prints under 6 pt is a warning, at the label that is smallest.",
 	Bind: bindValidate,
 }
 

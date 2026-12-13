@@ -21,8 +21,9 @@ import (
 // needs a legend). stderr names each such key, since a chart that sets
 // a colour by habit would else lose the set's without a word.
 
-// styleHelp is what render's, validate's and url's help say of --style.
-const styleHelp = "--style FILE lays an option, or a part of one, under the chart's: the look\n" +
+// styleHelp is the part of render's, validate's and url's help on --style.
+const styleHelp = "A style under each chart (--style):\n" +
+	"--style FILE lays an option, or a part of one, under the chart's: the look\n" +
 	"of a set of charts in one file (colours, text sizes, the grid, where the\n" +
 	"title sits). It fills in what a chart leaves out; a key the chart sets is\n" +
 	"the chart's, and stderr names each that differs. Its colours, background,\n" +

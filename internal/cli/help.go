@@ -19,9 +19,10 @@ var helpCommand = Command{
 	Help: "With no command, lists every command in a line each, and the exit\n" +
 		"statuses. With one, prints how that command is called, what it does and\n" +
 		"its options, which is also what `chartshot <command> --help` prints.\n" +
-		"A long help (csv's) ends with a list of its parts: with one of them,\n" +
-		"`chartshot help csv dates` prints that part alone, and all every part.\n" +
-		"With --json the same comes as data: each command with its options.",
+		"A long help (csv's, render's) is in parts: it opens with what a first\n" +
+		"read needs and an index of the parts, `chartshot help csv dates` prints\n" +
+		"one, `options` its options and `all` the whole. With --json the same\n" +
+		"comes as data, each command with all its options.",
 	Bind: func(*flag.FlagSet) Run { return runHelp },
 }
 
@@ -45,12 +46,13 @@ func runHelp(_ context.Context, inv *Invocation) report.Report {
 			return commandHelp(cmd, "")
 		}
 		part := inv.Args[1]
-		if len(cmd.Parts) == 0 {
+		if !cmd.hasPart(part) && len(cmd.Parts) == 0 {
 			return inv.usagef("the help of %s is one part, and was given %s", cmd.Name, part)
 		}
-		if part != "all" && !slices.Contains(cmd.Parts, part) {
-			rep := inv.usagef("no part `%s` in the help of %s%s", part, cmd.Name, didYouMean(nearest(part, cmd.Parts)))
-			rep.Error.Hint = "the parts are " + strings.Join(cmd.Parts, ", ") + ", and all"
+		if !cmd.hasPart(part) {
+			names := append(slices.Clone(cmd.Parts), optionsPart, allParts)
+			rep := inv.usagef("no part `%s` in the help of %s%s", part, cmd.Name, didYouMean(nearest(part, names)))
+			rep.Error.Hint = "the parts are " + strings.Join(names[:len(names)-1], ", ") + ", and " + allParts
 			return rep
 		}
 		return commandHelp(cmd, part)
@@ -86,16 +88,52 @@ func partsOf(cmd *Command) []helpPart {
 	return parts
 }
 
-// partList is the list a long help gives in its parts' place: the name
-// of each, and its heading.
-func partList(cmd *Command, parts []helpPart) string {
+// Task is a row of a long help's index: what a reader wants done, the
+// part of the help that tells of it, and the options that do it.
+type Task struct {
+	Part, What, Options string
+}
+
+// optionsPart names the part of a help in parts that is its options,
+// and allParts the whole.
+const (
+	optionsPart = "options"
+	allParts    = "all"
+)
+
+// hasPart is whether `help NAME part` prints a part of cmd's help: one
+// of its Parts, or its options or the whole, which every help has.
+func (cmd *Command) hasPart(part string) bool {
+	return part == optionsPart || part == allParts || slices.Contains(cmd.Parts, part)
+}
+
+// partIndex is what a help in parts gives after its lead: a row for
+// each of its tasks, or else each of its parts, naming the part; and
+// with wayOut, a last line on how to print a part, the options or the
+// whole, which a first read ends with (t299).
+func partIndex(cmd *Command, parts []helpPart, wayOut bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Each part of the rest by itself: chartshot help %s PART, or all for\nevery part.\n", cmd.Name)
-	rows := make([][]string, len(parts))
-	for i, p := range parts {
-		rows[i] = []string{p.name, p.heading}
+	var rows [][]string
+	if len(cmd.Tasks) > 0 {
+		b.WriteString("Parts of this help, by task:\n")
+		for _, t := range cmd.Tasks {
+			rows = append(rows, []string{t.Part, t.What, t.Options})
+		}
+	} else {
+		b.WriteString("Parts of this help:\n")
+		for _, p := range parts {
+			rows = append(rows, []string{p.name, p.heading})
+		}
 	}
-	writeColumns(&b, rows)
+	var cols strings.Builder
+	writeColumns(&cols, rows)
+	for line := range strings.Lines(cols.String()) {
+		// A task with no options of its own ends at its words.
+		b.WriteString(strings.TrimRight(line, " \n") + "\n")
+	}
+	if wayOut {
+		fmt.Fprintf(&b, "\nA part: chartshot help %s PART (%s for every option, %s for the whole).\n", cmd.Name, optionsPart, allParts)
+	}
 	return strings.TrimRight(b.String(), "\n")
 }
 
@@ -124,21 +162,42 @@ func helpText(table []Command) string {
 	return b.String()
 }
 
-// commandHelp is the report of one command's help: where its More is in
-// parts, with a list of them in More's place, or with part (a name of
-// one) that part alone, and with all the whole. --json carries what the
-// text does.
+// commandHelp is the report of one command's help. One in parts is its
+// usage, its lead and the index of its parts; with part, that part
+// alone, and with all the whole. Any other is its usage, what it does
+// and its options. With options, any is its options alone. --json
+// carries what the text does, and every option as data.
 func commandHelp(cmd *Command, part string) report.Report {
 	d := describe(cmd)
-	if parts := partsOf(cmd); parts != nil && part != "all" {
-		if at := slices.IndexFunc(parts, func(p helpPart) bool { return p.name == part }); at >= 0 {
-			d.More = parts[at].text
-			return report.Report{Text: d.More + "\n", Commands: []report.Command{d}}
+	head := fmt.Sprintf("usage: %s\n\n%s\n\n", d.Usage, d.Help)
+	parts := partsOf(cmd)
+	at := slices.IndexFunc(parts, func(p helpPart) bool { return p.name == part })
+	var text string
+	switch {
+	case part == optionsPart:
+		d.More = ""
+		text = optionList(d)
+	case parts == nil:
+		text = head + optionList(d)
+		if d.More != "" {
+			text += "\n" + d.More + "\n"
 		}
-		d.More = partList(cmd, parts)
+	case part == allParts:
+		text = head + partIndex(cmd, parts, false) + "\n\n" + optionList(d) + "\n" + d.More + "\n"
+	case at >= 0:
+		d.More = parts[at].text
+		text = d.More + "\n"
+	default:
+		d.More = partIndex(cmd, parts, true)
+		text = head + d.More + "\n"
 	}
+	return report.Report{Text: text, Commands: []report.Command{d}}
+}
+
+// optionList is a help's "options:" and a line for each of d's options.
+func optionList(d report.Command) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "usage: %s\n\n%s\n\noptions:\n", d.Usage, d.Help)
+	b.WriteString("options:\n")
 	rows := make([][]string, len(d.Options))
 	for i, o := range d.Options {
 		name := strings.Join(append([]string{o.Name}, o.Aliases...), ", ")
@@ -148,10 +207,7 @@ func commandHelp(cmd *Command, part string) report.Report {
 		rows[i] = []string{name, o.Help}
 	}
 	writeColumns(&b, rows)
-	if d.More != "" {
-		b.WriteString("\n" + d.More + "\n")
-	}
-	return report.Report{Text: b.String(), Commands: []report.Command{d}}
+	return b.String()
 }
 
 // describe is a command as the help gives it, its options read from the

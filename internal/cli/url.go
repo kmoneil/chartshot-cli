@@ -29,22 +29,26 @@ var urlCommand = Command{
 		"chart as text (--cols, --rows, --ascii), and --ansi in colour, for a\n" +
 		"terminal's curl and not for an image.\n" +
 		"\n" +
-		bodyHelp + styleHelp +
-		"\n" +
 		"The option is checked with the server first, as validate does, so a link\n" +
 		"printed is one that draws: warnings are lines on stderr and exit 4, an\n" +
 		"error exits 3 and prints no link. --no-check sends nothing.\n" +
 		"\n" +
+		"-h is the height here, so this help is --help, or `chartshot help url`.",
+	Parts: []string{"body", "style", "long", "opened", "diagram", "dark"},
+	More: bodyHelp + "\n" + styleHelp + "\n" +
+		"A long link:\n" +
 		"The link holds the whole option, so it is as long as the option is. One\n" +
 		"past 8000 characters is sent as base64url, which is shorter; one past\n" +
 		"8000 that way too would not reach the server whole: that exits 6, and\n" +
 		"`chartshot render` draws it instead.\n" +
 		"\n" +
+		"When a link is drawn, and its cache:\n" +
 		"A link is drawn the first time it is opened, a chart against the limits\n" +
 		"of the address that opened it; then Cloudflare's cache serves it, for up\n" +
 		"to 30 days, and it counts nothing. Opened past a limit, its image says\n" +
 		"so, and no cache keeps that: it draws once the limit allows.\n" +
 		"\n" +
+		"A diagram in Mermaid (--mermaid, --shape, --page, --legend, --txt):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid: its link holds its source, and draws it at its layout's\n" +
 		"own size, or at -w's width, a long chain wrapped toward --shape's (16:9\n" +
@@ -54,12 +58,11 @@ var urlCommand = Command{
 		"diagram with an error in it prints no link: each error is a line on\n" +
 		"stderr, and exit 3.\n" +
 		"\n" +
+		"A page in two themes (--html --dark, --dark-bg):\n" +
 		"--html --dark prints a <picture> of two links, the chart again in the dark\n" +
 		"theme for a reader whose page is dark, as a README on GitHub is shown;\n" +
 		"--dark-bg is that one's background, to match the page's (#0d1117 there).\n" +
-		"Both are checked, and a warning only the dark one has says so.\n" +
-		"\n" +
-		"-h is the height here, so this help is --help, or `chartshot help url`.",
+		"Both are checked, and a warning only the dark one has says so.",
 	Bind: bindURL,
 }
 

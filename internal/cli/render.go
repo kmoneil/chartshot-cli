@@ -28,8 +28,18 @@ var renderCommand = Command{
 		"The image goes to -o's file, whose extension, .png or .svg, is its format,\n" +
 		"or with -o - to stdout as bytes. With no -o, option.json is drawn to\n" +
 		"option.png in the working directory, or option.svg with --svg; an option\n" +
-		"from stdin needs -o. stdout is the path written, one line.\n" +
+		"from stdin needs -o. stdout is the path written, one line. -w and -h\n" +
+		"are its size in pixels, --dpr 2 makes a PNG sharp on a high-density\n" +
+		"screen, and --theme dark draws it dark.\n" +
 		"\n" +
+		"Each warning the server finds is a line on stderr,\n" +
+		"`severity path: message`, and the image is still written: exit 4. With\n" +
+		"--strict a warning writes nothing: exit 5. The file is written whole or\n" +
+		"not at all, so a failure never leaves half an image or replaces a good one.\n" +
+		"\n" +
+		"-h is the height here, so this help is --help, or `chartshot help render`.",
+	Parts: []string{"text", "body", "style", "several", "dark", "diagram"},
+	More: "As text (--txt, --ansi, --cols, --rows, --ascii):\n" +
 		"--txt draws the chart as text, for a terminal or a code block, which can\n" +
 		"be read back: bars and areas fill with a pattern a series, lines draw in\n" +
 		"braille, points print as markers, each told apart in the legend. --ansi\n" +
@@ -42,13 +52,8 @@ var renderCommand = Command{
 		"turned label is left out, with a warning, so a chart clean as a PNG can\n" +
 		"exit 4 as text (`chartshot validate --txt` says so before it is drawn).\n" +
 		"\n" +
-		bodyHelp + styleHelp +
-		"\n" +
-		"Each warning the server finds is a line on stderr,\n" +
-		"`severity path: message`, and the image is still written: exit 4. With\n" +
-		"--strict a warning writes nothing: exit 5. The file is written whole or\n" +
-		"not at all, so a failure never leaves half an image or replaces a good one.\n" +
-		"\n" +
+		bodyHelp + "\n" + styleHelp + "\n" +
+		"Several files (-d, --jobs, --fail-fast, --changed, --sheet):\n" +
 		"Several FILEs are drawn one after another, each named as its input, into\n" +
 		"-d's directory (made if it is not there) or the working directory. They are\n" +
 		"paced to the plan's limit, and to what the server says is left of it, so the\n" +
@@ -66,6 +71,8 @@ var renderCommand = Command{
 		"transparent one on a light and a dark ground, and --dark's light and dark\n" +
 		"image side by side, each on its own); under --html, whose tags stdout is,\n" +
 		"its path is on stderr.\n" +
+		"\n" +
+		"Two themes, and HTML (--dark, --dark-bg, --html, --src, --table):\n" +
 		"--dark draws each FILE a second time under the dark theme, into NAME-dark\n" +
 		"beside NAME (--dark-bg is its background, to match the page's), and --html\n" +
 		"prints each image's <img> with its width and height, a <picture> of the\n" +
@@ -81,6 +88,7 @@ var renderCommand = Command{
 		"failure, else 4 if any had warnings, so 0 and 4 still mean every image\n" +
 		"was written. With --json, inputs has a row for each.\n" +
 		"\n" +
+		"A diagram in Mermaid (--mermaid, --shape, --page, --legend):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
 		"SVG at its layout's own size, or at -w's width; --dpr, --theme (default,\n" +
@@ -101,9 +109,7 @@ var renderCommand = Command{
 		"ASCII; --ansi and --rows are a chart's alone. Only some types draw as\n" +
 		"text (`chartshot capabilities` lists each type's formats). A diagram\n" +
 		"with an error in it is not drawn: each error is a line on stderr,\n" +
-		"`file:line:column: error: message (code)`, and the exit is 3.\n" +
-		"\n" +
-		"-h is the height here, so this help is --help, or `chartshot help render`.",
+		"`file:line:column: error: message (code)`, and the exit is 3.",
 	Bind: bindRender,
 }
 

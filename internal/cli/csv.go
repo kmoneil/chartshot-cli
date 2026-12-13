@@ -28,34 +28,39 @@ import (
 // csvName is csv's name, which csvUsage reports name too.
 const csvName = "csv"
 
-// csvTasks is what csv does past the usual chart, by task, with the
-// options each takes: help csv's options are one list in name order,
-// and runs looking for tiles or a survey met them last (t197). Each is
-// told of under its heading after the options; a test holds every
-// heading's options here.
-const csvTasks = "By task, each told of in a part of its own, listed after the options:\n" +
-	"  how the file is read: its delimiter, dates, numbers and gaps\n" +
-	"  the value axis's ends, as a score's scale     --max, --min, --from-zero, --log\n" +
-	"  a column multiplied, a rate made a count      --scale\n" +
-	"  each column, or the chart's numbers, printed  --columns, --print\n" +
-	"  rows of one thing, counted or added by name   --count, --sum, --mean, -n, --ranges\n" +
-	"  a series for each name in a long table        --by\n" +
-	"  dates put into months, weeks or days          --every\n" +
-	"  a noisy series as its rolling mean            --rolling\n" +
-	"  a survey's answers as shares                  --type likert, --totals\n" +
-	"  a grid of cells coloured by their numbers     --type heatmap\n" +
-	"  against a target, or under a limit            --target, --limit\n" +
-	"  a release or an outage on the chart           --mark\n" +
-	"  a series named, a title and a subtitle        --name, --title, --subtitle, --footnote\n" +
-	"  one column as a percent of another, an order  --ratio, --sort\n" +
-	"  the largest kept, the rest added into Other   --top\n" +
-	"  one series stood out, numbers on the bars     --highlight, --labels, --unit, --slide\n" +
-	"  a panel for each series                       --split\n" +
-	"  flows from one name to another                --type sankey\n" +
-	"  sparklines and number tiles, one a column     --type sparkline, --type number, -d\n" +
-	"  one key set, edits of one's own on new data   --set, --over\n" +
-	"  another language's numbers, a size kept       --locale, -w, -h, --dpr\n" +
-	"  the image or its text, in the one call        -o, --txt, --ansi, --theme, --bg"
+// csvTasks are help csv's index, by task, each naming the part that
+// tells of it and the options that do it: runs looking for tiles or a
+// survey met them last among forty options in name order (t197), and
+// one that needed a part found the list of parts at the end of 13 KB
+// (t299). A test holds every heading's options among its part's rows.
+var csvTasks = []Task{
+	{"file", "how the file is read, JSON and Markdown too", ""},
+	{"dates", "dates and labels along x, a time's zone", "--dates, --tz"},
+	{"numbers", "numbers as a spreadsheet writes them", "--decimal"},
+	{"numbers", "the value axis's ends, as a score's scale", "--max, --min, --from-zero, --log"},
+	{"numbers", "a column multiplied, a rate made a count", "--scale"},
+	{"gaps", "cells that are not numbers, as gaps", "--gaps"},
+	{"long", "a series for each name in a long table", "--by"},
+	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, -n, --ranges"},
+	{"every", "dates put into months, weeks or days", "--every"},
+	{"every", "a noisy series as its rolling mean", "--rolling"},
+	{"names", "a series named, a title and a subtitle", "--name, --title, --subtitle, --footnote"},
+	{"ratio", "one column as a percent of another, an order", "--ratio, --sort"},
+	{"top", "the largest kept, the rest added into Other", "--top"},
+	{"heatmap", "a grid of cells coloured by their numbers", "--type heatmap"},
+	{"likert", "a survey's answers as shares", "--type likert, --totals"},
+	{"target", "against a target, or under a limit", "--target, --limit"},
+	{"mark", "a release or an outage on the chart", "--mark"},
+	{"emphasis", "one series stood out, numbers on the bars", "--highlight, --labels, --unit, --slide"},
+	{"over", "one key set, edits of one's own on new data", "--set, --over"},
+	{"settings", "another language's numbers, a size kept", "--locale, -w, -h, --dpr"},
+	{"columns", "each column as csv reads it", "--columns"},
+	{"print", "the chart's numbers as a table", "--print"},
+	{"tiles", "sparklines and number tiles, one a column", "--type sparkline, --type number, -d"},
+	{"split", "a panel for each series", "--split"},
+	{"sankey", "flows from one name to another", "--type sankey"},
+	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg"},
+}
 
 var csvCommand = Command{
 	Name:    csvName,
@@ -74,9 +79,8 @@ var csvCommand = Command{
 		"numbers when not given. --type is line when x holds dates, months or\n" +
 		"years, and bar otherwise. Most charts need no more than these and -o.\n" +
 		"stderr says what was read and drawn as what. Unless it draws, nothing\n" +
-		"is sent: it needs no network.\n" +
-		"\n" +
-		csvTasks,
+		"is sent: it needs no network.",
+	Tasks: csvTasks,
 	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "draw"},
 	More: "The file:\n" +
 		"A table written another way is read too, and stderr says as what:\n" +

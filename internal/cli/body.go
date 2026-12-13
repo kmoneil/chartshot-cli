@@ -22,8 +22,9 @@ import (
 // take each from the file where no flag gives it; thin and csv --over
 // keep them; csv writes them when given one.
 
-// bodyHelp is what render's, validate's and url's help say of a body.
-const bodyHelp = "A FILE whose top level has option is the server's body, {\"option\": {...},\n" +
+// bodyHelp is the part of render's, validate's and url's help on a body.
+const bodyHelp = "The server's body as FILE:\n" +
+	"A FILE whose top level has option is the server's body, {\"option\": {...},\n" +
 	"\"width\": 960, \"height\": 540, \"locale\": \"de\"}: the chart and the settings it\n" +
 	"is drawn with, each used where no flag gives one (csv --locale writes one).\n"
 

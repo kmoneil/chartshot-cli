@@ -150,7 +150,7 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 | `chartshot version` | the version and the build |
 | `chartshot help` | the commands, a command's options, and the exit statuses |
 
-A file of `-` is stdin. `chartshot help render` gives render's options.
+A file of `-` is stdin. `chartshot help render options` lists render's options.
 
 ## Diagrams
 

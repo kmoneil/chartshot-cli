@@ -647,7 +647,7 @@ func TestAnAnswerInAnotherFormatIsNotWritten(t *testing.T) {
 }
 
 func TestRenderHelpSaysHowToAskForIt(t *testing.T) {
-	r := chartshot("help", "render")
+	r := chartshot("help", "render", "all")
 	for _, part := range []string{
 		"usage: chartshot render FILE...\n",
 		"-d DIR", "--jobs N", "--fail-fast", "--changed",
@@ -658,7 +658,7 @@ func TestRenderHelpSaysHowToAskForIt(t *testing.T) {
 			t.Errorf("help render lacks %q:\n%s", part, r.stdout)
 		}
 	}
-	if got := chartshot("render", "--help"); got != r {
+	if got, want := chartshot("render", "--help"), chartshot("help", "render"); got != want {
 		t.Errorf("render --help differs from help render")
 	}
 }
@@ -666,7 +666,7 @@ func TestRenderHelpSaysHowToAskForIt(t *testing.T) {
 // What runs looked for in the help and the guide and did not find, or
 // found said otherwise (t177).
 func TestHelpSaysWhatRunsLookedFor(t *testing.T) {
-	csv, render := chartshot("help", "csv", "all").stdout, chartshot("help", "render").stdout
+	csv, render := chartshot("help", "csv", "all").stdout, chartshot("help", "render", "all").stdout
 	readme, _ := skill.Topic("render")
 	diagram, _ := skill.Topic("diagram")
 	for _, c := range []struct{ where, text, part string }{
@@ -691,9 +691,10 @@ func TestHelpSaysWhatRunsLookedFor(t *testing.T) {
 	}
 }
 
-// help csv's table of tasks names every option its headings do, and only
-// options csv has (t197): it is how a run finds tiles or a survey
-// before the forty options in name order.
+// help csv's index of tasks names every option its headings do, each
+// in a row of its part, and only options csv has (t197): it is how a
+// run finds tiles or a survey before the forty options in name order.
+// Every part has a row, and every row a part (t299).
 func TestHelpCSVsTasksAreItsHeadings(t *testing.T) {
 	d := describe(&csvCommand)
 	flags := map[string]bool{}
@@ -716,25 +717,37 @@ func TestHelpCSVsTasksAreItsHeadings(t *testing.T) {
 		}
 		return slices.DeleteFunc(out, func(s string) bool { return s == "--type " || s == "--type" })
 	}
-	for _, name := range named(csvTasks) {
-		if kind, ok := strings.CutPrefix(name, "--type "); ok && !slices.Contains(csvTypes, kind) {
-			t.Errorf("csv has no type %s, which its tasks name", kind)
-		} else if !ok && !flags[name] {
-			t.Errorf("csv has no option %s, which its tasks name", name)
+	// What the rows of a part name, an option a line.
+	rowsOf := map[string]string{}
+	for _, task := range csvCommand.Tasks {
+		if !slices.Contains(csvCommand.Parts, task.Part) {
+			t.Errorf("a task names %s, which is no part of help csv", task.Part)
 		}
-	}
-	headings := regexp.MustCompile(`(?m)(?:\A|\n\n)([^\n]+):\n`).FindAllStringSubmatch(d.More, -1)
-	if len(headings) < 15 {
-		t.Fatalf("%d headings in help csv", len(headings))
-	}
-	for _, h := range headings {
-		for _, name := range named(h[1]) {
-			if !regexp.MustCompile(`(^| )` + regexp.QuoteMeta(name) + `(,|\n|$)`).MatchString(csvTasks) {
-				t.Errorf("help csv's tasks lack %s, from the heading %q", name, h[1])
+		rowsOf[task.Part] += task.Options + "\n"
+		for _, name := range named(task.Options) {
+			if kind, ok := strings.CutPrefix(name, "--type "); ok && !slices.Contains(csvTypes, kind) {
+				t.Errorf("csv has no type %s, which its tasks name", kind)
+			} else if !ok && !flags[name] {
+				t.Errorf("csv has no option %s, which its tasks name", name)
 			}
 		}
 	}
-	if help := chartshot("help", "csv").stdout; !strings.Contains(help, "no network.\n\n"+csvTasks+"\n\noptions:\n") {
-		t.Errorf("help csv's tasks are not before its options:\n%s", help)
+	parts := partsOf(&csvCommand)
+	if len(parts) < 15 {
+		t.Fatalf("%d parts in help csv", len(parts))
+	}
+	for _, p := range parts {
+		rows, ok := rowsOf[p.name]
+		if !ok {
+			t.Errorf("help csv's tasks have no row for the part %s", p.name)
+		}
+		for _, name := range named(p.heading) {
+			if !regexp.MustCompile(`(^|[ \n])` + regexp.QuoteMeta(name) + `(,|\n)`).MatchString(rows) {
+				t.Errorf("help csv's rows for %s lack %s, from the heading %q", p.name, name, p.heading)
+			}
+		}
+	}
+	if help := chartshot("help", "csv").stdout; !strings.Contains(help, "no network.\n\nParts of this help, by task:\n  file ") {
+		t.Errorf("help csv's tasks do not follow its lead:\n%s", help)
 	}
 }

@@ -96,7 +96,7 @@ func TestValidateSendsTheChartOptionsAndReadsStdin(t *testing.T) {
 // its warnings.
 func TestCheckColorsIsForTheCommandsWhoseWarningsAreRead(t *testing.T) {
 	for name, has := range map[string]bool{"render": true, "validate": true, "url": false} {
-		if got := strings.Contains(chartshot("help", name).stdout, "--check-colors "); got != has {
+		if got := strings.Contains(chartshot("help", name, "options").stdout, "--check-colors "); got != has {
 			t.Errorf("help %s lists --check-colors: %t", name, got)
 		}
 	}
@@ -174,7 +174,7 @@ func TestVerdict(t *testing.T) {
 }
 
 func TestValidateHelpSaysHowToAskForIt(t *testing.T) {
-	r := chartshot("help", "validate")
+	r := chartshot("help", "validate", "all")
 	for _, part := range []string{
 		"usage: chartshot validate FILE\n",
 		"-h is the height here, so this help is --help, or `chartshot help validate`.",
@@ -184,7 +184,7 @@ func TestValidateHelpSaysHowToAskForIt(t *testing.T) {
 			t.Errorf("help validate lacks %q:\n%s", part, r.stdout)
 		}
 	}
-	if got := chartshot("validate", "--help"); got != r {
+	if got, want := chartshot("validate", "--help"), chartshot("help", "validate"); got != want {
 		t.Errorf("validate --help differs from help validate")
 	}
 }

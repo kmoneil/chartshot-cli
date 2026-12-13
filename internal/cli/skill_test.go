@@ -41,7 +41,9 @@ func TestSkillPrintsTheShortGuideATopicOrTheWhole(t *testing.T) {
 	if r := chartshot("skill", "render", "url"); r.code != 0 || r.stdout != render+url {
 		t.Errorf("skill render url: %d, %d bytes", r.code, len(r.stdout))
 	}
-	if r := chartshot("skill", "--all"); r.code != 0 || r.stdout != skill.Text {
+	// The whole guide opens by saying it is no first read (t299).
+	if r := chartshot("skill", "--all"); r.code != 0 || r.stdout != wholeGuide()+skill.Text ||
+		!regexp.MustCompile("^This is the whole guide \\([0-9]+ KB\\), not a first read: `chartshot skill` is the short guide, and `chartshot skill TOPIC` one topic.\n\n---\n").MatchString(r.stdout) {
 		t.Errorf("skill --all: %d, %d bytes", r.code, len(r.stdout))
 	}
 	o := parseObject(t, "skill --json url", chartshot("skill", "--json", "url"))
@@ -762,7 +764,7 @@ func TestTheFirstTextsSayWhatDrawsTheChart(t *testing.T) {
 func TestNothingShownNamesTheReference(t *testing.T) {
 	texts := map[string]string{"skill.md": skill.Text}
 	for _, c := range table {
-		texts["help "+c.Name] = c.Summary + "\n" + c.Help
+		texts["help "+c.Name] = c.Summary + "\n" + c.Help + "\n" + c.More
 	}
 	for _, e := range examples.All() {
 		texts["example "+e.Slug] = e.Name + "\n" + e.About + "\n" + string(examples.Option(e))

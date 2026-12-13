@@ -54,24 +54,27 @@ var panelsCommand = Command{
 		"What is written is the server's body, the figure's option and its\n" +
 		"size, for render, validate and url. -o figure.png, .svg or .txt draws\n" +
 		"it in the one call, as csv does, and --set changes a key of it (the\n" +
-		"figure's own title is title[0]).\n" +
+		"figure's own title is title[0]).",
+	Parts: []string{"moved", "colours", "refused"},
+	More: "How a chart is moved:\n" +
+		"Every place it names (left, top, right, bottom, width and height, or a\n" +
+		"center and a radius) is written in the figure's pixels, a percent being\n" +
+		"of the cell; a part that names none is given the place the server gives\n" +
+		"one by itself; and each axis, series and colour scale counts its grid,\n" +
+		"its axes or its series from the figure's. What the server lays out\n" +
+		"against the image's edges it is told to lay out against the cell's: a\n" +
+		"grid's labels are kept inside its cell (outerBounds), a long legend's\n" +
+		"rows end at it (width), and a centred title of several lines is a title\n" +
+		"a line.\n" +
 		"\n" +
-		"How a chart is moved: every place it names (left, top, right, bottom,\n" +
-		"width and height, or a center and a radius) is written in the figure's\n" +
-		"pixels, a percent being of the cell; a part that names none is given\n" +
-		"the place the server gives one by itself; and each axis, series and\n" +
-		"colour scale counts its grid, its axes or its series from the\n" +
-		"figure's. What the server lays out against the image's edges it is\n" +
-		"told to lay out against the cell's: a grid's labels are kept inside\n" +
-		"its cell (outerBounds), a long legend's rows end at it (width), and\n" +
-		"a centred title of several lines is a title a line.\n" +
-		"\n" +
+		"Colours and the legend:\n" +
 		"A file's own colours (color) are written on its series,\n" +
 		"since a figure has one list; series of files with none take the\n" +
 		"figure's, a colour a name. One legend stands for the figure where\n" +
 		"every chart has the same names in the same colours, and else each\n" +
 		"keeps its own.\n" +
 		"\n" +
+		"What is refused:\n" +
 		"Refused, with the reason: a file with a timeline or a slider\n" +
 		"(dataZoom), and a part whose place the server chooses in a way not\n" +
 		"known here (a chord, a word cloud, a calendar with a side left out),\n" +

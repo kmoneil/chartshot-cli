@@ -8,6 +8,20 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot help csv` is a first read of 2.9 KB, where it was 13 KB:
+  its usage, what it does, and an index of its parts by task, each row
+  naming its part and the options it takes, then one line on how to
+  print the rest. The options are a part of their own, `chartshot help
+  csv options`, and `chartshot help csv all` prints the whole. `help
+  render`, `validate`, `url` and `panels` open the same way, each under
+  1.5 KB, and `chartshot help COMMAND options` lists any command's
+  options. Twelve runs of 22 could not take the help or the guide in
+  whole, and one never saw the list of csv's parts at the end of its
+  help.
+- `chartshot skill` names its topics under its first paragraph as well
+  as at its end, and `chartshot skill --all` opens with a line saying
+  that it is the whole guide, not a first read, and where the short
+  guide and a topic are.
 - The guide and the recorded answers follow the server of 2026-12-13
   (renderer 4de4604). An option whose only series has an error is said
   to draw nothing for that reason, `draws nothing: its only series has
