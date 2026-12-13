@@ -239,8 +239,8 @@ func (g *grouping) sameNames() *report.Report {
 }
 
 // mistake is what keeps g from being drawn as panels: more names than
-// panels have room for, a --type that is not drawn in them, or
-// --highlight, which picks out a series of one chart.
+// panels have room for, or a --type that is not drawn in them.
+// --highlight picks out a measure in every panel (t286).
 func (g *grouping) mistake(ask csvAsk) *report.Report {
 	asked := fmt.Sprintf("-y names %d columns of a long table, drawn in a panel for each name in %s", len(g.measures), g.by)
 	switch {
@@ -248,8 +248,6 @@ func (g *grouping) mistake(ask csvAsk) *report.Report {
 		return csvUsage("%s, up to %d, and it holds %d (%s): give -y one of them, for a series each", asked, maxPanels, len(g.names), shortList(g.names))
 	case ask.kind != "" && ask.kind != "line" && ask.kind != "bar":
 		return csvUsage("%s, as lines or bars, and --type is %s: give -y one of them, for a series each", asked, ask.kind)
-	case len(ask.highlight) > 0:
-		return csvUsage("--highlight picks out a series beside the others, and %s", asked)
 	}
 	return nil
 }

@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --highlight` works in panels. With `--split`, a series
+  named is its panel in colour and the others grey, and a name along x
+  is that bar in every panel, in one colour. In a long table's panels
+  (`--by` and two `-y`), a column's name is in colour in every panel,
+  and a name of `--by`'s is its panel. Both were refused.
 - Every chart `chartshot csv` writes says what it shows in its
   `aria.label.description`, which `render --html` and `url --markdown`
   or `--html` use as the alt text when `--alt` is not given: "Bar chart
@@ -94,6 +99,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- Charts that each picked out one name with `csv --highlight`, put in
+  one figure by `chartshot panels`, drew it in a different colour in
+  each panel (blue, then orange, then green), which tells a reader they
+  are different things. The bars picked out now carry the theme's first
+  colour written, `palette(0)`, which draws the same as before alone
+  and the same in every panel.
 - `chartshot csv --over last.json` drew last month's number at the end
   of a line: a file written with `--labels` carries the line's end
   number as text (`820`), and laid over next month's CSV it was kept

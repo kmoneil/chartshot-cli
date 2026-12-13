@@ -68,8 +68,6 @@ func (a csvAsk) emphasisMistake() string {
 	switch {
 	case a.markMistake() != "":
 		return a.markMistake()
-	case lit && a.split:
-		return "--highlight picks out a series beside the others, and --split puts each in a panel of its own"
 	case lit && (a.target != "" || a.limit != ""):
 		return "--highlight and --target or --limit both colour the bars: give one"
 	case a.labels && a.kind == "sankey":
@@ -508,9 +506,11 @@ func matching(list []string, name string) []int {
 }
 
 // picksRows is whether --highlight may pick out names along x: the bars
-// or slices of one series.
+// or slices of one series; or the bars of each panel, where --split puts
+// one series in each (t286).
 func (p csvPlot) picksRows() bool {
-	return len(p.ys) == 1 && (p.kind == "bar" || p.kind == "bar-horizontal" || p.kind == "stacked-bars" || p.kind == "pie")
+	bars := p.kind == "bar" || p.kind == "bar-horizontal" || p.kind == "stacked-bars"
+	return len(p.ys) == 1 && (bars || p.kind == "pie") || p.split && p.groups == nil && bars
 }
 
 // drawable is what --highlight's names pick out of p, or the report of
@@ -529,13 +529,7 @@ func (p csvPlot) highlit(names []string) (*lit, *report.Report) {
 	if len(names) == 0 {
 		return nil, nil
 	}
-	drawn := p.names()
-	if raw := p.t.unrolled; raw != nil {
-		// A column's name, visits, and not its mean's.
-		q := p
-		q.t = raw
-		drawn = q.names()
-	}
+	drawn := p.highlightable()
 	along := []string(nil)
 	for _, l := range p.t.labels(p.xi) {
 		along = append(along, l.(string))
@@ -547,24 +541,16 @@ func (p csvPlot) highlit(names []string) (*lit, *report.Report) {
 		if strings.EqualFold(name, "Other") && matching(drawn, name) == nil && matching(along, name) == nil {
 			name = otherWord(p.locale)
 		}
-		if at := matching(drawn, name); at != nil && p.kind != "pie" {
-			l.series[at[0]] = true
+		if p.litSeriesOf(l, drawn, name) {
 			continue
 		}
-		at := matching(along, name)
-		if at == nil {
-			at = matching(p.monthNames(p.locale), name)
-		}
-		if at == nil {
-			// In English too, whatever the chart's language.
-			at = matching(p.monthNames(""), name)
-		}
+		at := p.alongAt(along, name)
 		if at == nil || !p.picksRows() {
 			// Months are offered by the names they are drawn with.
 			if months := p.monthNames(p.locale); months != nil {
 				along = months
 			}
-			return nil, p.highlightMiss(name, drawn, along, at != nil)
+			return nil, p.highlightMiss(name, distinct(drawn), along, at != nil)
 		}
 		for _, r := range at {
 			l.rows[r] = true
@@ -575,6 +561,59 @@ func (p csvPlot) highlit(names []string) (*lit, *report.Report) {
 			listed(drawn), map[bool]string{true: ": it names a bar by its name along x", false: ""}[p.picksRows()])
 	}
 	return l, nil
+}
+
+// highlightable is the names of p's series as --highlight names them: a
+// column's, visits, and not its mean's (--rolling); a long table's
+// measure, once for each panel it is in (t286).
+func (p csvPlot) highlightable() []string {
+	if p.groups != nil {
+		drawn := make([]string, len(p.ys))
+		for c := range p.ys {
+			drawn[c] = p.seriesName(c)
+		}
+		return drawn
+	}
+	if raw := p.t.unrolled; raw != nil {
+		q := p
+		q.t = raw
+		return q.names()
+	}
+	return p.names()
+}
+
+// litSeriesOf picks out in l the series name names among drawn, or in a
+// long table's panels the panel of a name of --by's, each measure in
+// it (t286); false where it names none.
+func (p csvPlot) litSeriesOf(l *lit, drawn []string, name string) bool {
+	if at := matching(drawn, name); at != nil && p.kind != "pie" {
+		for _, c := range at {
+			l.series[c] = true
+		}
+		return true
+	}
+	if p.groups == nil {
+		return false
+	}
+	at := matching(p.groups.names, name)
+	for c := range p.ys {
+		if at != nil && p.panelOf(c) == at[0] {
+			l.series[c] = true
+		}
+	}
+	return at != nil
+}
+
+// alongAt is the rows of name along x: as the file writes it, or as a
+// month the chart's language names, or English does.
+func (p csvPlot) alongAt(along []string, name string) []int {
+	if at := matching(along, name); at != nil {
+		return at
+	}
+	if at := matching(p.monthNames(p.locale), name); at != nil {
+		return at
+	}
+	return matching(p.monthNames(""), name)
 }
 
 // highlightMiss is the report of --highlight's name that picks out
@@ -595,6 +634,9 @@ func (p csvPlot) highlightMiss(name string, drawn, names []string, along bool) *
 	}
 	rep := csvUsage("--highlight names `%s`, and no series drawn or name along x is called that%s", name, didYouMean(nearest(name, append(slices.Clone(drawn), names...))))
 	rep.Error.Hint = "the series are " + listed(drawn) + "; the names along x " + listed(shown)
+	if p.groups != nil {
+		rep.Error.Hint = "the series are " + listed(drawn) + ", in a panel for each of " + listed(p.groups.names) + "; the names along x " + listed(shown)
+	}
 	return rep
 }
 
@@ -627,6 +669,18 @@ func (p csvPlot) recoloured(o obj) obj {
 		o[i].v = series
 	}
 	return o
+}
+
+// litSeries is a series of bars with the colour of those p.lit picks
+// out written on it: the theme's first, palette(0), which it is drawn
+// in unwritten. Written, it is the same in each of --split's panels,
+// and in panels' figure of charts that each pick out a name, where one
+// name was drawn in three colours, the figure's a series (t286).
+func (p csvPlot) litSeries(s obj) obj {
+	if p.lit == nil || len(p.lit.rows) == 0 || p.kind == "pie" {
+		return s
+	}
+	return setKey(s, "itemStyle", setKey(objOf(keyOf(s, "itemStyle")), "color", "palette(0)"))
 }
 
 // litBars is the data of the series of one column with the bars of the

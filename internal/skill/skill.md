@@ -592,7 +592,7 @@ render does; the option is then not kept.
   text a line, the last at `bottom` 8, the grid raised); `--unit
   ms`, the unit where the cells have none (`COLUMN=UNIT,...`, each its own).
 - `--highlight NAME` draws a series, or one series' bar, in colour and
-  the rest grey; `--labels` writes numbers on bars and at a line's end
+  the rest grey, in each panel too; `--labels` writes numbers on bars and at a line's end
   (a miss, by how much), `--labels all` at every
   point; `--slide`, larger text for `-w 800 -h 450` (taller for
   panels), the size the file carries.

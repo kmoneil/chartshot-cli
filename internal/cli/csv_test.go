@@ -1087,8 +1087,6 @@ func TestCSVDrawsALongTableASeriesForEachName(t *testing.T) {
 		// or bars, and up to four of each.
 		{long, []string{"-y", "Umsatz,Kosten", "--type", "stacked-bars"}, exitUsage,
 			"-y names 2 columns of a long table, drawn in a panel for each name in Region, as lines or bars, and --type is stacked-bars: give -y one of them, for a series each"},
-		{long, []string{"-y", "Umsatz,Kosten", "--highlight", "Nord"}, exitUsage,
-			"--highlight picks out a series beside the others, and -y names 2 columns of a long table, drawn in a panel for each name in Region"},
 		{"m,r,a,b,c,d,e\n1,x,1,1,1,1,1\n1,y,1,1,1,1,1\n2,x,1,1,1,1,1\n2,y,1,1,1,1,1\n", []string{"--by", "r", "-y", "a,b,c,d,e"}, exitUsage,
 			"a long table draws a panel for each name in r, with a series in each of each column -y names, up to 4, and -y names 5: give -y fewer"},
 		{"m,r,a,b\n1,p,1,1\n1,q,1,1\n1,s,1,1\n1,u,1,1\n1,v,1,1\n2,p,1,1\n", []string{"--by", "r", "-y", "a,b"}, exitUsage,
@@ -3334,9 +3332,11 @@ func TestCSVHighlightGreysTheRest(t *testing.T) {
 		jsonOf(path(t, o, "series", 1, "itemStyle")) != "null" || path(t, o, "series", 2, "itemStyle", "color") != fadedColour {
 		t.Errorf("a series: %s", jsonOf(o))
 	}
-	// Bars of one series: by their names along x, in any case.
+	// Bars of one series: by their names along x, in any case; the
+	// series' colour written, the theme's first as it would be unwritten,
+	// so that it stays one colour in panels' figure (t286).
 	o = optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--highlight", "feb,MAR"))
-	if jsonOf(path(t, o, "series", 0, "itemStyle")) != `{"borderRadius":[4,4,0,0]}` ||
+	if jsonOf(path(t, o, "series", 0, "itemStyle")) != `{"borderRadius":[4,4,0,0],"color":"palette(0)"}` ||
 		jsonOf(path(t, o, "series", 0, "data")) != `[{"itemStyle":{"color":"rgba(96,104,118,0.72)"},"value":1210},1342,1503]` {
 		t.Errorf("bars: %s", jsonOf(path(t, o, "series", 0)))
 	}
@@ -3364,13 +3364,73 @@ func TestCSVHighlightGreysTheRest(t *testing.T) {
 		"several series": {signupsCSV, []string{"--type", "bar", "--highlight", "Feb"}, "--highlight names Feb along x, which picks out a bar where one series is drawn, and 3 are: it names a series, free, pro and team"},
 		"a line's point": {signupsCSV, []string{"-y", "free", "--type", "line", "--highlight", "Feb"}, "a line's points are not picked out one by one"},
 		"every series":   {signupsCSV, []string{"-y", "free", "--type", "bar", "--highlight", "free"}, "--highlight names every series drawn (free), and greys the rest, of which there are none: it names a bar by its name along x"},
-		"--split":        {signupsCSV, []string{"--split", "--highlight", "pro"}, "--split puts each in a panel of its own"},
 		"--target":       {signupsCSV, []string{"-y", "free", "--target", "1300", "--highlight", "Feb"}, "both colour the bars: give one"},
 		"a survey":       {"id,q\n1,Agree\n", []string{"--type", "likert", "--highlight", "q"}, "in its scale's colours"},
 		"a flow":         {"a,b,n\nx,y,1\n", []string{"--type", "sankey", "--highlight", "z"}, "--highlight names `z`, and no name in the flows is called that"},
 	} {
 		if r := csvIn(c.csv, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
+		}
+	}
+}
+
+// --highlight in panels (t286): with --split, a series named is its
+// panel in colour and the others grey, and a name along x is its bar in
+// every panel, in one colour; in a long table's panels, a measure is in
+// colour in every panel, and a name of --by's is its panel. Charts that
+// each pick out a name, put in one figure by panels, keep it in one
+// colour: the figure gave one service three.
+func TestCSVHighlightInPanels(t *testing.T) {
+	series := func(o map[string]any) []string {
+		var colours []string
+		for _, s := range path(t, o, "option", "series").([]any) {
+			colours = append(colours, jsonOf(s.(map[string]any)["itemStyle"]))
+		}
+		return colours
+	}
+	grey := `{"color":"` + fadedColour + `"}`
+	if got := series(optionOf(t, csvIn(signupsCSV, "--split", "--highlight", "pro"))); !slices.Equal(got, []string{grey, "null", grey}) {
+		t.Errorf("a series: %q", got)
+	}
+	o := optionOf(t, csvIn(signupsCSV, "--split", "--type", "bar", "--highlight", "Feb"))
+	lit := `{"borderRadius":[4,4,0,0],"color":"palette(0)"}`
+	if got := series(o); !slices.Equal(got, []string{lit, lit, lit}) {
+		t.Errorf("a name along x: %q", got)
+	}
+	for n := range 3 {
+		if data := jsonOf(path(t, o, "option", "series", n, "data")); !strings.Contains(data, `{"itemStyle":{"color":"`+fadedColour+`"},"value":`) || strings.Count(data, fadedColour) != 2 {
+			t.Errorf("panel %d: %s", n, data)
+		}
+	}
+	const long = "day,service,requests,errors\n2026-01-01,checkout,100,3\n2026-01-01,search,300,1\n2026-01-02,checkout,120,5\n2026-01-02,search,280,2\n"
+	for highlight, want := range map[string][]string{
+		"errors":   {grey, "null", grey, "null"},
+		"checkout": {"null", "null", grey, grey},
+	} {
+		if got := series(optionOf(t, csvIn(long, "--by", "service", "-y", "requests,errors", "--highlight", highlight))); !slices.Equal(got, want) {
+			t.Errorf("--by, --highlight %s: %q", highlight, got)
+		}
+	}
+	if r := csvIn(long, "--by", "service", "-y", "requests,errors", "--highlight", "nope"); r.code != exitUsage ||
+		!strings.Contains(r.stderr, "\nthe series are requests and errors, in a panel for each of checkout and search; the names along x") {
+		t.Errorf("--by, no such name: %+v", r)
+	}
+
+	dir := t.TempDir()
+	var files []string
+	for _, y := range []string{"free", "pro", "team"} {
+		files = append(files, filepath.Join(dir, y+".json"))
+		if err := os.WriteFile(files[len(files)-1], []byte(csvIn(signupsCSV, "-y", y, "--type", "bar", "--highlight", "Feb").stdout), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := chartshot(append([]string{"panels", "--across", "3"}, files...)...)
+	if r.code != exitOK {
+		t.Fatalf("panels: %+v", r)
+	}
+	for n := range 3 {
+		if got := jsonOf(path(t, optionOf(t, r), "option", "series", n, "itemStyle", "color")); got != `"palette(0)"` {
+			t.Errorf("panels' series %d: %s", n, got)
 		}
 	}
 }

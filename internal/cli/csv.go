@@ -272,7 +272,9 @@ var csvCommand = Command{
 		"Emphasis (--highlight, --labels, --unit, --slide):\n" +
 		"--highlight checkout draws that series in its colour and the rest grey;\n" +
 		"where one series is drawn as bars or a pie, it names bars or slices\n" +
-		"along x. --labels writes each bar's number past its end, under a bar\n" +
+		"along x, the bars in the theme's first colour, written (palette(0)),\n" +
+		"so that chartshot panels keeps one name in one colour. In panels it\n" +
+		"names a series, or a bar in each panel. --labels writes each bar's number past its end, under a bar\n" +
 		"below 0, and a line's last at its end, grouped as the file writes\n" +
 		"them (48,200); with --target or --limit, how far each miss is past it\n" +
 		"(+2,300; between percents, in points: -0.28 pts). --labels all writes\n" +
@@ -361,7 +363,11 @@ var csvCommand = Command{
 		"the panels are laid out for (700 for three), as stderr says. Where\n" +
 		"csv's -w and -h, or --slide's 800 by 450, are short of the stack and\n" +
 		"wide, the panels are side by side, four two by two, if their x labels\n" +
-		"have room; stderr says what size does.\n" +
+		"have room; stderr says what size does. --highlight NAME draws that\n" +
+		"series' panel in colour and the rest grey; a name along x, that bar\n" +
+		"in every panel. A long table's panels (--by and two -y) take a\n" +
+		"column's name, in colour in every panel, or a name of --by's, its\n" +
+		"panel.\n" +
 		"\n" +
 		"Flows (--type sankey):\n" +
 		"--type sankey reads a row for each flow, from a name to a name: -x is\n" +
@@ -2309,7 +2315,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		return option, append(notes, nonEmpty([]string{p.turnNote(option), crowd, parts})...), nil
 	}
 	option, layout := p.splitOption()
-	option = p.ends(option)
+	option = p.ends(p.recoloured(option))
 	notes = append(notes, nonEmpty([]string{p.turnNote(option)})...)
 	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.height, layout.need, p.given == 0, p.given); note != "" && layout.cols == 1 {
 		notes = append(notes, note+p.acrossHint())
@@ -2973,7 +2979,7 @@ func (p csvPlot) axisOption() obj {
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
 		s, data = p.labelled(s, data, i, unit)
 		data = p.litBars(data)
-		series = append(series, append(s, kv{"data", data}))
+		series = append(series, append(p.litSeries(s), kv{"data", data}))
 	}
 	return append(o, kv{"series", append(series, p.rawSeries()...)})
 }
@@ -3070,7 +3076,7 @@ func (p csvPlot) splitOption() (obj, panels) {
 		unit, _ := t.axisUnit(p.inPanel(n)...)
 		s := append(obj{{"name", p.seriesName(c)}}, style(p.kind, len(t.rows), 0, 1)...)
 		s, data := p.labelled(s, t.seriesData(xi, i, p.timeAxis()), i, unit)
-		s = append(s, kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", data})
+		s = append(p.litSeries(s), kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", p.litBars(data)})
 		series = append(series, s)
 	}
 	o = append(o, kv{"grid", grids}, kv{"xAxis", p.panelAxes(layout)}, kv{"yAxis", yAxes}, kv{"series", series})
