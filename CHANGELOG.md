@@ -42,6 +42,14 @@ notes, and will not publish a version without one (RELEASING.md).
   mean. A mean now ends where its series ends, and a series that
   starts late has no mean for its own first N-1 rows, as the table's
   first N-1 have none.
+- `chartshot csv -y Ausgaben --limit Plan --print` printed the lines
+  drawn for the chart's sake as columns: an unnamed `series 2`, the
+  plan again, and the plan as its 22 band ends from -0.5 to 10.5,
+  summed to twice the plan, beside an empty column for the legend's
+  swatch. The table now has a column for the plan, a row a month, as
+  `-y Ausgaben,Plan --print` has; so with `--target COLUMN`, and bars
+  along y. Under `--rolling` the numbers drawn faint behind the mean
+  are headed as the column is (`loss`), not `loss (3-point mean) [2]`.
 
 ## [0.4.2] - 2026-12-13
 

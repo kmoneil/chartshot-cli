@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -79,8 +81,12 @@ func printed(rep report.Report, x string) report.Report {
 // drawnTable is the table the option o draws, x naming what lies along it.
 func drawnTable(o obj, x string) printedTable {
 	b := &tableBuilder{t: printedTable{x: x}, rowAt: map[rowKey]int{}}
-	for n, s := range anyList(keyOf(o, "series")) {
+	all := anyList(keyOf(o, "series"))
+	for n, s := range all {
 		s := objOf(s)
+		if drawnFor(s, all, n) {
+			continue
+		}
 		b.seen = map[string]int{}
 		switch kind, _ := keyOf(s, "type").(string); kind {
 		case "sankey":
@@ -211,6 +217,10 @@ func (b *tableBuilder) series(o, s obj, n int) {
 		b.t.cols = append(b.t.cols, columnName(s, n, b.t.cols))
 		col = len(b.t.cols) - 1
 	}
+	if labels, sideways, ok := bandedOn(o, s); ok {
+		b.banded(s, labels, sideways, col)
+		return
+	}
 	labels, timed := seriesLabels(o, s)
 	for i, e := range anyList(keyOf(s, "data")) {
 		v := valueOf(e)
@@ -336,9 +346,83 @@ func columnName(s obj, n int, taken []string) string {
 		name = "series " + strconv.Itoa(n+1)
 	}
 	if slices.Contains(taken, name) {
+		// --rolling's numbers behind their mean are the column's own.
+		if own := meanNamed.ReplaceAllString(name, ""); own != name && !slices.Contains(taken, own) && faint(s) {
+			return own
+		}
 		name += " [" + strconv.Itoa(n+1) + "]"
 	}
 	return name
+}
+
+// meanNamed is the end --rolling puts to a column's name: (7-day mean).
+var meanNamed = regexp.MustCompile(` \(\d+-[a-z]+ mean\)$`)
+
+// faint is whether s is drawn faint, as --rolling draws the numbers
+// behind their mean (rawSeries).
+func faint(s obj) bool {
+	return cellText(keyOf(objOf(keyOf(s, "lineStyle")), "opacity")) == strconv.FormatFloat(rawOpacity, 'f', -1, 64)
+}
+
+// drawnFor is whether the nth of the series all is drawn for another's
+// sake, and no column of the table: a legend's swatch, with no point
+// (Ausgaben > Plan), or the solid line under a target's dashed one, with
+// no name, that shows it on any colour (steppedTargets). Printed, each
+// was a column, series 2 the target's numbers again (t275).
+func drawnFor(s obj, all []any, n int) bool {
+	data, listed := keyOf(s, "data").([]any)
+	if listed && len(data) == 0 {
+		return true
+	}
+	if _, named := keyOf(s, "name").(string); named || n+1 >= len(all) {
+		return false
+	}
+	return reflect.DeepEqual(keyOf(s, "data"), keyOf(objOf(all[n+1]), "data"))
+}
+
+// bandedOn is the labels along the axis of names that s, a column of
+// targets across each bar's band (bandedTargets), stands over, and
+// whether they are up the side; ok is false for any other series. Its
+// points are on a hidden axis of numbers from -0.5, two a target: its
+// band's start and end.
+func bandedOn(o, s obj) (labels []string, sideways, ok bool) {
+	for _, kind := range []string{"xAxis", "yAxis"} {
+		at, _ := strconv.Atoi(cellText(keyOf(s, kind+"Index")))
+		list := anyList(keyOf(o, kind))
+		if at < 1 || at >= len(list) {
+			continue
+		}
+		axis := objOf(list[at])
+		if keyOf(axis, "show") == false && keyOf(axis, "type") == "value" && cellText(keyOf(axis, "min")) == "-0.5" {
+			return axisLabels(o, kind, 0), kind == "yAxis", true
+		}
+	}
+	return nil, false, false
+}
+
+// banded is a column of targets' cells, each at its bar's label: the
+// first point of each pair, its band's start, half a place before it.
+// Read as points of their own, 22 of them for 11 months stood at -0.5 to
+// 10.5, and summed to twice the plan (t275).
+func (b *tableBuilder) banded(s obj, labels []string, sideways bool, col int) {
+	start := true
+	for _, e := range anyList(keyOf(s, "data")) {
+		pair := anyList(valueOf(e))
+		if len(pair) < 2 || !start {
+			// A month with no target is a gap between pairs.
+			start = true
+			continue
+		}
+		start = false
+		at, v := pair[0], pair[1]
+		if sideways {
+			at, v = pair[1], pair[0]
+		}
+		x, err := strconv.ParseFloat(cellText(at), 64)
+		if r := int(math.Round(x + 0.5)); err == nil && r >= 0 && r < len(labels) {
+			b.put(labels[r], b.next(labels[r]), 0, col, cellText(v))
+		}
+	}
 }
 
 // axisLabels is the labels of the nth axis of a kind, xAxis or yAxis:

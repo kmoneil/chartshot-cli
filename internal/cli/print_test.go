@@ -118,6 +118,29 @@ func TestCSVPrintHasARowForEachPointDrawn(t *testing.T) {
 
 // A heatmap's cells are a row a label along x, one a column: a label
 // twice along x is two rows, and a row's cells stay in it.
+// A series drawn for another's sake is no column: a legend's swatch, the
+// line under a target's that shows it on any colour; and a column of
+// targets across each bar's band is its months', not its 22 band ends
+// from -0.5 to 10.5, summed to twice the plan (t275). --rolling's
+// numbers behind their mean are named as the column is.
+func TestCSVPrintLeavesOutWhatIsDrawnForAnother(t *testing.T) {
+	const spend = "Monat,Ausgaben,Plan\n2026-01,50,55\n2026-02,60,\n2026-03,58,60\n"
+	want := "Monat  Ausgaben  Plan\nJan          50    55\nFeb          60\nMar          58    60\n\n"
+	for _, args := range [][]string{{"--limit", "Plan"}, {"--target", "Plan"}, {"--target", "Plan", "--type", "bar-horizontal"}} {
+		r := csvIn(spend, append([]string{"-y", "Ausgaben", "--print"}, args...)...)
+		if r.code != 0 || !strings.HasPrefix(r.stdout, want) || !strings.Contains(r.stdout, "\nPlan      2   55  Jan   60  Mar  115") {
+			t.Errorf("%q: exit %d\n%s%s", args, r.code, r.stdout, r.stderr)
+		}
+	}
+	if r := csvIn(spend, "-y", "Ausgaben", "--target", "Plan", "--type", "line", "--print"); r.code != 0 || !strings.HasPrefix(r.stdout, "Monat       Ausgaben  Plan\n") {
+		t.Errorf("a line's targets: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	r := csvIn("step,loss\n1,2.3\n2,1.9\n3,2.1\n", "--rolling", "2", "--print")
+	if r.code != 0 || !strings.HasPrefix(r.stdout, "step  loss (2-point mean)  loss\n1                           2.3\n2                     2.1   1.9\n") {
+		t.Errorf("--rolling: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
 func TestAHeatmapsTableHasARowForEachPlaceAlongX(t *testing.T) {
 	o, _ := orderedObject([]byte(`{"xAxis":{"type":"category","data":["Mon","Tue","Mon"]},"yAxis":{"type":"category","data":["am","pm"]},
 		"series":[{"type":"heatmap","data":[[0,0,1],[0,1,2],[1,0,3],[1,1,4],[2,0,5],[2,1,6]]}]}`))
