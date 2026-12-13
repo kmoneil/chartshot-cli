@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -724,7 +725,9 @@ func (a csvAsk) slideNotes(tall int) []string {
 	if tall > 0 && a.set.width.v == nil {
 		return []string{"its text is for a slide: render it -w 800" + sharp}
 	}
-	return []string{fmt.Sprintf("its text is for a slide, laid out for %d by %d", w, h)}
+	// Laid out for -w and -h where given: it said 800 by 450 of a file
+	// that carries 640 by 540 (t317).
+	return []string{fmt.Sprintf("its text is for a slide, laid out for %d by %d", cmp.Or(a.givenWidth(), w), cmp.Or(a.givenHeight(), h))}
 }
 
 // dressed is o as --subtitle, --slide and --over leave it: a line under

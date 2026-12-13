@@ -115,6 +115,8 @@ notes, and will not publish a version without one (RELEASING.md).
   points`, where a large image takes the memory as points do: about
   700 points at 4110 by 1649 drew at half that size. The hint now names
   the size and `--dpr` beside the points, in the CLI and the MCP tools.
+- `chartshot csv --slide -w 640 -h 540` said the chart was laid out for
+  800 by 450, where the file carries 640 by 540. It says 640 by 540.
 
 ## [0.4.2] - 2026-12-13
 

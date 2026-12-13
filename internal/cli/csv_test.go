@@ -3604,6 +3604,11 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 		!strings.Contains(r.stderr, "side by side") || !strings.Contains(r.stderr, "chartshot csv: its text is for a slide, laid out for 800 by 450\n") {
 		t.Errorf("panels, 800 by 450: %s; %q", jsonOf(body), r.stderr)
 	}
+	// Laid out for -w and -h, and said so: it said 800 by 450 of a file
+	// that carries 640 by 540 (t317).
+	if r := csvIn(signupsCSV, "--slide", "-w", "640", "-h", "540"); !strings.Contains(r.stderr, "chartshot csv: its text is for a slide, laid out for 640 by 540\n") {
+		t.Errorf("640 by 540: %q", r.stderr)
+	}
 	if r := csvIn(signupsCSV, "--split", "-h", "700"); strings.Contains(r.stderr, "3 panels") || strings.Contains(r.stderr, "side by side") {
 		t.Errorf("panels, -h 700: %q", r.stderr)
 	}
