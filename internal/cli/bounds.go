@@ -156,12 +156,12 @@ func (p csvPlot) pastNotes() []string {
 	}
 	var notes []string
 	if len(over) > 0 {
-		notes = append(notes, fmt.Sprintf("%s over --max %s, and the axis cuts %s off at its top: %s",
-			plural(len(over), "a number is", fmt.Sprintf("%d numbers are", len(over))), formatNumber(*p.bounds.top), plural(len(over), "it", "them"), shortList(over)))
+		notes = append(notes, doubt(fmt.Sprintf("%s over --max %s, and the axis cuts %s off at its top: %s",
+			plural(len(over), "a number is", fmt.Sprintf("%d numbers are", len(over))), formatNumber(*p.bounds.top), plural(len(over), "it", "them"), shortList(over))))
 	}
 	if len(under) > 0 {
-		notes = append(notes, fmt.Sprintf("%s under --min %s, and the axis cuts %s off at its bottom: %s",
-			plural(len(under), "a number is", fmt.Sprintf("%d numbers are", len(under))), formatNumber(*p.bounds.bottom), plural(len(under), "it", "them"), shortList(under)))
+		notes = append(notes, doubt(fmt.Sprintf("%s under --min %s, and the axis cuts %s off at its bottom: %s",
+			plural(len(under), "a number is", fmt.Sprintf("%d numbers are", len(under))), formatNumber(*p.bounds.bottom), plural(len(under), "it", "them"), shortList(under))))
 	}
 	return notes
 }

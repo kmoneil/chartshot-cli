@@ -8,6 +8,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv`'s notes on stderr come in two groups after the line
+  saying what was drawn: first those that say the chart may not show
+  the file's numbers (a total that does not match its column, rows
+  left out, cells drawn as gaps, dates read as labels, a sum of
+  percents, numbers cut off by `--max`), then those on how the file was
+  read and drawn. A run's dozen notes said a total that did not match
+  as plainly as where the € goes. `--json`'s notes are in the same
+  order; no note's words changed.
 - `chartshot csv` refused for a line of the wrong length names, in the
   same refusal, each cell of its other lines that is not a number, in
   a column mostly of numbers: `line 5: 2 fields, and the header has 4;

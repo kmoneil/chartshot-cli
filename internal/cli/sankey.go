@@ -131,11 +131,8 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
 		len(t.rows), plural(len(t.rows), "row", "rows"))
 	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, nonEmpty([]string{unitNote}), sizeNote(text, "labels", "", false, 1))
-	var aside strings.Builder
-	for _, n := range notes {
-		aside.WriteString("chartshot csv: " + n + "\n")
-	}
-	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside.String(), Warnings: leftOut, Notes: notes}
+	notes, aside := csvAside(notes, 1)
+	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside, Warnings: leftOut, Notes: notes}
 	if len(leftOut) > 0 {
 		rep.Exit = exitcode.Warnings
 	}
@@ -236,7 +233,7 @@ func (t *csvTable) flows(xi, ti, vi int) ([]flow, []string, *report.Report) {
 	var notes []string
 	say := func(n int, what string) {
 		if n > 0 {
-			notes = append(notes, fmt.Sprintf("%d %s %s", n, plural(n, "row", "rows"), what))
+			notes = append(notes, doubt(fmt.Sprintf("%d %s %s", n, plural(n, "row", "rows"), what)))
 		}
 	}
 	say(gaps, "left out for no size in "+t.header[vi])
@@ -629,9 +626,9 @@ func uneven(flows []flow, names []string, places int, mark rune) []string {
 	case 0:
 		return nil
 	case 1:
-		return []string{first + ": its label says what reaches it, then its name, then what leaves it, and its bar is as tall as the larger"}
+		return []string{doubt(first + ": its label says what reaches it, then its name, then what leaves it, and its bar is as tall as the larger")}
 	}
-	return []string{fmt.Sprintf("%s: its label says what reaches it, then its name, then what leaves it, as do those of %d more names that give out more than they take in", first, count-1)}
+	return []string{doubt(fmt.Sprintf("%s: its label says what reaches it, then its name, then what leaves it, as do those of %d more names that give out more than they take in", first, count-1))}
 }
 
 // grouped3 is v to places decimals with a mark between each three

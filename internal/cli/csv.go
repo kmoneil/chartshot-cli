@@ -78,8 +78,9 @@ var csvCommand = Command{
 		"first when not given; -y the columns drawn, every one but x that holds\n" +
 		"numbers when not given. --type is line when x holds dates, months or\n" +
 		"years, and bar otherwise. Most charts need no more than these and -o.\n" +
-		"stderr says what was read and drawn as what. Unless it draws, nothing\n" +
-		"is sent: it needs no network.",
+		"stderr says what was drawn, then what may keep it from the file's\n" +
+		"numbers (a total that does not match, a gap), then how the file was\n" +
+		"read. Unless it draws, nothing is sent: it needs no network.",
 	Tasks: csvTasks,
 	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "draw"},
 	More: "The file:\n" +
@@ -1038,7 +1039,7 @@ func (t *csvTable) aroundNote() string {
 	if parts == nil {
 		return ""
 	}
-	return "left out " + strings.Join(parts, "; and ")
+	return doubt("left out " + strings.Join(parts, "; and "))
 }
 
 // rowList is rows by line: line 1 (Title), or lines 1 (Title) and 2
@@ -1585,20 +1586,49 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
 	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split, ask), sizeNote(text, xKind, ask.every, lineKind(kind), len(ys)))
-	var aside strings.Builder
-	for _, n := range notes {
-		aside.WriteString("chartshot csv: " + n + "\n")
-	}
+	notes, aside := csvAside(notes, 1)
 	// A column of the file left out is a warning, as render's are, and
 	// exits 4: a chart short of a series, said only in a note, was taken
 	// for the whole file by a reader of the exit alone (t69). The notes
 	// go in --json's object too, where stderr has nothing (t78).
-	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside.String(), Warnings: leftOut, Notes: notes}
+	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside, Warnings: leftOut, Notes: notes}
 	if len(leftOut) > 0 {
 		rep.Exit = exitcode.Warnings
 	}
 	ask.stack = p.tall()
 	return ask.carry(rep, p.tall())
+}
+
+// doubtMark heads a note that says the chart may not show the file's
+// numbers (doubt); csvAside takes it off. A test of every run's output
+// holds that it never reaches one.
+const doubtMark = "\x01"
+
+// doubt is note, marked as one that says the chart may not show the
+// file's numbers as they are: a total that does not match its column,
+// rows left out, cells drawn as gaps. A dozen notes a run said such a
+// thing as plainly as where a currency's sign goes (t325).
+func doubt(note string) string { return doubtMark + note }
+
+// csvAside is notes in the order stderr and --json say them, and
+// stderr's lines: the first lead as they are (the summary of what was
+// drawn), then each that casts doubt on the numbers (doubt), then those
+// on how the file was read and drawn, each group in the order it came.
+func csvAside(notes []string, lead int) ([]string, string) {
+	lead = min(lead, len(notes))
+	ordered := slices.Clone(notes[:lead])
+	for _, doubts := range []bool{true, false} {
+		for _, n := range notes[lead:] {
+			if strings.HasPrefix(n, doubtMark) == doubts {
+				ordered = append(ordered, strings.TrimPrefix(n, doubtMark))
+			}
+		}
+	}
+	var aside strings.Builder
+	for _, n := range ordered {
+		aside.WriteString("chartshot csv: " + n + "\n")
+	}
+	return ordered, aside.String()
 }
 
 // repeatNote says when a column of labels along x holds the same label
@@ -1616,8 +1646,8 @@ func (t *csvTable) repeatNote(xi int, xKind, kind string) string {
 	if len(seen) == len(t.rows) {
 		return ""
 	}
-	return fmt.Sprintf("%s holds %d names on %d rows, and each row is drawn as its own: --count draws how many rows each name has, and --sum or --mean puts their numbers into one",
-		t.header[xi], len(seen), len(t.rows))
+	return doubt(fmt.Sprintf("%s holds %d names on %d rows, and each row is drawn as its own: --count draws how many rows each name has, and --sum or --mean puts their numbers into one",
+		t.header[xi], len(seen), len(t.rows)))
 }
 
 // arranged is t with its rows as they are drawn: in --every's periods,
@@ -1656,7 +1686,7 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		var blank int
 		t, blank = t.byNames(xi, ys, ask.mean)
 		if blank > 0 {
-			notes = append(notes, fmt.Sprintf("left out %d %s with nothing in %s", blank, plural(blank, "row", "rows"), header))
+			notes = append(notes, doubt(fmt.Sprintf("left out %d %s with nothing in %s", blank, plural(blank, "row", "rows"), header)))
 		}
 		own()
 		if xKind == "numbers" {
@@ -2362,9 +2392,9 @@ func (t *csvTable) sameDates(xi int, bars bool) []string {
 	}
 	period := map[time.Duration]string{365 * 24 * time.Hour: "year", 28 * 24 * time.Hour: "month", 24 * time.Hour: "day"}[t.dateStep(xi)]
 	if period == "" {
-		return []string{note + "sum or average them into one row first"}
+		return []string{doubt(note + "sum or average them into one row first")}
 	}
-	return []string{note + fmt.Sprintf("--every %s sums each %s's rows into one, and with --mean averages them", period, period)}
+	return []string{doubt(note + fmt.Sprintf("--every %s sums each %s's rows into one, and with --mean averages them", period, period))}
 }
 
 // advice is the notes on how the chart will read: more series than there
@@ -3440,7 +3470,7 @@ func (p csvPlot) scatterOption() (obj, []string) {
 	}
 	var notes []string
 	if skipped > 0 {
-		notes = append(notes, fmt.Sprintf("%d %s left out for a gap in x or y", skipped, plural(skipped, "point", "points")))
+		notes = append(notes, doubt(fmt.Sprintf("%d %s left out for a gap in x or y", skipped, plural(skipped, "point", "points"))))
 	}
 	return append(o, kv{"series", series}), notes
 }

@@ -108,11 +108,11 @@ func (t *csvTable) summedNotes(xi int, ys []int, ask csvAsk) []string {
 		}
 		name := t.header[i]
 		if t.unit(i) == "%" || saysPercent(name) {
-			notes = append(notes, fmt.Sprintf("%s is in %%, and %s: a sum of percents is none, %s", name, how, instead))
+			notes = append(notes, doubt(fmt.Sprintf("%s is in %%, and %s: a sum of percents is none, %s", name, how, instead)))
 			continue
 		}
 		if note := t.rateNote(xi, i, how, instead); note != "" {
-			notes = append(notes, note)
+			notes = append(notes, doubt(note))
 		}
 	}
 	return notes

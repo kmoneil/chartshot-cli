@@ -297,11 +297,8 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 	}
 	notes = append(notes, fmt.Sprintf("laid out for %d by %d, which the file carries, so render draws it so with no -w or -h; "+
 		"the %d pixels at its foot are kept clear, for the mark drawn there without an account", *set.width.v, *set.height.v, sparkFoot))
-	var aside strings.Builder
-	for _, n := range notes {
-		aside.WriteString("chartshot csv: " + n + "\n")
-	}
-	rep := report.Report{Option: json.RawMessage(texts[0]), Text: texts[0], Aside: aside.String(), Warnings: leftOut, Notes: notes}
+	notes, aside := csvAside(notes, 1)
+	rep := report.Report{Option: json.RawMessage(texts[0]), Text: texts[0], Aside: aside, Warnings: leftOut, Notes: notes}
 	if len(leftOut) > 0 {
 		rep.Exit = exitcode.Warnings
 	}

@@ -141,8 +141,8 @@ func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []str
 		drawn = append(drawn, len(out.header)-1)
 		notes = append(notes, fmt.Sprintf("%s is %s as a percent of %s", name, t.header[of], t.header[per]))
 		if zeros > 0 {
-			zeroNotes = append(zeroNotes, fmt.Sprintf("%s: %d %s 0 in %s, and nothing to be a percent of: drawn as %s",
-				name, zeros, plural(zeros, "row has", "rows have"), t.header[per], plural(zeros, "a gap", "gaps")))
+			zeroNotes = append(zeroNotes, doubt(fmt.Sprintf("%s: %d %s 0 in %s, and nothing to be a percent of: drawn as %s",
+				name, zeros, plural(zeros, "row has", "rows have"), t.header[per], plural(zeros, "a gap", "gaps"))))
 		}
 	}
 	if len(ratios) > 1 {

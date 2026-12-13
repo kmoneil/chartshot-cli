@@ -536,8 +536,8 @@ func (t *csvTable) undecided(ambiguous evidence, mark rune) []string {
 	}
 	v, _, _ := cell(ambiguous.text, mark)
 	w, _, _ := cell(ambiguous.text, other)
-	return []string{fmt.Sprintf("line %d's %q is read as %s, not %s, as %s: --decimal %s reads it as %s",
-		ambiguous.line, ambiguous.text, formatNumber(v), formatNumber(w), why, markNames[other], formatNumber(w))}
+	return []string{doubt(fmt.Sprintf("line %d's %q is read as %s, not %s, as %s: --decimal %s reads it as %s",
+		ambiguous.line, ambiguous.text, formatNumber(v), formatNumber(w), why, markNames[other], formatNumber(w)))}
 }
 
 // own is the decimal mark c's cells show, or otherwise when they show
@@ -608,29 +608,29 @@ func (t *csvTable) numberNotes(ys []int) []string {
 		switch len(c.currencies) {
 		case 0, 1:
 		default:
-			notes = append(notes, fmt.Sprintf("%s is in %s, taken off its numbers and drawn on one axis as if one",
-				t.header[i], strings.Join(c.currencies, " and ")))
+			notes = append(notes, doubt(fmt.Sprintf("%s is in %s, taken off its numbers and drawn on one axis as if one",
+				t.header[i], strings.Join(c.currencies, " and "))))
 		}
 		switch {
 		case c.errors == 1:
-			notes = append(notes, fmt.Sprintf("%s: line %d's %s is a formula that failed, drawn as a gap", t.header[i], c.firstError.line, c.firstError.text))
+			notes = append(notes, doubt(fmt.Sprintf("%s: line %d's %s is a formula that failed, drawn as a gap", t.header[i], c.firstError.line, c.firstError.text)))
 		case c.errors > 1:
-			notes = append(notes, fmt.Sprintf("%s: %d cells are formulas that failed (the first on line %d, %s), drawn as gaps",
-				t.header[i], c.errors, c.firstError.line, c.firstError.text))
+			notes = append(notes, doubt(fmt.Sprintf("%s: %d cells are formulas that failed (the first on line %d, %s), drawn as gaps",
+				t.header[i], c.errors, c.firstError.line, c.firstError.text)))
 		}
 		switch {
 		case c.worded == 1:
-			notes = append(notes, fmt.Sprintf("%s: line %d's %s is no value, drawn as a gap", t.header[i], c.firstWorded.line, c.firstWorded.text))
+			notes = append(notes, doubt(fmt.Sprintf("%s: line %d's %s is no value, drawn as a gap", t.header[i], c.firstWorded.line, c.firstWorded.text)))
 		case c.worded > 1:
-			notes = append(notes, fmt.Sprintf("%s: %d cells say they hold no value (the first on line %d, %s), drawn as gaps",
-				t.header[i], c.worded, c.firstWorded.line, c.firstWorded.text))
+			notes = append(notes, doubt(fmt.Sprintf("%s: %d cells say they hold no value (the first on line %d, %s), drawn as gaps",
+				t.header[i], c.worded, c.firstWorded.line, c.firstWorded.text)))
 		}
 		switch {
 		case c.gapped == 1:
-			notes = append(notes, fmt.Sprintf("%s: line %d's %q is not a number, drawn as a gap (--gaps)", t.header[i], c.firstGapped.line, c.firstGapped.text))
+			notes = append(notes, doubt(fmt.Sprintf("%s: line %d's %q is not a number, drawn as a gap (--gaps)", t.header[i], c.firstGapped.line, c.firstGapped.text)))
 		case c.gapped > 1:
-			notes = append(notes, fmt.Sprintf("%s: %d cells are not numbers (the first on line %d, %q), drawn as gaps (--gaps)",
-				t.header[i], c.gapped, c.firstGapped.line, c.firstGapped.text))
+			notes = append(notes, doubt(fmt.Sprintf("%s: %d cells are not numbers (the first on line %d, %q), drawn as gaps (--gaps)",
+				t.header[i], c.gapped, c.firstGapped.line, c.firstGapped.text)))
 		}
 	}
 	return append(notes, t.totalNotes(ys)...)

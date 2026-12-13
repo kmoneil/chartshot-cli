@@ -40,7 +40,7 @@ func (t *csvTable) totalNotes(ys []int) []string {
 			if n == 0 || close(sum) || close(sum/float64(n)) {
 				continue
 			}
-			notes = append(notes, t.totalNote(r, i, total, sum, places))
+			notes = append(notes, doubt(t.totalNote(r, i, total, sum, places)))
 		}
 	}
 	return notes

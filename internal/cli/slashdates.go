@@ -58,17 +58,17 @@ func (t *csvTable) readSlashedDates(order string) ([]string, *report.Report) {
 		day, month := firstPast12(cells, 1), firstPast12(cells, 2)
 		switch {
 		case day >= 0 && month >= 0:
-			notes = append(notes, fmt.Sprintf("%s holds dates with slashes both ways round, line %d's %s and line %d's %s: csv reads it as labels",
-				name, t.lines[day], t.rows[day][i], t.lines[month], t.rows[month][i]))
+			notes = append(notes, doubt(fmt.Sprintf("%s holds dates with slashes both ways round, line %d's %s and line %d's %s: csv reads it as labels",
+				name, t.lines[day], t.rows[day][i], t.lines[month], t.rows[month][i])))
 			continue
 		case day >= 0 && order == monthFirst:
 			return nil, csvUsage("--dates month-first, and %s's line %d holds %s, which has no month %s: its dates are day first", name, t.lines[day], t.rows[day][i], cells[day][1])
 		case month >= 0 && order == dayFirst:
 			return nil, csvUsage("--dates day-first, and %s's line %d holds %s, which has no month %s: its dates are month first", name, t.lines[month], t.rows[month][i], cells[month][2])
 		case day < 0 && month < 0 && order == "":
-			notes = append(notes, fmt.Sprintf("%s holds dates with slashes, as line %d's %s, and no cell says whether the month or the day comes first: "+
+			notes = append(notes, doubt(fmt.Sprintf("%s holds dates with slashes, as line %d's %s, and no cell says whether the month or the day comes first: "+
 				"csv reads them as labels; --dates month-first reads them as the US writes them, --dates day-first as most of Europe does",
-				name, t.lines[first(cells)], t.rows[first(cells)][i]))
+				name, t.lines[first(cells)], t.rows[first(cells)][i])))
 			continue
 		}
 		read := order
@@ -80,8 +80,8 @@ func (t *csvTable) readSlashedDates(order string) ([]string, *report.Report) {
 		}
 		iso, bad := isoDates(cells, read)
 		if bad >= 0 {
-			notes = append(notes, fmt.Sprintf("%s holds dates with slashes, and line %d's %s is no date read %s: csv reads them as labels",
-				name, t.lines[bad], t.rows[bad][i], strings.ReplaceAll(read, "-", " ")))
+			notes = append(notes, doubt(fmt.Sprintf("%s holds dates with slashes, and line %d's %s is no date read %s: csv reads them as labels",
+				name, t.lines[bad], t.rows[bad][i], strings.ReplaceAll(read, "-", " "))))
 			continue
 		}
 		for r, s := range iso {

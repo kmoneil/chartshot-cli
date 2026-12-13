@@ -35,7 +35,7 @@ func csvIn(csv string, args ...string) result {
 		Stderr: &errb,
 		Getenv: func(string) string { return "" },
 	}, table)
-	return result{code, out.String(), errb.String()}
+	return unmarked(result{code, out.String(), errb.String()})
 }
 
 // optionOf is the option a run printed, decoded, or a failed test.
@@ -2370,12 +2370,14 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 	if got := jsonOf(path(t, o, "series", 0, "type")) + jsonOf(path(t, o, "title", "text")) + jsonOf(path(t, o, "series", 0, "top")); got != `"sankey""Budget"52` {
 		t.Errorf("type, title, top: %s", got)
 	}
+	// The rows left out cast doubt on the flows drawn, and come first
+	// (t325).
 	want := "chartshot csv: sankey of amount, each row a flow from its from to its to: 3 flows between 4 names, 7 rows\n" +
-		"chartshot csv: amount is in $, taken off its numbers\n" +
 		"chartshot csv: 1 row left out for no size in amount\n" +
 		"chartshot csv: 1 row left out for a name missing\n" +
 		"chartshot csv: 1 row left out for going from a name to itself\n" +
-		"chartshot csv: 1 row added to an earlier row between the same two names (line 5, People to Engineering)\n"
+		"chartshot csv: 1 row added to an earlier row between the same two names (line 5, People to Engineering)\n" +
+		"chartshot csv: amount is in $, taken off its numbers\n"
 	if r.code != 0 || r.stderr != want {
 		t.Errorf("exit %d, stderr %q, want %q", r.code, r.stderr, want)
 	}
@@ -4278,6 +4280,40 @@ func TestCSVNamesEveryBadRowAndCellAtOnce(t *testing.T) {
 	if r := csvIn(bad); !strings.HasPrefix(r.stderr, `chartshot csv: The CSV is not a table of columns: stdin: seconds is left out, as line 3's "3m41s" and line 4's "abc" are not numbers, and no other column besides date holds numbers to draw`) ||
 		!strings.Contains(r.stderr, "\n--gaps draws them, with a gap at each\n") {
 		t.Errorf("no -y: %s", r.stderr)
+	}
+}
+
+// csv's notes come in two groups after the summary (t325): those that
+// say the chart may not show the file's numbers (a total that does not
+// match, a gap, a row left out), then those on how the file was read
+// and drawn. A run's dozen notes said a total that did not match as
+// plainly as where the € goes. --json's notes are in the same order.
+func TestCSVSaysWhatDoubtsTheNumbersFirst(t *testing.T) {
+	const export = "Monat;Umsatz\n2026-01;1.234,50 €\n2026-02;n.v.\n2026-03;1.300,00 €\n2026-04;1.350,00 €\nSumme;5.000,00 €\n"
+	r := csvIn(export)
+	var said []string
+	for line := range strings.Lines(r.stderr) {
+		said = append(said, strings.TrimSuffix(strings.TrimPrefix(line, "chartshot csv: "), "\n"))
+	}
+	doubts := []string{"left out below the data, line 6 (Summe, a total)", "Umsatz: line 3's n.v. is no value, drawn as a gap", "Umsatz: line 6's total, 5.000, is 1.115,5 more than"}
+	if len(said) < 1+len(doubts)+3 || !strings.HasPrefix(said[0], "line of Umsatz by Monat") {
+		t.Fatalf("stderr:\n%s", r.stderr)
+	}
+	for n, want := range doubts {
+		if !strings.HasPrefix(said[1+n], want) {
+			t.Errorf("note %d is %q, want %q:\n%s", 1+n, said[1+n], want, r.stderr)
+		}
+	}
+	if !slices.ContainsFunc(said[1+len(doubts):], func(n string) bool { return strings.HasPrefix(n, "the axis writes € before its numbers") }) {
+		t.Errorf("the sign's note is not among the rest:\n%s", r.stderr)
+	}
+	var o struct{ Notes []string }
+	if err := json.Unmarshal([]byte(csvIn(export, "--json").stdout), &o); err != nil || !slices.Equal(o.Notes, said) {
+		t.Errorf("--json's notes %q, stderr's %q: %v", o.Notes, said, err)
+	}
+	// --columns has no summary, and its doubts come first all the same.
+	if r := csvIn(export, "--columns"); !strings.HasPrefix(r.stderr, "chartshot csv: left out below the data") {
+		t.Errorf("--columns:\n%s", r.stderr)
 	}
 }
 

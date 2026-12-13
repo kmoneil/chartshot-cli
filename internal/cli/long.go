@@ -74,9 +74,9 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 			named, plural(len(shared), "is", "are"), t.header[xi], t.header[bi]))
 	}
 	if len(nameless) > 0 {
-		notes = append(notes, fmt.Sprintf("%s no %s, so %s left out",
+		notes = append(notes, doubt(fmt.Sprintf("%s no %s, so %s left out",
 			plural(len(nameless), "line "+lineList(nameless)+" has", "lines "+lineList(nameless)+" have"),
-			t.header[bi], plural(len(nameless), "it is", "they are")))
+			t.header[bi], plural(len(nameless), "it is", "they are"))))
 	}
 	return wide, ms, group, notes, nil
 }

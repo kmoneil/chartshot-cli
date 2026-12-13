@@ -35,7 +35,17 @@ func runWith(table []Command, argv ...string) result {
 		Stderr: &errb,
 		Getenv: func(string) string { return "" },
 	}, table)
-	return result{code, out.String(), errb.String()}
+	return unmarked(result{code, out.String(), errb.String()})
+}
+
+// unmarked is r, where no output holds the mark of a note that casts
+// doubt (doubtMark), which csvAside takes off every note it says: a
+// path that says its notes some other way would print it (t325).
+func unmarked(r result) result {
+	if strings.Contains(r.stdout+r.stderr, doubtMark) {
+		panic(fmt.Sprintf("a note's mark reached the output: %q", r.stdout+r.stderr))
+	}
+	return r
 }
 
 func chartshot(argv ...string) result { return runWith(table, argv...) }

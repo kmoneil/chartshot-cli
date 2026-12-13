@@ -68,11 +68,8 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal,
 		}
 		fmt.Fprintf(&text, "  %s%s  %s\n", name, strings.Repeat(" ", max(wide-len([]rune(name)), 0)), line)
 	}
-	var aside strings.Builder
-	for _, n := range notes {
-		aside.WriteString("chartshot csv: " + n + "\n")
-	}
-	return report.Report{Text: text.String(), Aside: aside.String(), Notes: notes, Columns: columns}
+	notes, aside := csvAside(notes, 0)
+	return report.Report{Text: text.String(), Aside: aside, Notes: notes, Columns: columns}
 }
 
 // columnRead is column i as csv reads it, as xKind, numeric and the

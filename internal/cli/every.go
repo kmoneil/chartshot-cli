@@ -178,8 +178,8 @@ func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, peri
 	case len(parts) == 0:
 		return buckets, nil
 	case len(buckets)-len(parts) < 2:
-		return buckets, []string{fmt.Sprintf("the %s %s holds only part of one, and its sum reads low: --mean averages each %s instead",
-			period, strings.Join(parts, " and "), period)}
+		return buckets, []string{doubt(fmt.Sprintf("the %s %s holds only part of one, and its sum reads low: --mean averages each %s instead",
+			period, strings.Join(parts, " and "), period))}
 	}
 	if partLast {
 		buckets = buckets[:len(buckets)-1]
@@ -187,8 +187,8 @@ func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, peri
 	if partFirst {
 		buckets = buckets[1:]
 	}
-	return buckets, []string{fmt.Sprintf("left out the part %s %s, as a sum of part of one reads as a dip: --mean averages each %s instead, and keeps them",
-		plural(len(parts), period, period+"s"), strings.Join(parts, " and "), period)}
+	return buckets, []string{doubt(fmt.Sprintf("left out the part %s %s, as a sum of part of one reads as a dip: --mean averages each %s instead, and keeps them",
+		plural(len(parts), period, period+"s"), strings.Join(parts, " and "), period))}
 }
 
 // periodTable is the table every makes of its periods: each period as

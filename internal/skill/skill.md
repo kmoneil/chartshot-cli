@@ -626,9 +626,10 @@ render does; the option is then not kept.
   the file's (a comma between semicolons, else a point), or `--decimal
   comma` or `point`. An empty cell, `NA`, `-` or `#N/A` is a gap.
 - One series is titled for its column: `--title` says what to see.
-- stderr says what was read and drawn as what, and when series on one
-  axis differ in unit (%, $), or one under a tenth of another reads
-  flat. `--split` then puts each in its own panel, with its own axis
+- stderr says what was read and drawn as what, first what may keep the
+  chart from the file's numbers (a total that does not match, a gap),
+  and when series on one axis differ in unit (%, $), or one under a
+  tenth of another reads flat. `--split` then puts each in its own panel, with its own axis
   (line or bar, 2 to 4), stacked as tall as they need (the file carries
   it), or side by side if csv's `-w` and `-h` (or `--slide`) are wide;
   `--same-scale` gives them one scale.

@@ -118,10 +118,10 @@ func (by *likertGroups) notes(names []string, groups []string, asked []int, give
 		rows, plural(rows, "row", "rows"))}
 	notes = append(notes, by.ranges...)
 	if by.left > 0 {
-		notes = append(notes, fmt.Sprintf("left out %d %s with nothing in %s", by.left, plural(by.left, "row", "rows"), by.by))
+		notes = append(notes, doubt(fmt.Sprintf("left out %d %s with nothing in %s", by.left, plural(by.left, "row", "rows"), by.by)))
 	}
 	if by.blank > 0 {
-		notes = append(notes, fmt.Sprintf("%s has no answer on %d %s: each group's shares are of its rows that have one", by.question, by.blank, plural(by.blank, "row", "rows")))
+		notes = append(notes, doubt(fmt.Sprintf("%s has no answer on %d %s: each group's shares are of its rows that have one", by.question, by.blank, plural(by.blank, "row", "rows"))))
 	}
 	for g, name := range groups {
 		if asked[g] < fewAnswers {
@@ -149,7 +149,7 @@ func likertSaid(t, asIs *csvTable, by *likertGroups, qs []int, said []string, as
 	notes = append(notes, around...)
 	for q, i := range qs {
 		if blank := len(t.rows) - asked[q]; blank > 0 {
-			notes = append(notes, fmt.Sprintf("%s has no answer on %d %s: its shares are of the %d that have one", t.header[i], blank, plural(blank, "row", "rows"), asked[q]))
+			notes = append(notes, doubt(fmt.Sprintf("%s has no answer on %d %s: its shares are of the %d that have one", t.header[i], blank, plural(blank, "row", "rows"), asked[q])))
 		}
 	}
 	return notes
