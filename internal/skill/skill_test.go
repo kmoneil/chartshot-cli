@@ -101,9 +101,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// --highlight works in panels (t286), 49,200 since csv draws a
 	// waterfall (t281), 49,450 since csv draws an interval and a forest
 	// plot (t293), 49,600 since csv draws candles (t282), 49,700 since
-	// --split draws twelve panels in rows (t292).
-	if len(Text) > 49_700 {
-		t.Errorf("the guide is %d bytes, past its 49,700", len(Text))
+	// --split draws twelve panels in rows (t292), 49,750 since render
+	// --narrow draws a phone's twin (t285).
+	if len(Text) > 49_750 {
+		t.Errorf("the guide is %d bytes, past its 49,750", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

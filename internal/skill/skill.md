@@ -332,6 +332,7 @@ charts/visits.png
   COLOUR`), and `--html` prints the `<img>`, or the `<picture>` of both
   (`--src DIR`: where the page finds them, `.` for one in `-d`);
   `--table`, a `<table>` a row a name (csv -d's `NAME`, `NAME-number`).
+  `--narrow 360` draws `NAME-narrow` too, the `<picture>`'s for a phone.
 - Each warning names its input, `warning sales.json bogus: unknown key
   ignored`, and when not all drew clean the last line on stderr counts
   them: `drew 18 of 20, 1 with warnings; 2 failed: a.json, b.json`.

@@ -76,13 +76,18 @@ var renderCommand = Command{
 		"image side by side, each on its own); under --html, whose tags stdout is,\n" +
 		"its path is on stderr.\n" +
 		"\n" +
-		"Two themes, and HTML (--dark, --dark-bg, --html, --src, --table, --classes):\n" +
+		"Two themes, a phone's width, and HTML (--dark, --narrow, --html, --table):\n" +
 		"--dark draws each FILE a second time under the dark theme, into NAME-dark\n" +
 		"beside NAME (--dark-bg is its background, to match the page's);\n" +
 		"--dark-source FILE draws that one from a file of its own, as a diagram\n" +
-		"with classDefs for a dark ground, for one input. --html\n" +
+		"with classDefs for a dark ground, for one input. --narrow 360 (or\n" +
+		"360x640) draws each FILE again at that size into NAME-narrow, and\n" +
+		"with --dark NAME-narrow-dark too; its warnings say the width, as an\n" +
+		"option laid out at 720 may crowd at 360. --html\n" +
 		"prints each image's <img> with its width and height, a <picture> of the\n" +
-		"two with --dark: what a README shown in two themes takes. --classes\n" +
+		"two with --dark: what a README shown in two themes takes. With\n" +
+		"--narrow, the <picture> gives a screen 480 pixels wide or less the\n" +
+		"narrow one, at its own width and height. --classes\n" +
 		"light-only,dark-only writes the two <img>s each with its class in its\n" +
 		"place, for a page whose own class picks its theme, its CSS hiding one;\n" +
 		"for one ground alone, draw without --dark, under --theme dark (and\n" +
@@ -141,18 +146,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.dark, "dark", false, "draw each FILE under the dark theme too, into NAME-dark beside NAME: a pair for a page with two themes")
 	fs.StringVar(&b.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
 	fs.StringVar(&b.darkSource, "dark-source", "", "draw --dark's image from `FILE`, under the dark theme, in place of the input: a diagram with classDefs of its own for a dark ground; it implies --dark, for one input")
-	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
-	fs.Var(&b.src, "src", "with --html, where the page finds the images: each tag's src is `DIR` and the image's file name, in place of the path it was written to (--src . for a page in -d's directory, --src /img/charts for a site)")
-	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
-	fs.Func("headings", "with --table, its headings, one a column after commas, in order: `Service,Last 24h,Requests` for its names, sparklines and tiles", func(s string) error {
-		b.headings = splitList(s)
-		return nil
-	})
-	fs.Func("classes", "with --dark and --html, the class of each of the two images, `LIGHT,DARK`, both written in place of a <picture>: for a page whose own class picks its theme (light-only,dark-only, its CSS hiding one)", func(s string) error {
-		b.classes = splitList(s)
-		return nil
-	})
-	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv writes one of each chart, its numbers said), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
+	b.bindPage(fs)
 	fs.Var(&b.crop, "crop", cropHelp)
 	fs.BoolVar(&b.grey, "grey", false, greyHelp)
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
@@ -182,7 +176,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		if b.style, said, unread = readStyle(ctx, inv, chart.style, inv.Args); unread != nil {
 			return *unread
 		}
-		if len(inv.Args) > 1 || b.dir != "" || b.changed || b.sheet || b.dark || b.html {
+		if len(inv.Args) > 1 || b.dir != "" || b.changed || b.sheet || b.dark || b.html || b.narrow[0] > 0 {
 			return noted(renderSeveral(ctx, inv, net, chart, b), inv.Command.Name, said)
 		}
 		input := inv.Args[0]
@@ -241,14 +235,25 @@ func (b batch) draw(ctx context.Context, inv *Invocation, c *api.Client, chart *
 }
 
 // darkened is chart as a job draws it: under --dark's second drawing,
-// in the dark theme on --dark-bg.
+// in the dark theme on --dark-bg; under --narrow's, at its size, which
+// wins over the file's as a flag does.
 func (b batch) darkened(chart *chartOptions, j job) *chartOptions {
-	if !j.dark {
+	if !j.dark && !j.narrow {
 		return chart
 	}
-	dark := *chart
-	dark.theme, dark.bg = "dark", b.darkBg
-	return &dark
+	twin := *chart
+	if j.dark {
+		twin.theme, twin.bg = "dark", b.darkBg
+	}
+	if j.narrow {
+		w := b.narrow[0]
+		twin.width = optInt{&w}
+		if b.narrow[1] > 0 {
+			h := b.narrow[1]
+			twin.height = optInt{&h}
+		}
+	}
+	return &twin
 }
 
 // sent is what draw sends for a job, and where: a diagram's request
@@ -396,6 +401,47 @@ func (b batch) checked(d destination, chart *chartOptions, input string) (destin
 	}
 	d.comment, d.grey = b.comment, b.grey
 	return d, ""
+}
+
+// bindPage declares the options of a page's markup: --html's tags,
+// --src, --table and its --headings, --narrow's phone-sized twins and
+// --classes, and --alt.
+func (b *batch) bindPage(fs *flag.FlagSet) {
+	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
+	fs.Var(&b.src, "src", "with --html, where the page finds the images: each tag's src is `DIR` and the image's file name, in place of the path it was written to (--src . for a page in -d's directory, --src /img/charts for a site)")
+	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
+	fs.Func("headings", "with --table, its headings, one a column after commas, in order: `Service,Last 24h,Requests` for its names, sparklines and tiles", func(s string) error {
+		b.headings = splitList(s)
+		return nil
+	})
+	fs.Func("narrow", "draw each FILE again at a phone's `WIDTH`, or WIDTHxHEIGHT, into NAME-narrow (NAME-narrow-dark with --dark); with --html, its <picture> shows it on a screen 480 pixels wide or less", func(s string) error {
+		w, h, ok := narrowSize(s)
+		if !ok {
+			return fmt.Errorf("%q is a width in pixels, 360, or a width and height, 360x640", s)
+		}
+		b.narrow = [2]int{w, h}
+		return nil
+	})
+	fs.Func("classes", "with --dark and --html, the class of each of the two images, `LIGHT,DARK`, both written in place of a <picture>: for a page whose own class picks its theme (light-only,dark-only, its CSS hiding one)", func(s string) error {
+		b.classes = splitList(s)
+		return nil
+	})
+	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv writes one of each chart, its numbers said), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
+}
+
+// narrowSize is --narrow's WIDTH or WIDTHxHEIGHT, each a whole number
+// of pixels over 0, and whether it is one; the height 0 where not given.
+func narrowSize(s string) (width, height int, ok bool) {
+	ws, hs, both := strings.Cut(strings.ToLower(strings.TrimSpace(s)), "x")
+	w, err := strconv.Atoi(ws)
+	if err != nil || w <= 0 {
+		return 0, 0, false
+	}
+	if !both {
+		return w, 0, true
+	}
+	h, err := strconv.Atoi(hs)
+	return w, h, err == nil && h > 0
 }
 
 // commentFlag is --comment's help, render's and csv's.

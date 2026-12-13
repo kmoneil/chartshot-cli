@@ -59,6 +59,9 @@ type batch struct {
 	// classes is --classes': the class of --dark's image and of the dark
 	// one, each tag written with its own in place of a <picture>.
 	classes []string
+	// narrow is --narrow's size, each input drawn again at it for a
+	// phone: its width, and its height or 0 for the file's.
+	narrow [2]int
 	// sheet writes dir's index.html, a page of every image.
 	sheet bool
 	// crop is --crop's region of the one image drawn.
@@ -75,8 +78,10 @@ type batch struct {
 type job struct {
 	input string
 	dest  destination
-	// dark is --dark's second drawing of the input.
-	dark bool
+	// dark is --dark's second drawing of the input; narrow --narrow's,
+	// at its width, which with dark is the fourth. Each follows its
+	// input's first drawing: the first, dark, narrow, narrow and dark.
+	dark, narrow bool
 }
 
 // planJobs is where each input's image goes, or what is wrong with how
@@ -151,6 +156,37 @@ func withDarkTwins(jobs []job, source string) ([]job, string) {
 	return out, ""
 }
 
+// withNarrowTwins is jobs with --narrow's drawing of each input after
+// its first (and its dark one): into NAME-narrow beside NAME, and with
+// --dark, NAME-narrow-dark, from what its first and dark ones are drawn
+// from; or what is wrong, a twin's file another's.
+func withNarrowTwins(jobs []job) ([]job, string) {
+	taken := map[string]string{}
+	for _, j := range jobs {
+		taken[strings.ToLower(filepath.Clean(j.dest.path))] = j.input
+	}
+	out := make([]job, 0, 2*len(jobs))
+	for k := 0; k < len(jobs); k++ {
+		first := jobs[k]
+		twins := []job{first}
+		if k+1 < len(jobs) && jobs[k+1].dark {
+			k++
+			twins = append(twins, jobs[k])
+		}
+		out = append(out, twins...)
+		ext := filepath.Ext(first.dest.path)
+		for _, t := range twins {
+			t.narrow = true
+			t.dest.path = strings.TrimSuffix(first.dest.path, ext) + map[bool]string{false: "-narrow", true: "-narrow-dark"}[t.dark] + ext
+			if was, ok := taken[strings.ToLower(filepath.Clean(t.dest.path))]; ok {
+				return nil, fmt.Sprintf("%s under --narrow and %s would both be drawn to %s: rename one", first.input, was, t.dest.path)
+			}
+			out = append(out, t)
+		}
+	}
+	return out, ""
+}
+
 // renderSeveral is render with several inputs, or one under -d, --changed
 // or --sheet: what is wrong with how they were asked for is said before
 // anything is sent.
@@ -161,6 +197,9 @@ func renderSeveral(ctx context.Context, inv *Invocation, net *netOptions, chart 
 	planned, bad := planJobs(inv.Args, b, chart, inv.JSON)
 	if bad == "" && b.dark {
 		planned, bad = withDarkTwins(planned, b.darkSource)
+	}
+	if bad == "" && b.narrow[0] > 0 {
+		planned, bad = withNarrowTwins(planned)
 	}
 	if bad == "" && b.sheet {
 		bad = sheetFree(b.dir)
@@ -377,6 +416,10 @@ func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report
 			// read as the first's said twice.
 			w.Message = darkSaid + w.Message
 		}
+		if j.narrow {
+			// One option at 360 may crowd where at 720 it did not.
+			w.Message = fmt.Sprintf("at %d wide: ", r.b.narrow[0]) + w.Message
+		}
 		row.Warnings = append(row.Warnings, w)
 	}
 	if rep.Exit == exitcode.OK || rep.Exit == exitcode.Warnings {
@@ -438,7 +481,7 @@ func keptNotes(jobs []job, kept map[string][]string, style *overlay) []string {
 	for i, j := range jobs {
 		// --dark's second drawing keeps what the first does.
 		k := kept[j.dest.path]
-		if len(k) == 0 || j.dark {
+		if len(k) == 0 || j.dark || j.narrow {
 			continue
 		}
 		key := strings.Join(k, "\x00")

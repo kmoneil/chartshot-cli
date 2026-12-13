@@ -85,7 +85,7 @@ func headingsMistake(jobs []job, headings []string) string {
 func tableKinds(jobs []job) []string {
 	var own, tiles bool
 	for _, j := range jobs {
-		if j.dark {
+		if j.dark || j.narrow {
 			continue
 		}
 		_, tile := strings.CutSuffix(strings.TrimSuffix(j.input, filepath.Ext(j.input)), tileSuffix)
@@ -109,7 +109,7 @@ func imageRows(jobs []job, tags []string) ([]string, map[string]*tableRow, map[s
 	byKey := map[string]*tableRow{}
 	heads := map[string][]string{}
 	for i, j := range jobs {
-		if j.dark {
+		if j.dark || j.narrow {
 			continue
 		}
 		stem := strings.TrimSuffix(j.input, filepath.Ext(j.input))

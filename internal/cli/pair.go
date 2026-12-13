@@ -38,12 +38,12 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 		return "--classes is the light image's class, a comma, then the dark one's: --classes light-only,dark-only"
 	case b.alt != "" && len(inputs) > 1:
 		return "--alt is one image's text, and several are drawn: each has its own title"
-	case (b.dark || b.html) && b.out == "-":
-		return "--dark and --html are of image files, and `-o -` writes the image to stdout: name a file"
-	case (b.dark || b.html) && (b.txt || b.ansi):
-		return "--dark and --html are of images, and --txt and --ansi draw text"
-	case b.dark && stdin:
-		return "--dark draws its input twice, and stdin is read once: save it to a file first"
+	case (b.dark || b.html || b.narrow[0] > 0) && b.out == "-":
+		return "--dark, --narrow and --html are of image files, and `-o -` writes the image to stdout: name a file"
+	case (b.dark || b.html || b.narrow[0] > 0) && (b.txt || b.ansi):
+		return "--dark, --narrow and --html are of images, and --txt and --ansi draw text"
+	case (b.dark || b.narrow[0] > 0) && stdin:
+		return "--dark and --narrow draw their input again, and stdin is read once: save it to a file first"
 	case b.dark && chart.theme != "":
 		return "--dark draws the pair, this theme's image and the dark theme's: leave out --theme"
 	}
@@ -62,32 +62,103 @@ func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt strin
 }
 
 // tagsOf is the HTML tag of each job's image, by its index: an <img>
-// with the size it is shown at, and where --dark drew a second, a
-// <picture> that gives a reader whose page is dark that one, or with
-// classes the two <img>s, each with its class (classed). --dark's
-// second drawing, and an image that was not drawn, have "". An image is
-// named as it was written, or as src names it.
+// with the size it is shown at, and where --dark or --narrow drew more of
+// it, a <picture> of them (pictured). Those drawings, and an image that
+// was not drawn, have "". An image is named as it was written, or as src
+// names it.
 func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag, classes []string) []string {
 	tags := make([]string, len(jobs))
 	for i, j := range jobs {
-		if j.dark || rows[i].Output == "" {
+		if j.dark || j.narrow || rows[i].Output == "" {
 			continue
 		}
-		size := ""
-		if out := drawn[i].Outputs; len(out) > 0 && out[0].Width > 0 && out[0].Height > 0 {
-			size = `" width="` + strconv.Itoa(out[0].Width) + `" height="` + strconv.Itoa(out[0].Height)
+		look := twinLook{alt: htmlText(altOf(j, alt)), size: sizeAttrs(drawn[i]), classes: classes}
+		for k := i + 1; k < len(jobs) && (jobs[k].dark || jobs[k].narrow); k++ {
+			if rows[k].Output == "" {
+				continue
+			}
+			at := src.of(rows[k].Output)
+			switch {
+			case jobs[k].narrow && jobs[k].dark:
+				look.narrowDark = at
+			case jobs[k].narrow:
+				look.narrow, look.narrowSize = at, sizeAttrs(drawn[k])
+			default:
+				look.dark = at
+			}
 		}
-		img := `<img src="` + htmlText(src.of(rows[i].Output)) + size + `" alt="` + htmlText(altOf(j, alt)) + `">`
-		dark := ""
-		if i+1 < len(jobs) && jobs[i+1].dark {
-			dark = src.of(rows[i+1].Output)
-		}
-		tags[i] = picture(dark, img)
-		if classes != nil && dark != "" {
-			tags[i] = classed(img, classes[0]) + classed(strings.Replace(img, `src="`+htmlText(src.of(rows[i].Output))+`"`, `src="`+htmlText(dark)+`"`, 1), classes[1])
-		}
+		tags[i] = look.pictured(src.of(rows[i].Output))
 	}
 	return tags
+}
+
+// sizeAttrs is an image's width and height as a tag's attributes, each
+// after a space; "" where its size is not known.
+func sizeAttrs(drawn report.Report) string {
+	if out := drawn.Outputs; len(out) > 0 && out[0].Width > 0 && out[0].Height > 0 {
+		return ` width="` + strconv.Itoa(out[0].Width) + `" height="` + strconv.Itoa(out[0].Height) + `"`
+	}
+	return ""
+}
+
+// twinLook is what an image's tag says of its twins: its text and size,
+// --dark's image, --narrow's and its size, the narrow dark one, and
+// --classes'.
+type twinLook struct {
+	alt, size                string
+	dark, narrow, narrowDark string
+	narrowSize               string
+	classes                  []string
+}
+
+// The media a <picture>'s sources are picked by: a dark theme, and a
+// phone's screen, 480 pixels wide or less (--narrow, t285).
+const (
+	darkMedia  = "(prefers-color-scheme: dark)"
+	phoneMedia = "(max-width: 480px)"
+)
+
+// pictured is the tag of the image at light with its twins: a <picture>
+// whose sources give a reader in the dark theme the dark one, and on a
+// phone's screen the narrow one at its own size, the narrow dark one
+// where both; the first that fits is shown. With --classes, the light
+// and the dark <img> each with its class, each in a <picture> of its
+// narrow one where there is one. A plain <img> where there are none.
+func (l twinLook) pictured(light string) string {
+	img := func(at, class string) string {
+		tag := `<img src="` + htmlText(at) + `"` + l.size + ` alt="` + l.alt + `">`
+		if class != "" {
+			tag = classed(tag, class)
+		}
+		return tag
+	}
+	source := func(media, at, size string) string {
+		return `<source media="` + media + `" srcset="` + htmlText(at) + `"` + size + `>`
+	}
+	inPicture := func(sources, tag string) string {
+		if sources == "" {
+			return tag
+		}
+		return "<picture>" + sources + tag + "</picture>"
+	}
+	narrowOf := func(at string) string {
+		if at == "" {
+			return ""
+		}
+		return source(phoneMedia, at, l.narrowSize)
+	}
+	if l.classes != nil && l.dark != "" {
+		return inPicture(narrowOf(l.narrow), img(light, l.classes[0])) + inPicture(narrowOf(l.narrowDark), img(l.dark, l.classes[1]))
+	}
+	var sources string
+	if l.narrowDark != "" {
+		sources += source(darkMedia+" and "+phoneMedia, l.narrowDark, l.narrowSize)
+	}
+	sources += narrowOf(l.narrow)
+	if l.dark != "" {
+		sources += source(darkMedia, l.dark, "")
+	}
+	return inPicture(sources, img(light, ""))
 }
 
 // classed is the <img> tag img with the class attribute class: --dark's

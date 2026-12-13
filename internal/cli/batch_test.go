@@ -654,9 +654,9 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 		"render sales.json --dark-bg #000":           "--dark-bg is the background of --dark's image: give --dark with it",
 		"render sales.json --src img":                "--src is where --html's tags find the images: give --html with it",
 		"render sales.json --alt x":                  "--alt is the text of --html's image: give --html with it",
-		"render sales.json --dark -o -":              "--dark and --html are of image files",
+		"render sales.json --dark -o -":              "--dark, --narrow and --html are of image files",
 		"render hello.mmd --txt --dark":              "--txt and --ansi draw text",
-		"render - --dark -o a.png":                   "--dark draws its input twice, and stdin is read once",
+		"render - --dark -o a.png":                   "--dark and --narrow draw their input again, and stdin is read once",
 		"render sales.json --dark --theme dark":      "leave out --theme",
 		"render sales.json hello.mmd --html --alt x": "--alt is one image's text, and several are drawn",
 	} {
@@ -856,6 +856,70 @@ func TestCSVsTilesSayTheirNumbersAndTheirOrder(t *testing.T) {
 	}
 	if r := srv.chartshot("render", "t/zeta-number.json", "-d", "t", "--html", "--table", "--alt", "Requests"); !strings.Contains(r.stdout, `alt="Requests"`) {
 		t.Errorf("--alt: %s", r.stdout)
+	}
+}
+
+// --narrow draws each input again at a phone's size, into NAME-narrow,
+// and --html's <picture> gives a screen 480 pixels wide or less that
+// one, at its own size; with --dark, four images, the narrow dark one's
+// source first (t285). Runs drew one option at a desk's width and a
+// phone's and wrote the markup that picks by width by hand. A narrow
+// drawing's warnings say its width: one option may crowd at 360 where
+// it did not at 720.
+func TestRenderDrawsANarrowTwinForAPhone(t *testing.T) {
+	inTempDir(t, map[string]string{"sales.json": `{"option": ` + bars + `, "width": 720}`})
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshot("render", "sales.json", "--narrow", "360x480")
+	if r != (result{0, "sales.png\nsales-narrow.png\n", ""}) {
+		t.Fatalf("%+v", r)
+	}
+	sent := slices.DeleteFunc(srv.requests(), func(r sentRequest) bool { return r.path != "/v1/chart" })
+	if len(sent) != 2 || !strings.Contains(sent[0].body, `"width":720,`) || !strings.Contains(sent[1].body, `"width":360,"height":480,`) {
+		t.Errorf("sent %+v", sent)
+	}
+
+	r = srv.chartshot("render", "sales.json", "-d", "img", "--dark", "--narrow", "360", "--html")
+	for _, want := range []string{
+		`<picture><source media="(prefers-color-scheme: dark) and (max-width: 480px)" srcset="img/sales-narrow-dark.png" width="`,
+		`"><source media="(max-width: 480px)" srcset="img/sales-narrow.png" width="`,
+		`"><source media="(prefers-color-scheme: dark)" srcset="img/sales-dark.png"><img src="img/sales.png" width="`,
+	} {
+		if !strings.Contains(r.stdout, want) || r.code != 0 {
+			t.Errorf("--dark --narrow --html: %+v\nwant %s", r, want)
+		}
+	}
+	for _, name := range []string{"img/sales.png", "img/sales-dark.png", "img/sales-narrow.png", "img/sales-narrow-dark.png"} {
+		if _, err := os.Stat(name); err != nil {
+			t.Error(err)
+		}
+	}
+	r = srv.chartshot("render", "sales.json", "-d", "img", "--dark", "--narrow", "360", "--html", "--classes", "light-only,dark-only")
+	if !strings.HasPrefix(r.stdout, `<picture><source media="(max-width: 480px)" srcset="img/sales-narrow.png" width="`) ||
+		!strings.Contains(r.stdout, `<img class="light-only" src="img/sales.png"`) ||
+		!strings.Contains(r.stdout, `</picture><picture><source media="(max-width: 480px)" srcset="img/sales-narrow-dark.png" width="`) ||
+		!strings.Contains(r.stdout, `<img class="dark-only" src="img/sales-dark.png"`) {
+		t.Errorf("--classes --narrow: %+v", r)
+	}
+
+	// In a table, a row a name still: the narrow images are its tags'.
+	r = srv.chartshot("render", "sales.json", "-d", "img", "--narrow", "360", "--html", "--table")
+	if strings.Count(r.stdout, "<tr>") != 2 || !strings.Contains(r.stdout, `srcset="img/sales-narrow.png"`) {
+		t.Errorf("--table --narrow: %+v", r)
+	}
+
+	srv = serveRecorded(t, "render_warnings")
+	if r := srv.chartshot("render", "sales.json", "--narrow", "360"); r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, "at 360 wide: ") {
+		t.Errorf("a narrow drawing's warnings: %+v", r)
+	}
+	for argv, want := range map[string]string{
+		"render sales.json --narrow 0":         "option `--narrow` does not take \"0\"",
+		"render sales.json --narrow 360x":      "a width in pixels, 360, or a width and height, 360x640",
+		"render - --narrow 360 -o a.png":       "--dark and --narrow draw their input again, and stdin is read once",
+		"render sales.json --narrow 360 --txt": "--txt and --ansi draw text",
+	} {
+		if r := srv.chartshot(strings.Fields(argv)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)
+		}
 	}
 }
 

@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render --narrow 360` (or `360x640`) draws each file again
+  at a phone's size into NAME-narrow, and with `--dark` NAME-narrow-dark
+  too. Under `--html`, the `<picture>` gives a screen 480 pixels wide or
+  less the narrow image, at its own width and height, as `--dark` gives
+  a dark theme its own; with both, four images and their sources. The
+  narrow drawing's warnings say its width.
 - `chartshot csv --split` draws up to twelve panels, where four was the
   most. Past four they stand in rows, three across, or two in a canvas
   under 480 wide; `--across N` stands N in a row (`--across 4 -w 620`).

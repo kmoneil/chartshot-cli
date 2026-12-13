@@ -184,7 +184,7 @@ func TestDiagramMistakesSayWhatIsWrong(t *testing.T) {
 		"render option.json --txt --ansi":          "--txt and --ansi each name the format, and one image has one: give one",
 		"render option.json -o option.gif":         "`-o option.gif`: the file's extension is the format, and chartshot draws .png and .svg, and as text .txt and .ansi in colour",
 		"render option.json -d out --ansi --sheet": "--sheet is a page of images, and option.json would be drawn as text",
-		"render option.json --txt --html":          "--dark and --html are of images, and --txt and --ansi draw text",
+		"render option.json --txt --html":          "--dark, --narrow and --html are of images, and --txt and --ansi draw text",
 		"render hello.mmd --svg -o hello.txt":      "--svg asks for an SVG, and `-o hello.txt` names text: leave out --svg, or name the file .svg",
 		"render hello.mmd --txt -o hello.png":      "--txt asks for text, and `-o hello.png` names a PNG: leave out --txt, or name the file .txt",
 		"render hello.mmd -o hello.pdf":            "`-o hello.pdf`: the file's extension is the format, and chartshot draws .png and .svg, and as text .txt",
