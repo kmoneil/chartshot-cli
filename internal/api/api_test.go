@@ -302,6 +302,84 @@ func TestAnInterruptedWaitStops(t *testing.T) {
 	}
 }
 
+// A call given a time in all sits through a wait only where the wait
+// and room to draw after it fit in what is left, by the client's clock;
+// else the refusal, its wait in it, is the answer at once (t307).
+func TestACallGivenATimeWaitsOnlyWhereTheWaitFits(t *testing.T) {
+	clocked := func(names ...string) *fake {
+		f := serve(t, names...)
+		at := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+		f.client.Now = func() time.Time { return at }
+		f.client.Sleep = func(_ context.Context, d time.Duration) error {
+			f.slept = append(f.slept, d)
+			at = at.Add(d)
+			return nil
+		}
+		return f
+	}
+	render := func(f *fake, within time.Duration) error {
+		ctx, cancel := f.client.Within(context.Background(), within)
+		defer cancel()
+		_, err := f.client.Render(ctx, Request{Option: []byte(bars)})
+		return err
+	}
+	// rate_limited asks for 2 s: with 2 s to draw, a call of 4 s has room.
+	f := clocked("rate_limited", "render_clean")
+	if err := render(f, 4*time.Second); err != nil || len(f.seen) != 2 || len(f.slept) != 1 {
+		t.Errorf("4 s: %v after %d requests and %d waits", err, len(f.seen), len(f.slept))
+	}
+	f = clocked("rate_limited", "render_clean")
+	err := render(f, 3*time.Second)
+	var p *Problem
+	if !errors.As(err, &p) || p.Code != "rate_limited" || p.RetryAfter != 2 || len(f.seen) != 1 || len(f.slept) != 0 || len(f.waits) != 0 {
+		t.Errorf("3 s: %v after %d requests and %d waits; want the refusal at once", err, len(f.seen), len(f.slept))
+	}
+	// The first wait spends 2 s of 5, and the second no longer fits.
+	f = clocked("rate_limited", "rate_limited", "render_clean")
+	if err := render(f, 5*time.Second); !errors.As(err, &p) || len(f.seen) != 2 || len(f.slept) != 1 {
+		t.Errorf("5 s: %v after %d requests and %d waits; want the second refusal", err, len(f.seen), len(f.slept))
+	}
+	f = clocked("rate_limited", "rate_limited", "render_clean")
+	if err := render(f, 8*time.Second); err != nil || len(f.seen) != 3 || len(f.slept) != 2 {
+		t.Errorf("8 s: %v after %d requests and %d waits", err, len(f.seen), len(f.slept))
+	}
+}
+
+// A try gives up at what is left of a call's time where that is sooner
+// than Timeout, and says which ran out.
+func TestATryGivesUpAtTheTimeLeft(t *testing.T) {
+	// A server that never answers, until the test is over: Close waits
+	// for each handler to return.
+	over := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body)
+		select {
+		case <-r.Context().Done():
+		case <-over:
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(over) })
+	c := New(srv.URL, UserAgent("test"))
+	for _, tc := range []struct {
+		timeout, within time.Duration
+		want            string
+	}{
+		{30 * time.Second, 150 * time.Millisecond, "within 150ms"},
+		{100 * time.Millisecond, 9 * time.Second, "within 100ms"},
+	} {
+		c.Timeout = tc.timeout
+		ctx, cancel := c.Within(context.Background(), tc.within)
+		began := time.Now()
+		_, err := c.Validate(ctx, Request{Option: []byte(bars)})
+		cancel()
+		var te *TransportError
+		if !errors.As(err, &te) || !strings.HasSuffix(te.Detail, tc.want) || time.Since(began) > 5*time.Second {
+			t.Errorf("--timeout %s, within %s: %v after %s; want %q", tc.timeout, tc.within, err, time.Since(began), tc.want)
+		}
+	}
+}
+
 func TestAnAnswerThatIsNotTheServersIsNotAProblem(t *testing.T) {
 	cases := []struct {
 		file   string

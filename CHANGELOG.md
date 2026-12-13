@@ -8,6 +8,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot mcp` answers each tool call within 9 seconds when no flag
+  says otherwise, as a host that cuts a call at 10 seconds needs. A
+  request gives up at what is left of the 9 (or at `--timeout`, where
+  that is sooner), and a wait the server asks for is waited out only
+  where it and 2 seconds to draw fit; else the answer is the server's
+  refusal at once, with `try again in N s`. A call could take 30+10+30
+  s before, and in a run's chat bot 47 of 150 calls were answered after
+  a host's 10 s. `--within TIME` sets the time, and `--within 0` gives
+  back the old waits, for a host with a longer limit. chart_reference
+  out of time gives its built-in example, and says why.
 - `chartshot help csv` is a first read of 2.9 KB, where it was 13 KB:
   its usage, what it does, and an index of its parts by task, each row
   naming its part and the options it takes, then one line on how to

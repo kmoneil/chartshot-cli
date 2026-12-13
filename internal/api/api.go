@@ -52,6 +52,11 @@ const (
 	// MaxWait is the longest wait the client sits through by itself. A
 	// longer one (the hour of a day's quota) is the caller's to decide.
 	MaxWait = 10 * time.Second
+	// RoomToDraw is what a call given a time in all (Within) keeps past
+	// a wait the server asks for: the server draws a chart in 5 s at
+	// most, and most in well under 2. A wait that leaves less is not
+	// sat through, and the refusal is the answer (t307).
+	RoomToDraw = 2 * time.Second
 
 	// The most bytes read of an answer. The largest chart a plan draws is
 	// 16 megapixels, which as a PNG in base64 stays well under this; an
@@ -93,6 +98,46 @@ type Client struct {
 	// package's Sleep; the CLI gives its own, so a test of a wait need
 	// not sit through it.
 	Sleep func(ctx context.Context, d time.Duration) error
+	// Now is the clock a call's time in all (Within) is kept by, which
+	// Sleep moves; nil is the real one.
+	Now func() time.Time
+}
+
+// budget is the time a call is given in all, its tries and waits
+// together, and when that is up by the client's clock.
+type budget struct {
+	within time.Duration
+	end    time.Time
+}
+
+type budgetKey struct{}
+
+// Within is ctx for a call that may take d in all, however many requests
+// and waits it makes: a try gives up at what is left of d where that is
+// less than Timeout, and a wait the server asks for is sat through only
+// where it and RoomToDraw fit in what is left. An MCP host cuts a tool
+// call at its own limit, 10 s for some, and a call that would wait past
+// it is better answered with the wait than not at all (t307).
+func (c *Client) Within(ctx context.Context, d time.Duration) (context.Context, context.CancelFunc) {
+	ctx = context.WithValue(ctx, budgetKey{}, budget{within: d, end: c.now().Add(d)})
+	return context.WithTimeout(ctx, d)
+}
+
+// left is what is left of the time ctx's call is given, and false when
+// it is given no time in all.
+func (c *Client) left(ctx context.Context) (time.Duration, budget, bool) {
+	b, ok := ctx.Value(budgetKey{}).(budget)
+	if !ok {
+		return 0, b, false
+	}
+	return b.end.Sub(c.now()), b, true
+}
+
+func (c *Client) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
 }
 
 // Wait is one pause before a request is sent again.
@@ -430,6 +475,10 @@ func (c *Client) call(ctx context.Context, method, path string, body []byte, out
 			return header, err
 		}
 		after := time.Duration(p.RetryAfter) * time.Second
+		if left, _, ok := c.left(ctx); ok && after+RoomToDraw > left {
+			// The refusal, its wait in it, is the answer in time.
+			return header, err
+		}
 		if c.OnWait != nil {
 			c.OnWait(Wait{After: after, Try: try + 1, Of: c.Retries, Problem: p})
 		}
@@ -446,7 +495,13 @@ func (c *Client) call(ctx context.Context, method, path string, body []byte, out
 // once sends a request one time, and returns the answer's headers with
 // what it decoded.
 func (c *Client) once(ctx context.Context, method, path string, body []byte, out any) (http.Header, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
+	// A try gives up after Timeout, or what is left of a call's time in
+	// all where that is less, and then says which ran out.
+	limit, gaveUp := c.Timeout, c.Timeout.String()
+	if left, b, ok := c.left(ctx); ok && left < limit {
+		limit, gaveUp = left, b.within.String()
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	var reader io.Reader
 	if body != nil {
@@ -475,7 +530,7 @@ func (c *Client) once(ctx context.Context, method, path string, body []byte, out
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, c.unreached(ctx, req, err)
+		return nil, unreached(ctx, req, err, gaveUp)
 	}
 	defer res.Body.Close()
 
@@ -490,7 +545,7 @@ func (c *Client) once(ctx context.Context, method, path string, body []byte, out
 	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
 	switch {
 	case err != nil:
-		return nil, c.unreached(ctx, req, err)
+		return nil, unreached(ctx, req, err, gaveUp)
 	case len(data) > maxAnswer:
 		return nil, &TransportError{Status: res.StatusCode, Detail: fmt.Sprintf("the server's answer is larger than %d MB, more than any chart is", maxAnswer>>20)}
 	}
@@ -505,8 +560,8 @@ func (c *Client) once(ctx context.Context, method, path string, body []byte, out
 }
 
 // unreached is the error for a request that got no answer, or lost it
-// part way.
-func (c *Client) unreached(ctx context.Context, req *http.Request, err error) error {
+// part way, within the time it was given.
+func unreached(ctx context.Context, req *http.Request, err error, within string) error {
 	host := req.URL.Host
 	var uerr *url.Error
 	if errors.As(err, &uerr) {
@@ -516,7 +571,7 @@ func (c *Client) unreached(ctx context.Context, req *http.Request, err error) er
 	case errors.Is(err, context.Canceled):
 		return &TransportError{Detail: "interrupted before " + host + " answered", Err: err}
 	case errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return &TransportError{Detail: fmt.Sprintf("no answer from %s within %s", host, c.Timeout), Err: err}
+		return &TransportError{Detail: fmt.Sprintf("no answer from %s within %s", host, within), Err: err}
 	default:
 		return &TransportError{Detail: fmt.Sprintf("%s could not be reached: %v", host, err), Err: err}
 	}

@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,11 +37,17 @@ var mcpCommand = Command{
 		"\n" +
 		"Calls run four at a time, the rest in the order they came, and each is\n" +
 		"answered when it is drawn. A call the host cancels is not answered:\n" +
-		"dropped if it has not started, its request cancelled if it has. A\n" +
-		"request to the server gives up after --timeout (30s), and a wait it\n" +
-		"asks for is waited out, twice at most, unless --no-retry:\n" +
-		"\"args\": [\"mcp\", \"--timeout\", \"8\", \"--no-retry\"] holds each request\n" +
-		"to 8 seconds: a call makes one (chart_reference up to three).\n" +
+		"dropped if it has not started, its request cancelled if it has.\n" +
+		"\n" +
+		"Each call is answered within --within (9s), as a host that cuts a call\n" +
+		"at 10 seconds needs: a request gives up at what is left of it (or at\n" +
+		"--timeout, 30s, where that is sooner), and a wait the server asks for\n" +
+		"is waited out, twice at most, only where it and 2 seconds to draw\n" +
+		"fit in what is left. Else the answer is the server's refusal, with how\n" +
+		"long to wait before calling again. A host with a longer limit, that\n" +
+		"would sooner wait than be told to, gets the waits of before with\n" +
+		"\"args\": [\"mcp\", \"--within\", \"0\"]: each request gives up after\n" +
+		"--timeout, and its waits are waited out unless --no-retry.\n" +
 		"\n" +
 		"To add it to Claude Code:\n" +
 		"\n" +
@@ -60,6 +67,8 @@ var mcpCommand = Command{
 		"  claude mcp add --transport http chartshot https://charts.littleguy.dev/mcp",
 	Bind: func(fs *flag.FlagSet) Run {
 		net := bindNet(fs)
+		within := orNone(defaultWithin)
+		fs.Var(&within, "within", "answer each call within this `time` in all, its requests and the waits the server asks for together: seconds, or 9s (9s when not given), or 0 for no such limit")
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			if len(inv.Args) > 0 {
 				return inv.usagef("takes no arguments, and was given: %s", strings.Join(inv.Args, " "))
@@ -77,7 +86,7 @@ var mcpCommand = Command{
 				Name:         "chartshot",
 				Version:      buildinfo.Version(),
 				Instructions: mcpInstructions,
-				Tools:        chartTools(c, inv.now),
+				Tools:        withinEach(chartTools(c, inv.now), c, time.Duration(within)),
 				Log:          inv.Stderr,
 			}
 			if err := srv.Serve(ctx, inv.Stdin, inv.Stdout); err != nil {
@@ -91,6 +100,47 @@ var mcpCommand = Command{
 			return report.Report{}
 		}
 	},
+}
+
+// defaultWithin is the time a tool call is given in all when --within
+// is not: under the 10 s some hosts cut a call at, so that a call that
+// would wait past it is answered with the wait in time. With the default
+// flags, 47 of 150 calls in a run's chat bot were answered after 10 s,
+// the CLI sitting through the server's waits (t307).
+const defaultWithin = 9 * time.Second
+
+// withinEach is tools, each call given d in all by c's clock (no limit
+// for 0).
+func withinEach(tools []mcp.Tool, c *api.Client, d time.Duration) []mcp.Tool {
+	if d <= 0 {
+		return tools
+	}
+	for i := range tools {
+		call := tools[i].Call
+		tools[i].Call = func(ctx context.Context, args json.RawMessage) mcp.Result {
+			ctx, cancel := c.Within(ctx, d)
+			defer cancel()
+			return call(ctx, args)
+		}
+	}
+	return tools
+}
+
+// orNone is a time as --timeout takes it, or 0 for none.
+type orNone seconds
+
+func (s *orNone) String() string { return time.Duration(*s).String() }
+
+func (s *orNone) Set(v string) error {
+	if n, err := strconv.ParseFloat(v, 64); err == nil && n == 0 {
+		*s = 0
+		return nil
+	}
+	if d, err := time.ParseDuration(v); err == nil && d == 0 {
+		*s = 0
+		return nil
+	}
+	return (*seconds)(s).Set(v)
 }
 
 // mcpInstructions is what the client is told chartshot is for, and how to

@@ -9,6 +9,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -16,6 +18,7 @@ import (
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
 	"github.com/kmoneil/chartshot-cli/internal/examples"
 	"github.com/kmoneil/chartshot-cli/internal/mcp"
 )
@@ -45,11 +48,25 @@ func (w lockedWriter) Write(p []byte) (int, error) {
 // startMCP runs `chartshot mcp` against the server at base.
 func startMCP(t *testing.T, base string) *mcpClient {
 	t.Helper()
+	return startMCPAt(t, base, nil)
+}
+
+// startMCPAt runs `chartshot mcp` with args against the server at base,
+// on clock where it is not nil.
+func startMCPAt(t *testing.T, base string, clock *fakeClock, args ...string) *mcpClient {
+	t.Helper()
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	c := &mcpClient{t: t, in: inW, out: bufio.NewReader(outR), done: make(chan int, 1)}
+	var now func() time.Time
+	var sleep func(context.Context, time.Duration) error
+	if clock != nil {
+		now, sleep = clock.Now, clock.Sleep
+	}
 	go func() {
-		code := Main(context.Background(), []string{"mcp"}, Env{
+		code := Main(context.Background(), append([]string{"mcp"}, args...), Env{
+			Now:    now,
+			Sleep:  sleep,
 			Stdin:  inR,
 			Stdout: outW,
 			Stderr: lockedWriter{c},
@@ -332,6 +349,93 @@ func TestChartReferenceKeepsByTheRunsClock(t *testing.T) {
 	at = at.Add(2 * time.Hour)
 	if later := asked(); later == first {
 		t.Errorf("two hours on by the run's clock: no request; it read the machine's")
+	}
+}
+
+// A call is answered within 9 s when no flag says otherwise: a wait the
+// server asks for that would pass it is the answer, with how long to
+// wait, and --within 0 sits through it as before (t307). In a run's chat
+// bot, 47 of 150 calls were answered after a host's 10 s.
+func TestAnMCPCallIsAnsweredWithinItsTime(t *testing.T) {
+	limited := apitest.Load(t, "rate_limited")
+	limited.Header = limited.Header.Clone()
+	limited.Header.Set("Retry-After", "8")
+	drawn := apitest.Load(t, "render_clean")
+	serve := func() (string, *int) {
+		var mu sync.Mutex
+		n := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.ReadAll(r.Body)
+			mu.Lock()
+			n++
+			first := n == 1
+			mu.Unlock()
+			if first {
+				limited.Write(w)
+				return
+			}
+			drawn.Write(w)
+		}))
+		t.Cleanup(srv.Close)
+		return srv.URL, &n
+	}
+	for _, tc := range []struct {
+		args     []string
+		waited   bool
+		requests int
+	}{
+		{nil, false, 1},
+		{[]string{"--within", "12"}, true, 2},
+		{[]string{"--within", "0"}, true, 2},
+	} {
+		base, n := serve()
+		clock := &fakeClock{t: time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)}
+		c := startMCPAt(t, base, clock, tc.args...)
+		c.ask("initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}`)
+		c.tell("notifications/initialized")
+		content, isError := c.call("render_chart", `{"option":`+bars+`}`)
+		text, _ := content[0]["text"].(string)
+		_, _, stderr := c.end()
+		name := strings.Join(append([]string{"mcp"}, tc.args...), " ")
+		switch {
+		case *n != tc.requests:
+			t.Errorf("%s: %d requests, want %d", name, *n, tc.requests)
+		case tc.waited && (isError || !strings.Contains(stderr, "asked for a wait of 8s")):
+			t.Errorf("%s: %v %q, stderr %q; want it drawn after the wait", name, isError, text, stderr)
+		case !tc.waited && (!isError || !strings.HasSuffix(text, "(rate_limited)\ntry again in 8 s\n") || strings.Contains(stderr, "asked for a wait")):
+			t.Errorf("%s: %v %q, stderr %q; want the refusal and its wait at once", name, isError, text, stderr)
+		}
+	}
+	// --within takes a time, or 0, and nothing less.
+	for _, bad := range []string{"-1", "soon"} {
+		if r := chartshot("mcp", "--within", bad); r.code != exitUsage || !strings.Contains(r.stderr, "--within") {
+			t.Errorf("mcp --within %s: %+v", bad, r)
+		}
+	}
+}
+
+// chart_reference whose time runs out on a server that does not answer
+// gives the built-in example in time, and says so (t307).
+func TestChartReferenceOutOfTimeGivesTheBuiltInOne(t *testing.T) {
+	aCacheOfItsOwn(t)
+	over := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-over:
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(over) })
+	c := api.New(srv.URL, "test")
+	for _, tool := range withinEach(chartTools(c, time.Now), c, 200*time.Millisecond) {
+		if tool.Name != "chart_reference" {
+			continue
+		}
+		r := tool.Call(context.Background(), json.RawMessage(`{"type":"bar"}`))
+		if r.IsError || len(r.Content) != 2 || !strings.Contains(r.Content[1].Text, "within 200ms") {
+			t.Errorf("chart_reference: %+v", r)
+		}
 	}
 }
 

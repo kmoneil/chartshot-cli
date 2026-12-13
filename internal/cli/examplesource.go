@@ -33,6 +33,7 @@ var (
 // index is the server's examples, its charts and then its diagrams, or
 // the built-in ones when either list cannot be had. An interrupt is not
 // the server's being away: it is the error, and nothing stands in (t94).
+// A call's time in all run out is (t307).
 func (s *exampleSource) index(ctx context.Context) (examples.Index, error) {
 	var all examples.Index
 	for _, list := range []struct {
@@ -47,7 +48,7 @@ func (s *exampleSource) index(ctx context.Context) (examples.Index, error) {
 		if !ok {
 			raw, age, err := list.fetch(ctx)
 			if err != nil {
-				if ctx.Err() != nil {
+				if errors.Is(ctx.Err(), context.Canceled) {
 					return nil, err
 				}
 				s.builtIn = err
@@ -110,7 +111,7 @@ func (s *exampleSource) option(ctx context.Context, e examples.Example) ([]byte,
 	}
 	raw, age, err := fetch(ctx, e.Slug)
 	if err != nil {
-		if builtIn, ok := examples.OptionOf(e.Slug); ok && ctx.Err() == nil {
+		if builtIn, ok := examples.OptionOf(e.Slug); ok && !errors.Is(ctx.Err(), context.Canceled) {
 			s.builtIn = err
 			return builtIn, nil
 		}
