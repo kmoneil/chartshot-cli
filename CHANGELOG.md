@@ -103,6 +103,14 @@ notes, and will not publish a version without one (RELEASING.md).
 - The legend's entry for the bars past `--target` or `--limit` (`spend
   > plan`) was paler than the red bars it names, drawn at a scatter's
   0.8 opacity. It is as red as they are.
+- `chartshot csv --print` read less as the chart does: with `-n`, each
+  name's `n = 68` went on a line of its own and broke every row in two
+  (now `dev (n = 68)`); months along a time axis were written as their
+  first days, `2026-01-01`, where the chart says Jan (now `2026-01`,
+  and a year `2026`); and a Likert chart's summary added up and
+  averaged shares of different questions. Its summary is now each
+  answer's least and greatest share and where, in the text and in
+  `--json`.
 
 ## [0.4.2] - 2026-12-13
 

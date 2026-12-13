@@ -29,6 +29,9 @@ type printedTable struct {
 	x    string
 	cols []string
 	rows []printedRow
+	// shares is whether its numbers are a likert's, each a share of its
+	// row, which a column's sum, mean, first and last are not of (t302).
+	shares bool
 }
 
 type printedRow struct {
@@ -102,6 +105,12 @@ func drawnTable(o obj, x string) printedTable {
 	if b.ordered {
 		slices.SortStableFunc(t.rows, func(a, b printedRow) int { return cmp.Compare(a.at, b.at) })
 	}
+	if b.timed {
+		t.rows = byPeriod(t.rows)
+	}
+	for i := range t.rows {
+		t.rows[i].label = oneLine(t.rows[i].label)
+	}
 	for i := range t.rows {
 		for len(t.rows[i].cells) < len(t.cols) {
 			t.rows[i].cells = append(t.rows[i].cells, "")
@@ -125,8 +134,8 @@ type tableBuilder struct {
 	rowAt map[rowKey]int
 	seen  map[string]int
 	// ordered is whether a point gave its own place along x, a time or a
-	// number, by which the rows are then put in order.
-	ordered bool
+	// number, by which the rows are then put in order; timed, a time.
+	ordered, timed bool
 	// heads is each series' column head where its panel's name is in it
 	// (panelHeads), or nil.
 	heads []string
@@ -211,6 +220,7 @@ func (b *tableBuilder) series(o, s obj, n int) {
 	// A likert's bars are laid about their middle: an answer's share is
 	// its bar's length, and the middle answer's two halves are one.
 	likert := keyOf(s, "stack") == likertStack
+	b.t.shares = b.t.shares || likert
 	if likert && keyOf(objOf(keyOf(s, "itemStyle")), "color") == "rgba(0,0,0,0)" {
 		// --totals' bars: nothing but a label at each end.
 		return
@@ -254,7 +264,7 @@ func (b *tableBuilder) point(pair []any, timed bool, col int) {
 	if timed {
 		label = timeLabel(at)
 	}
-	b.ordered = true
+	b.ordered, b.timed = true, b.timed || timed
 	b.put(label, b.next(label), at, col, cellText(pair[1]))
 }
 
@@ -485,6 +495,42 @@ func placeIn(v any, labels []string) int {
 	return n
 }
 
+// byPeriod is rows along a time axis written as the periods they are,
+// where each is a month's start, 2026-01, or a year's, 2026: written
+// 2026-01-01, a month read as its first day where the chart said Jan
+// (t302).
+func byPeriod(rows []printedRow) []printedRow {
+	layout := "2006"
+	for _, r := range rows {
+		at := time.UnixMilli(int64(r.at)).UTC()
+		if at.Day() != 1 || at.Hour() != 0 || at.Minute() != 0 || at.Second() != 0 || at.Nanosecond() != 0 {
+			return rows
+		}
+		if at.Month() != time.January || len(rows) == 1 {
+			layout = "2006-01"
+		}
+	}
+	for i := range rows {
+		rows[i].label = time.UnixMilli(int64(rows[i].at)).UTC().Format(layout)
+	}
+	return rows
+}
+
+// oneLine is a label of several lines as one: -n's count in brackets
+// after its name, dev (n = 68), and a long name's lines joined. Written
+// as it is, each line broke the table's row in two.
+func oneLine(label string) string {
+	lines := strings.Split(label, "\n")
+	if len(lines) == 1 {
+		return label
+	}
+	head, last := strings.Join(lines[:len(lines)-1], " "), lines[len(lines)-1]
+	if strings.HasPrefix(last, "n = ") {
+		return head + " (" + last + ")"
+	}
+	return head + " " + last
+}
+
 // timeLabel is a time of a time axis, milliseconds since 1970, as a
 // date, with its time of day where it has one.
 func timeLabel(ms float64) string {
@@ -572,14 +618,18 @@ func (t printedTable) text() string {
 	}
 	b.WriteString("\n")
 	sum := [][]string{{"", "n", "min", "at", "max", "at", "sum", "mean", "first", "last"}}
+	if t.shares {
+		sum[0] = sum[0][:6]
+	}
 	for i, c := range t.cols {
 		s := t.stats(i)
 		if s.n == 0 {
-			sum = append(sum, []string{c, "0", "", "", "", "", "", "", "", ""})
+			sum = append(sum, append([]string{c, "0"}, make([]string, len(sum[0])-2)...))
 			continue
 		}
-		sum = append(sum, []string{c, strconv.Itoa(s.n), rounded(s.min, s.decimals), s.minAt, rounded(s.max, s.decimals), s.maxAt,
-			rounded(s.sum, s.decimals), rounded(s.sum/float64(s.n), s.decimals+2), s.first, s.last})
+		line := []string{c, strconv.Itoa(s.n), rounded(s.min, s.decimals), s.minAt, rounded(s.max, s.decimals), s.maxAt,
+			rounded(s.sum, s.decimals), rounded(s.sum/float64(s.n), s.decimals+2), s.first, s.last}
+		sum = append(sum, line[:len(sum[0])])
 	}
 	for _, l := range aligned(sum) {
 		b.WriteString(l + "\n")
@@ -650,8 +700,10 @@ func (t printedTable) report() *report.Table {
 		if s.n > 0 {
 			sum.Min, sum.MinAt = number(rounded(s.min, s.decimals)), s.minAt
 			sum.Max, sum.MaxAt = number(rounded(s.max, s.decimals)), s.maxAt
-			sum.Sum, sum.Mean = number(rounded(s.sum, s.decimals)), number(rounded(s.sum/float64(s.n), s.decimals+2))
-			sum.First, sum.Last = number(s.first), number(s.last)
+			if !t.shares {
+				sum.Sum, sum.Mean = number(rounded(s.sum, s.decimals)), number(rounded(s.sum/float64(s.n), s.decimals+2))
+				sum.First, sum.Last = number(s.first), number(s.last)
+			}
 		}
 		out.Summary = append(out.Summary, sum)
 	}

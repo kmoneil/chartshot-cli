@@ -132,7 +132,7 @@ func TestCSVPrintLeavesOutWhatIsDrawnForAnother(t *testing.T) {
 			t.Errorf("%q: exit %d\n%s%s", args, r.code, r.stdout, r.stderr)
 		}
 	}
-	if r := csvIn(spend, "-y", "Ausgaben", "--target", "Plan", "--type", "line", "--print"); r.code != 0 || !strings.HasPrefix(r.stdout, "Monat       Ausgaben  Plan\n") {
+	if r := csvIn(spend, "-y", "Ausgaben", "--target", "Plan", "--type", "line", "--print"); r.code != 0 || !strings.HasPrefix(r.stdout, "Monat    Ausgaben  Plan\n2026-01        50    55\n") {
 		t.Errorf("a line's targets: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	r := csvIn("step,loss\n1,2.3\n2,1.9\n3,2.1\n", "--rolling", "2", "--print")
@@ -153,7 +153,7 @@ func TestCSVPrintHeadsAPanelsSeriesWithItsName(t *testing.T) {
 			t.Errorf("%q: exit %d\n%s%s", more, r.code, r.stdout, r.stderr)
 		}
 	}
-	if r := csvIn(regions, "-y", "Umsatz", "--by", "Region", "--print"); !strings.HasPrefix(r.stdout, "Monat       Nord  Süd\n") {
+	if r := csvIn(regions, "-y", "Umsatz", "--by", "Region", "--print"); !strings.HasPrefix(r.stdout, "Monat    Nord  Süd\n") {
 		t.Errorf("one measure:\n%s%s", r.stdout, r.stderr)
 	}
 	if r := csvIn(setCSV, "--split", "--print"); !strings.HasPrefix(r.stdout, "month  free  pro\n") {
@@ -216,5 +216,33 @@ func TestCSVPrintMistakes(t *testing.T) {
 	}
 	if got := filesIn(t); len(got) != 1 {
 		t.Errorf("the directory holds %q", got)
+	}
+}
+
+// A table's rows read as the chart does (t302): -n's count beside its
+// name, where its line broke each row in two; a month as a month, where
+// it was its first day; and a likert's shares with no sum, mean, first
+// or last, which add up shares of different questions.
+func TestCSVPrintReadsAsTheChartDoes(t *testing.T) {
+	r := csvIn("role,s\ndev,7\ndev,8\nops,6\nops,9\nops,5\n", "-x", "role", "-y", "s", "--mean", "-n", "--print")
+	if !strings.HasPrefix(r.stdout, "role             s\ndev (n = 2)    7.5\nops (n = 3)  6.667\n\n") {
+		t.Errorf("-n:\n%s", r.stdout)
+	}
+	if r := csvIn("m,v\n2026-01,5\n2026-02,7\n", "--print"); !strings.HasPrefix(r.stdout, "m        v\n2026-01  5\n2026-02  7\n") {
+		t.Errorf("months:\n%s", r.stdout)
+	}
+	if r := csvIn("y,v\n2024,5\n2025,7\n", "--print"); !strings.HasPrefix(r.stdout, "y     v\n2024  5\n2025  7\n") {
+		t.Errorf("years:\n%s", r.stdout)
+	}
+	survey := "who,q1,q2\na,Agree,Disagree\nb,Agree,Neutral\nc,Strongly agree,Agree\n"
+	r = csvIn(survey, "--type", "likert", "--totals", "--print")
+	if !strings.Contains(r.stdout, "\n                n  min  at  max  at\nDisagree        2    0  q1   33  q2\n") {
+		t.Errorf("a likert's summary:\n%s", r.stdout)
+	}
+	var whole struct {
+		Table report.Table `json:"table"`
+	}
+	if err := json.Unmarshal([]byte(csvIn(survey, "--type", "likert", "--print", "--json").stdout), &whole); err != nil || whole.Table.Summary[0].Sum != nil || whole.Table.Summary[0].Max == nil {
+		t.Errorf("--json: %v %+v", err, whole.Table.Summary)
 	}
 }
