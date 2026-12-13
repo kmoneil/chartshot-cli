@@ -179,6 +179,9 @@ type Output struct {
 	// Columns and Rows are a chart's size as text.
 	Columns int `json:"columns,omitempty"`
 	Rows    int `json:"rows,omitempty"`
+	// SmallestText is the size a diagram's smallest text shows at, in
+	// CSS pixels, as the server says it (t329).
+	SmallestText *float64 `json:"smallestText,omitempty"`
 	// Printed is the size a diagram given a page prints at.
 	Printed *Printed `json:"printed,omitempty"`
 }

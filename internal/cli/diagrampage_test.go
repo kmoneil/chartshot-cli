@@ -19,6 +19,7 @@ func TestRenderPrintsADiagramOnAPage(t *testing.T) {
 	inTempDir(t, map[string]string{"flow.mmd": chainDiagram})
 	srv := serveRecorded(t, "diagram_page")
 	note := "chartshot render: flow.mmd: " + pageWrapped + "\n" +
+		"chartshot render: flow.mmd: its smallest text shows at 16 CSS pixels\n" +
 		"chartshot render: flow.mmd: printed at 357 by 286.5 pt (100% of its size), its smallest text 12 pt\n"
 	if r := srv.chartshot("render", "flow.mmd", "--page", "a4-landscape", "--legend"); r != (result{0, "flow.png\n", note}) {
 		t.Fatalf("%+v", r)
@@ -35,7 +36,7 @@ func TestRenderPrintsADiagramOnAPage(t *testing.T) {
 		}
 	}
 	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || len(got.Outputs) != 1 || got.Outputs[0].Printed == nil ||
-		*got.Outputs[0].Printed != (struct{ Width, Height, Percent, SmallestText float64 }{357, 286.5, 100, 12}) || len(got.Notes) != 2 {
+		*got.Outputs[0].Printed != (struct{ Width, Height, Percent, SmallestText float64 }{357, 286.5, 100, 12}) || len(got.Notes) != 3 {
 		t.Errorf("--json: %+v, %v: %s", got, err, o.raw)
 	}
 	// Without a page, no size printed is said or carried.
@@ -119,7 +120,7 @@ func TestTheMCPToolsPrintADiagramOnAPage(t *testing.T) {
 	c.ask("initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}`)
 
 	content, isError := c.call("render_diagram", `{"source":`+source+`,"page":"a4-landscape","legend":true}`)
-	if want := "drawn at 476 by 400, pixel ratio 1, printed at 357 by 286.5 pt (100% of its size), its smallest text 12 pt, with nothing to warn about\n" +
+	if want := "drawn at 476 by 400, pixel ratio 1, its smallest text 16 CSS pixels, printed at 357 by 286.5 pt (100% of its size), its smallest text 12 pt, with nothing to warn about\n" +
 		"note: " + pageWrapped + " (W0132)\n"; isError || len(content) != 2 || content[1]["text"] != want {
 		t.Errorf("render_diagram: %v %v", isError, content[len(content)-1])
 	}

@@ -24,7 +24,8 @@ const (
 func TestRenderWrapsADiagramTowardAShape(t *testing.T) {
 	inTempDir(t, map[string]string{"flow.mmd": chainDiagram})
 	srv := serveRecorded(t, "diagram_wrapped")
-	note := "chartshot render: flow.mmd: " + wrappedSaid + "\n"
+	note := "chartshot render: flow.mmd: " + wrappedSaid + "\n" +
+		"chartshot render: flow.mmd: its smallest text shows at 16 CSS pixels\n"
 	if r := srv.chartshot("render", "flow.mmd", "--shape", "16:9"); r != (result{0, "flow.png\n", note}) {
 		t.Fatalf("%+v", r)
 	}
@@ -42,7 +43,7 @@ func TestRenderWrapsADiagramTowardAShape(t *testing.T) {
 		Outputs  []struct{ Width, Height int }
 	}
 	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || len(got.Warnings) != 0 || len(got.Outputs) != 1 || got.Outputs[0].Width != 476 ||
-		len(got.Notes) != 1 || got.Notes[0] != "flow.mmd: "+wrappedSaid {
+		len(got.Notes) != 2 || got.Notes[0] != "flow.mmd: "+wrappedSaid {
 		t.Errorf("--json: %+v, %v: %s", got, err, o.raw)
 	}
 	// Of several, each says its own.
@@ -138,7 +139,7 @@ func TestTheMCPToolsWrapADiagramTowardAShape(t *testing.T) {
 
 	content, isError := c.call("render_diagram", `{"source":`+source+`,"shape":"16:9"}`)
 	if isError || len(content) != 2 || content[0]["type"] != "image" ||
-		content[1]["text"] != "drawn at 476 by 400, pixel ratio 1, with nothing to warn about\nnote: "+wrappedSaid+" (W0132)\n" {
+		content[1]["text"] != "drawn at 476 by 400, pixel ratio 1, its smallest text 16 CSS pixels, with nothing to warn about\nnote: "+wrappedSaid+" (W0132)\n" {
 		t.Errorf("render_diagram: %v %v", isError, content[len(content)-1])
 	}
 	content, isError = c.call("validate_diagram", `{"source":`+source+`,"shape":"16:9"}`)

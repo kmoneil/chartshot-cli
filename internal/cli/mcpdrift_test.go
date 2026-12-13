@@ -27,8 +27,12 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 		"render_diagram.strict": "chartshot/t167",
 	}
 	// Where the server's words lead the CLI's, and the card here that
-	// follows them: none since t269 took the diagrams' page and legend.
-	behind := map[string]string{}
+	// follows them: the chart tools' timeZone (chartshot/t164), which
+	// csv --tz takes up.
+	behind := map[string]string{
+		"render_chart.timeZone":   "t323",
+		"validate_chart.timeZone": "t323",
+	}
 	type property struct{ Type, Description string }
 	type tool struct {
 		Name, Title, Description string
@@ -80,9 +84,9 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	// Five tools: three keys each, and their 46 properties.
-	if len(keys) != 61 {
-		t.Errorf("compared %d, want 61: %q", len(keys), keys)
+	// Five tools: three keys each, and their 48 properties.
+	if len(keys) != 63 {
+		t.Errorf("compared %d, want 63: %q", len(keys), keys)
 	}
 	for _, k := range keys {
 		pair, why := differ[k], ahead[k]

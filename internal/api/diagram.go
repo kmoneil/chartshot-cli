@@ -115,10 +115,15 @@ type DiagramAnswer struct {
 	MimeType string `json:"mimeType"`
 	// Width, Height and PixelRatio are the size drawn, when the server
 	// says it. Size reads a PNG's own when it does not.
-	Width      int       `json:"width"`
-	Height     int       `json:"height"`
-	PixelRatio float64   `json:"pixelRatio"`
-	Warnings   []Warning `json:"warnings"`
+	Width      int     `json:"width"`
+	Height     int     `json:"height"`
+	PixelRatio float64 `json:"pixelRatio"`
+	// SmallestText is the size the image's smallest text shows at, in
+	// CSS pixels to a tenth, as drawn: a width scales it, a pixel ratio
+	// does not. Nil for a diagram with no text, a text answer, and a
+	// server before chartshot/t163.
+	SmallestText *float64  `json:"smallestText"`
+	Warnings     []Warning `json:"warnings"`
 	// Notes are what the server says that is nothing to fix, at severity
 	// "note": the shape a diagram was wrapped to as asked (W0132). They
 	// came among the warnings before chartshot/t154.

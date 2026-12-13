@@ -257,7 +257,7 @@ var referenceSchema = json.RawMessage(`{
 const (
 	diagramSourceArg = `"source": {"type": "string", "description": "The diagram, in Mermaid: its first word names its type, as sequenceDiagram or flowchart."}`
 	diagramFormatArg = `"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence and flowchart diagrams are drawn so far."}`
-	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given."},
+	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given. The answer says the size its smallest text shows at, in CSS pixels."},
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 3: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base"], "description": "The theme: default, neutral, dark, forest or base; default when not given."},
 	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."},
@@ -500,6 +500,11 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 		// In the chart's terms, the size before the ratio: this said the
 		// image's pixels, and render_chart the size (t308).
 		text = drawnAt(int(float64(w)/ratio+0.5), int(float64(h)/ratio+0.5), ratio)
+	}
+	if a.SmallestText != nil {
+		// How small its words show, as the server's tool says it, before
+		// what they print at (t329).
+		text += ", its smallest text " + smallestSaid(*a.SmallestText)
 	}
 	if a.Printed != nil {
 		text += ", " + printedSaid(*a.Printed)

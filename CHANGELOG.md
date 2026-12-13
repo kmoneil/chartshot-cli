@@ -8,6 +8,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- A diagram drawn as a PNG or an SVG says how large its smallest text
+  shows, in CSS pixels as drawn, on stderr (`chartshot render:
+  flow.mmd: its smallest text shows at 9.1 CSS pixels`) and as
+  `smallestText` in `--json`'s output, with or without `--page`. `-w`
+  scales it, a pixel ratio does not, so a diagram drawn narrower than
+  its own width says how far its words shrink, where only `--page`
+  said a text size, and changed the layout to say it. Under `--dark`
+  and `--narrow` each drawing says its own, named as its warnings are
+  (`at 360 wide: its smallest text shows at 3.7 CSS pixels`). The MCP
+  `render_diagram` says it too, as the server's tool does.
 - Print sizes. `-w` and `-h` take a length on paper, `89mm`, `8.9cm`,
   `3.5in` or `252pt`, laid out at 96 pixels to the inch, so 12 px text
   prints at 9 pt (render, validate, url, csv and panels). `--dpi N`

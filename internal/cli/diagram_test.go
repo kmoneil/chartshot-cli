@@ -35,7 +35,7 @@ func TestRenderDrawsADiagramNamedMmd(t *testing.T) {
 	inTempDir(t, map[string]string{"hello.mmd": helloDiagram})
 	srv := serveRecorded(t, "diagram_png")
 	r := srv.chartshot("render", "hello.mmd")
-	if r != (result{0, "hello.png\n", ""}) {
+	if r != (result{0, "hello.png\n", "chartshot render: hello.mmd: its smallest text shows at 16 CSS pixels\n"}) {
 		t.Fatalf("%+v", r)
 	}
 	sent := srv.requests()
@@ -56,6 +56,7 @@ func TestRenderDrawsADiagramNamedMmd(t *testing.T) {
 			Path, Format  string
 			Width, Height int
 			PixelRatio    float64
+			SmallestText  *float64
 		}
 	}
 	if err := json.Unmarshal([]byte(o.raw), &got); err != nil {
@@ -63,8 +64,37 @@ func TestRenderDrawsADiagramNamedMmd(t *testing.T) {
 	}
 	w, h := want.Size()
 	if len(got.Outputs) != 1 || got.Outputs[0].Path != "hello.png" || got.Outputs[0].Format != "png" ||
-		got.Outputs[0].Width != w || got.Outputs[0].Height != h || w != 450 || got.Outputs[0].PixelRatio != 1 {
+		got.Outputs[0].Width != w || got.Outputs[0].Height != h || w != 450 || got.Outputs[0].PixelRatio != 1 ||
+		got.Outputs[0].SmallestText == nil || *got.Outputs[0].SmallestText != 16 {
 		t.Errorf("outputs %+v for a PNG of %d by %d", got.Outputs, w, h)
+	}
+}
+
+// Every diagram drawn as an image says how small its words show, in CSS
+// pixels as drawn, where only --page said a text size: a cold run spent
+// most of its work getting five diagrams readable at 900 wide (t329).
+// -w scales it (the recorded SVG is drawn 300 wide, its own 450). Under
+// --dark and --narrow, each drawing says its own, named as their
+// warnings are, where they read as the first's said again.
+func TestADiagramSaysItsSmallestText(t *testing.T) {
+	inTempDir(t, map[string]string{"hello.mmd": helloDiagram})
+	svg := serveRecorded(t, "diagram_svg")
+	if r := svg.chartshot("render", "hello.mmd", "--svg", "-w", "300"); r != (result{0, "hello.svg\n", "chartshot render: hello.mmd: its smallest text shows at 10.7 CSS pixels\n"}) {
+		t.Errorf("-w 300: %+v", r)
+	}
+	twins := serveRecorded(t, "diagram_png")
+	r := twins.chartshot("render", "hello.mmd", "--dark", "--narrow", "360")
+	said := "chartshot render: hello.mmd: its smallest text shows at 16 CSS pixels\n" +
+		"chartshot render: hello.mmd: under the dark theme: its smallest text shows at 16 CSS pixels\n" +
+		"chartshot render: hello.mmd: at 360 wide: its smallest text shows at 16 CSS pixels\n" +
+		"chartshot render: hello.mmd: at 360 wide: under the dark theme: its smallest text shows at 16 CSS pixels\n"
+	if r.code != 0 || r.stderr != said {
+		t.Errorf("--dark --narrow: %+v", r)
+	}
+	// A text has no text size, and says none.
+	txt := serveRecorded(t, "diagram_txt")
+	if r := txt.chartshot("render", "hello.mmd", "--txt", "-o", "hello.txt"); r.code != 0 || r.stderr != "" {
+		t.Errorf("--txt: %+v", r)
 	}
 }
 
@@ -277,7 +307,7 @@ func TestRenderDrawsChartsAndDiagramsInOneRun(t *testing.T) {
 	})
 	aCacheOfItsOwn(t)
 	r := srv.chartshot("render", "a.json", "b.mmd", "-d", "out")
-	if r.code != 0 || r.stdout != native("out/a.png")+"\n"+native("out/b.png")+"\n" || r.stderr != "" {
+	if r.code != 0 || r.stdout != native("out/a.png")+"\n"+native("out/b.png")+"\n" || r.stderr != "chartshot render: b.mmd: its smallest text shows at 16 CSS pixels\n" {
 		t.Fatalf("%+v", r)
 	}
 	if got, _ := os.ReadFile(native("out/b.png")); string(got) != string(recordedDiagram(t, "diagram_png").Image) {
@@ -341,7 +371,7 @@ func TestTheMCPToolsDrawAndCheckADiagram(t *testing.T) {
 
 	content, isError := c.call("render_diagram", `{"source":`+string(source)+`}`)
 	if isError || len(content) != 2 || content[0]["type"] != "image" || content[0]["mimeType"] != "image/png" ||
-		content[1]["text"] != "drawn at "+itoa(w)+" by "+itoa(h)+", pixel ratio 1, with nothing to warn about\n" {
+		content[1]["text"] != "drawn at "+itoa(w)+" by "+itoa(h)+", pixel ratio 1, its smallest text 16 CSS pixels, with nothing to warn about\n" {
 		t.Errorf("png: %v %v", isError, content[len(content)-1])
 	}
 	content, isError = c.call("render_diagram", `{"source":`+string(source)+`,"format":"txt","columns":40}`)

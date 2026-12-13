@@ -164,6 +164,7 @@ straight to the terminal:
 $ chartshot examples sequence-diagram > hello.mmd
 $ chartshot render hello.mmd -o hello.png
 hello.png
+chartshot render: hello.mmd: its smallest text shows at 16 CSS pixels
 $ chartshot render - --mermaid --txt <<'EOF'
 sequenceDiagram
     Alice->>Bob: Hello
@@ -183,6 +184,10 @@ EOF
 ╰───────╯  ╰─────╯
 charts.littleguy.dev
 ```
+
+An image says how large its smallest text shows, in CSS pixels as
+drawn: `-w` scales it, so a diagram drawn narrower than its own width
+says how far its words shrink.
 
 The text form is for where no image shows (a terminal, a commit
 message, a code block), and draws sequence and flowchart diagrams so
@@ -205,6 +210,7 @@ flowchart LR
 EOF
 steps.png
 chartshot render: stdin: wrapped into 4 rows: drawn 1.25 to 1, where 1.78 to 1 was asked
+chartshot render: stdin: its smallest text shows at 16 CSS pixels
 ```
 
 For print, `--page a4-landscape` (or `letter`, `slide`, `6.5x9in` and

@@ -411,15 +411,7 @@ func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report
 	row := report.Input{Input: j.input, Exit: rep.Exit, Warnings: []report.Warning{}}
 	for _, w := range rep.Warnings {
 		w.Input = j.input
-		if j.dark {
-			// --dark's second drawing of the input: its warnings would
-			// read as the first's said twice.
-			w.Message = darkSaid + w.Message
-		}
-		if j.narrow {
-			// One option at 360 may crowd where at 720 it did not.
-			w.Message = fmt.Sprintf("at %d wide: ", r.b.narrow[0]) + w.Message
-		}
+		w.Message = r.b.twinSaid(j) + w.Message
 		row.Warnings = append(row.Warnings, w)
 	}
 	if rep.Exit == exitcode.OK || rep.Exit == exitcode.Warnings {
@@ -431,6 +423,22 @@ func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report
 		row.Result, row.Error = report.ResultFailed, rep.Error
 	}
 	return row, rep, true
+}
+
+// twinSaid opens what --dark's and --narrow's drawings of an input say
+// of themselves, its warnings and a diagram's notes, which would read as
+// the first's said twice: "under the dark theme: ", "at 360 wide: ", or
+// both; "" for the input's first drawing. One option at 360 may crowd
+// where at 720 it did not, and a diagram's text shows smaller.
+func (b batch) twinSaid(j job) string {
+	said := ""
+	if j.narrow {
+		said = fmt.Sprintf("at %d wide: ", b.narrow[0])
+	}
+	if j.dark {
+		said += darkSaid
+	}
+	return said
 }
 
 // drawReport is drawOne's report, and false when send said no after the

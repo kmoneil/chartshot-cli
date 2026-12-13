@@ -303,8 +303,9 @@ func diagramFailureIn(err error, baseURL, input, ratio, width string) report.Rep
 }
 
 // renderDiagram asks the server to draw r, read from input, and writes
-// the image or the text to dest.
-func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.DiagramRequest, input string, dest destination, strict bool) report.Report {
+// the image or the text to dest. twin opens what it says of the drawing,
+// for --dark's and --narrow's (batch.twinSaid), or is "".
+func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.DiagramRequest, input string, dest destination, strict bool, twin string) report.Report {
 	file, bad := openDestination(dest)
 	if bad != nil {
 		return *bad
@@ -338,12 +339,31 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 		p := report.Printed(*a.Printed)
 		d.printed = &p
 	}
+	d.smallestText = a.SmallestText
 	rep := d.write(inv, dest, file, strict)
 	said := noteMessages(a.Notes)
-	if a.Printed != nil && rep.Error == nil {
-		said = append(said, printedSaid(*a.Printed))
+	if rep.Error == nil {
+		// How small its words show, said of every image: getting five
+		// diagrams readable at 900 wide took a cold run most of its
+		// work, with --page the only way to learn a size (t329).
+		if a.SmallestText != nil {
+			said = append(said, "its smallest text shows at "+smallestSaid(*a.SmallestText))
+		}
+		if a.Printed != nil {
+			said = append(said, printedSaid(*a.Printed))
+		}
+	}
+	for i := range said {
+		// --dark's and --narrow's would read as the first's said again.
+		said[i] = twin + said[i]
 	}
 	return serverNoted(rep, inv.Command.Name, input, said)
+}
+
+// smallestSaid is the size a diagram's smallest text shows at, in the
+// words of the server's own tool: 9.1 CSS pixels.
+func smallestSaid(px float64) string {
+	return strconv.FormatFloat(px, 'f', -1, 64) + " CSS pixels"
 }
 
 // printedSaid is the size a diagram given a page prints at, in the words

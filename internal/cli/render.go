@@ -120,11 +120,13 @@ var renderCommand = Command{
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
 		"SVG at its layout's own size, or at -w's width; --dpr, --theme (default,\n" +
 		"neutral, dark, forest, base) and --bg work as they do for a chart, and\n" +
-		"-h is a chart's alone. --shape wraps a long chain into rows, or columns,\n" +
-		"toward a shape, its width to its height: 16:9 for a slide, 11:8.5 for a\n" +
-		"page on its side, or one number. It is for a flowchart, a class, state,\n" +
-		"ER or requirement diagram, drawn as an image: stderr says the shape it\n" +
-		"reached, and one left whole is a warning that says why. --page\n" +
+		"-h is a chart's alone. stderr and --json say the size its smallest text\n" +
+		"shows at, in CSS pixels, which -w scales. --shape wraps a long chain\n" +
+		"into rows, or columns, toward a shape, its width to its height: 16:9\n" +
+		"for a slide, 11:8.5 for a page on its side, or one number. It is for a\n" +
+		"flowchart, a class, state, ER or requirement diagram, drawn as an\n" +
+		"image: stderr says the shape it reached, and one left whole is a\n" +
+		"warning that says why. --page\n" +
 		"a4-landscape prints it on a page (letter, legal, tabloid, a3, a4 or\n" +
 		"a5, each -landscape or -portrait; slide; or a box, as 6.5x9in) at its\n" +
 		"own size or smaller to fit, a long chain wrapped to the page first:\n" +
@@ -241,7 +243,7 @@ func (j job) read(ctx context.Context, inv *Invocation, style *overlay, sets []s
 func (b batch) draw(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, data []byte) report.Report {
 	chart = b.darkened(chart, j)
 	if j.dest.diagram {
-		return renderDiagram(ctx, inv, c, b.diagramOptions.request(chart, data, j.dest.format), j.input, j.dest, b.strict)
+		return renderDiagram(ctx, inv, c, b.diagramOptions.request(chart, data, j.dest.format), j.input, j.dest, b.strict, b.twinSaid(j))
 	}
 	return render(ctx, inv, c, chart.request(data, j.dest.format), j.dest, b.strict)
 }
@@ -563,6 +565,9 @@ type drawing struct {
 	// noun is what the warnings point into, "option" or "diagram", and
 	// hint the line that follows them.
 	noun, hint string
+	// smallestText is the size a diagram's smallest text shows at, in
+	// CSS pixels, or nil.
+	smallestText *float64
 	// printed is the size a diagram given a page prints at, or nil.
 	printed *report.Printed
 }
@@ -613,15 +618,16 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 		rep.Aside = d.hint
 	}
 	output := report.Output{
-		Path:       dest.path,
-		Format:     dest.format,
-		Bytes:      int64(len(d.bytes)),
-		Width:      d.width,
-		Height:     d.height,
-		PixelRatio: d.pixelRatio,
-		Columns:    d.columns,
-		Rows:       d.rows,
-		Printed:    d.printed,
+		Path:         dest.path,
+		Format:       dest.format,
+		Bytes:        int64(len(d.bytes)),
+		Width:        d.width,
+		Height:       d.height,
+		PixelRatio:   d.pixelRatio,
+		Columns:      d.columns,
+		Rows:         d.rows,
+		SmallestText: d.smallestText,
+		Printed:      d.printed,
 	}
 	switch {
 	case file == nil && inv.JSON && d.noun == "diagram":

@@ -483,6 +483,7 @@ EOF
 charts.littleguy.dev
 $ chartshot render start.mmd -o hello.png
 hello.png
+chartshot render: start.mmd: its smallest text shows at 16 CSS pixels
 ```
 
 - `chartshot url start.mmd --markdown` prints its link, checked
@@ -491,7 +492,8 @@ hello.png
   (`sequence-diagram`, `flowchart-diagram`); its name, or a type no
   chart has (`flowchart`), prints its source. Start from one.
 - A PNG or an SVG is drawn at the layout's own size: `-w` scales it to
-  a width, and its height follows (`-h` is a usage error). `--theme` is
+  a width, and its height follows (`-h` is a usage error), and its
+  text with it: stderr says the smallest's size. `--theme` is
   `default`, `neutral`, `dark`, `forest` or `base`, not a chart's.
 - For a slide or a page, `--shape 16:9` (`11:8.5`, or one number, width
   over height): a flowchart, class, state, ER or requirement diagram
