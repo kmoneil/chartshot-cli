@@ -830,7 +830,7 @@ read the `detail`, which says what was wrong in the server's words.
 | `option_too_complex` | 6 | more values, or deeper nesting, than the plan takes |
 | `canvas_too_large` | 6 | width times height times the ratio squared is past the plan's pixels: draw smaller, or as an SVG for print |
 | `too_many_nodes` | 6 | a force graph with more nodes than the plan draws |
-| `render_too_large` | 6 | the chart needs more memory than a render has: fewer points |
+| `render_too_large` | 6 | the chart needs more memory than a render has: draw it smaller, or in fewer grids |
 | `render_timeout` | 6 | the chart took too long to draw: fewer points, or a simpler type |
 | `link_too_long` | 6 | the option is too large for a link: `chartshot render` it instead |
 | `rate_limited` | 7 | too many too fast: wait `retryAfter` seconds |

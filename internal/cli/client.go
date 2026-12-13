@@ -202,9 +202,11 @@ var hints = map[string]string{
 	"canvas_too_large":   "draw it smaller (-w, and a chart -h) or at a lower --dpr; for print, an SVG drawn small scales to any size",
 	"option_too_large":   "send fewer points: chartshot thin cuts an option's long lines to fit, its peaks kept; csv --every sums a CSV's rows",
 	"option_too_complex": "send fewer values, or nest them less deeply",
-	// The server does not say whether the pixels or the points took the
-	// memory: at 4110 by 1649, 700 points were too many, and half the
-	// size drew (t305).
-	"render_too_large": "draw it smaller (-w, and a chart -h) or at a lower --dpr, or with fewer points: a render's memory grows with both; for print, an SVG drawn small scales to any size",
+	// A render's memory is its pixels times its grids: the engine gives
+	// each grid, and each line with error bars, a plane the image's size
+	// (the engine's t638). A figure of four panels at 4110 by 1649 was
+	// refused however few its points, and half the size drew (t305,
+	// t328).
+	"render_too_large": "draw it smaller (-w, and a chart -h) or at a lower --dpr, or in fewer grids: a render's memory grows with the image's size times its grids (panels); for print, an SVG drawn small scales to any size",
 	"render_timeout":   "draw fewer points, or a simpler type of chart",
 }

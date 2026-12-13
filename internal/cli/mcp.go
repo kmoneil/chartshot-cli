@@ -771,7 +771,7 @@ func toolHint(tool string, e *report.Error) string {
 		if diagram {
 			return "draw it smaller: a lower width or pixelRatio, or a smaller diagram"
 		}
-		return "draw it smaller (a lower width and height, or pixelRatio), or with fewer points: a render's memory grows with both"
+		return "draw it smaller (a lower width and height, or pixelRatio), or in fewer grids: a render's memory grows with the image's size times its grids (panels)"
 	}
 	return e.Hint
 }
