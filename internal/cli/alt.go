@@ -1,0 +1,365 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"math"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+// A chart csv writes says what it shows in its aria description
+// (described), which render --html and url --markdown and --html take as
+// the image's alternative text where --alt is not given (altText), and
+// which the engine draws nothing of: an SVG has it as its aria-label.
+// Its title alone told a reader of the alt text nothing of the numbers
+// (t304). It says facts only, numbers as the chart's labels write them,
+// and no word of judgement (rises, falls, strong): a number says it.
+
+// altMost is the longest description csv writes, in characters: whole
+// series are left out from the end to fit, and no word is cut.
+const altMost = 200
+
+// altSeries is the most series a description says the numbers of; the
+// rest are counted.
+const altSeries = 3
+
+// kindNames is each type of chart csv draws as a description names it.
+var kindNames = map[string]string{
+	"line":           "Line chart",
+	"bar":            "Bar chart",
+	"stacked-bars":   "Stacked bar chart",
+	"line-stacked":   "Stacked area chart",
+	"bar-horizontal": "Horizontal bar chart",
+	"scatter":        "Scatter chart",
+	"pie":            "Pie chart",
+	"heatmap":        "Heatmap",
+	"sankey":         "Sankey chart",
+	"likert":         "Likert chart",
+}
+
+// describe is what p's chart shows, its series named names as drawn:
+// the type, what by what and the ends of x, then each series' first and
+// last number, and its low or high where that is neither; for names
+// along x in no order (bars by region), how many and the highest and
+// lowest; for a pie, its largest slice and its share; and for a chart
+// with no plain sentence (a heatmap, a scatter, panels), the type, what
+// by what and the count. "" where there is nothing to say.
+func (p csvPlot) describe(names []string) string {
+	t, xi := p.t, p.xi
+	kind := kindNames[p.kind]
+	if kind == "" || len(t.rows) == 0 || len(p.ys) == 0 {
+		return ""
+	}
+	lead := kind + " of " + altNames(names) + " by " + t.header[xi]
+	switch {
+	case p.split:
+		return altFitted(lead+fmt.Sprintf(" in %d panels, %s.", p.panelCount(), p.endsSaid()), nil)
+	case p.kind == "pie":
+		return altFitted(lead+p.pieSaid(), nil)
+	case p.kind == "heatmap":
+		return altFitted(lead+fmt.Sprintf(", %d by %d cells.", len(t.rows), len(p.ys)), nil)
+	case p.kind == "scatter":
+		return altFitted(lead+fmt.Sprintf(", %d %s.", len(t.rows), plural(len(t.rows), "point", "points")), nil)
+	}
+	unordered := p.unorderedX()
+	if unordered {
+		lead += fmt.Sprintf(", %d %s", len(t.rows), plural(len(t.rows), "bar", "bars"))
+		if len(p.ys) > 1 {
+			lead += " each"
+		}
+	} else {
+		lead += ", " + p.endsSaid()
+	}
+	var parts []string
+	for c, i := range p.ys {
+		said := p.spanSaid(i)
+		if unordered {
+			said = p.extremesSaid(i)
+		}
+		if said == "" {
+			continue
+		}
+		if len(p.ys) == 1 {
+			if one := lead + ": " + said + "."; utf8.RuneCountInString(one) <= altMost {
+				return one
+			}
+			break
+		}
+		name := t.header[i]
+		if c < len(names) {
+			name = names[c]
+		}
+		parts = append(parts, " "+name+": "+said+".")
+	}
+	return altFitted(lead+".", parts)
+}
+
+// altNames is the series a description's lead names: each, three at
+// most, or how many.
+func altNames(names []string) string {
+	if len(names) > altSeries {
+		return fmt.Sprintf("%d series", len(names))
+	}
+	return listed(names)
+}
+
+// altFitted is lead, then as many of parts as fit in altMost, three at
+// most, with a sentence for those left out; lead alone cut at a word
+// where even that is too long.
+func altFitted(lead string, parts []string) string {
+	for k := min(len(parts), altSeries); k >= 0; k-- {
+		s := lead + strings.Join(parts[:k], "")
+		if left := len(parts) - k; left > 0 {
+			s += fmt.Sprintf(" And %d more series.", left)
+		}
+		if utf8.RuneCountInString(s) <= altMost {
+			return s
+		}
+	}
+	return cutAtWord(lead, altMost)
+}
+
+// cutAtWord is s, cut at the last space before most characters with an
+// ellipsis after it, where it is longer.
+func cutAtWord(s string, most int) string {
+	if utf8.RuneCountInString(s) <= most {
+		return s
+	}
+	r := []rune(s)[:most-1]
+	if at := strings.LastIndex(string(r), " "); at > 0 {
+		r = []rune(string(r)[:at])
+	}
+	return strings.TrimRight(string(r), " ,;:.") + "…"
+}
+
+// xAt is the place along x of row r, as the file writes it.
+func (p csvPlot) xAt(r int) string {
+	return strings.TrimSpace(p.t.rows[r][p.xi])
+}
+
+// endsSaid is the first and last places along x: Jan to May.
+func (p csvPlot) endsSaid() string {
+	first, last := p.xAt(0), p.xAt(len(p.t.rows)-1)
+	if first == last {
+		return first
+	}
+	return first + " to " + last
+}
+
+// numberSaid is column i's v as its label writes it: its places and its
+// unit (written).
+func (p csvPlot) numberSaid(i int, v float64) string {
+	unit, _ := p.t.axisUnit(i)
+	places, whole := p.labelPlaces(i)
+	return p.written(i, v, places, whole, unit)
+}
+
+// unorderedX is whether the names along x have no order of their own:
+// bars by region, where first and last say nothing; not dates or
+// numbers, nor a scale's names (Poor to Excellent), nor a line's.
+func (p csvPlot) unorderedX() bool {
+	return !lineKind(p.kind) && p.xKind == "labels" && scaleOf(distinct(p.t.xNames(p.xi))) == nil
+}
+
+// spanSaid is column i along x: its first number and its last, then its
+// low and its high where each is neither, in the order they come:
+// 10 to 16, low 3 in Mar. "" where it holds no number.
+func (p csvPlot) spanSaid(i int) string {
+	t := p.t
+	first, last, lo, hi := -1, -1, -1, -1
+	var vs = make([]float64, len(t.rows))
+	for r, row := range t.rows {
+		v, gap, ok := t.cell(i, row[i])
+		if gap || !ok {
+			continue
+		}
+		vs[r] = v
+		if first < 0 {
+			first, lo, hi = r, r, r
+		}
+		last = r
+		if v < vs[lo] {
+			lo = r
+		}
+		if v > vs[hi] {
+			hi = r
+		}
+	}
+	switch {
+	case first < 0:
+		return ""
+	case vs[lo] == vs[hi]:
+		return "each " + p.numberSaid(i, vs[lo])
+	}
+	said := p.numberSaid(i, vs[first]) + " to " + p.numberSaid(i, vs[last])
+	if first == last {
+		said = p.numberSaid(i, vs[first]) + " in " + p.xAt(first)
+	}
+	type extreme struct {
+		r    int
+		word string
+	}
+	var ends []extreme
+	if vs[lo] < min(vs[first], vs[last]) {
+		ends = append(ends, extreme{lo, "low"})
+	}
+	if vs[hi] > max(vs[first], vs[last]) {
+		ends = append(ends, extreme{hi, "high"})
+	}
+	if len(ends) == 2 && ends[1].r < ends[0].r {
+		ends[0], ends[1] = ends[1], ends[0]
+	}
+	for _, e := range ends {
+		said += fmt.Sprintf(", %s %s in %s", e.word, p.numberSaid(i, vs[e.r]), p.xAt(e.r))
+	}
+	return said
+}
+
+// extremesSaid is column i's highest and lowest, and where: highest West
+// 42, lowest North 7. "" where it holds no number.
+func (p csvPlot) extremesSaid(i int) string {
+	t := p.t
+	lo, hi := -1, -1
+	var vs = make([]float64, len(t.rows))
+	for r, row := range t.rows {
+		v, gap, ok := t.cell(i, row[i])
+		if gap || !ok {
+			continue
+		}
+		vs[r] = v
+		if lo < 0 || v < vs[lo] {
+			lo = r
+		}
+		if hi < 0 || v > vs[hi] {
+			hi = r
+		}
+	}
+	switch {
+	case lo < 0:
+		return ""
+	case vs[lo] == vs[hi]:
+		return "each " + p.numberSaid(i, vs[lo])
+	}
+	return fmt.Sprintf("highest %s %s, lowest %s %s", p.xAt(hi), p.numberSaid(i, vs[hi]), p.xAt(lo), p.numberSaid(i, vs[lo]))
+}
+
+// pieSaid is a pie's slices after its lead: how many, and the largest
+// and its share of them all.
+func (p csvPlot) pieSaid() string {
+	t, i := p.t, p.ys[0]
+	big, sum := -1, 0.0
+	var vs = make([]float64, len(t.rows))
+	for r, row := range t.rows {
+		v, gap, ok := t.cell(i, row[i])
+		if gap || !ok || v <= 0 {
+			continue
+		}
+		vs[r], sum = v, sum+v
+		if big < 0 || v > vs[big] {
+			big = r
+		}
+	}
+	said := fmt.Sprintf(", %d %s", len(t.rows), plural(len(t.rows), "slice", "slices"))
+	if big < 0 {
+		return said + "."
+	}
+	return said + fmt.Sprintf(": largest %s %s, %d%%.", p.xAt(big), p.numberSaid(i, vs[big]), int(math.Round(100*vs[big]/sum)))
+}
+
+// withDescription is o with an aria description of said, unless it has
+// one, or said is "".
+func withDescription(o obj, said string) obj {
+	if said == "" || index(o, "aria") >= 0 {
+		return o
+	}
+	return append(o, described(said))
+}
+
+// csvDescribed is an option's aria, v, without its description where csv
+// wrote it, as one of kindNames then " of " (Line chart of ...): nil
+// where that leaves nothing in it but enabled, and false where it was
+// taken out.
+func csvDescribed(v any) (any, bool) {
+	aria, _ := v.(obj)
+	label, _ := keyOf(aria, "label").(obj)
+	said, _ := keyOf(label, "description").(string)
+	if !slices.ContainsFunc(slices.Collect(maps.Values(kindNames)), func(kind string) bool { return strings.HasPrefix(said, kind+" of ") }) {
+		return v, true
+	}
+	aria = aria.without("label")
+	if label = label.without("description"); len(label) > 0 {
+		aria = append(aria, kv{"label", label})
+	}
+	if len(aria) == 0 || len(aria) == 1 && aria[0].k == "enabled" {
+		return nil, false
+	}
+	return aria, false
+}
+
+// withoutDescription is option, JSON, without its aria description, and
+// without aria where that leaves nothing in it but enabled; nil where it
+// has none. A link the description would take past api.MaxLink leaves it
+// out: the alt text still says it (t304).
+func withoutDescription(option []byte) []byte {
+	fields, err := objectFields(option)
+	if err != nil {
+		return nil
+	}
+	var out []field
+	found := false
+	for _, f := range fields {
+		if f.name != "aria" {
+			out = append(out, f)
+			continue
+		}
+		aria, ok := without(f.value, "label", "description")
+		if !ok {
+			return nil
+		}
+		found = true
+		if rest, _ := objectFields(aria); len(rest) > 1 || len(rest) == 1 && rest[0].name != "enabled" {
+			out = append(out, field{name: "aria", value: aria})
+		}
+	}
+	if !found {
+		return nil
+	}
+	return objectOf(out)
+}
+
+// without is the object raw with its field name's field leaf taken out,
+// and name too where that leaves it empty; false where there is no such
+// leaf.
+func without(raw json.RawMessage, name, leaf string) (json.RawMessage, bool) {
+	fields, err := objectFields(raw)
+	if err != nil {
+		return nil, false
+	}
+	var out []field
+	found := false
+	for _, f := range fields {
+		if f.name != name {
+			out = append(out, f)
+			continue
+		}
+		inner, err := objectFields(f.value)
+		if err != nil {
+			return nil, false
+		}
+		var kept []field
+		for _, g := range inner {
+			if g.name == leaf {
+				found = true
+				continue
+			}
+			kept = append(kept, g)
+		}
+		if len(kept) > 0 {
+			out = append(out, field{name: name, value: objectOf(kept)})
+		}
+	}
+	return objectOf(out), found
+}

@@ -67,7 +67,7 @@ func TestSetMistakes(t *testing.T) {
 		"series.2.x=1":     "--set series[2].x: series has 2, numbered from 0, and none numbered 2",
 		"series[team].x=1": "series has no entry named `team`: its names are free and pro",
 		"series.smooth=1":  "series is a list of 2, and smooth is a key: series[].smooth sets it in each, series[0].smooth in the first",
-		"nope[0].a=1":      "the option has no nope, and [0] takes an entry of a list it has: it has legend, grid, xAxis, yAxis and series",
+		"nope[0].a=1":      "the option has no nope, and [0] takes an entry of a list it has: it has legend, grid, xAxis, yAxis, series and aria",
 		"grid.top[0]=1":    "grid.top is a number, and [0] takes an entry of a list",
 		"grid.top.x=1":     "grid.top is a number, not an object, and has no key x: set grid.top itself",
 	} {

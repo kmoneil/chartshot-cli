@@ -131,6 +131,20 @@ func (by *likertGroups) notes(names []string, groups []string, asked []int, give
 	return notes
 }
 
+// likertDescribed is what a Likert chart shows, for its alternative text
+// (t304): its questions, or its question by its groups, the scale from
+// one end to the other, and how many rows answered.
+func likertDescribed(t *csvTable, by *likertGroups, qs []int, said []string, given []reply) string {
+	ends := given[0].name + " to " + given[len(given)-1].name
+	rows := fmt.Sprintf("%d %s", len(t.rows), plural(len(t.rows), "row", "rows"))
+	if by != nil {
+		return altFitted(fmt.Sprintf("Likert chart of %s by %s, %d %s (%s): each a bar of the shares of its own answers, %s, of %s.",
+			by.question, by.by, len(qs), plural(len(qs), "group", "groups"), listed(said), ends, rows), nil)
+	}
+	return altFitted(fmt.Sprintf("Likert chart of %d %s (%s): each a bar of the shares of its answers, %s, of %s.",
+		len(qs), plural(len(qs), "question", "questions"), listed(said), ends, rows), nil)
+}
+
 // likertSaid is the first of a Likert chart's notes: what it drew, of
 // how many rows, and what each bar's shares leave out. t is the table
 // its bars are columns of, asIs the file's, said the bars' names as the

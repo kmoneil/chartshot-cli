@@ -24,7 +24,8 @@ var urlCommand = Command{
 	Help: "Prints the link that draws the chart in FILE (or - for stdin), for a\n" +
 		"README, an email, a chat or a page: the image is drawn each time the link\n" +
 		"is opened, and no account is needed. --markdown and --html print it ready\n" +
-		"to paste, with --alt as its text, or else the option's title, or a\n" +
+		"to paste, with --alt as its text, or else the option's aria description\n" +
+		"(csv writes one of each chart, its numbers said), or its title, or a\n" +
 		"diagram's title or what kind it is (Sequence diagram). --txt links to the\n" +
 		"chart as text (--cols, --rows, --ascii), and --ansi in colour, for a\n" +
 		"terminal's curl and not for an image.\n" +
@@ -70,7 +71,7 @@ func bindURL(fs *flag.FlagSet) Run {
 	var ask urlAsk
 	fs.BoolVar(&ask.markdown, "markdown", false, "print the link as Markdown's ![alt](link)")
 	fs.BoolVar(&ask.html, "html", false, "print the link as an HTML <img> with its width and height")
-	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's title, or a diagram's title (accTitle: in its source sets one) or its kind")
+	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's aria description (csv writes one of each chart), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
 	fs.BoolVar(&ask.svg, "svg", false, "link to an SVG, not a PNG")
 	fs.BoolVar(&ask.txt, "txt", false, "link to the chart or the diagram as text")
 	fs.BoolVar(&ask.ansi, "ansi", false, "link to the chart as text in 24-bit colour, for a terminal")
@@ -425,12 +426,18 @@ func htmlImage(link, alt string, r api.Request) string {
 // base64url when that is too long and this is not, or a refusal when
 // neither is short enough for the server to read.
 func linkFor(base string, r api.Request, input string) (string, *report.Report) {
-	link := api.Link(base, r, false)
-	if len(link) <= api.MaxLink {
+	if link, ok := shortLink(base, r); ok {
 		return link, nil
 	}
-	if short := api.Link(base, r, true); len(short) <= api.MaxLink {
-		return short, nil
+	// The option's description rides in the link, and is its alt text
+	// all the same: one it would take past the limit leaves it out, so
+	// that what made a link before csv wrote one still does (t304).
+	if bare := withoutDescription(r.Option); bare != nil {
+		b := r
+		b.Option = bare
+		if link, ok := shortLink(base, b); ok {
+			return link, nil
+		}
 	}
 	return "", &report.Report{Exit: exitcode.Refused, Error: &report.Error{
 		Code:  report.CodeLinkTooLong,
@@ -439,6 +446,16 @@ func linkFor(base string, r api.Request, input string) (string, *report.Report) 
 			len(api.Link(base, r, true)), api.MaxLink),
 		Hint: thinForLink(base, r, input) + "draw it with `chartshot render`, which sends the option in the request's body",
 	}}
+}
+
+// shortLink is the link for r percent-encoded, or as base64url where
+// that is too long; false where neither is short enough.
+func shortLink(base string, r api.Request) (string, bool) {
+	if link := api.Link(base, r, false); len(link) <= api.MaxLink {
+		return link, true
+	}
+	link := api.Link(base, r, true)
+	return link, len(link) <= api.MaxLink
 }
 
 // thinForLink is the first half of what to do with an option too large

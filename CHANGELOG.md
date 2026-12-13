@@ -8,6 +8,18 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- Every chart `chartshot csv` writes says what it shows in its
+  `aria.label.description`, which `render --html` and `url --markdown`
+  or `--html` use as the alt text when `--alt` is not given: "Bar chart
+  of revenue by region, 5 bars: highest West 42, lowest North 7." It
+  gives the type, what by what and the ends of x, then each series'
+  first and last number, and its low or high where that is neither,
+  three series at most, in 200 characters at most. It draws nothing, in
+  PNG or SVG (an SVG has it as its `aria-label`). A description from
+  `--set` or one written by hand in an `--over` file is kept; one csv
+  wrote in an `--over` file is left out with that file's data. A link
+  it would take past 8,000 characters leaves it out, and keeps it as
+  the alt text.
 - `chartshot mcp`: `render_chart` and `render_diagram` take `strict`.
   With `"strict": true`, a chart or diagram the server found a warning
   in is not returned: the result is an error that lists the warnings,

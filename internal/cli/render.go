@@ -131,7 +131,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.html, "html", false, "print each image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
 	fs.Var(&b.src, "src", "with --html, where the page finds the images: each tag's src is `DIR` and the image's file name, in place of the path it was written to (--src . for a page in -d's directory, --src /img/charts for a site)")
 	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
-	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv's sparklines and tiles say their numbers), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
+	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv writes one of each chart, its numbers said), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
 	fs.Var(&b.crop, "crop", cropHelp)
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)

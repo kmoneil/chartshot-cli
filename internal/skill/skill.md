@@ -397,6 +397,7 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
 
 - `--markdown` prints `![alt](link)`; `--html` prints an `<img>` with
   its width and height. The alt text is `--alt`, or the option's
+  `aria.label.description` (csv writes one, its numbers said), or
   `title.text`, or `Chart`. Give one that says what the chart shows
   ("Sales by quarter: Q4 highest"), for a reader who cannot see it.
 - With `--html --dpr 2` the image has twice the pixels and is shown at

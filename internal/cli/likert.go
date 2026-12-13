@@ -565,12 +565,6 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}},
 			{"axisLine", obj{{"show", true}, {"onZero", true}, {"lineStyle", obj{{"color", zeroLine}, {"width", 1}}}}}, {"data", names}}},
 		kv{"series", slices.Concat(likertSeries(given, shares, small), ask.sideTotals(given, shares))})
-	o, laid, bad := dressed(o, ask)
-	if bad != nil {
-		return *bad
-	}
-	text := format(seamless(o, wide, lo, hi))
-
 	said := make([]string, len(names))
 	for n, name := range names {
 		said[n] = name.(string)
@@ -578,6 +572,13 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if len(said) > 4 {
 		said = append(said[:3:3], fmt.Sprintf("%d more", len(said)-3))
 	}
+	o = withDescription(o, likertDescribed(t, by, qs, said, given))
+	o, laid, bad := dressed(o, ask)
+	if bad != nil {
+		return *bad
+	}
+	text := format(seamless(o, wide, lo, hi))
+
 	notes := likertSaid(t, asIs, by, qs, said, asked, given)
 	if slices.ContainsFunc(shares, func(row []float64) bool {
 		return slices.ContainsFunc(row, func(s float64) bool { return s > 0 && s < small })

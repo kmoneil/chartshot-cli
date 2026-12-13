@@ -291,7 +291,8 @@ func TestCSVWritesTheOptionAsTheExamplesAre(t *testing.T) {
   "yAxis": {"type": "value"},
   "series": [
     {"name": "closed", "type": "bar", "barMaxWidth": 40, "itemStyle": {"borderRadius": [4, 4, 0, 0]}, "data": [42,35]}
-  ]
+  ],
+  "aria": {"enabled": true, "label": {"description": "Bar chart of closed by team, 2 bars: highest Payments 42, lowest Search 35."}}
 }
 `
 	if r.code != exitOK || r.stdout != want {
@@ -3782,7 +3783,7 @@ func TestCSVOverWritesALinesEndNumberAgain(t *testing.T) {
 		if got := path(t, optionOf(t, r), "series", 0, "endLabel", "formatter"); r.code != 0 || got != "900" {
 			t.Errorf("%v: exit %d, end %v\n%s", args, r.code, got, r.stderr)
 		}
-		if !strings.Contains(r.stderr, "left out "+saved+"'s data of 1 series and end number of 1 series: csv draws them from the CSV\n") {
+		if !strings.Contains(r.stderr, "left out "+saved+"'s description, data of 1 series and end number of 1 series: csv draws them from the CSV\n") {
 			t.Errorf("%v: the note: %s", args, r.stderr)
 		}
 	}

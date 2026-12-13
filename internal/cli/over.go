@@ -172,6 +172,19 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 			}
 			v = all
 			laid = append(laid, e.k)
+		case "aria":
+			// A description csv wrote says the file's own numbers, as
+			// its data does: left out with them, and csv's of the CSV
+			// kept (t304). One written by hand is laid as any key is.
+			var ok bool
+			if v, ok = csvDescribed(v); !ok {
+				kept = append(kept, "description")
+			}
+			if v == nil {
+				continue
+			}
+			v = lay(keyOf(o, e.k), v, e.k, &kept)
+			laid = append(laid, e.k)
 		default:
 			v = lay(keyOf(o, e.k), v, e.k, &kept)
 			laid = append(laid, e.k)
@@ -198,6 +211,23 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 		notes = append(notes, fmt.Sprintf("%s's names are kept: %s", over.shown, listed(sl.renamed)))
 	}
 	return o, notes
+}
+
+// named is names, the series csv drew, each as the file names a series
+// it lays over one (laySeries): Linux for linux.
+func (o *overlay) named(names []string) []string {
+	if o == nil {
+		return names
+	}
+	out := slices.Clone(names)
+	for _, s := range listOf(keyOf(o.option, "series")) {
+		if name, _ := keyOf(objOf(s), "name").(string); name != "" {
+			for _, at := range matching(names, name) {
+				out[at] = name
+			}
+		}
+	}
+	return out
 }
 
 // seriesLaid is what laySeries did: the series laid over, as a note
