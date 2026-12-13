@@ -13,7 +13,7 @@ import (
 func TestHelpCSVComesAPartAtATime(t *testing.T) {
 	short := chartshot("help", "csv").stdout
 	if strings.Contains(short, "\nGaps:\n") || strings.Contains(short, "\noptions:\n") ||
-		!strings.Contains(short, "\n  gaps      cells that are not numbers, or a fault's, as gaps") ||
+		!strings.Contains(short, "\n  gaps       cells that are not numbers, or a fault's, as gaps") ||
 		!strings.HasSuffix(short, "\n\nA part: chartshot help csv PART (options for every option, all for the whole).\n") {
 		t.Errorf("help csv:\n%s", short)
 	}

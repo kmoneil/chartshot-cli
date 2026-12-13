@@ -49,6 +49,7 @@ var csvTasks = []Task{
 	{"top", "the largest kept, the rest added into Other", "--top"},
 	{"heatmap", "a grid of cells coloured by their numbers", "--type heatmap"},
 	{"likert", "a survey's answers as shares", "--type likert, --totals"},
+	{"waterfall", "steps up and down from a start to a total", "--type waterfall"},
 	{"target", "against a target, or under a limit", "--target, --limit"},
 	{"mark", "a release, an outage or a comment on the chart", "--mark, --mark-from"},
 	{"emphasis", "one series stood out, numbers on the bars", "--highlight, --labels, --unit, --slide"},
@@ -82,7 +83,7 @@ var csvCommand = Command{
 		"numbers (a total that does not match, a gap), then how the file was\n" +
 		"read. Unless it draws, nothing is sent: it needs no network.",
 	Tasks: csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "target", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "draw"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "target", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "draw"},
 	More: "The file:\n" +
 		"A table written another way is read too, and stderr says as what:\n" +
 		"JSON, a list of objects (a row each, their keys the columns), a list\n" +
@@ -242,6 +243,16 @@ var csvCommand = Command{
 		"--by role draws one question by group: a bar a role, each the shares\n" +
 		"of its own answers, named with how many (Support (n=3)); --ranges\n" +
 		"3,6,11 puts a column of numbers (years) into ranges for groups.\n" +
+		"\n" +
+		"Waterfalls (--type waterfall):\n" +
+		"Each row is a step up or down from the running total, in the file's\n" +
+		"order: a bar floating from where it starts to where it ends, green up,\n" +
+		"red down, written with its sign (+30, \u221235). The first row is where\n" +
+		"the steps start, a whole bar from 0. A total under the table (Total,\n" +
+		"Summe) is the closing bar, and stderr says where it is not the sum of\n" +
+		"the rows; a last row that is where the steps before it end is drawn\n" +
+		"as it (stderr says so); else a closing total is added. One column of\n" +
+		"numbers, at 0 and over all through.\n" +
 		"\n" +
 		"Against a target (--target, --limit):\n" +
 		"--target draws the one column of numbers against what it should reach,\n" +
@@ -575,7 +586,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.waterfallMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep, setBad := setInReport(fromCSV(table, ask), sets)
@@ -652,7 +663,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "sankey", "likert", "sparkline", "number"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "sankey", "likert", "waterfall", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
@@ -1045,6 +1056,18 @@ func (t *csvTable) footer(xi int) *report.Report {
 		return t.raggedRefusal(other, xi)
 	}
 	return nil
+}
+
+// aroundNoteOf is aroundNote of a chart of the kind given: a waterfall
+// draws each total under the table as its closing bar, which is not
+// left out.
+func (t *csvTable) aroundNoteOf(kind string) string {
+	if kind != "waterfall" {
+		return t.aroundNote()
+	}
+	drawn := *t
+	drawn.below = slices.DeleteFunc(slices.Clone(t.below), func(r leftRow) bool { return r.total })
+	return drawn.aroundNote()
 }
 
 // aroundNote says which rows csv left out around the table, by line and
@@ -1505,7 +1528,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	ask.marks = append(slices.Clone(ask.marks), from...)
 	// Said of the file's own table, before it is put wide, in date order
 	// or into periods, each a table of its own (t92).
-	around := t.aroundNote()
+	around := t.aroundNoteOf(ask.kind)
 	t, missed := t.withoutMissing(ask.missing, ask.decimal, xi)
 	readNotes := slices.Concat(nonEmpty([]string{t.readAs}), t.readDates, missed, t.readNumbers(ask.decimal, xi))
 	scaled, bad := t.prepared(xi, ask)
@@ -2316,6 +2339,8 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		return p.pieOption()
 	case "heatmap":
 		return p.heatmapOption()
+	case "waterfall":
+		return p.waterfallOption()
 	case "scatter":
 		option, notes = p.scatterOption()
 		return p.recoloured(option), append(notes, p.t.unitNotes(p.ys, false)...), nil

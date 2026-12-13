@@ -8,6 +8,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --type waterfall` draws a column of steps up and down,
+  each a bar floating from the running total to the next, green up and
+  red down, each written with its sign (+30, −35), as the embedded
+  example `bar-waterfall` is drawn by hand. The first row is where the
+  steps start, a whole bar from 0. A total under the table (Total,
+  Summe) is the closing bar, checked against the rows as any total is;
+  a last row that is where the steps before it end is drawn as their
+  total, and said; else a closing total is added, named in the chart's
+  language. One column of numbers, at 0 and over all through. The
+  default alt text says where the steps start and end.
 - `chartshot render --grey` also writes NAME-grey.png beside a PNG:
   each pixel at its luminance, its alpha kept, made on this machine
   from the image the server drew (nothing more is sent), to see before

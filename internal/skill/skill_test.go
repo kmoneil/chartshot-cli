@@ -98,9 +98,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// lead (t299), 48,900 since csv's stderr says first what may keep a
 	// chart from the file's numbers (t325), 49,000 since the alt text is
 	// csv's description where --alt is not given (t304), 49,100 since
-	// --highlight works in panels (t286).
-	if len(Text) > 49_100 {
-		t.Errorf("the guide is %d bytes, past its 49,100", len(Text))
+	// --highlight works in panels (t286), 49,200 since csv draws a
+	// waterfall (t281).
+	if len(Text) > 49_200 {
+		t.Errorf("the guide is %d bytes, past its 49,200", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {
