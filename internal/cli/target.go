@@ -164,7 +164,7 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, short [
 		if !p.everyPoint {
 			return v
 		}
-		return obj{{"value", v}, label(p.written(vi, v, places, unit))}
+		return obj{{"value", v}, label(p.written(vi, v, places, p.everyPlace(vi), unit))}
 	}
 	names := p.xNames()
 	type end struct {
@@ -200,7 +200,7 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, short [
 			miss := obj{{"value", v}, {"itemStyle", obj{{"color", missedColour}}}}
 			switch by := missText(v, aim, places, t.mark(vi), unit); {
 			case p.everyPoint:
-				miss = append(miss, label(p.written(vi, v, places, unit)+" ("+by+")"))
+				miss = append(miss, label(p.written(vi, v, places, p.everyPlace(vi), unit)+" ("+by+")"))
 			case p.labels:
 				miss = append(miss, label(by))
 			}

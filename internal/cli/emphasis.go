@@ -242,7 +242,7 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 	} else if !asked {
 		return s, data
 	}
-	places := p.labelPlaces(i)
+	places, whole := p.labelPlaces(i)
 	texts := make([]string, len(data))
 	under := make([]bool, len(data))
 	// On a time axis a point is [date, number], all of which {c} prints:
@@ -253,7 +253,7 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 			v = p.pointValue(pair)
 		}
 		if f, ok := v.(float64); ok {
-			texts[r], under[r] = p.written(i, f, places, unit), f < 0
+			texts[r], under[r] = p.written(i, f, places, whole, unit), f < 0
 			same = same && texts[r] == rawText(f, unit)
 		}
 	}
@@ -348,11 +348,14 @@ func (a csvAsk) averagedPlaces(t *csvTable, ys []int, ratios bool) []int {
 // than the cells it is of were written with, and enough for two figures
 // of the least of them, so 5.1 and 0.034, and never more than the
 // average itself keeps.
-func (p csvPlot) labelPlaces(i int) int {
+func (p csvPlot) labelPlaces(i int) (int, bool) {
 	places := p.t.places([]int{i})[0]
 	c := slices.Index(p.ys, i)
 	if c < 0 || len(p.averaged) != len(p.ys) {
-		return places
+		if p.everyPlace(i) {
+			return places, true
+		}
+		return p.figures(i, places)
 	}
 	keep := p.averaged[c] + 1
 	for _, row := range p.t.rows {
@@ -360,17 +363,56 @@ func (p csvPlot) labelPlaces(i int) int {
 			keep = max(keep, 1-magnitude(v))
 		}
 	}
-	return min(places, keep)
+	return min(places, keep), true
+}
+
+// figures is the places column i's labels are written to, its cells
+// having places of them, and whether that is fewer, so each label is
+// written to all of them, 456.70 beside 987.12: one precision for the
+// chart, four figures of its largest number, as an axis is rounded to
+// its step; a place more while two numbers would read alike or one not
+// 0 as 0 (99.999 beside 99.995); and never under two places, where the
+// cells have them, the cents of an amount. A table of 1234.5678,
+// 987.12345 and 456.7 was labelled with every digit of each (t297).
+func (p csvPlot) figures(i, places int) (int, bool) {
+	var values []float64
+	most := 0.0
+	for _, row := range p.t.rows {
+		if v, gap, _ := p.t.cell(i, row[i]); !gap {
+			values = append(values, v)
+			most = max(most, math.Abs(v))
+		}
+	}
+	for at := max(min(places, 2), 3-magnitude(most)); at < places; at++ {
+		if apart(values, at) {
+			return at, true
+		}
+	}
+	return places, false
+}
+
+// apart is whether the numbers values, written to places, read as
+// themselves: none alike that are not, and none not 0 as 0.
+func apart(values []float64, places int) bool {
+	seen := map[string]float64{}
+	for _, v := range values {
+		text := strconv.FormatFloat(roundTo(v, places), 'f', places, 64)
+		if was, ok := seen[text]; ok && was != v || v != 0 && roundTo(v, places) == 0 {
+			return false
+		}
+		seen[text] = v
+	}
+	return true
 }
 
 // written is column i's number v as a label writes it, to places
-// decimals (labelText); an average or a ratio to every one of them, 6.0
-// beside 6.1, where a number of the file's drops the zeros it ends in.
-func (p csvPlot) written(i int, v float64, places int, unit string) string {
-	if !p.everyPlace(i) {
-		return labelText(v, places, p.t.mark(i), unit)
-	}
-	text := grouped(v, places, p.t.mark(i), true)
+// decimals (labelText); with whole, to every one of them (labelPlaces),
+// 6.0 beside 6.1, where a number of the file's drops the zeros it ends
+// in.
+func (p csvPlot) written(i int, v float64, places int, whole bool, unit string) string {
+	// Rounded half away from 0, as roundTo does, and not to the even
+	// digit: 1234.5 to no places is 1,235.
+	text := grouped(roundTo(v, places), places, p.t.mark(i), whole)
 	if unit == "" {
 		return text
 	}
@@ -393,7 +435,8 @@ func (p csvPlot) lastText(i int, unit string) string {
 	t := p.t
 	for r := len(t.rows) - 1; r >= 0; r-- {
 		if v, gap, _ := t.cell(i, t.rows[r][i]); !gap {
-			return p.written(i, v, p.labelPlaces(i), unit)
+			places, whole := p.labelPlaces(i)
+			return p.written(i, v, places, whole, unit)
 		}
 	}
 	return ""

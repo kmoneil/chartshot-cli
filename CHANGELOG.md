@@ -66,6 +66,15 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv --count --name count=People` named the bars People
   and left the title `count by role`, and under `--title` the y axis
   `count`. Both now say People; so for `--share --name share=...`.
+- `chartshot csv --labels` wrote each cell to every digit it had:
+  `1,234.5678`, `987.12345` and `456.7` on three bars. A chart's
+  labels are now of one precision where the cells have more than a
+  label needs: four figures of the largest number, as an axis rounds
+  to its step, written alike (`1,234.57`, `987.12`, `456.70`). Never
+  under two places where the cells have them, so an amount keeps its
+  cents, and a place more while two numbers would read alike, so
+  `99.999` and `99.995` stay apart. Numbers of few places are written
+  as before.
 
 ## [0.4.2] - 2026-12-13
 

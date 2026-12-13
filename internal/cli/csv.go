@@ -3376,7 +3376,7 @@ func (p csvPlot) scatterOption() (obj, []string) {
 func (p csvPlot) pieOption() (obj, []string, *report.Report) {
 	t, yi, title := p.t, p.ys[0], p.title
 	unit, _ := t.axisUnit(yi)
-	places := p.labelPlaces(yi)
+	places, whole := p.labelPlaces(yi)
 	var data []any
 	// rows is the row of each slice, for --highlight's names along x.
 	var rows []int
@@ -3395,7 +3395,7 @@ func (p csvPlot) pieOption() (obj, []string, *report.Report) {
 		if p.labels {
 			// Its number beside its share, written whole: {c} would
 			// print 48200.
-			slice = append(slice, kv{"label", obj{{"formatter", name + "  " + p.written(yi, v.(float64), places, unit) + "  {d}%"}}})
+			slice = append(slice, kv{"label", obj{{"formatter", name + "  " + p.written(yi, v.(float64), places, whole, unit) + "  {d}%"}}})
 		}
 		data, rows = append(data, slice), append(rows, r)
 	}

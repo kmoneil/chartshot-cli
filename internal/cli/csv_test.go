@@ -3359,6 +3359,38 @@ func TestCSVHighlightGreysTheRest(t *testing.T) {
 // --labels (t139): a bar's number on it and a line's last at its end,
 // grouped by threes as the file writes them, where the server's {c}
 // prints 48200; and on a chart against a target, how far each miss is.
+// A chart's labels are of one precision, four figures of its largest
+// number, where its cells have more: 1,234.5678, 987.12345 and 456.7
+// were each written to every digit (t297). Never under two places where
+// the cells have them, and a place more while two read alike.
+func TestCSVLabelsAreOfOnePrecision(t *testing.T) {
+	labels := func(csv string) string {
+		t.Helper()
+		var out []string
+		for _, d := range path(t, optionOf(t, csvIn(csv, "--labels")), "series", 0, "data").([]any) {
+			if o, ok := d.(map[string]any); ok {
+				out = append(out, o["label"].(map[string]any)["formatter"].(string))
+			} else {
+				out = append(out, jsonOf(d))
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	for csv, want := range map[string]string{
+		"k,v\nA,1234.5678\nB,987.12345\nC,456.7\n": "1,234.57 987.12 456.70",
+		"k,v\nA,0.012345\nB,0.0456\n":              "0.01235 0.04560",
+		"k,v\nA,12.3456\nB,9.87654\nC,4.5\n":       "12.35 9.88 4.50",
+		// As the file has them: apart only to every place, and few.
+		"k,up\nA,99.999\nB,99.995\nC,99.9\n": "99.999 99.995 99.9",
+		"k,v\nA,1.5\nB,2\nC,3.25\n":          "1.5 2 3.25",
+		"k,v\nA,156733.16\nB,98000\n":        "156,733.16 98,000",
+	} {
+		if got := labels(csv); got != want {
+			t.Errorf("%q: %s, want %s", csv, got, want)
+		}
+	}
+}
+
 func TestCSVLabelsWriteTheNumbersAsTheFileDoes(t *testing.T) {
 	o := optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--labels"))
 	if jsonOf(path(t, o, "series", 0, "label")) != `{"position":"top","show":true}` ||
