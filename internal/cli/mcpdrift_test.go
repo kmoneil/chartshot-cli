@@ -20,9 +20,12 @@ import (
 // line, in behind, with the card here that follows it. One that matches
 // again is to be taken out.
 func TestTheMCPToolsMatchTheServers(t *testing.T) {
-	// Where the CLI's words lead the server's, and why: none since the
-	// server took t213's, t218's and t238's (chartshot/t139, 2026-12-11).
-	ahead := map[string]string{}
+	// Where the CLI's words lead the server's, and why: the draw tools'
+	// strict (t326), which the server's /mcp is to take (chartshot/t167).
+	ahead := map[string]string{
+		"render_chart.strict":   "chartshot/t167",
+		"render_diagram.strict": "chartshot/t167",
+	}
 	// Where the server's words lead the CLI's, and the card here that
 	// follows them: none since t269 took the diagrams' page and legend.
 	behind := map[string]string{}
@@ -77,9 +80,9 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	// Five tools: three keys each, and their 44 properties.
-	if len(keys) != 59 {
-		t.Errorf("compared %d, want 59: %q", len(keys), keys)
+	// Five tools: three keys each, and their 46 properties.
+	if len(keys) != 61 {
+		t.Errorf("compared %d, want 61: %q", len(keys), keys)
 	}
 	for _, k := range keys {
 		pair, why := differ[k], ahead[k]

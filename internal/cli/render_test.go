@@ -41,6 +41,14 @@ func serveRecorded(t *testing.T, names ...string) *recorded {
 	for i, n := range names {
 		answers[i] = apitest.Load(t, n)
 	}
+	return serveAnswers(t, answers...)
+}
+
+// serveAnswers is serveRecorded with the answers given: a recording
+// changed in the test, for an answer the live API gives but none
+// recorded has.
+func serveAnswers(t *testing.T, answers ...apitest.Recording) *recorded {
+	t.Helper()
 	s := &recorded{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)

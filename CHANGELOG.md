@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot mcp`: `render_chart` and `render_diagram` take `strict`.
+  With `"strict": true`, a chart or diagram the server found a warning
+  in is not returned: the result is an error that lists the warnings,
+  as `render --strict` writes nothing. Left out, a drawing with
+  warnings comes back with them, as before: it drew, and a model told
+  it failed would not use it.
 - `chartshot capabilities --limits` prints each plan's limits alone, a
   chart's and a diagram's, each table under a line saying which it is,
   where before they sat among the chart types, option keys and diagram

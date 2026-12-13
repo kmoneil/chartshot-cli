@@ -31,8 +31,10 @@ var mcpCommand = Command{
 		"only, nothing drawn), chart_reference (the types, and a working\n" +
 		"option or diagram for each), render_diagram (a diagram in Mermaid in;\n" +
 		"the PNG, or the diagram as text, out) and validate_diagram (what is\n" +
-		"wrong, by line and column). It speaks the protocol's 2026-07-28\n" +
-		"revision and the 2025 ones with initialize.\n" +
+		"wrong, by line and column). A chart or diagram drawn with warnings\n" +
+		"comes back with them; given \"strict\": true, the two draw tools return\n" +
+		"an error that lists them, and no image. It speaks the protocol's\n" +
+		"2026-07-28 revision and the 2025 ones with initialize.\n" +
 		"stdout is the protocol's alone; stderr is the log.\n" +
 		"\n" +
 		"Calls run four at a time, the rest in the order they came, and each is\n" +
@@ -187,9 +189,24 @@ var chartArgFlags = map[string]string{
 	"ascii":        "ascii",
 }
 
-// chartSchema is render_chart's and validate_chart's arguments. format is
-// render's --txt, the one format a tool's answer holds beside a PNG.
-var chartSchema = json.RawMessage(fmt.Sprintf(`{
+// chartSchema is validate_chart's arguments, and renderChartSchema
+// render_chart's, the same and strict.
+var (
+	chartSchema       = chartSchemaWith("")
+	renderChartSchema = chartSchemaWith(",\n\t\t" + strictArg("chart"))
+)
+
+// strictArg is the strict argument of the tool that draws a chart or a
+// diagram (noun): render's --strict (t326).
+func strictArg(noun string) string {
+	return `"strict": {"type": "boolean", "description": "With true, a ` + noun + ` with any warning is not returned: the result is an error that lists the warnings. Leave it out to get the ` + noun + ` with its warnings."}`
+}
+
+// chartSchemaWith is render_chart's and validate_chart's arguments, and
+// more after them. format is render's --txt, the one format a tool's
+// answer holds beside a PNG.
+func chartSchemaWith(more string) json.RawMessage {
+	return json.RawMessage(fmt.Sprintf(`{
 	"type": "object",
 	"properties": {
 		"option": {"type": "object", "description": "The chart: its series, axes, title and the rest, as JSON. chart_reference gives a working one for each type, to start from."},
@@ -203,11 +220,12 @@ var chartSchema = json.RawMessage(fmt.Sprintf(`{
 		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given, when only text under 3:1, close to unreadable, is warned of."},
 		"columns": {"type": "integer", "description": "As text: its width in columns, 40 to 200: %d when not given."},
 		"rows": {"type": "integer", "description": "As text: its height in rows, 8 to 100. When not given, as many as keep the aspect of width by height, a row being twice as tall as a column is wide."},
-		"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (# %% = + for fills, - | + for axes, ~ / \\ for lines) in place of shading, braille and box-drawing characters."}
+		"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (# %% = + for fills, - | + for axes, ~ / \\ for lines) in place of shading, braille and box-drawing characters."}%s
 	},
 	"required": ["option"],
 	"additionalProperties": false
-}`, api.DefaultWidth, api.DefaultHeight, enumOf(chartThemes), listedOr(chartThemes), enumOf(chartLocales), listedOr(chartLocales), api.DefaultColumns))
+}`, api.DefaultWidth, api.DefaultHeight, enumOf(chartThemes), listedOr(chartThemes), enumOf(chartLocales), listedOr(chartLocales), api.DefaultColumns, more))
+}
 
 // chartThemes and chartLocales are the server's, as its capabilities and
 // its own tools list them: named in the tools' schemas, as an enum and
@@ -257,7 +275,8 @@ var (
 	` + diagramSourceArg + `,
 	` + diagramFormatArg + `,
 	` + diagramSizeArgs + `,
-	` + diagramTextArgs + `
+	` + diagramTextArgs + `,
+	` + strictArg("diagram") + `
 },
 "required": ["source"],
 "additionalProperties": false
@@ -290,7 +309,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				"The option is JSON, its series, axes and title: start from chart_reference's working option for a type. " +
 				"It holds no functions: a formatter is a template string, such as \"{b}: {c}\". " +
 				"A PNG's fonts draw no emoji, Arabic or Hebrew, and an option past 64 KB is refused without an account.",
-			InputSchema: chartSchema,
+			InputSchema: renderChartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
 				return renderChartTool(ctx, c, args)
@@ -431,6 +450,10 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 // renderDiagramTool is render_diagram: the PNG and a line on it, or the
 // diagram as text and how to show it.
 func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage) mcp.Result {
+	args, strict, bad := strictOf(args)
+	if bad != "" {
+		return mcp.Failed(bad)
+	}
 	r, bad := diagramRequest(args, true)
 	if bad != "" {
 		return mcp.Failed(bad)
@@ -446,6 +469,10 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 	// The server's notes, a wrap done as shape asked, are said after the
 	// rest, in its words, and are nothing to warn about (noteMessages).
 	warnings := diagnosticsOf(a.Warnings, "")
+	if strict && len(warnings) > 0 {
+		errs, others := tally(warnings)
+		return mcp.Failed(strictRefusal("render_diagram", errs, others) + diagnosticLines(warnings))
+	}
 	found := ", with nothing to warn about\n"
 	if len(warnings) > 0 {
 		errs, others := tally(warnings)
@@ -495,6 +522,10 @@ func asciiSaid(ascii bool) string {
 // renderChartTool is render_chart: the PNG and a line on it, or the
 // chart as text, its size in columns and rows, and how to show it.
 func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) mcp.Result {
+	args, strict, bad := strictOf(args)
+	if bad != "" {
+		return mcp.Failed(bad)
+	}
 	r, bad := chartRequest(args)
 	if bad != "" {
 		return mcp.Failed(bad)
@@ -517,6 +548,9 @@ func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) m
 		return mcp.Failed(fmt.Sprintf("not drawn: the server found %s in the option; fix each where it points, then call render_chart again\n",
 			findings(errs, others)) + warningLines(warnings))
 	}
+	if strict && len(warnings) > 0 {
+		return mcp.Failed(strictRefusal("render_chart", errs, others) + warningLines(warnings))
+	}
 	found := ", with nothing to warn about\n"
 	if len(warnings) > 0 {
 		found = ", with " + findings(errs, others) + ": " + warningsHint + warningLines(warnings)
@@ -528,6 +562,34 @@ func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) m
 		}}
 	}
 	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(drawnAt(a.Width, a.Height, a.PixelRatio) + found)}}
+}
+
+// strictOf takes strict out of a draw tool's arguments, which are the
+// rest; bad says what is wrong with it. Arguments that are not an
+// object are the rest as they are, for the tool to say so.
+func strictOf(args json.RawMessage) (rest json.RawMessage, strict bool, bad string) {
+	var all map[string]json.RawMessage
+	if json.Unmarshal(args, &all) != nil || all["strict"] == nil {
+		return args, false, ""
+	}
+	if err := json.Unmarshal(all["strict"], &strict); err != nil {
+		// As chartRequest says it of another argument of the wrong type.
+		var te *json.UnmarshalTypeError
+		if errors.As(err, &te) {
+			return nil, false, fmt.Sprintf("strict is a %s, and was given a %s", kindOf(te.Type.String()), te.Value)
+		}
+		return nil, false, "the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: ")
+	}
+	delete(all, "strict")
+	rest, _ = json.Marshal(all)
+	return rest, strict, ""
+}
+
+// strictRefusal is the first line of a draw tool's answer under strict,
+// where the server found warnings and the drawing is held back, as
+// render's --strict writes nothing (exit 5).
+func strictRefusal(tool string, errs, others int) string {
+	return fmt.Sprintf("not drawn: strict, and the server found %s; fix each where it points, or call %s again without strict\n", findings(errs, others), tool)
 }
 
 // drawnAt is the line on an image a tool drew: its size, as width and

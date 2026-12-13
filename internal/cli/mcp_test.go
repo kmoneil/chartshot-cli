@@ -187,6 +187,69 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 	}
 }
 
+// Given strict, a draw tool returns no chart or diagram the server found
+// a warning in: an error result that lists them, as render's --strict
+// writes nothing, and a line in the log as each failed call has (t326).
+// Without it, or with nothing to warn of, it draws as before. The check
+// tools draw nothing, and take no strict.
+func TestAStrictDrawToolReturnsNoDrawingWithAWarning(t *testing.T) {
+	srv := serveRecorded(t, "render_warnings", "render_warnings", "render_clean")
+	c := startMCP(t, srv.url)
+	lines := "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n"
+	content, isError := c.call("render_chart", `{"option":`+bars+`,"strict":true}`)
+	if want := "not drawn: strict, and the server found 2 warnings; fix each where it points, or call render_chart again without strict\n" + lines; !isError || len(content) != 1 || content[0]["text"] != want {
+		t.Errorf("strict, warned: %v %v\nwant %q", isError, content, want)
+	}
+	for _, args := range []string{`{"option":` + bars + `,"strict":false}`, `{"option":` + bars + `,"strict":true}`} {
+		if content, isError := c.call("render_chart", args); isError || len(content) != 2 || content[0]["type"] != "image" {
+			t.Errorf("%s: %v %v", args, isError, content)
+		}
+	}
+	// strict is not sent: it is the tool's, not the server's.
+	for _, r := range srv.requests() {
+		if strings.Contains(r.body, "strict") {
+			t.Errorf("sent %s", r.body)
+		}
+	}
+	for args, want := range map[string]string{
+		`{"option":` + bars + `,"strict":"yes"}`: "strict is a bool, and was given a string",
+		`{"option":` + bars + `,"strict":1}`:     "strict is a bool, and was given a number",
+	} {
+		if content, isError := c.call("render_chart", args); !isError || content[0]["text"] != want {
+			t.Errorf("%s: %v %v", args, isError, content)
+		}
+	}
+	content, isError = c.call("validate_chart", `{"option":`+bars+`,"strict":true}`)
+	if !isError || !strings.Contains(content[0]["text"].(string), `unknown field "strict"`) {
+		t.Errorf("validate_chart, strict: %v %v", isError, content)
+	}
+	if _, _, stderr := c.end(); !strings.HasPrefix(stderr, "chartshot mcp: render_chart failed: not drawn: strict, and the server found 2 warnings;") {
+		t.Errorf("stderr %q", stderr)
+	}
+
+	// A diagram drawn as text too narrow for it, as the live server warns
+	// of one (validate_diagram_narrow), and the same answer without.
+	clean := apitest.Load(t, "diagram_txt")
+	warned := clean
+	warned.Body = bytes.Replace(clean.Body, []byte(`"warnings":[]`), []byte(`"warnings":[{"severity":"warning","message":"the text is 52 columns wide, not the 40 asked for","code":"W0123"}]`), 1)
+	c = startMCP(t, serveAnswers(t, warned, warned, clean).url)
+	content, isError = c.call("render_diagram", `{"source":"sequenceDiagram","format":"txt","columns":40,"strict":true}`)
+	if text, _ := content[0]["text"].(string); !isError || len(content) != 1 ||
+		!strings.HasPrefix(text, "not drawn: strict, and the server found 1 warning; fix each where it points, or call render_diagram again without strict\n") ||
+		!strings.Contains(text, "the text is 52 columns wide, not the 40 asked for") {
+		t.Errorf("strict, warned: %v %v", isError, content)
+	}
+	for _, strict := range []string{"false", "true"} {
+		if content, isError := c.call("render_diagram", `{"source":"sequenceDiagram","format":"txt","strict":`+strict+`}`); isError || len(content) != 2 {
+			t.Errorf("strict %s: %v %v", strict, isError, content)
+		}
+	}
+	content, isError = c.call("validate_diagram", `{"source":"sequenceDiagram","strict":true}`)
+	if !isError || !strings.Contains(content[0]["text"].(string), `unknown field "strict"`) {
+		t.Errorf("validate_diagram, strict: %v %v", isError, content)
+	}
+}
+
 func TestValidateChartAnswersOkOrNotAndWhere(t *testing.T) {
 	srv := serveRecorded(t, "validate_clean", "validate_warnings", "validate_error")
 	c := startMCP(t, srv.url)
