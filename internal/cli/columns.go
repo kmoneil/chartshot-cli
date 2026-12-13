@@ -77,8 +77,8 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal,
 
 // columnRead is column i as csv reads it, as xKind, numeric and the
 // Likert chart's scales do, of the cells that hold something: dates,
-// time, numbers, answers on a scale, labels, numbers with a cell that is
-// not one (mixed), or nothing at all (empty).
+// time, numbers, answers on a scale, labels, numbers or dates with a
+// cell that is not one (mixed), or nothing at all (empty).
 func (t *csvTable) columnRead(i int) report.Column {
 	c := report.Column{Name: t.header[i]}
 	var cells []string
@@ -99,6 +99,11 @@ func (t *csvTable) columnRead(i int) report.Column {
 		c.Reads, c.Said = "dates", t.datesSaid(i, c.Blank)
 	case allOf(timeish.MatchString):
 		c.Reads, c.Said = "time", fmt.Sprintf("%s to %s, kept as labels", cells[0], cells[len(cells)-1])
+	case len(t.badDates(i)) > 0:
+		// Dates, and a cell written as one that is none (t312): named,
+		// where the note of a column of no numbers named the first date.
+		bad := t.badDates(i)
+		c.Reads, c.Said = "mixed", fmt.Sprintf("%s, and %s, which %s no date: as x csv refuses it", t.datesSaid(i, 0), badCellList(bad), plural(len(bad), "is", "are"))
 	case t.numeric(i):
 		c.Reads, c.Said = "numbers", t.numbersSaid(i)
 	case scaleOf(distinct(cells)) != nil:

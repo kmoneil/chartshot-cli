@@ -120,7 +120,8 @@ type Column struct {
 	Name string `json:"name"`
 	// Reads is what it holds: dates, time (months, years, quarters or
 	// times of day, kept as labels), numbers, answers (on a scale csv
-	// knows), labels, mixed (numbers, and cells that are not), or empty.
+	// knows), labels, mixed (numbers or dates, and cells that are not),
+	// or empty.
 	Reads string `json:"reads"`
 	// Said is the rest of its line: its range, unit, names or scale.
 	Said string `json:"said"`

@@ -1424,11 +1424,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if ask.kind == "likert" {
 		return t.likert(ask)
 	}
-	xi, bad := t.xColumn(ask.x)
+	xi, bad := t.xRead(ask.x)
 	if bad != nil {
-		return *bad
-	}
-	if bad := t.footer(xi); bad != nil {
 		return *bad
 	}
 	// Said of the file's own table, before it is put wide, in date order
@@ -3564,4 +3561,59 @@ func writeList(b *strings.Builder, items []any, sep string) {
 		writeJSON(b, x)
 	}
 	b.WriteString("]")
+}
+
+// dateShaped is a cell written as a day is, whether or not it is one:
+// 2026-13-12 as 2026-12-13, 31.02.2026 as 28.02.2026. Not a month alone,
+// 2026-27, which is a fiscal year as often as a month.
+var dateShaped = regexp.MustCompile(`^\d{4}-\d{1,2}-\d{1,2}([T ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$|^\d{1,2}\.\d{1,2}\.[12]\d{3}( \d{1,2}:\d{2}(:\d{2})?)?$`)
+
+// badDates is each cell of column i written as a date that is none
+// (2026-13-12, 2026-02-30), where the column holds a date: nil where it
+// holds none, a column of labels.
+func (t *csvTable) badDates(i int) []badCell {
+	var cells []badCell
+	dated := false
+	for r, row := range t.rows {
+		s := strings.TrimSpace(row[i])
+		if _, ok := when(s); ok {
+			dated = true
+		} else if dateShaped.MatchString(s) {
+			cells = append(cells, badCell{t.lines[r], s})
+		}
+	}
+	if !dated {
+		return nil
+	}
+	return cells
+}
+
+// datesOnly refuses an x column of dates with one that is none: one typo,
+// 2026-13-12, made x labels, and a line along 90 nights bars of them,
+// exit 0 and unsaid (t312), where a cell of y that is not a number is
+// refused by its line.
+func (t *csvTable) datesOnly(xi int) *report.Report {
+	cells := t.badDates(xi)
+	if len(cells) == 0 {
+		return nil
+	}
+	hint := "a date is written 2026-12-13 or 13.12.2026, its month 01 to 12 and its day one the month has"
+	if len(cells) == 1 {
+		return invalidCSV(fmt.Sprintf("%s, line %d: %s is %q, which is no date, among dates", t.shown, cells[0].line, t.header[xi], cells[0].text), hint)
+	}
+	return invalidCSV(fmt.Sprintf("%s: %s holds %d cells written as dates that are none, %s", t.shown, t.header[xi], len(cells), badCellList(cells)), hint)
+}
+
+// xRead is the x column as --x names it, or the first: its rows below the
+// data left out (footer), and refused where its dates hold one that is
+// none (datesOnly).
+func (t *csvTable) xRead(x string) (int, *report.Report) {
+	xi, bad := t.xColumn(x)
+	if bad == nil {
+		bad = t.footer(xi)
+	}
+	if bad == nil {
+		bad = t.datesOnly(xi)
+	}
+	return xi, bad
 }

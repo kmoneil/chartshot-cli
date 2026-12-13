@@ -23,6 +23,14 @@ notes, and will not publish a version without one (RELEASING.md).
   along numbers draws them on a value axis, and `--min` and `--max`
   went on every value axis but a scatter's x. They are the values'
   alone again, as on a scatter.
+- One impossible date in the x column, `2026-13-12` among 90 nights,
+  turned a line along dates into bars of labels, with exit 0 and no
+  word of why. `chartshot csv` now refuses it as it refuses a cell of y
+  that is not a number, by its line: `line 4: date is "2026-13-12",
+  which is no date, among dates` (exit 3). `--columns` names the cell
+  too, where it named the column's first good date as one that was not
+  a number. A column of no real date (`2025-26`, a fiscal year) is
+  labels as before.
 
 ## [0.4.2] - 2026-12-13
 
