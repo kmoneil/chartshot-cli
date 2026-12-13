@@ -388,12 +388,13 @@ var csvCommand = Command{
 		"-o chart.png or chart.svg sends the option to the server, as render\n" +
 		"does, and writes the image, its path on stdout; -o chart.txt, or --txt\n" +
 		"with no -o (stdout), its drawing as text, --ansi in colour, with\n" +
-		"--cols, --rows and --ascii as render takes them. -w, -h, --dpr and\n" +
-		"--locale are the size and the language it is drawn in, and --theme\n" +
-		"dark and --bg its theme and ground. The server's warnings follow\n" +
-		"csv's notes on stderr, and the exit is render's: 4 with a warning, 5\n" +
-		"and nothing written under --strict. The option is not kept: -o\n" +
-		"chart.json writes it, for render, url, an edit of one's own or --over.",
+		"--cols, --rows, --ascii and --comment as render takes them. -w, -h,\n" +
+		"--dpr and --locale are the size and the language it is drawn in, and\n" +
+		"--theme dark and --bg its theme and ground. The server's warnings\n" +
+		"follow csv's notes on stderr, and the exit is render's: 4 with a\n" +
+		"warning, 5 and nothing written under --strict. The option is not kept:\n" +
+		"-o chart.json writes it, for render, url, an edit of one's own or\n" +
+		"--over.",
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
 		var y, name, ratio, highlight, order, ranges listFlag

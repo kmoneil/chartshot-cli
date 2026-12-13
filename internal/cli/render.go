@@ -48,7 +48,9 @@ var renderCommand = Command{
 		"its last line is the mark, charts.littleguy.dev, as an image carries it\n" +
 		"in a corner. --cols is its width (40 to 200, 80 when not given), and\n" +
 		"--rows its height (when not given, as many as keep the aspect of -w by\n" +
-		"-h); --ascii keeps --txt to plain ASCII. Text prints level text only: a\n" +
+		"-h); --ascii keeps --txt to plain ASCII. --comment // begins each line\n" +
+		"with // and a space (# or ' *' as well), to paste it into a comment in\n" +
+		"source code, no line ending in spaces. Text prints level text only: a\n" +
 		"turned label is left out, with a warning, so a chart clean as a PNG can\n" +
 		"exit 4 as text (`chartshot validate --txt` says so before it is drawn).\n" +
 		"\n" +
@@ -120,6 +122,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.png, "png", false, "draw a PNG, which is what is drawn when no format is asked for")
 	fs.BoolVar(&b.txt, "txt", false, "draw it as text, for a terminal or a code block: to stdout, or to -o's file")
 	fs.BoolVar(&b.ansi, "ansi", false, "draw a chart as text in 24-bit colour, for a terminal: to stdout, or to -o's file")
+	fs.StringVar(&b.comment, "comment", "", commentFlag)
 	b.bindDiagram(fs)
 	fs.BoolVar(&b.strict, "strict", false, "write nothing, and exit 5, when the server finds a warning")
 	fs.StringVar(&b.dir, "d", "", "draw each FILE into `dir`, named as its input")
@@ -283,6 +286,9 @@ type destination struct {
 	// crop is --crop's region, the part of a PNG that is written, nil
 	// for the whole.
 	crop *cropBox
+	// comment is --comment's prefix, which begins each line of text,
+	// "" for none.
+	comment string
 }
 
 // destinationOf is where the image of the option or the diagram in input
@@ -357,7 +363,30 @@ func (b batch) checked(d destination, chart *chartOptions, input string) (destin
 	if bad := cmp.Or(chart.textMistake(d.format, d.diagram, input), b.imageMistake(input, d.format)); bad != "" {
 		return destination{}, bad
 	}
+	if b.comment != "" && d.format != "txt" {
+		return destination{}, fmt.Sprintf("--comment begins each line of text with PREFIX, for a comment in source code, and %s is drawn here: give --txt", aFormat(d.format))
+	}
+	d.comment = b.comment
 	return d, ""
+}
+
+// commentFlag is --comment's help, render's and csv's.
+const commentFlag = "with --txt, begin each line with `PREFIX` and a space, for a comment in source code: //, # or ' *'; an empty line is PREFIX alone, and no line ends in spaces"
+
+// commented is text with each line begun with prefix and a space, an
+// empty one prefix alone, and none ending in spaces: a chart or a
+// diagram as text, to paste into a comment in source code (t296).
+func commented(text, prefix string) string {
+	var b strings.Builder
+	for line := range strings.Lines(text) {
+		line = strings.TrimRight(strings.TrimSuffix(line, "\n"), " ")
+		if line == "" {
+			b.WriteString(strings.TrimRight(prefix, " ") + "\n")
+			continue
+		}
+		b.WriteString(prefix + " " + line + "\n")
+	}
+	return b.String()
 }
 
 // sameFile reports whether two paths are one file that exists.
@@ -462,6 +491,10 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 		}
 	}
 
+	if dest.comment != "" {
+		d.text = commented(d.text, dest.comment)
+		d.bytes = []byte(d.text)
+	}
 	if dest.crop != nil && dest.format == "png" {
 		var bad string
 		if d.bytes, d.width, d.height, bad = cropped(d.bytes, *dest.crop, d.pixelRatio); bad != "" {

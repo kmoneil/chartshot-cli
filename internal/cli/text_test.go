@@ -199,3 +199,77 @@ func TestTheChartToolsDrawText(t *testing.T) {
 		t.Errorf("sent %d", len(srv.requests()))
 	}
 }
+
+// --comment PREFIX (t296): text ready to paste into a comment in source
+// code, each line begun with the prefix and a space, an empty one the
+// prefix alone, and none ending in spaces; to stdout, to -o's file and
+// in --json's object alike, for a chart, a diagram and csv's drawing.
+// Any other format is refused, as an option csv writes is.
+func TestTextForACommentInSourceCode(t *testing.T) {
+	inTempDir(t, map[string]string{"bars.json": bars, "hello.mmd": "sequenceDiagram\n    Alice->>Bob: Hello\n"})
+	commentedOK := func(t *testing.T, got, prefix, of string) {
+		t.Helper()
+		lines := strings.Split(strings.TrimSuffix(got, "\n"), "\n")
+		if want := strings.Count(of, "\n"); len(lines) != want || !strings.HasSuffix(got, "\n") {
+			t.Errorf("%d lines, want %d:\n%s", len(lines), want, got)
+		}
+		for n, line := range lines {
+			bare := strings.TrimRight(strings.Split(of, "\n")[n], " ")
+			want := prefix + " " + bare
+			if bare == "" {
+				want = strings.TrimRight(prefix, " ")
+			}
+			if line != want {
+				t.Errorf("line %d: %q, want %q", n+1, line, want)
+			}
+		}
+	}
+
+	chart := recordedText(t, "render_txt").Text
+	srv := serveRecorded(t, "render_txt")
+	r := srv.chartshot("render", "bars.json", "--txt", "--comment", "//")
+	if r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	commentedOK(t, r.stdout, "//", chart)
+	if r := srv.chartshot("render", "bars.json", "-o", "bars.txt", "--comment", "#"); r.code != 0 {
+		t.Errorf("-o bars.txt: %+v", r)
+	}
+	file, _ := os.ReadFile("bars.txt")
+	commentedOK(t, string(file), "#", chart)
+	o := parseObject(t, "render --txt --comment --json", srv.chartshot("render", "bars.json", "--txt", "--comment", "//", "--json"))
+	var got struct{ Chart string }
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || got.Chart != commented(chart, "//") {
+		t.Errorf("--json: %q, %v", got.Chart, err)
+	}
+
+	diagram := recordedText(t, "diagram_txt").Text
+	r = serveRecorded(t, "diagram_txt").chartshot("render", "hello.mmd", "--txt", "--comment", " *")
+	if r.code != 0 {
+		t.Fatalf("a diagram: %+v", r)
+	}
+	commentedOK(t, r.stdout, " *", diagram)
+
+	r = serveRecorded(t, "render_txt").chartshotAt(t.Context(), signupsCSV, "csv", "-", "--txt", "--comment", "#")
+	if r.code != 0 {
+		t.Fatalf("csv: %+v", r)
+	}
+	commentedOK(t, r.stdout, "#", chart)
+
+	for _, c := range []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"render", "bars.json", "--svg", "--comment", "//"}, "--comment begins each line of text with PREFIX, for a comment in source code, and an SVG is drawn here: give --txt"},
+		{[]string{"render", "bars.json", "--ansi", "--comment", "//"}, "and text in colour is drawn here: give --txt"},
+		{[]string{"render", "bars.json", "--comment", "//"}, "and a PNG is drawn here: give --txt"},
+		{[]string{"csv", "-", "--comment", "#"}, "--comment is of a drawing, and csv writes the option here"},
+	} {
+		if r := serveRecorded(t).chartshotAt(t.Context(), signupsCSV, c.argv...); r.code != exitUsage || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%v: %+v\nwant %q", c.argv, r, c.want)
+		}
+	}
+	if got := commented("a  \n\n  b\n", " *"); got != " * a\n *\n *   b\n" {
+		t.Errorf("commented: %q", got)
+	}
+}

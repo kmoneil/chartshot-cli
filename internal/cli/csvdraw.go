@@ -17,6 +17,7 @@ import (
 // the pixel ratio and the language are csv's own, carried in the body.
 type csvDraw struct {
 	txt, ansi, strict bool
+	comment           string
 	chart             *chartOptions
 	net               *netOptions
 }
@@ -27,6 +28,7 @@ func bindCSVDraw(fs *flag.FlagSet) *csvDraw {
 	fs.BoolVar(&d.txt, "txt", false, "draw the chart as text, for a terminal or a code block: to stdout, or to -o's file")
 	fs.BoolVar(&d.ansi, "ansi", false, "draw the chart as text in 24-bit colour, for a terminal: to stdout, or to -o's file")
 	fs.BoolVar(&d.strict, "strict", false, "drawing, write nothing, and exit 5, when the server finds a warning")
+	fs.StringVar(&d.comment, "comment", "", commentFlag)
 	fs.StringVar(&d.chart.theme, "theme", "", "drawing, the `name` of a theme, such as dark; the server's default when not given")
 	fs.StringVar(&d.chart.bg, "bg", "", "drawing, the background `colour`: a CSS colour, or transparent; it wins over a theme's ground")
 	d.chart.bindText(fs)
@@ -59,7 +61,7 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 	var given []string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "strict", "theme", "bg", "cols", "rows", "ascii", "timeout", "no-retry":
+		case "strict", "theme", "bg", "cols", "rows", "ascii", "comment", "timeout", "no-retry":
 			given = append(given, "--"+f.Name)
 		}
 	})
@@ -79,7 +81,7 @@ func (d *csvDraw) destination(input, out, dir string, asJSON bool) (destination,
 	if dir != "" {
 		return destination{}, "-d writes an option for each column, and one call draws one chart: chartshot render DIR/*.json -d DIR draws them"
 	}
-	b := batch{out: out, txt: d.txt, ansi: d.ansi}
+	b := batch{out: out, txt: d.txt, ansi: d.ansi, comment: d.comment}
 	if b.out == "" {
 		// Text with nowhere named goes to stdout, as render's does.
 		b.out = "-"

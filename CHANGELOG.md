@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `--comment PREFIX` on `render` and on `csv` when it draws: with
+  `--txt`, each line of the chart or diagram begins with PREFIX and a
+  space, an empty one is PREFIX alone, and no line ends in spaces, to
+  paste it into a comment in source code (`--comment '//'`, `'#'` or
+  `' *'`; `--ascii` keeps it to plain ASCII). Any other format is
+  refused.
 - `chartshot csv --highlight` works in panels. With `--split`, a series
   named is its panel in colour and the others grey, and a name along x
   is that bar in every panel, in one colour. In a long table's panels
