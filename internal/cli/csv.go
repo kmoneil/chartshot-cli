@@ -680,6 +680,10 @@ type csvTable struct {
 	readDates  []string
 	slashOrder string
 	clock      *time.Location
+	// wentBack is the columns, by name, whose times --tz's clock went
+	// back among, their rows in the order of their instants: kept so
+	// (inDateOrder), where sorted by the clock they interleaved (t314).
+	wentBack map[string]bool
 	// comma is what the file's cells are divided by: a comma, a semicolon
 	// or a tab.
 	comma rune
@@ -1863,6 +1867,13 @@ func numberLike(s string) bool {
 // stood out of order, with nothing said (t49). Rows of one date keep the
 // file's order.
 func (t *csvTable) inDateOrder(xi int) (*csvTable, []string) {
+	// Times the clock went back among, in the order of their instants:
+	// the hour that comes twice is drawn once either side of the change,
+	// where sorted by the clock its two hours alternated minute by minute
+	// (t314).
+	if t.wentBack[t.header[xi]] {
+		return t, nil
+	}
 	stamps := make([]int64, len(t.rows))
 	for r, row := range t.rows {
 		stamps[r], _ = when(row[xi])
@@ -2295,6 +2306,11 @@ func (t *csvTable) sameDates(xi int, bars bool) []string {
 		strings.Join(shown[:len(shown)-1], ", "), shown[len(shown)-1])
 	if others := len(runs) - 1; others > 0 {
 		note += fmt.Sprintf(" (%d other %s on more than one line too)", others, plural(others, "date is", "dates are"))
+	}
+	if t.wentBack[t.header[xi]] {
+		// Two instants an hour apart, the hour --tz's clock showed twice:
+		// no rows to sum or average into one (t314).
+		return []string{note + ", times the clock showed twice as it went back, each drawn at its place along x"}
 	}
 	if bars {
 		note += ", and their bars are drawn one over the other: "

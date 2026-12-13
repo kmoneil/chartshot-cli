@@ -82,6 +82,13 @@ notes, and will not publish a version without one (RELEASING.md).
   the cell, panels now lays the grid out for the cell, with room for
   the chart's title and legend and the axes' labels inside it, and
   says so.
+- `chartshot csv --tz Europe/Berlin` across the night the clocks go
+  back drew the hour that comes twice as a sawtooth: both 02:00 to
+  02:59 hours stand at the same places along x, and putting the rows in
+  date order interleaved them minute by minute. Where the file has its
+  times in order, they now stay in it, each hour drawn once either side
+  of the change as the note says; and two rows the clock showed at one
+  time are no longer said to be rows to sum or average into one.
 
 ## [0.4.2] - 2026-12-13
 

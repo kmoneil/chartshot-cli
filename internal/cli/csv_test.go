@@ -4333,6 +4333,19 @@ func TestCSVTimeZones(t *testing.T) {
 			t.Errorf("stderr wants %q:\n%s", want, r.stderr)
 		}
 	}
+	if strings.Contains(r.stderr, "sum or average") {
+		t.Errorf("two instants to put into one row: %s", r.stderr)
+	}
+	// Across the clock going back, the rows stay in the order of their
+	// instants, each hour drawn once either side of the change: sorted by
+	// the clock, the two hours alternated, a sawtooth (t314).
+	night := "at,temp\n2026-10-25T00:10:00Z,1\n2026-10-25T00:40:00Z,2\n2026-10-25T01:10:00Z,3\n2026-10-25T01:40:00Z,4\n"
+	r = csvIn(night, "--tz", "Europe/Berlin")
+	at := func(s string) int64 { return int64(ms(s)) }
+	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != fmt.Sprintf("[[%d,1],[%d,2],[%d,3],[%d,4]]",
+		at("2026-10-25T02:10"), at("2026-10-25T02:40"), at("2026-10-25T02:10"), at("2026-10-25T02:40")) || strings.Contains(r.stderr, "drawn in date order") {
+		t.Errorf("the night: %s\n%s", got, r.stderr)
+	}
 	spring := "at,n\n2026-03-29T00:30:00+00:00,1\n2026-03-29T01:30:00+00:00,2\n"
 	if r := csvIn(spring, "--tz", "Europe/Berlin"); !strings.Contains(r.stderr, "the clocks of Europe/Berlin went forward 1 hour on 29 Mar 2026, at line 3: 02:00 to 02:59 has no times on the axis\n") {
 		t.Errorf("spring: %s", r.stderr)

@@ -96,25 +96,47 @@ func (t *csvTable) onClock(loc *time.Location, given string) []string {
 			notes = append(notes, fmt.Sprintf("%s's times are written with their zone, and drawn on a clock of UTC, as the server writes a time axis: --tz Europe/Berlin, or +02:00, draws them on that clock", name))
 			continue
 		}
-		var last time.Time
-		for r, row := range t.rows {
-			at, ok := zonedTime(row[i])
-			if !ok {
-				continue
+		for _, note := range t.toClock(i, loc, given) {
+			if !slices.Contains(notes, note) {
+				notes = append(notes, note)
 			}
-			local := at.In(loc)
-			if !last.IsZero() {
-				if note := clockChange(last, local, t.lines[r], given); note != "" && !slices.Contains(notes, note) {
-					notes = append(notes, note)
-				}
-			}
-			last = local
-			row[i] = wallClock(local).Format(clockLayout)
 		}
 		notes = append(notes, fmt.Sprintf("%s's times are drawn on the clock of %s (--tz)", name, given))
 	}
 	if loc != nil && !zoned {
 		notes = append(notes, "--tz puts times written with their zone (Z, +02:00) on its clock, and no column holds them: the times are drawn as written")
+	}
+	return notes
+}
+
+// toClock writes column i's times with their zones again as loc's clock
+// showed them, and says each change of that clock among them. Where it
+// went back among times in the order of their instants, the column is
+// named in wentBack, its rows kept in that order.
+func (t *csvTable) toClock(i int, loc *time.Location, given string) []string {
+	var notes []string
+	var last time.Time
+	back, ordered := false, true
+	for r, row := range t.rows {
+		at, ok := zonedTime(row[i])
+		if !ok {
+			continue
+		}
+		local := at.In(loc)
+		if !last.IsZero() {
+			notes = append(notes, nonEmpty([]string{clockChange(last, local, t.lines[r], given)})...)
+			_, was := last.Zone()
+			_, is := local.Zone()
+			back, ordered = back || is < was, ordered && !local.Before(last)
+		}
+		last = local
+		row[i] = wallClock(local).Format(clockLayout)
+	}
+	if back && ordered {
+		if t.wentBack == nil {
+			t.wentBack = map[string]bool{}
+		}
+		t.wentBack[t.header[i]] = true
 	}
 	return notes
 }
