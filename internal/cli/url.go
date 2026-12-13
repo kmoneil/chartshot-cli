@@ -36,7 +36,8 @@ var urlCommand = Command{
 		"error exits 3 and prints no link. --no-check sends nothing.\n" +
 		"\n" +
 		"The link holds the whole option, so it is as long as the option is. One\n" +
-		"past 8000 characters would not reach the server whole: that exits 6, and\n" +
+		"past 8000 characters is sent as base64url, which is shorter; one past\n" +
+		"8000 that way too would not reach the server whole: that exits 6, and\n" +
 		"`chartshot render` draws it instead.\n" +
 		"\n" +
 		"A link is drawn the first time it is opened, a chart against the limits\n" +

@@ -141,6 +141,10 @@ notes, and will not publish a version without one (RELEASING.md).
   diagram is measured as its link draws, with no key. Where this
   machine's own keyless quota is spent, the size drawn with the key is
   taken.
+- `chartshot help url` said a link past 8000 characters exits 6, where
+  one is first sent as base64url, which is shorter, and refused only
+  past 8000 that way too, as the guide says. `--dpr`'s help gives its
+  range, 1 to 3.
 
 ## [0.4.2] - 2026-12-13
 

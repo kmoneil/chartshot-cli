@@ -435,7 +435,7 @@ var csvCommand = Command{
 		var set settings
 		fs.Var(&set.width, "w", "the width in `pixels` it is drawn at, which the file carries beside the option (the server's body), so render and url need no -w")
 		fs.Var(&set.height, "h", "the height in `pixels`, which the file carries likewise (-h is not help here: that is --help)")
-		fs.Var(&set.dpr, "dpr", "the pixel `ratio` it is drawn at, which the file carries likewise: 2 for a PNG sharp on a high-density screen")
+		fs.Var(&set.dpr, "dpr", "the pixel `ratio` it is drawn at, 1 to 3, which the file carries likewise: 2 for a PNG sharp on a high-density screen")
 		fs.StringVar(&set.locale, "locale", "", "the `language` of its axis numbers and month names, and where a currency's sign goes, which the file carries likewise: de for 80.000 € (€80,000 unless told), fr, es, pt-br, ja, zh")
 		bindSecondNames(fs)
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
