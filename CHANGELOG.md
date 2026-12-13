@@ -6,6 +6,17 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- The guide and the recorded answers follow the server of 2026-12-13
+  (renderer 4de4604). An option whose only series has an error is said
+  to draw nothing for that reason, `draws nothing: its only series has
+  an error`, and the guide's `validate` example shows it. Axis names,
+  legends, tooltips, visual maps, a treemap's breadcrumb and a word
+  cloud read `lineHeight` now, so the list of what the server does not
+  draw yet is shorter. The MCP tools' `theme` says that a colour written
+  `palette(N)` is the theme's Nth, as the server's tools say.
+
 ### Fixed
 
 - `chartshot csv --over last.json` drew last month's number at the end

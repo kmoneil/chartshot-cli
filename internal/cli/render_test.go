@@ -285,7 +285,7 @@ func TestRenderToStdoutWritesTheImageAlone(t *testing.T) {
 	// A series with no axes to stand on is not drawn, so its chart is
 	// both (t250).
 	r = serveRecorded(t, "render_error").chartshot("render", "option.json", "-o", "-")
-	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_error")) || !strings.HasSuffix(r.stderr, "and nothing else is set\n"+errorsHint) {
+	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_error")) || !strings.HasSuffix(r.stderr, "draws nothing: its only series has an error\n"+errorsHint) {
 		t.Errorf("with an error: exit %d, stderr %q", r.code, r.stderr)
 	}
 	r = serveRecorded(t, "render_nothing").chartshot("render", "option.json", "-o", "-")

@@ -214,8 +214,9 @@ func chartHint(ws []report.Warning) string {
 
 // drawsNothing is whether the server says the option draws nothing: its
 // warning at the option itself, "draws nothing: no series, graphic or
-// title; ..." or "draws nothing at this size: ...". The engine words
-// them so and gives no code; a chart's warnings have none.
+// title; ...", "draws nothing: its only series has an error" or "draws
+// nothing: none of its series draws a shape, ...". The engine words them
+// so and gives no code; a chart's warnings have none.
 func drawsNothing(ws []report.Warning) bool {
 	return slices.ContainsFunc(ws, func(w report.Warning) bool {
 		return w.Path == "option" && strings.HasPrefix(w.Message, "draws nothing")

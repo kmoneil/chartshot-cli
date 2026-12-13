@@ -2,4 +2,4 @@ HTTP 200
 cache-control: no-store
 content-type: application/json
 
-{"ok":false,"warnings":[{"severity":"error","path":"series[0].xAxisIndex","message":"bar series needs xAxis[0], but there are 0 x axes"},{"severity":"error","path":"series[0].yAxisIndex","message":"bar series needs yAxis[0], but there are 0 y axes"},{"severity":"warning","path":"option","message":"draws nothing at this size: none of its series draws a shape, and nothing else is set"}]}
+{"ok":false,"warnings":[{"severity":"error","path":"series[0].xAxisIndex","message":"bar series needs xAxis[0], but there are 0 x axes"},{"severity":"error","path":"series[0].yAxisIndex","message":"bar series needs yAxis[0], but there are 0 y axes"},{"severity":"warning","path":"option","message":"draws nothing: its only series has an error"}]}

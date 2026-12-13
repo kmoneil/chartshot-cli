@@ -363,7 +363,7 @@ EOF
 not ok, 2 errors, 1 warning
 error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes
 error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes
-warning option: draws nothing at this size: none of its series draws a shape, and nothing else is set
+warning option: draws nothing: its only series has an error
 chartshot validate: The option has an error in it: the server found 2 errors and 1 warning (invalid_option)
 fix the option where each error points
 ```
