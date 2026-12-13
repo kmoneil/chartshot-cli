@@ -141,6 +141,26 @@ func TestCSVPrintLeavesOutWhatIsDrawnForAnother(t *testing.T) {
 	}
 }
 
+// A long table's measures in a panel for each name are headed with the
+// panel's name: Umsatz, Kosten, Umsatz [3], Kosten [4] said nowhere
+// which region [3] was (t274). One measure is headed by the names
+// alone, and --split's panels by their columns', as they were.
+func TestCSVPrintHeadsAPanelsSeriesWithItsName(t *testing.T) {
+	const regions = "Monat,Region,Umsatz,Kosten\n2026-01,Nord,10,5\n2026-01,Süd,12,6\n2026-02,Nord,11,5\n2026-02,Süd,13,7\n"
+	for _, more := range [][]string{nil, {"--type", "bar"}} {
+		r := csvIn(regions, append([]string{"-y", "Umsatz,Kosten", "--by", "Region", "--print"}, more...)...)
+		if r.code != 0 || !strings.Contains(r.stdout, "Nord Umsatz  Nord Kosten  Süd Umsatz  Süd Kosten\n") {
+			t.Errorf("%q: exit %d\n%s%s", more, r.code, r.stdout, r.stderr)
+		}
+	}
+	if r := csvIn(regions, "-y", "Umsatz", "--by", "Region", "--print"); !strings.HasPrefix(r.stdout, "Monat       Nord  Süd\n") {
+		t.Errorf("one measure:\n%s%s", r.stdout, r.stderr)
+	}
+	if r := csvIn(setCSV, "--split", "--print"); !strings.HasPrefix(r.stdout, "month  free  pro\n") {
+		t.Errorf("--split:\n%s%s", r.stdout, r.stderr)
+	}
+}
+
 func TestAHeatmapsTableHasARowForEachPlaceAlongX(t *testing.T) {
 	o, _ := orderedObject([]byte(`{"xAxis":{"type":"category","data":["Mon","Tue","Mon"]},"yAxis":{"type":"category","data":["am","pm"]},
 		"series":[{"type":"heatmap","data":[[0,0,1],[0,1,2],[1,0,3],[1,1,4],[2,0,5],[2,1,6]]}]}`))

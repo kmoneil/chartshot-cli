@@ -50,6 +50,10 @@ notes, and will not publish a version without one (RELEASING.md).
   `-y Ausgaben,Plan --print` has; so with `--target COLUMN`, and bars
   along y. Under `--rolling` the numbers drawn faint behind the mean
   are headed as the column is (`loss`), not `loss (3-point mean) [2]`.
+- `chartshot csv -y Umsatz,Kosten --by Region --print` headed its
+  columns `Umsatz, Kosten, Umsatz [3], Kosten [4]`, and which region
+  `[3]` was said nowhere. Each is now headed with its panel's name
+  first, `Nord Umsatz`, `Süd Umsatz`.
 
 ## [0.4.2] - 2026-12-13
 

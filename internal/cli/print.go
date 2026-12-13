@@ -82,6 +82,7 @@ func printed(rep report.Report, x string) report.Report {
 func drawnTable(o obj, x string) printedTable {
 	b := &tableBuilder{t: printedTable{x: x}, rowAt: map[rowKey]int{}}
 	all := anyList(keyOf(o, "series"))
+	b.heads = panelHeads(o, all)
 	for n, s := range all {
 		s := objOf(s)
 		if drawnFor(s, all, n) {
@@ -126,6 +127,9 @@ type tableBuilder struct {
 	// ordered is whether a point gave its own place along x, a time or a
 	// number, by which the rows are then put in order.
 	ordered bool
+	// heads is each series' column head where its panel's name is in it
+	// (panelHeads), or nil.
+	heads []string
 }
 
 // rowKey is a row's label, and which coming of it the row is, from 0.
@@ -214,7 +218,11 @@ func (b *tableBuilder) series(o, s obj, n int) {
 	name, _ := keyOf(s, "name").(string)
 	col := slices.Index(b.t.cols, name)
 	if !likert || col < 0 {
-		b.t.cols = append(b.t.cols, columnName(s, n, b.t.cols))
+		head := columnName(s, n, b.t.cols)
+		if n < len(b.heads) && b.heads[n] != "" {
+			head = b.heads[n]
+		}
+		b.t.cols = append(b.t.cols, head)
 		col = len(b.t.cols) - 1
 	}
 	if labels, sideways, ok := bandedOn(o, s); ok {
@@ -648,4 +656,46 @@ func (t printedTable) report() *report.Table {
 		out.Summary = append(out.Summary, sum)
 	}
 	return out
+}
+
+// panelHeads is the column head of each of the series all in panels
+// whose series are named alike, a long table's measures in a panel for
+// each name (--by): its panel's name, its value axis's, before its own,
+// Nord Umsatz. Headed Umsatz, Kosten, Umsatz [3], Kosten [4], which
+// region [3] was is nowhere (t274). nil where no two series in panels
+// share a name.
+func panelHeads(o obj, all []any) []string {
+	heads := make([]string, len(all))
+	seen := map[string]bool{}
+	twice := false
+	for n, s := range all {
+		s := objOf(s)
+		name, _ := keyOf(s, "name").(string)
+		panel := panelName(o, s)
+		if name == "" || panel == "" || panel == name {
+			continue
+		}
+		heads[n] = panel + " " + name
+		twice = twice || seen[name]
+		seen[name] = true
+	}
+	if !twice {
+		return nil
+	}
+	return heads
+}
+
+// panelName is the name of the panel s is drawn in, its y axis's, where
+// there are two or more of them.
+func panelName(o, s obj) string {
+	list := anyList(keyOf(o, "yAxis"))
+	at, _ := strconv.Atoi(cellText(keyOf(s, "yAxisIndex")))
+	if len(list) < 2 || at >= len(list) {
+		return ""
+	}
+	axis := objOf(list[at])
+	if name, ok := keyOf(axis, "name").(string); ok && keyOf(axis, "type") == "value" {
+		return name
+	}
+	return ""
 }
