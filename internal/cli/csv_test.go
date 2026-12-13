@@ -3705,6 +3705,49 @@ func TestCSVOverOnTheSameDataDrawsTheSavedChart(t *testing.T) {
 	}
 }
 
+// A line's end number is of the data: last month's file, laid over next
+// month's, drew its 820 beside the new point's 900 (t273).
+func TestCSVOverWritesALinesEndNumberAgain(t *testing.T) {
+	const months = "month,users\n2026-09,610\n2026-10,700\n2026-11,820\n"
+	saved := filepath.Join(t.TempDir(), "saved.json")
+	keep := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(saved, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := csvIn(months, "--labels")
+	if got := path(t, optionOf(t, first), "series", 0, "endLabel", "formatter"); got != "820" {
+		t.Fatalf("first: end %v", got)
+	}
+	keep(first.stdout)
+	next := months + "2026-12,900\n"
+	for _, args := range [][]string{{"--over", saved}, {"--labels", "--over", saved}} {
+		r := csvIn(next, args...)
+		if got := path(t, optionOf(t, r), "series", 0, "endLabel", "formatter"); r.code != 0 || got != "900" {
+			t.Errorf("%v: exit %d, end %v\n%s", args, r.code, got, r.stderr)
+		}
+		if !strings.Contains(r.stderr, "left out "+saved+"'s data of 1 series and end number of 1 series: csv draws them from the CSV\n") {
+			t.Errorf("%v: the note: %s", args, r.stderr)
+		}
+	}
+	// The label's own keys are the file's; a template of one's own is no
+	// number of the data's, and stays.
+	o := optionOf(t, first)
+	label := path(t, o, "series", 0, "endLabel").(map[string]any)
+	label["color"], label["offset"] = "#d8312e", []any{0, -30}
+	keep(jsonOf(o))
+	end := path(t, optionOf(t, csvIn(next, "--over", saved)), "series", 0, "endLabel").(map[string]any)
+	if end["formatter"] != "900" || end["color"] != "#d8312e" || end["offset"] != nil {
+		t.Errorf("the file's colour: %s", jsonOf(end))
+	}
+	label["formatter"] = "{a}"
+	keep(jsonOf(o))
+	if got := path(t, optionOf(t, csvIn(next, "--over", saved)), "series", 0, "endLabel", "formatter"); got != "{a}" {
+		t.Errorf("a template: %v", got)
+	}
+}
+
 func TestCSVLaysAnOptionOfOnesOwnOverItsOwn(t *testing.T) {
 	dir := t.TempDir()
 	mine := filepath.Join(dir, "mine.json")

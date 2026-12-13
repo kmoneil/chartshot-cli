@@ -1519,7 +1519,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share}
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1975,7 +1975,10 @@ type csvPlot struct {
 	// (--labels), and everyPoint at every point (--labels all); lit is
 	// what --highlight picks out, or nil.
 	labels, everyPoint bool
-	lit                *lit
+	// endsAsked is the series whose lines end in a number in --over's
+	// file: each is written again from the CSV, as --labels writes it.
+	endsAsked map[string]bool
+	lit       *lit
 	// averaged is the decimal places the cells of each column in ys were
 	// written with before --mean averaged them, or nil when it did not:
 	// what a label of an average goes by (labelPlaces).

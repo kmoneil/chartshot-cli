@@ -6,6 +6,18 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- `chartshot csv --over last.json` drew last month's number at the end
+  of a line: a file written with `--labels` carries the line's end
+  number as text (`820`), and laid over next month's CSV it was kept
+  beside the new last point, 900, with exit 0. The end number is now
+  the data's, as the points are: written again from the CSV whenever
+  the file's line ends in one, `--labels` given or not, and the note
+  says `left out last.json's data of 1 series and end number of 1
+  series`. The label's colour and font stay the file's, and a label of
+  one's own in a template (`{a}`) stays as it is.
+
 ## [0.4.2] - 2026-12-13
 
 ### Added

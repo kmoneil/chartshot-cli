@@ -185,6 +185,9 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 	if sl.numbers > 0 {
 		kept = append(kept, fmt.Sprintf("data of %d series", sl.numbers))
 	}
+	if sl.ends > 0 {
+		kept = append(kept, fmt.Sprintf("end number of %d series", sl.ends))
+	}
 	if len(kept) > 0 {
 		notes = append(notes, fmt.Sprintf("left out %s's %s: csv draws them from the CSV", over.shown, listed(kept)))
 	}
@@ -199,11 +202,56 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 
 // seriesLaid is what laySeries did: the series laid over, as a note
 // names them, the file's names; how many had numbers of the file's left
-// out; those added, named for no series csv drew; and the file's names
-// that are not csv's, Linux for linux (t193).
+// out, and how many an end label's number; those added, named for no
+// series csv drew; and the file's names that are not csv's, Linux for
+// linux (t193).
 type seriesLaid struct {
 	laid, added, renamed []string
-	numbers              int
+	numbers, ends        int
+}
+
+// endsAsked is the names of the file's series whose lines end in a
+// number written out (an end label --labels wrote, 820): csv writes
+// each its number again from the CSV, as --labels does, so that next
+// month's file, laid over, does not draw last month's number by this
+// month's point (t273). A label of one's own in a template ({a}) is
+// no number of the data's, and is kept as it is.
+func (o *overlay) endsAsked() map[string]bool {
+	if o == nil {
+		return nil
+	}
+	asked := map[string]bool{}
+	for _, s := range listOf(keyOf(o.option, "series")) {
+		name, _ := keyOf(s, "name").(string)
+		if label, ok := keyOf(s, "endLabel").(obj); ok && name != "" && keyOf(label, "show") != false && writtenOut(label) {
+			asked[name] = true
+		}
+	}
+	return asked
+}
+
+// writtenOut is whether a label's text is written out, a number as
+// csv writes one, and not a template the server fills in.
+func writtenOut(label obj) bool {
+	text, ok := keyOf(label, "formatter").(string)
+	return ok && !strings.Contains(text, "{")
+}
+
+// endOwn is the file's end label of a series, over, as it is laid over
+// csv's, was: its number and where csv moved it to keep it clear of
+// another (t244) are of the data, and csv's, and the rest (its colour, a
+// font) the file's. Where csv wrote none, a number the file writes out
+// is last month's, and the label is left out. Whether a number of the
+// file's was left out is said too.
+func endOwn(was, over any) (any, bool) {
+	label, ok := over.(obj)
+	if !ok || !writtenOut(label) {
+		return over, false
+	}
+	if _, wrote := was.(obj); !wrote {
+		return nil, true
+	}
+	return label.without("formatter").without("offset"), true
 }
 
 // withoutAsked is the file's title less what --title and --subtitle give.
@@ -352,15 +400,9 @@ func laySeries(was, over any, kept *[]string) (any, seriesLaid) {
 			sl.added = append(sl.added, seriesName(name, n))
 			continue
 		}
-		merged, numbers := objOf(out[at]), false
-		for _, k := range s {
-			if k.k == "data" || k.k == "links" {
-				numbers = true
-				continue
-			}
-			merged = setKey(merged, k.k, lay(keyOf(merged, k.k), k.v, "series."+k.k, kept))
-		}
+		merged, numbers, endLeft := layOneSeries(objOf(out[at]), s, kept)
 		out[at] = merged
+		sl.ends += btoi(endLeft)
 		sl.laid = append(sl.laid, "series "+seriesName(cmp.Or(name, names[at]), at))
 		if name != "" && name != names[at] {
 			sl.renamed = append(sl.renamed, name+" for "+names[at])
@@ -368,6 +410,29 @@ func laySeries(was, over any, kept *[]string) (any, seriesLaid) {
 		sl.numbers += btoi(numbers)
 	}
 	return out, sl
+}
+
+// layOneSeries is the file's series s laid over csv's, drawn: each key
+// of s over its own, but its numbers (data, a sankey's links) and its
+// end number, which are csv's from the CSV. Whether s had numbers, and
+// an end number, left out is said too.
+func layOneSeries(drawn, s obj, kept *[]string) (obj, bool, bool) {
+	numbers, endLeft := false, false
+	for _, k := range s {
+		if k.k == "data" || k.k == "links" {
+			numbers = true
+			continue
+		}
+		v := k.v
+		if k.k == "endLabel" {
+			v, endLeft = endOwn(keyOf(drawn, "endLabel"), v)
+			if v == nil {
+				continue
+			}
+		}
+		drawn = setKey(drawn, k.k, lay(keyOf(drawn, k.k), v, "series."+k.k, kept))
+	}
+	return drawn, numbers, endLeft
 }
 
 // seriesName is a series as a note names it: by its name, or its place.

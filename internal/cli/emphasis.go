@@ -226,7 +226,7 @@ func (p csvPlot) labelPosition() string {
 func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact) {
 	asked := p.labels && p.target == nil
 	if lineKind(p.kind) && (!asked || !p.everyPoint) {
-		if asked {
+		if name, _ := keyOf(s, "name").(string); asked || p.endsAsked[name] && p.target == nil {
 			s = append(s, kv{"endLabel", obj{{"show", true}, {"formatter", p.lastText(i, unit)}}})
 		}
 		return s, data
@@ -403,7 +403,7 @@ func (p csvPlot) lastText(i int, unit string) string {
 // ends of lines take, 0 when there are none: --labels all writes the
 // last one leftward to its point (edged).
 func (p csvPlot) endRoom() int {
-	if !p.labels || p.everyPoint || p.target != nil || !lineKind(p.kind) {
+	if !p.ended() || p.everyPoint || p.target != nil || !lineKind(p.kind) {
 		return 0
 	}
 	most := 0

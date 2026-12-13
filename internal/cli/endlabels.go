@@ -15,7 +15,7 @@ import (
 // chart is one line, a stack (whose ends are its sums), or panels, o is
 // as it was.
 func (p csvPlot) apart(o obj) obj {
-	if !p.labels || p.everyPoint || p.target != nil || p.kind != "line" || p.split || len(p.ys) < 2 {
+	if !p.ended() || p.everyPoint || p.target != nil || p.kind != "line" || p.split || len(p.ys) < 2 {
 		return o
 	}
 	ends := make([]float64, len(p.ys))
@@ -119,4 +119,10 @@ func (p csvPlot) valuePixels(o obj, values []float64) func(float64) float64 {
 		}
 		return (v - low) / (high - low) * height
 	}
+}
+
+// ended is whether some line may end in its number: --labels, or a
+// series whose end number --over's file writes out (t273).
+func (p csvPlot) ended() bool {
+	return p.labels || len(p.endsAsked) > 0
 }
