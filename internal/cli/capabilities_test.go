@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
+	"github.com/kmoneil/chartshot-cli/internal/cred"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 )
 
@@ -70,6 +72,81 @@ func TestCapabilitiesPrintsTheServersAnswer(t *testing.T) {
 	}
 	if ja, _ := json.Marshal(a); string(ja) != string(must(json.Marshal(b))) {
 		t.Errorf("--json reshaped the answer:\n%s", got.Capabilities)
+	}
+}
+
+// --limits is the plans' limits alone, a chart's and a diagram's, from
+// the copy kept as the whole answer is (t300). With no key set, the
+// anonymous column is the caller's, and marked; with one, which plan it
+// is on is not known here, and nothing is. --json is the two as they came,
+// where they were in the whole answer.
+func TestCapabilitiesLimitsAlone(t *testing.T) {
+	aCacheOfItsOwn(t)
+	aConfigOfItsOwn(t)
+	srv := serveRecorded(t, "capabilities")
+	r := srv.chartshot("capabilities", "--limits")
+	if r.code != 0 || r.stderr != "" {
+		t.Fatalf("%+v", r)
+	}
+	for _, want := range []string{
+		"a chart's limits, each plan's:\n  limits         anonymous (yours)  free       paid\n  perMinute      30                 60         300\n",
+		"\n\na diagram's limits, each plan's (a diagram counts as a chart in the rates above):\n  limits       anonymous (yours)  free     paid\n  sourceBytes  50000 ",
+		"\n\nNo key is set, so the anonymous plan's limits are yours, counted for this address.\n",
+	} {
+		if !strings.Contains(r.stdout, want) {
+			t.Errorf("no %q in:\n%s", want, r.stdout)
+		}
+	}
+	for _, not := range []string{"themes", "series", "optionKeys", "sequenceDiagram", "what does not draw"} {
+		if strings.Contains(r.stdout, not) {
+			t.Errorf("%s in:\n%s", not, r.stdout)
+		}
+	}
+	if !strings.HasPrefix(r.stdout, "a chart's limits") {
+		t.Errorf("the first line is not the chart's:\n%s", r.stdout)
+	}
+
+	env := map[string]string{api.EnvBaseURL: srv.url, cred.EnvKey: testKey}
+	keyed := runEnv(env, "capabilities", "--limits")
+	if keyed.code != 0 || strings.Contains(keyed.stdout, "(yours)") || !strings.HasSuffix(keyed.stdout, "\nA key is set: which plan it is on, the server does not say yet.\n") || leaks(keyed.stdout) {
+		t.Errorf("with a key: %+v", keyed)
+	}
+
+	o := parseObject(t, "capabilities --limits --json", srv.chartshot("capabilities", "--limits", "--json"))
+	var got struct {
+		Capabilities map[string]json.RawMessage `json:"capabilities"`
+	}
+	var whole struct {
+		Plans    json.RawMessage
+		Diagrams struct{ Plans json.RawMessage }
+	}
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(apitest.Load(t, "capabilities").Body, &whole); err != nil {
+		t.Fatal(err)
+	}
+	if keys := slices.Sorted(maps.Keys(got.Capabilities)); !slices.Equal(keys, []string{"diagrams", "plans"}) {
+		t.Errorf("--json holds %q", keys)
+	}
+	if !sameJSON(got.Capabilities["plans"], whole.Plans) || !sameJSON(got.Capabilities["diagrams"], json.RawMessage(`{"plans":`+string(whole.Diagrams.Plans)+`}`)) {
+		t.Errorf("--json reshaped the limits: %s", o.raw)
+	}
+	if n := len(srv.requests()); n != 1 {
+		t.Errorf("%d requests, where the copy kept serves all but the first", n)
+	}
+}
+
+// An answer with no plans in it is a failure, and one with only a chart's
+// gives that table and no other.
+func TestCapabilitiesLimitsOfAnAnswer(t *testing.T) {
+	if _, _, err := limitsOf(json.RawMessage(`{"themes":["default"]}`), true); err == nil {
+		t.Error("no plans, no error")
+	}
+	cut, text, err := limitsOf(json.RawMessage(`{"plans":{"anonymous":{"perDay":100},"paid":{"perDay":null}},"diagrams":{"types":[]}}`), false)
+	want := "a chart's limits, each plan's:\n  limits  anonymous  paid\n  perDay  100        none\n\nA key is set: which plan it is on, the server does not say yet.\n"
+	if err != nil || text != want || string(cut) != `{"plans":{"anonymous":{"perDay":100},"paid":{"perDay":null}}}` {
+		t.Errorf("got %s, %q, %v", cut, text, err)
 	}
 }
 

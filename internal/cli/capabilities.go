@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/cred"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
@@ -26,11 +27,16 @@ var capabilitiesCommand = Command{
 		"here, a sentence each. It is the server's own answer, so it is current;\n" +
 		"with --json it is that answer as it came.\n" +
 		"\n" +
+		"--limits prints each plan's limits alone, a chart's and a diagram's, and\n" +
+		"marks the plan that holds for this caller when chartshot knows it: with\n" +
+		"no key set, the anonymous one. With --json, it is those two as they came.\n" +
+		"\n" +
 		"The server says how long the answer may be kept (an hour), and it is kept\n" +
 		"that long in the user's cache directory, so asking again costs nothing.\n" +
 		"--fresh asks the server even so.",
 	Bind: func(fs *flag.FlagSet) Run {
 		fresh := fs.Bool("fresh", false, "ask the server, even when a copy it said may be kept is still current")
+		limits := fs.Bool("limits", false, "print each plan's limits alone, for a chart and for a diagram, the caller's plan marked")
 		net := bindNet(fs)
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			if len(inv.Args) > 0 {
@@ -44,13 +50,118 @@ var capabilitiesCommand = Command{
 			if err != nil {
 				return failure(err, c.BaseURL)
 			}
-			text, err := capabilitiesText(raw)
+			text := ""
+			if *limits {
+				raw, text, err = limitsOf(raw, keyless(inv, c.BaseURL))
+			} else {
+				text, err = capabilitiesText(raw)
+			}
 			if err != nil {
 				return failure(&api.TransportError{Status: 200, Detail: "the server's capabilities could not be read: " + err.Error()}, c.BaseURL)
 			}
 			return report.Report{Capabilities: raw, Text: text}
 		}
 	},
+}
+
+// limitsOf is the plans' limits out of the server's capabilities, for
+// --limits (t300): as JSON, the answer cut to its plans and its diagrams'
+// plans, each as it came and where it was, so that a path into the whole
+// answer reads the same in this one; and as text, a table of each under a
+// line saying which it is. With no key set (keyless), the anonymous
+// plan's column is marked, and a line under them says why. Which plan a
+// key is on is the server's to say, and it does not yet: with a key, no
+// column is marked.
+func limitsOf(raw json.RawMessage, keyless bool) (json.RawMessage, string, error) {
+	charts, diagrams, err := plansIn(raw)
+	if err != nil {
+		return nil, "", err
+	}
+	var (
+		cut  []string
+		text strings.Builder
+	)
+	if charts != nil {
+		cut = append(cut, `"plans":`+string(charts))
+		if err := writeLimits(&text, "a chart's limits, each plan's:", charts, keyless); err != nil {
+			return nil, "", fmt.Errorf("plans: %w", err)
+		}
+	}
+	if diagrams != nil {
+		if text.Len() > 0 {
+			text.WriteString("\n")
+		}
+		cut = append(cut, `"diagrams":{"plans":`+string(diagrams)+"}")
+		if err := writeLimits(&text, "a diagram's limits, each plan's (a diagram counts as a chart in the rates above):", diagrams, keyless); err != nil {
+			return nil, "", fmt.Errorf("diagrams: %w", err)
+		}
+	}
+	if keyless {
+		text.WriteString("\nNo key is set, so the anonymous plan's limits are yours, counted for this address.\n")
+	} else {
+		text.WriteString("\nA key is set: which plan it is on, the server does not say yet.\n")
+	}
+	return json.RawMessage("{" + strings.Join(cut, ",") + "}"), text.String(), nil
+}
+
+// plansIn is the answer's plans, a chart's limits, and its diagrams'
+// plans, each nil when it has none, and an error when it has neither.
+func plansIn(raw json.RawMessage) (charts, diagrams json.RawMessage, err error) {
+	if charts, err = fieldOf(raw, "plans"); err != nil {
+		return nil, nil, err
+	}
+	if d, err := fieldOf(raw, "diagrams"); err == nil && d != nil {
+		if diagrams, err = fieldOf(d, "plans"); err != nil {
+			return nil, nil, fmt.Errorf("diagrams: %w", err)
+		}
+	}
+	if charts == nil && diagrams == nil {
+		return nil, nil, errors.New("it names no plan's limits")
+	}
+	return charts, diagrams, nil
+}
+
+// writeLimits writes plans as a table under title, a column a plan, the
+// anonymous one marked as the caller's when keyless.
+func writeLimits(w *strings.Builder, title string, plans json.RawMessage, keyless bool) error {
+	table, err := columnsTable("limits", plans)
+	if err != nil {
+		return err
+	}
+	for i, plan := range table[0] {
+		if keyless && i > 0 && plan == anonymousPlan {
+			table[0][i] += " (yours)"
+		}
+	}
+	w.WriteString(title + "\n")
+	writeColumns(w, table)
+	return nil
+}
+
+// anonymousPlan is the plan that holds where no key is sent.
+const anonymousPlan = "anonymous"
+
+// keyless is whether no key is set for the server at base: in neither
+// CHARTSHOT_KEY nor the credentials file. A key that cannot be read is
+// not none: it is the request's to refuse.
+func keyless(inv *Invocation, base string) bool {
+	found, err := cred.Default(inv.Getenv).For(base)
+	return err == nil && found == nil
+}
+
+// fieldOf is the value of the field called name in an object, nil when
+// it has none.
+func fieldOf(raw json.RawMessage, name string) (json.RawMessage, error) {
+	fields, err := objectFields(raw)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range fields {
+		if f.name == name {
+			return f.value, nil
+		}
+	}
+	return nil, nil
 }
 
 // capabilitiesOf is the server's capabilities: the copy kept while the

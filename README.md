@@ -297,7 +297,7 @@ time.
 Without an account, charts carry a small mark and have limits a minute
 and a day. The plans and their numbers are on the
 [pricing page](https://charts.littleguy.dev/pricing);
-`chartshot capabilities` prints them as the server has them now. When
+`chartshot capabilities --limits` prints them as the server has them now. When
 a limit is reached, the error says how long to wait. A link counts
 once, against the address that first opens it; Cloudflare's cache
 serves it after that. Opened past a limit, its image says so.

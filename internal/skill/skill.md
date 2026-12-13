@@ -175,9 +175,9 @@ a corner clear of its text. A diagram counts as a chart, and may be
 what it cut. A chart refused or failed counts nothing; a validate
 counts toward the minute only. When a limit is reached the
 error says how long to wait (exit 7); a wait of up to 10 seconds
-chartshot sits through itself, twice at most. `chartshot capabilities`
-gives every plan's limits as the server has them now, and what does
-not draw. Accounts, and keys to raise the limits, are coming: there is
+chartshot sits through itself, twice at most.
+`chartshot capabilities --limits` gives every plan's limits as the
+server has them now, yours marked. Accounts, and keys to raise the limits, are coming: there is
 no key to give yet. When there is, it goes in `CHARTSHOT_KEY`, never on
 the command line, and an error never prints it.
 

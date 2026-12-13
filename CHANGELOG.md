@@ -6,6 +6,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot capabilities --limits` prints each plan's limits alone, a
+  chart's and a diagram's, each table under a line saying which it is,
+  where before they sat among the chart types, option keys and diagram
+  pages. With no key set, the anonymous plan's column is marked as the
+  caller's. With `--json` it is the server's `plans` and the diagrams'
+  `plans` as they came, at the same paths as in the whole answer.
+
 ### Changed
 
 - `chartshot csv`'s notes on stderr come in two groups after the line
