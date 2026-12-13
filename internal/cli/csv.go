@@ -1520,7 +1520,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count}
+	p.ys = p.drawnOrder()
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -1965,6 +1966,9 @@ type csvPlot struct {
 	ys          []int
 	kind, xKind string
 	title       string
+	// counts is whether its numbers are --count's, of which a name not
+	// met is 0, not a gap.
+	counts bool
 	// across is whether a heatmap's rows lie along x, a long table's
 	// (acrossX), or up the side, the file's grid's; shares whether its
 	// numbers are --share's, a scale to 100%.

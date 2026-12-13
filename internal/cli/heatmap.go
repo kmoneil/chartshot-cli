@@ -2,6 +2,7 @@ package cli
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -55,12 +56,8 @@ func (a csvAsk) acrossX() bool {
 // colour. Three runs of fourteen wrote one by hand: a cohort's weeks, a
 // confusion matrix, commits by weekday and hour.
 func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
+	p.t = p.t.wholeRun(p.xi, map[bool]string{true: "0"}[p.counts])
 	t := p.t
-	if p.across {
-		// Up the side, days or months in the calendar's order, where
-		// they came in the order first seen (Tue, Mon, Wed).
-		p.ys = calendarOrdered(t, p.ys)
-	}
 	xs, ys := p.xNames(), p.names()
 	if !p.across {
 		xs, ys = ys, xs
@@ -172,4 +169,50 @@ func (p csvPlot) heatBounds(least, most float64) (low, high float64, colours []a
 		high = low + 1
 	}
 	return low, high, colours
+}
+
+// wholeRun is t with a row of empty cells for each whole number missing
+// between its least x and its most, where each x is a whole number and
+// they rise: a heatmap's axis of hours ran 6, 9, 10, 14, 23, the hours
+// no row has closed up, and a gap in the day read as none (t309). Its
+// rows are only drawn, so they carry no line of the file; each cell is
+// fill, "0" for a count, else a gap. Numbers 100 or more apart are left
+// as they are: no run, but names written in digits.
+func (t *csvTable) wholeRun(xi int, fill string) *csvTable {
+	var at []int
+	for _, row := range t.rows {
+		n, err := strconv.Atoi(strings.TrimSpace(row[xi]))
+		if err != nil || len(at) > 0 && n <= at[len(at)-1] {
+			return t
+		}
+		at = append(at, n)
+	}
+	if len(at) < 2 || at[len(at)-1]-at[0]+1 == len(at) || at[len(at)-1]-at[0] >= 100 {
+		return t
+	}
+	out := *t
+	out.rows = nil
+	for r, row := range t.rows {
+		for n := at[max(r-1, 0)] + 1; r > 0 && n < at[r]; n++ {
+			empty := make([]string, len(row))
+			for i := range empty {
+				empty[i] = fill
+			}
+			empty[xi] = strconv.Itoa(n)
+			out.rows = append(out.rows, empty)
+		}
+		out.rows = append(out.rows, row)
+	}
+	return &out
+}
+
+// drawnOrder is p's columns in the order they are drawn: a heatmap's up
+// the side, days or months in the calendar's order, where they came in
+// the order first seen (Tue, Mon, Wed); and named so on stderr, which
+// named them in the file's order (t309).
+func (p csvPlot) drawnOrder() []int {
+	if p.kind == "heatmap" && p.across {
+		return calendarOrdered(p.t, p.ys)
+	}
+	return p.ys
 }

@@ -62,3 +62,30 @@ func TestCSVHeatmap(t *testing.T) {
 		}
 	}
 }
+
+// A heatmap of hours keeps an hour no row has, where the axis's names
+// closed up round it, and a gap in the day read as none; a count's cells
+// there are 0, as a day not met in an hour is, and others' are gaps.
+// stderr names the days in the order drawn, Mon to Sun, where it named
+// them as the file met them (t309).
+func TestCSVHeatmapKeepsTheHoursNoRowHas(t *testing.T) {
+	r := csvIn("hour,weekday\n9,Mon\n10,Sun\n9,Fri\n14,Thu\n23,Wed\n6,Tue\n9,Sat\n9,Mon\n", "-x", "hour", "--by", "weekday", "--count", "--type", "heatmap")
+	o := optionOf(t, r)
+	if hours := path(t, o, "xAxis", "data").([]any); len(hours) != 18 || hours[0] != "6" || hours[1] != "7" || hours[17] != "23" ||
+		len(path(t, o, "series", 0, "data").([]any)) != 18*7 {
+		t.Errorf("hours: %s", jsonOf(path(t, o, "xAxis", "data")))
+	}
+	if !strings.Contains(r.stderr, "heatmap of Mon, Tue, Wed, Thu, Fri, Sat, Sun by hour") {
+		t.Errorf("stderr: %q", r.stderr)
+	}
+	r = csvIn("hour,weekday,v\n9,Mon,3\n10,Sun,4\n14,Thu,2\n", "-x", "hour", "--by", "weekday", "-y", "v", "--type", "heatmap")
+	o = optionOf(t, r)
+	if jsonOf(path(t, o, "xAxis", "data")) != `["9","10","11","12","13","14"]` || len(path(t, o, "series", 0, "data").([]any)) != 3 {
+		t.Errorf("a sum's gaps: %s", jsonOf(o))
+	}
+	// Numbers far apart are names written in digits, not a run.
+	r = csvIn("id,weekday\n100,Mon\n900,Tue\n", "-x", "id", "--by", "weekday", "--count", "--type", "heatmap")
+	if jsonOf(path(t, optionOf(t, r), "xAxis", "data")) != `["100","900"]` {
+		t.Errorf("ids: %s", jsonOf(path(t, optionOf(t, r), "xAxis", "data")))
+	}
+}

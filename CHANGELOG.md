@@ -121,6 +121,12 @@ notes, and will not publish a version without one (RELEASING.md).
   to 0, was still said to run about its numbers, not from 0, with
   `--from-zero` named. The note is left out where the axis starts at 0
   after all.
+- `chartshot csv --type heatmap` of hours left out the hours no row
+  has, so 9, 10, 14 stood side by side and a gap in the day read as
+  none. Whole numbers along an axis keep each one between the least and
+  the most, its cells 0 for a `--count` and empty otherwise. stderr
+  names the days in the order they are drawn, Mon to Sun, where it
+  named them as the file met them.
 
 ## [0.4.2] - 2026-12-13
 
