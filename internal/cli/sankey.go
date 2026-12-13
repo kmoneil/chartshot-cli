@@ -514,15 +514,18 @@ func sankeyRoom(flows []flow, names []string, labels map[string]string, ends int
 	// Each column's bar and the gap to the next: the widest name between
 	// and the space between it and its bar.
 	at := left + 24 + 7*ends + (columns-1)*(7*inner+sankeyNodeGap+sankeyNodeWidth) + sankeyNodeWidth
-	if _, wide := ask.likertWide(0); at <= wide {
+	_, wide := ask.likertWide(0)
+	if at <= wide {
 		space.left = left
 		return space
 	}
 	if ask.slide {
 		at = at * 4 / 3
 	}
-	space.note = fmt.Sprintf("the first names, %s, are written over the bands that leave them, for want of room left of them: -w %d or wider has it",
-		listed(firstFew(space.firsts, 3)), (at+99)/100*100)
+	// csv's -w: where the names go is written in the file, and render -w
+	// 800 drew it wider with them still on the bands (t318).
+	space.note = fmt.Sprintf("the first names, %s, are written over the bands that leave them, for want of room left of them at %d wide: csv -w %d or wider writes them clear, which render -w does not",
+		listed(firstFew(space.firsts, 3)), wide, (at+99)/100*100)
 	return space
 }
 

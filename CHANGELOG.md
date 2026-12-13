@@ -127,6 +127,11 @@ notes, and will not publish a version without one (RELEASING.md).
   the most, its cells 0 for a `--count` and empty otherwise. stderr
   names the days in the order they are drawn, Mon to Sun, where it
   named them as the file met them.
+- A sankey whose first names had no room left of their bars said
+  `-w 800 or wider has it`, which held only for `csv`: where the names
+  go is written in the file, and `render -w 800` drew it wider with
+  them still on the bands. The note now names the width it was laid
+  out for and says it is csv's `-w`.
 
 ## [0.4.2] - 2026-12-13
 

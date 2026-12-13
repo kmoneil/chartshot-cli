@@ -2327,7 +2327,7 @@ func TestCSVWritesASankeysFirstNamesLeftWhereThereIsRoom(t *testing.T) {
 	if o := optionOf(t, r); first(o) != `{"formatter":"Budget 2026  550.500 €"}` || path(t, o, "series", 0, "left") != 16.0 {
 		t.Errorf("at 600: %s", jsonOf(path(t, o, "series", 0)))
 	}
-	if !strings.Contains(r.stderr, "chartshot csv: the first names, Budget 2026, are written over the bands that leave them, for want of room left of them: -w 800 or wider has it\n") {
+	if !strings.Contains(r.stderr, "chartshot csv: the first names, Budget 2026, are written over the bands that leave them, for want of room left of them at 600 wide: csv -w 800 or wider writes them clear, which render -w does not\n") {
 		t.Errorf("at 600: %q", r.stderr)
 	}
 	r = csvIn(budget, "--type", "sankey", "-w", "800")
