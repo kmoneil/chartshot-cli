@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"math"
+	"slices"
+	"strings"
 )
 
 // A line's y axis about its numbers (t162): from 0, a line of numbers
@@ -117,4 +119,15 @@ func (p csvPlot) offZeroNotes() []string {
 	}
 	return []string{fmt.Sprintf("the y %s of %s %s about %s numbers, not from 0: --from-zero draws %s from 0",
 		plural(len(names), "axis", "axes"), listed(names), plural(len(names), "runs", "run"), plural(len(names), "its", "their"), plural(len(names), "it", "them"))}
+}
+
+// fromZeroAfterAll is notes less the one that says the y axis is drawn
+// about its numbers, where option's axis starts at 0 or under after all:
+// --limit 2,8 takes it half a step under 2, to 0, and the note still
+// named --from-zero (t316).
+func fromZeroAfterAll(option obj, notes []string) []string {
+	if least, ok := keyOf(objOf(keyOf(option, "yAxis")), "min").(float64); !ok || least > 0 {
+		return notes
+	}
+	return slices.DeleteFunc(notes, func(n string) bool { return strings.HasPrefix(n, "the y axis runs about the numbers") })
 }

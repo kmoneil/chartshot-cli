@@ -2217,7 +2217,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	notes = append(notes, nonEmpty([]string{p.unevenNote()})...)
 	if p.target != nil && lineKind(p.kind) {
 		option, more := p.targetLine()
-		return option, append(notes, more...), nil
+		return option, append(fromZeroAfterAll(option, notes), more...), nil
 	}
 	if p.target != nil {
 		option, more, bad := p.targetOption()

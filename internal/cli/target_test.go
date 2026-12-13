@@ -232,3 +232,18 @@ func TestCSVTargetsSpanTheirBands(t *testing.T) {
 		t.Errorf("the file's own axis: %s", jsonOf(path(t, o, "xAxis")))
 	}
 }
+
+// A range's low end under the numbers takes a line's axis half a step
+// under it, and where that is 0, the axis is from 0 and stderr does not
+// say it is not (t316): --limit 2,8 drew from 0 and named --from-zero.
+// Where the axis stays about the numbers, the note stays.
+func TestCSVALimitThatReachesZeroSaysNoMoreItIsOff(t *testing.T) {
+	r := csvIn("d,v\n2026-01-01,4\n2026-01-02,5\n2026-01-03,11\n2026-01-04,6\n2026-01-05,3.8\n", "--type", "line", "--limit", "2,8")
+	if path(t, optionOf(t, r), "yAxis", "min") != 0.0 || strings.Contains(r.stderr, "not from 0") {
+		t.Errorf("--limit 2,8: %s; %q", jsonOf(path(t, optionOf(t, r), "yAxis")), r.stderr)
+	}
+	r = csvIn("d,v\n2026-01-01,40\n2026-01-02,50\n2026-01-03,110\n2026-01-04,60\n2026-01-05,38\n", "--type", "line", "--limit", "45,80")
+	if !strings.Contains(r.stderr, "the y axis runs about the numbers, 38 to 110, not from 0") {
+		t.Errorf("--limit 45,80: %q", r.stderr)
+	}
+}

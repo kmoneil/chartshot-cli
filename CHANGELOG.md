@@ -117,6 +117,10 @@ notes, and will not publish a version without one (RELEASING.md).
   the size and `--dpr` beside the points, in the CLI and the MCP tools.
 - `chartshot csv --slide -w 640 -h 540` said the chart was laid out for
   800 by 450, where the file carries 640 by 540. It says 640 by 540.
+- A line with `--limit 2,8`, its axis taken under the range's low end
+  to 0, was still said to run about its numbers, not from 0, with
+  `--from-zero` named. The note is left out where the axis starts at 0
+  after all.
 
 ## [0.4.2] - 2026-12-13
 
