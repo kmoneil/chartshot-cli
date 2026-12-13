@@ -36,6 +36,12 @@ notes, and will not publish a version without one (RELEASING.md).
   carried two `markArea` keys, and the second won. The outage is now
   added to the limit's band, with its own colour and name, as a line of
   `--mark`'s is added to the limit's lines.
+- `chartshot csv --rolling N` drew a series' mean past its last number:
+  a training run that stopped at step 2370 had a mean of its last few
+  losses drawn on to step 2600, since a gap is left out of a window's
+  mean. A mean now ends where its series ends, and a series that
+  starts late has no mean for its own first N-1 rows, as the table's
+  first N-1 have none.
 
 ## [0.4.2] - 2026-12-13
 

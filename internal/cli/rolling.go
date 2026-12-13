@@ -31,10 +31,10 @@ func (a csvAsk) rollingMistake() string {
 
 // rolled is t with each of the columns ys the mean of its last n rows
 // (t223), named for it, visits (7-day mean), and the table it was made
-// from kept as unrolled, whose numbers are drawn faint behind. The first
-// n-1 rows have no mean, which a mean of fewer would pass off as one;
-// within a window a gap is left out of the mean, and a window of gaps is
-// one. Three runs of fourteen smoothed a noisy series in a script first:
+// from kept as unrolled, whose numbers are drawn faint behind. A
+// series' first n-1 rows have no mean, which a mean of fewer would pass
+// off as one, nor do the rows past its last number; within a window a
+// gap is left out of the mean, and a window of gaps is one. Three runs of fourteen smoothed a noisy series in a script first:
 // daily actives with the week's rhythm, a loss by step, a stock's price.
 func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*csvTable, string, *report.Report) {
 	if split {
@@ -55,8 +55,16 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*c
 	unit := t.rollingUnit(xi, xKind)
 	places := t.places(ys)
 	for c, i := range ys {
+		first, last := t.numbered(i)
 		for r := range t.rows {
-			out.rows[r][i] = t.windowMean(i, r, n, places[c])
+			// Each series' own first n-1 rows have no mean, and none
+			// past its last number: a run that stopped at step 2370 drew a
+			// mean of its last few to 2600 (t311).
+			if r >= first+n-1 && r <= last {
+				out.rows[r][i] = t.windowMean(i, r, n, places[c])
+			} else {
+				out.rows[r][i] = ""
+			}
 		}
 		out.header[i] = fmt.Sprintf("%s (%d-%s mean)", t.header[i], n, unit)
 		// Written with a point and scaled already.
@@ -78,6 +86,21 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*c
 		note += "; the dates are not evenly apart, so each mean's " + strconv.Itoa(n) + " rows are no one length of time"
 	}
 	return &out, note, nil
+}
+
+// numbered is the first and last rows of column i that hold a number,
+// and -1, -2 where none does.
+func (t *csvTable) numbered(i int) (int, int) {
+	first, last := -1, -2
+	for r, row := range t.rows {
+		if _, gap, ok := t.cell(i, row[i]); ok && !gap {
+			if first < 0 {
+				first = r
+			}
+			last = r
+		}
+	}
+	return first, last
 }
 
 // windowMean is the cell of column i's mean at row r over its last n

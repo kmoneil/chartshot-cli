@@ -31,6 +31,17 @@ func TestCSVRollingMeans(t *testing.T) {
 	if got := jsonOf(path(t, o, "series", 0, "data")); !strings.HasSuffix(got, `,null],[1767312000000,15],[1767398400000,20],[1767484800000,null],[1767571200000,40]]`) || path(t, o, "series", 0, "name") != "visits (2-day mean)" {
 		t.Errorf("days: %s %s", path(t, o, "series", 0, "name"), got)
 	}
+	// A mean ends where its series does, and begins n-1 rows into its
+	// numbers, where a run starts late (t311): a run that stopped at step
+	// 2370 drew a mean of its last few to 2600.
+	runs := "step,a,b\n0,1,\n1,2,\n2,3,5\n3,nan,6\n4,nan,7\n5,nan,8\n"
+	o = optionOf(t, csvIn(runs, "--rolling", "3"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[[0,null],[1,null],[2,2],[3,null],[4,null],[5,null]]` {
+		t.Errorf("ended: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 1, "data")); got != `[[0,null],[1,null],[2,null],[3,null],[4,6],[5,7]]` {
+		t.Errorf("begun late: %s", got)
+	}
 	uneven := "day,visits\n2026-01-01,10\n2026-01-02,20\n2026-01-05,40\n"
 	if r := csvIn(uneven, "--rolling", "2"); !strings.Contains(r.stderr, "the dates are not evenly apart, so each mean's 2 rows are no one length of time") ||
 		!strings.Contains(r.stderr, "its row and the one before it, the first left out") {
