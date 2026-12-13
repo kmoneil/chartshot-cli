@@ -124,7 +124,8 @@ left out, text over text, on a series' line or under a mark, labels cut
 short or left out for want of room (a pie's, a treemap's), a mark's
 label wider than its pin, text or a shape (a pie, a
 radar) past an edge, a bar its axis's `min` or `max` cuts short,
-category names a crowded axis leaves out, 0 or less on a log axis, a
+category names a crowded axis leaves out (not those of a run, Q1 to Q4,
+whose drawn names tell the rest), 0 or less on a log axis, a
 placeholder drawn as written (`{d}` on a bar), a layout cut short, a
 series that draws nothing (an `encode` naming no column). The chart still draws. Overlap
 and edges depend on the size: validate at the `-w` and `-h` to draw. A warning of severity `error` means the chart cannot
