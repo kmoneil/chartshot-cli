@@ -598,7 +598,7 @@ render does; the option is then not kept.
   point; `--slide`, larger text for `-w 800 -h 450` (taller for
   panels), the size the file carries.
 - `--mark 2026-03-02=v1.0` draws a line at a date or name along x,
-  `START/END=outage` a band.
+  `START/END=outage` a band; `--mark-from COLUMN`, comments.
 - `--type likert` draws a survey (a row a person, a column a
   question) as bars of shares about the middle answer; `-y Q --by
   role`, one question with a bar a role.
