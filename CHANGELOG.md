@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render --grey` also writes NAME-grey.png beside a PNG:
+  each pixel at its luminance, its alpha kept, made on this machine
+  from the image the server drew (nothing more is sent), to see before
+  print that no colour carries a meaning alone. `--dark`'s image gets
+  its own. stdout and `--json` name both files. Refused for an SVG,
+  text, and `-o -`.
 - `chartshot csv --missing VALUES` reads the numbers a logger writes
   for a fault (`--missing -999,85.0`) as gaps, in every column but x,
   compared as numbers (85,0 in a German file is 85.0), and before the

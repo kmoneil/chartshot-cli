@@ -58,6 +58,8 @@ type batch struct {
 	sheet bool
 	// crop is --crop's region of the one image drawn.
 	crop cropFlag
+	// grey is --grey: each PNG in greys too, beside it.
+	grey bool
 	// sets is --set's settings, put into each chart's option.
 	sets []setting
 	// style is --style's file as read, laid under each chart, or nil.
@@ -497,11 +499,15 @@ func batchReport(rows []report.Input, drawn []report.Report) report.Report {
 		rep.Notes = append(rep.Notes, drawn[i].Notes...)
 		rep.Ahead += drawn[i].Ahead
 		if row.Result == report.ResultDrawn {
-			for _, o := range drawn[i].Outputs {
+			text.WriteString(row.Output + "\n")
+			for n, o := range drawn[i].Outputs {
 				o.Input = row.Input
 				rep.Outputs = append(rep.Outputs, o)
+				if n > 0 {
+					// --grey's, beside the image.
+					text.WriteString(o.Path + "\n")
+				}
 			}
-			text.WriteString(row.Output + "\n")
 			if ms := drawn[i].RenderMs; ms != nil {
 				if rep.RenderMs == nil {
 					rep.RenderMs = new(int64)

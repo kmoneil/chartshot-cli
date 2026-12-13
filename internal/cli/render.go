@@ -30,7 +30,9 @@ var renderCommand = Command{
 		"option.png in the working directory, or option.svg with --svg; an option\n" +
 		"from stdin needs -o. stdout is the path written, one line. -w and -h\n" +
 		"are its size in pixels, --dpr 2 makes a PNG sharp on a high-density\n" +
-		"screen, and --theme dark draws it dark.\n" +
+		"screen, and --theme dark draws it dark. --grey writes NAME-grey.png beside\n" +
+		"a PNG, its greys made here, to see before print that no colour carries\n" +
+		"a meaning alone.\n" +
 		"\n" +
 		"Each warning the server finds is a line on stderr,\n" +
 		"`severity path: message`, and the image is still written: exit 4. With\n" +
@@ -139,6 +141,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.table, "table", false, "with --html, the tags in an HTML <table>, a row a name: csv -d's NAME.json and NAME-number.json in one, a sparkline and its number tile")
 	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv writes one of each chart, its numbers said), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
 	fs.Var(&b.crop, "crop", cropHelp)
+	fs.BoolVar(&b.grey, "grey", false, greyHelp)
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindCheckColors(fs)
@@ -294,6 +297,8 @@ type destination struct {
 	// comment is --comment's prefix, which begins each line of text,
 	// "" for none.
 	comment string
+	// grey is --grey: a PNG in greys beside the one drawn.
+	grey bool
 }
 
 // destinationOf is where the image of the option or the diagram in input
@@ -368,10 +373,15 @@ func (b batch) checked(d destination, chart *chartOptions, input string) (destin
 	if bad := cmp.Or(chart.textMistake(d.format, d.diagram, input), b.imageMistake(input, d.format)); bad != "" {
 		return destination{}, bad
 	}
-	if b.comment != "" && d.format != "txt" {
+	switch {
+	case b.comment != "" && d.format != "txt":
 		return destination{}, fmt.Sprintf("--comment begins each line of text with PREFIX, for a comment in source code, and %s is drawn here: give --txt", aFormat(d.format))
+	case b.grey && d.format != "png":
+		return destination{}, fmt.Sprintf("--grey writes a PNG's greys beside it, and %s is drawn here: draw a .png", aFormat(d.format))
+	case b.grey && d.path == "-":
+		return destination{}, "--grey writes NAME-grey.png beside the image, and `-o -` writes the image to stdout: name a file"
 	}
-	d.comment = b.comment
+	d.comment, d.grey = b.comment, b.grey
 	return d, ""
 }
 
@@ -547,6 +557,9 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 		}
 		rep.Outputs = []report.Output{output}
 		rep.Text = dest.path + "\n"
+		if dest.grey {
+			return writeGrey(rep, dest, d.bytes, output)
+		}
 	}
 	return rep
 }
