@@ -102,18 +102,24 @@ func (p csvPlot) tileNumber(i int, ask csvAsk) (v float64, at string, n int) {
 
 // tileSaid is what column i's tile says, in full, for its alternative
 // text (described): gateway: 13,232,585, the sum of its 288 rows, where
-// the tile writes 13.2M (t206).
+// the tile writes 13.2M (t206); each multiplied by 5, under --scale.
 func (p csvPlot) tileSaid(name string, i int, v float64, at string, n int, ask csvAsk) string {
 	whole := ask
 	whole.full = true
 	text, _ := p.tileText(i, v, whole, shortFrom)
 	rows := fmt.Sprintf("%d %s", n, plural(n, "row", "rows"))
 	how := "the sum of its " + rows
+	each := ", each"
 	switch {
 	case ask.last:
-		how = "the newest, at " + at
+		how, each = "the newest, at "+at, ","
 	case ask.mean:
 		how = "the mean of its " + rows
+	}
+	// --scale's factor is said: the sum of 288 rows was five times the
+	// sum the file's cells add up to (t278).
+	if i < len(p.t.numbers) && p.t.numbers[i].scale != 0 {
+		how += each + " multiplied by " + formatNumber(p.t.numbers[i].scale)
 	}
 	return name + ": " + text + ", " + how
 }

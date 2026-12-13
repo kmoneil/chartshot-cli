@@ -19,6 +19,10 @@ func TestCSVScalesAColumnAndSaysWhereARateIsSummed(t *testing.T) {
 	if !strings.Contains(r.stderr, "requests_per_min 15,000\n") || !strings.Contains(r.stderr, "chartshot csv: requests_per_min is multiplied by 5 (--scale)\n") || strings.Contains(r.stderr, "is a rate") {
 		t.Errorf("scaled: %s", r.stderr)
 	}
+	// Its alternative text says so: it was the sum alone (t278).
+	if got := path(t, chartOf(optionOf(t, r)), "aria", "label", "description"); got != "requests_per_min: 15,000, the sum of its 3 rows, each multiplied by 5" {
+		t.Errorf("the tile's text: %v", got)
+	}
 	// A line of it is drawn as scaled, and to the places the two are
 	// written to.
 	o := optionOf(t, csvIn("d,ms\n2026-12-01,0.1\n2026-12-02,0.2\n", "--scale", "ms=3"))

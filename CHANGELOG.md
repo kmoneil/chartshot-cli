@@ -60,6 +60,9 @@ notes, and will not publish a version without one (RELEASING.md).
   one line tall. Each line is now a text of its own, the last 8 pixels
   over the edge and each before it a line higher, and `--over` reads a
   file of either kind as one footnote.
+- A number tile under `--scale gateway=5` said in its alternative text
+  `gateway: 13,232,585, the sum of its 288 rows`, five times the sum
+  of the file's cells. It now says `..., each multiplied by 5`.
 
 ## [0.4.2] - 2026-12-13
 
