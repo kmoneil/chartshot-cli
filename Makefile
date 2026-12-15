@@ -78,12 +78,17 @@ fuzz:
 		done; \
 	done
 
+# gofmt is the one of the Go that builds here, the toolchain go.mod asks
+# for, not whichever is first on PATH: an older gofmt aligns a map's
+# values otherwise, so a file passed here and failed CI's check.
+GOFMT = "$$(go env GOROOT)/bin/gofmt"
+
 fmt:
-	gofmt -w .
+	$(GOFMT) -w .
 
 # gofmt -l exits 0 whatever it finds, so the list itself is the check.
 fmt-check:
-	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then \
+	@out="$$($(GOFMT) -l .)"; if [ -n "$$out" ]; then \
 		echo "not gofmt'd (run make fmt):"; echo "$$out"; exit 1; fi
 
 # The name of the library whose options the server reads is in no file,
