@@ -8,12 +8,25 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `--accept CODE` on `render`, `validate`, `url` and `csv` when it
+  draws takes a known warning as known: `--accept W1001` wherever it
+  is, `--accept W1001@series[0].bogusKey` at that path alone, and a
+  diagram's `W0123@12` at that line. An accepted warning still prints,
+  its line begun `accepted`, and does not count: with nothing else
+  found the exit is 0, and under `--strict` the image is written, so
+  `--strict --accept ...` is the build that stops on anything new.
+  `validate` says `ok, 2 accepted`. An error is never accepted, and an
+  `--accept` that met no warning is a note on stderr, the exit the
+  same. `--json` marks each with `"accepted": true`.
 - `--json` says what the server drew, in its words: each of `render`'s
   `outputs` has a `description` (`Bar chart, 4 bars: highest Q4 19,
   lowest Q3 11.`), and `validate` and `url` add one.
 
 ### Changed
 
+- Each warning's line on stderr ends with its code, as a diagram's did:
+  `warning bogus: unknown key ignored (W1001)`, the code `--accept`
+  takes, and a chart's warning in `--json` has its `code`.
 - An image's alt text (`url --markdown` and `--html`, `render --html`)
   says what was drawn, in the server's words, after the title:
   `Sales by quarter. Bar chart, 4 bars: highest Q4 19, lowest Q3 11.`,

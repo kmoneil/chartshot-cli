@@ -351,7 +351,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				}
 				warnings := warningsOf(v.Warnings)
 				errs, others := tally(warnings)
-				text := verdict(v.OK, errs, others) + "\n"
+				text := verdict(v.OK, errs, others, 0) + "\n"
 				if len(warnings) > 0 {
 					text += chartHint(warnings) + warningLines(warnings)
 				}
@@ -398,7 +398,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				}
 				warnings := diagnosticsOf(v.Warnings, "")
 				errs, others := tally(warnings)
-				text := verdict(v.OK, errs, others) + "\n"
+				text := verdict(v.OK, errs, others, 0) + "\n"
 				switch {
 				case !v.OK:
 					text += "the diagram is not drawn while it has an error; fix each where it points\n"

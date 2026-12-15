@@ -208,8 +208,8 @@ func TestRenderWritesTheImageWithItsWarnings(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
 	r := serveRecorded(t, "render_warnings").chartshot("render", "option.json", "-o", "chart.png")
 	want := result{exitcode.Warnings.Int(), "chart.png\n",
-		"warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
-			"warning bogus: unknown key ignored\n" + warningsHint}
+		"warning series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)\n" +
+			"warning bogus: unknown key ignored (W1001)\n" + warningsHint}
 	if r != want {
 		t.Fatalf("got  %+v\nwant %+v", r, want)
 	}
@@ -248,8 +248,8 @@ func TestStrictWritesNothingWhenThereAreWarnings(t *testing.T) {
 	if r.code != exitcode.StrictRefusal.Int() || r.stdout != "" {
 		t.Fatalf("%+v", r)
 	}
-	want := "warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
-		"warning bogus: unknown key ignored\n" +
+	want := "warning series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)\n" +
+		"warning bogus: unknown key ignored (W1001)\n" +
 		"chartshot render: Warnings under --strict: the server found 2 warnings, so nothing was written (strict_refusal)\n" +
 		"fix the option where each warning points, or leave out --strict to write the image with them\n"
 	if r.stderr != want {
@@ -292,7 +292,7 @@ func TestRenderToStdoutWritesTheImageAlone(t *testing.T) {
 		t.Errorf("exit %d, stderr %q, %d bytes on stdout", r.code, r.stderr, len(r.stdout))
 	}
 	r = serveRecorded(t, "render_warnings").chartshot("render", "option.json", "-o", "-")
-	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_warnings")) || r.stderr != "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n"+warningsHint {
+	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_warnings")) || r.stderr != "warning series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)\nwarning bogus: unknown key ignored (W1001)\n"+warningsHint {
 		t.Errorf("with warnings: exit %d, stderr %q, %d bytes on stdout", r.code, r.stderr, len(r.stdout))
 	}
 	// "the chart draws" is not said of one with an error, nor of one that
@@ -300,11 +300,11 @@ func TestRenderToStdoutWritesTheImageAlone(t *testing.T) {
 	// A series with no axes to stand on is not drawn, so its chart is
 	// both (t250).
 	r = serveRecorded(t, "render_error").chartshot("render", "option.json", "-o", "-")
-	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_error")) || !strings.HasSuffix(r.stderr, "draws nothing: its only series has an error\n"+errorsHint) {
+	if r.code != exitcode.Warnings.Int() || r.stdout != string(recordedImage(t, "render_error")) || !strings.HasSuffix(r.stderr, "draws nothing: its only series has an error (W1206)\n"+errorsHint) {
 		t.Errorf("with an error: exit %d, stderr %q", r.code, r.stderr)
 	}
 	r = serveRecorded(t, "render_nothing").chartshot("render", "option.json", "-o", "-")
-	if r.code != exitcode.Warnings.Int() || r.stderr != "warning option: draws nothing: no series, graphic or title; series is a list of what to draw\n"+nothingHint {
+	if r.code != exitcode.Warnings.Int() || r.stderr != "warning option: draws nothing: no series, graphic or title; series is a list of what to draw (W1206)\n"+nothingHint {
 		t.Errorf("drawing nothing: exit %d, stderr %q", r.code, r.stderr)
 	}
 	r = serveRecorded(t, "render_svg").chartshot("render", "option.json", "--svg", "-o", "-")

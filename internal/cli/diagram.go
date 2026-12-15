@@ -316,7 +316,7 @@ func diagramFailureIn(err error, baseURL, input, ratio, width string) report.Rep
 // renderDiagram asks the server to draw r, read from input, and writes
 // the image or the text to dest. twin opens what it says of the drawing,
 // for --dark's and --narrow's (batch.twinSaid), or is "".
-func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.DiagramRequest, input string, dest destination, strict bool, twin string) report.Report {
+func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.DiagramRequest, input string, dest destination, j judging, twin string) report.Report {
 	file, bad := openDestination(dest)
 	if bad != nil {
 		return *bad
@@ -351,7 +351,7 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 		d.printed = &p
 	}
 	d.smallestText, d.description = a.SmallestText, a.Description
-	rep := d.write(inv, dest, file, strict)
+	rep := d.write(inv, dest, file, j)
 	said := noteMessages(a.Notes)
 	if rep.Error == nil {
 		// How small its words show, said of every image: getting five
@@ -420,13 +420,14 @@ func formatName(format string) string {
 // validateDiagram asks the server what is wrong with the diagram r, read
 // from input, for command: what it says of a wrap done as --shape asked
 // is a note of command's and no warning (noteMessages).
-func validateDiagram(ctx context.Context, c *api.Client, r api.DiagramRequest, command, input string, strict bool) report.Report {
+func validateDiagram(ctx context.Context, c *api.Client, r api.DiagramRequest, command, input string, j judging) report.Report {
 	v, err := c.ValidateDiagram(ctx, r)
 	if err != nil {
 		return diagramFailure(err, c.BaseURL, input)
 	}
 	warnings := diagnosticsOf(v.Warnings, input)
-	rep := checkedDiagram(v.OK, warnings, strict)
+	j.accept.weigh(warnings)
+	rep := checkedDiagram(v.OK, warnings, j.strict)
 	rep.Description = v.Description
 	if rep.Aside != "" {
 		rep.Aside += wrapHint(r, warnings)
@@ -452,7 +453,7 @@ func checkedDiagram(ok bool, warnings []report.Warning, strict bool) report.Repo
 	rep := report.Report{
 		Exit:     exitcode.OK,
 		Warnings: warnings,
-		Text:     verdict(ok, errs, others) + "\n",
+		Text:     verdict(ok, errs, others, acceptedOf(warnings)) + "\n",
 	}
 	switch {
 	case !ok:
@@ -463,7 +464,7 @@ func checkedDiagram(ok bool, warnings []report.Warning, strict bool) report.Repo
 			Detail: "the server found " + findings(errs, others),
 			Hint:   "fix the diagram where each error points; it is not drawn while it has one",
 		}
-	case len(warnings) > 0 && strict:
+	case errs+others > 0 && strict:
 		rep.Exit = exitcode.StrictRefusal
 		rep.Error = &report.Error{
 			Code:   report.CodeStrictRefusal,
@@ -471,7 +472,7 @@ func checkedDiagram(ok bool, warnings []report.Warning, strict bool) report.Repo
 			Detail: "the server found " + findings(errs, others),
 			Hint:   "fix the diagram where each warning points, or leave out --strict",
 		}
-	case len(warnings) > 0:
+	case errs+others > 0:
 		rep.Exit = exitcode.Warnings
 		rep.Aside = diagramHintFor(warnings)
 	}

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
@@ -30,10 +31,12 @@ var validateCommand = Command{
 		"(or --apng) checks it as its entry is played: a chart with nothing to\n" +
 		"play, a frame too large, a GIF's hard edges on a transparent ground.\n" +
 		"\n" +
-		"Each warning is a line on stderr, `severity path: message`. stdout is\n" +
-		"one line, `ok`, `ok, 2 warnings` or `not ok, 1 error, 2 warnings`.\n" +
-		"Exit 0 when there is nothing to say, 4 for warnings, 3 when a warning is\n" +
-		"an error or the file is not JSON, and with --strict 5 for any warning.\n" +
+		"Each warning is a line on stderr, `severity path: message (code)`.\n" +
+		"stdout is one line, `ok`, `ok, 2 warnings` or `not ok, 1 error, 2\n" +
+		"warnings`. Exit 0 when there is nothing to say, 4 for warnings, 3 when a\n" +
+		"warning is an error or the file is not JSON, and with --strict 5 for\n" +
+		"any warning. --accept CODE, or CODE@PATH, lets a known one be: printed\n" +
+		"as accepted (`ok, 2 accepted`), and not counted.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help validate`.",
 	Parts: []string{"body", "style", "colours", "diagram"},
@@ -62,6 +65,8 @@ var validateCommand = Command{
 
 func bindValidate(fs *flag.FlagSet) Run {
 	strict := fs.Bool("strict", false, "exit 5 when the server finds any warning")
+	accept := &accepts{}
+	bindAccept(fs, accept)
 	svg := fs.Bool("svg", false, "check as an SVG is drawn, not a PNG")
 	gif := fs.Bool("gif", false, "check a chart as its entry is played as a GIF: what does not play, and a transparent ground's hard edges")
 	apng := fs.Bool("apng", false, "check a chart as its entry is played as an animated PNG")
@@ -112,7 +117,7 @@ func bindValidate(fs *flag.FlagSet) Run {
 			if rep != nil {
 				return *rep
 			}
-			return validateDiagram(ctx, c, diagram.request(chart, source, asked), inv.Command.Name, input, *strict)
+			return accept.noted(validateDiagram(ctx, c, diagram.request(chart, source, asked), inv.Command.Name, input, judging{*strict, accept}), inv.Command.Name)
 		}
 		style, said, rep := readStyle(ctx, inv, chart.style, inv.Args)
 		if rep != nil {
@@ -130,7 +135,8 @@ func bindValidate(fs *flag.FlagSet) Run {
 		if asked != "" {
 			format = asked
 		}
-		return noted(validate(ctx, c, chart.with(f.set).request(f.option, format), *strict), inv.Command.Name, append(said, kept...))
+		checked := noted(validate(ctx, c, chart.with(f.set).request(f.option, format), judging{*strict, accept}), inv.Command.Name, append(said, kept...))
+		return accept.noted(checked, inv.Command.Name)
 	}
 }
 
@@ -155,18 +161,19 @@ func validateFormat(svg, gif, apng, txt, ansi bool) (format, bad string) {
 	return "", fmt.Sprintf("--%s each name the format it is checked as: give one", strings.Join(asked, " and --"))
 }
 
-// validate asks the server what is wrong with r.
-func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) report.Report {
+// validate asks the server what is wrong with r, and weighs it as j says.
+func validate(ctx context.Context, c *api.Client, r api.Request, j judging) report.Report {
 	v, err := c.Validate(ctx, r)
 	if err != nil {
 		return animatedFailure(failure(err, c.BaseURL), r.Format)
 	}
 	warnings := warningsOf(v.Warnings)
+	j.accept.weigh(warnings)
 	errs, others := tally(warnings)
 	rep := report.Report{
 		Exit:        exitcode.OK,
 		Warnings:    warnings,
-		Text:        verdict(v.OK, errs, others) + "\n",
+		Text:        verdict(v.OK, errs, others, acceptedOf(warnings)) + "\n",
 		Description: v.Description,
 	}
 	switch {
@@ -180,7 +187,7 @@ func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) re
 			Detail: "the server found " + findings(errs, others),
 			Hint:   "fix the option where each error points",
 		}
-	case len(warnings) > 0 && strict:
+	case errs+others > 0 && j.strict:
 		rep.Exit = exitcode.StrictRefusal
 		rep.Error = &report.Error{
 			Code:   report.CodeStrictRefusal,
@@ -188,7 +195,7 @@ func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) re
 			Detail: "the server found " + findings(errs, others),
 			Hint:   "fix the option where each warning points, or leave out --strict",
 		}
-	case len(warnings) > 0:
+	case errs+others > 0:
 		rep.Exit = exitcode.Warnings
 		rep.Aside = chartHint(warnings)
 	}
@@ -241,9 +248,10 @@ func notDrawn(ws []report.Warning) bool {
 }
 
 // verdict is validate's one line on stdout: "ok", "ok, 2 warnings" or
-// "not ok, 1 error, 2 warnings". ok is the server's word, and errs and
-// others are how many warnings are of severity error and how many not.
-func verdict(ok bool, errs, others int) string {
+// "not ok, 1 error, 2 warnings". ok is the server's word, errs and
+// others are how many warnings are of severity error and how many not,
+// and accepted how many --accept took: "ok, 2 accepted".
+func verdict(ok bool, errs, others, accepted int) string {
 	line := "ok"
 	if !ok {
 		line = "not ok"
@@ -254,20 +262,36 @@ func verdict(ok bool, errs, others int) string {
 	if others > 0 {
 		line += ", " + count(others, "warning")
 	}
+	if accepted > 0 {
+		line += ", " + strconv.Itoa(accepted) + " accepted"
+	}
 	return line
 }
 
 // tally is how many warnings are of severity error, and how many of any
-// other.
+// other, those --accept took left out: they are not counted (t298).
 func tally(warnings []report.Warning) (errs, others int) {
 	for _, w := range warnings {
-		if w.Severity == "error" {
+		switch {
+		case w.Accepted:
+		case w.Severity == "error":
 			errs++
-		} else {
+		default:
 			others++
 		}
 	}
 	return errs, others
+}
+
+// acceptedOf is how many of warnings --accept took.
+func acceptedOf(warnings []report.Warning) int {
+	n := 0
+	for _, w := range warnings {
+		if w.Accepted {
+			n++
+		}
+	}
+	return n
 }
 
 // findings is "1 error and 2 warnings", or the one of them there is.

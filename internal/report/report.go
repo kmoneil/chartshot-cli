@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -212,11 +213,14 @@ type Warning struct {
 	Path     string `json:"path"`
 	Message  string `json:"message"`
 	// Line and Column are where in a diagram's source, from 1, and Code
-	// the kind of finding ("E0100"): a diagram's alone, absent from a
-	// chart's warning.
+	// the kind of finding: a diagram's ("E0100"), and a chart's
+	// ("W1001") from a server since chartshot/t166.
 	Line   int    `json:"line,omitempty"`
 	Column int    `json:"column,omitempty"`
 	Code   string `json:"code,omitempty"`
+	// Accepted is whether --accept took it as known (t298): still
+	// reported, and not counted for exit 4 or --strict.
+	Accepted bool `json:"accepted,omitempty"`
 	// File is the diagram's file as it was given, for its line on stderr.
 	File string `json:"-"`
 }
@@ -494,24 +498,42 @@ func (s said) Write(p []byte) (int, error) {
 }
 
 // WarningLine is a warning as stderr carries it, in the shape the server's
-// own tools use: `severity path: message`, or with several inputs
-// `severity input path: message`, always one line. A diagram's is as a
-// compiler writes one, which an editor reads and jumps to:
+// own tools use: `severity path: message (code)`, or with several inputs
+// `severity input path: message (code)`, always one line. A diagram's is
+// as a compiler writes one, which an editor reads and jumps to:
 // `file:line:column: severity: message (code)`; and one of the whole
 // diagram, at no line (its text too wide for the columns asked, t212),
-// `file: severity: message (code)`.
+// `file: severity: message (code)`. The code is what --accept takes, and
+// an accepted one's severity is `accepted` (t298).
 func WarningLine(w Warning) string {
 	if w.Line > 0 || w.File != "" {
 		return diagramLine(w)
 	}
-	head := oneLine(w.Severity)
+	head := severityOf(w)
 	if w.Input != "" {
 		head += " " + oneLine(w.Input)
 	}
 	if w.Path == "" {
-		return head + ": " + oneLine(w.Message)
+		return head + ": " + oneLine(w.Message) + codeOf(w)
 	}
-	return head + " " + oneLine(w.Path) + ": " + oneLine(w.Message)
+	return head + " " + oneLine(w.Path) + ": " + oneLine(w.Message) + codeOf(w)
+}
+
+// severityOf is how a warning's line begins: its severity, or accepted.
+func severityOf(w Warning) string {
+	if w.Accepted {
+		return "accepted"
+	}
+	return oneLine(w.Severity)
+}
+
+// codeOf is a warning's code as its line ends, " (W1001)", or "" for a
+// warning with none: a chart's from a server before chartshot/t166.
+func codeOf(w Warning) string {
+	if w.Code == "" {
+		return ""
+	}
+	return " (" + oneLine(w.Code) + ")"
 }
 
 // diagramLine is WarningLine for a finding in a diagram's source.
@@ -530,10 +552,7 @@ func diagramLine(w Warning) string {
 	if w.Line > 0 {
 		fmt.Fprintf(&b, "%d:%d: ", w.Line, max(w.Column, 1))
 	}
-	fmt.Fprintf(&b, "%s: %s", oneLine(w.Severity), oneLine(w.Message))
-	if w.Code != "" {
-		b.WriteString(" (" + oneLine(w.Code) + ")")
-	}
+	fmt.Fprintf(&b, "%s: %s%s", severityOf(w), oneLine(w.Message), codeOf(w))
 	return b.String()
 }
 
@@ -550,7 +569,8 @@ func Tally(command string, inputs []Input) string {
 		switch in.Result {
 		case ResultDrawn:
 			drawn++
-			if len(in.Warnings) > 0 {
+			// An accepted warning is not counted (t298).
+			if slices.ContainsFunc(in.Warnings, func(w Warning) bool { return !w.Accepted }) {
 				warned++
 			}
 		case ResultUnchanged:

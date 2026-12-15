@@ -20,14 +20,17 @@ type csvDraw struct {
 	comment           string
 	chart             *chartOptions
 	net               *netOptions
+	// accept is --accept's, weighed with the server's warnings (t298).
+	accept *accepts
 }
 
 // bindCSVDraw declares them on csv's options.
 func bindCSVDraw(fs *flag.FlagSet) *csvDraw {
-	d := &csvDraw{chart: &chartOptions{}}
+	d := &csvDraw{chart: &chartOptions{}, accept: &accepts{}}
 	fs.BoolVar(&d.txt, "txt", false, "draw the chart as text, for a terminal or a code block: to stdout, or to -o's file")
 	fs.BoolVar(&d.ansi, "ansi", false, "draw the chart as text in 24-bit colour, for a terminal: to stdout, or to -o's file")
 	fs.BoolVar(&d.strict, "strict", false, "drawing, write nothing, and exit 5, when the server finds a warning")
+	bindAccept(fs, d.accept)
 	fs.StringVar(&d.comment, "comment", "", commentFlag)
 	fs.StringVar(&d.chart.theme, "theme", "", "drawing, the `name` of a theme, such as dark; the server's default when not given")
 	fs.StringVar(&d.chart.bg, "bg", "", "drawing, the background `colour`: a CSS colour, or transparent; it wins over a theme's ground")
@@ -63,7 +66,7 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 	var given []string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "strict", "theme", "bg", "cols", "rows", "ascii", "comment", "timeout", "no-retry", "dpi", "plays":
+		case "strict", "accept", "theme", "bg", "cols", "rows", "ascii", "comment", "timeout", "no-retry", "dpi", "plays":
 			given = append(given, "--"+f.Name)
 		}
 	})
@@ -109,7 +112,7 @@ func (d *csvDraw) draw(ctx context.Context, inv *Invocation, made report.Report,
 	if bad != nil {
 		return *bad
 	}
-	rep := render(ctx, inv, c, d.chart.with(f.set).request(f.option, dest.format), dest, d.strict)
+	rep := render(ctx, inv, c, d.chart.with(f.set).request(f.option, dest.format), dest, judging{d.strict, d.accept})
 	rep.Notes = append(made.Notes, rep.Notes...)
 	// csv says its notes aside; ahead here, since an aside stands in
 	// place of an error, and the server may yet refuse the chart.
@@ -118,5 +121,5 @@ func (d *csvDraw) draw(ctx context.Context, inv *Invocation, made report.Report,
 	if rep.Exit == exitcode.OK {
 		rep.Exit = made.Exit
 	}
-	return rep
+	return d.accept.noted(rep, inv.Command.Name)
 }

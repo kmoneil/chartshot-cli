@@ -172,8 +172,8 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 		t.Errorf("not a PNG: %v", err)
 	}
 	want := "drawn at 160 by 100, pixel ratio 1, with 2 warnings: " + warningsHint +
-		"warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
-		"warning bogus: unknown key ignored\n"
+		"warning series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)\n" +
+		"warning bogus: unknown key ignored (W1001)\n"
 	if content[1]["text"] != want {
 		t.Errorf("text:\n%s\nwant:\n%s", content[1]["text"], want)
 	}
@@ -195,7 +195,7 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 func TestAStrictDrawToolReturnsNoDrawingWithAWarning(t *testing.T) {
 	srv := serveRecorded(t, "render_warnings", "render_warnings", "render_clean")
 	c := startMCP(t, srv.url)
-	lines := "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n"
+	lines := "warning series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)\nwarning bogus: unknown key ignored (W1001)\n"
 	content, isError := c.call("render_chart", `{"option":`+bars+`,"strict":true}`)
 	if want := "not drawn: strict, and the server found 2 warnings; fix each where it points, or call render_chart again without strict\n" + lines; !isError || len(content) != 1 || content[0]["text"] != want {
 		t.Errorf("strict, warned: %v %v\nwant %q", isError, content, want)
@@ -255,10 +255,10 @@ func TestValidateChartAnswersOkOrNotAndWhere(t *testing.T) {
 	c := startMCP(t, srv.url)
 	for _, want := range []string{
 		"ok\n",
-		"ok, 2 warnings\n" + warningsHint + "warning series[0].itemStyle.color: '#zz' is not a recognised colour\nwarning bogus: unknown key ignored\n",
-		"not ok, 2 errors, 1 warning\n" + errorsHint + "error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
-			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n" +
-			"warning option: draws nothing: its only series has an error\n",
+		"ok, 2 warnings\n" + warningsHint + "warning series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)\nwarning bogus: unknown key ignored (W1001)\n",
+		"not ok, 2 errors, 1 warning\n" + errorsHint + "error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes (E1113)\n" +
+			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes (E1113)\n" +
+			"warning option: draws nothing: its only series has an error (W1206)\n",
 	} {
 		content, isError := c.call("validate_chart", `{"option":`+bars+`}`)
 		if isError || len(content) != 1 || content[0]["text"] != want {
@@ -279,11 +279,11 @@ func TestRenderChartRefusesAChartWithAnErrorOrNothingDrawn(t *testing.T) {
 	c := startMCP(t, srv.url)
 	for _, want := range []string{
 		"not drawn: the server found 2 errors and 1 warning in the option; fix each where it points, then call render_chart again\n" +
-			"error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
-			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n" +
-			"warning option: draws nothing: its only series has an error\n",
+			"error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes (E1113)\n" +
+			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes (E1113)\n" +
+			"warning option: draws nothing: its only series has an error (W1206)\n",
 		"not drawn: the server found 1 warning in the option; fix each where it points, then call render_chart again\n" +
-			"warning option: draws nothing: no series, graphic or title; series is a list of what to draw\n",
+			"warning option: draws nothing: no series, graphic or title; series is a list of what to draw (W1206)\n",
 	} {
 		content, isError := c.call("render_chart", `{"option":`+bars+`}`)
 		if !isError || len(content) != 1 || content[0]["type"] != "text" || content[0]["text"] != want {

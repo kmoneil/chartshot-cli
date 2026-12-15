@@ -116,8 +116,8 @@ $ chartshot validate - <<'EOF'
  "bogus": 1}
 EOF
 ok, 2 warnings
-warning series[0].itemStyle.color: '#zz' is not a recognised colour
-warning bogus: unknown key ignored
+warning series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)
+warning bogus: unknown key ignored (W1001)
 the chart draws, but not as asked where each warning points; fix each there
 $ echo $?
 4
@@ -137,7 +137,10 @@ draw as meant (a bar series with no axes to stand on): `validate` says
 `not ok` and exits 3, and `render` writes what could be drawn and
 exits 4.
 `--strict`, on render, validate and url, makes any warning a failure
-(exit 5) and writes nothing. Every chart warns of text under 3:1
+(exit 5) and writes nothing. Each line ends with its code: `--accept
+W1001@bogus` (or a code alone, anywhere) takes that warning as known.
+It still prints, begun `accepted`, and does not count for exit 4 or
+`--strict`, so `--strict --accept ...` stops on anything new. Every chart warns of text under 3:1
 on its ground. `--check-colors`, on render and validate, adds text
 under 4.5:1 and series colours that look alike: ask before
 shipping.
@@ -374,9 +377,9 @@ $ chartshot validate - <<'EOF'
 {"series": [{"type": "bar", "data": [1]}]}
 EOF
 not ok, 2 errors, 1 warning
-error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes
-error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes
-warning option: draws nothing: its only series has an error
+error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes (E1113)
+error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes (E1113)
+warning option: draws nothing: its only series has an error (W1206)
 chartshot validate: The option has an error in it: the server found 2 errors and 1 warning (invalid_option)
 fix the option where each error points
 ```
@@ -890,7 +893,7 @@ $ chartshot validate --json - <<'EOF'
  "series": [{"type": "bar", "data": [1, 2], "itemStyle": {"color": "#zz"}}],
  "bogus": 1}
 EOF
-{"chartshot":1,"command":"validate","exit":4,"outputs":[],"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour"},{"severity":"warning","path":"bogus","message":"unknown key ignored"}],"renderMs":null,"error":null,"description":"Bar chart, 2 bars: highest b 2, lowest a 1."}
+{"chartshot":1,"command":"validate","exit":4,"outputs":[],"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour","code":"W1003"},{"severity":"warning","path":"bogus","message":"unknown key ignored","code":"W1001"}],"renderMs":null,"error":null,"description":"Bar chart, 2 bars: highest b 2, lowest a 1."}
 ```
 
 Seven fields are always there:

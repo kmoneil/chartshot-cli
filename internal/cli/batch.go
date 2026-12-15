@@ -39,6 +39,8 @@ type batch struct {
 	// changed skips an input whose image is newer than it.
 	changed bool
 	strict  bool
+	// accept is --accept's, shared by the run's workers (t298).
+	accept *accepts
 	// dark draws each input a second time under the dark theme, into a
 	// file named -dark beside the first, on darkBg when that is given;
 	// html prints each image's tag, a <picture> of the two with dark.

@@ -344,8 +344,8 @@ func TestAFailedInputDoesNotStopTheRest(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	for _, want := range []string{
-		"warning warn.json series[0].itemStyle.color: '#zz' is not a recognised colour\n",
-		"warning warn.json bogus: unknown key ignored\n",
+		"warning warn.json series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)\n",
+		"warning warn.json bogus: unknown key ignored (W1001)\n",
 		"chartshot render bad.json: The option is not JSON: bad.json, line 1, column 12",
 		"chartshot render refuse.json: ",
 		"(bad_parameter)\n",

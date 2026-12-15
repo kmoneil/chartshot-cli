@@ -85,6 +85,8 @@ func bindURL(fs *flag.FlagSet) Run {
 	fs.StringVar(&ask.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
 	ask.bindDiagram(fs)
 	fs.BoolVar(&ask.strict, "strict", false, "print no link, and exit 5, when the server finds a warning")
+	ask.accept = &accepts{}
+	bindAccept(fs, ask.accept)
 	fs.BoolVar(&ask.noCheck, "no-check", false, "print the link without asking the server about the option first")
 	chart := bindChart(fs)
 	chart.bindPlays(fs)
@@ -95,7 +97,7 @@ func bindURL(fs *flag.FlagSet) Run {
 		if bad := ask.mistake(inv.Args, chart); bad != "" {
 			return inv.usagef("%s", bad)
 		}
-		return runURL(ctx, inv, net, chart, ask)
+		return ask.accept.noted(runURL(ctx, inv, net, chart, ask), inv.Command.Name)
 	}
 }
 
@@ -106,6 +108,8 @@ type urlAsk struct {
 	svg, gif, apng  bool
 	txt, ansi       bool
 	strict, noCheck bool
+	// accept is --accept's, weighed with the server's warnings (t298).
+	accept *accepts
 	// dark pairs the link with the dark theme's, in a <picture>, and
 	// darkBg is that one's background.
 	dark   bool
@@ -153,6 +157,8 @@ func (a urlAsk) mistake(args []string, chart *chartOptions) string {
 		return "--alt is the text of --markdown's or --html's image: give one of them with it"
 	case a.strict && a.noCheck:
 		return "--strict exits 5 on a warning, and --no-check asks for none: give one"
+	case len(a.accept.rules) > 0 && a.noCheck:
+		return "--accept lets a warning the server finds be, and --no-check asks for none: give one"
 	case formats > 1:
 		return "--svg, --gif, --apng, --txt and --ansi each name the format, and one link has one: give one"
 	case a.ansi && a.isDiagram(args[0]):
@@ -235,7 +241,7 @@ func chartURL(ctx context.Context, c *api.Client, r api.Request, ask urlAsk, inp
 	if !ask.noCheck {
 		// The same body a render sends, so a size the plan refuses is
 		// found now and not when the link is first opened.
-		if out = validate(ctx, c, r, ask.strict); out.Error != nil {
+		if out = validate(ctx, c, r, judging{ask.strict, ask.accept}); out.Error != nil {
 			// stdout is the link, and there is none: not validate's line.
 			out.Text = ""
 			return out
@@ -250,7 +256,7 @@ func chartURL(ctx context.Context, c *api.Client, r api.Request, ask urlAsk, inp
 		}
 		if !ask.noCheck {
 			var drawn bool
-			if out, drawn = withDark(out, validate(ctx, c, d, ask.strict)); !drawn {
+			if out, drawn = withDark(out, validate(ctx, c, d, judging{ask.strict, ask.accept})); !drawn {
 				return out
 			}
 		}
@@ -333,7 +339,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 	// size is the image's, in the pixels a page shows it at, once drawn.
 	var size [2]int
 	if !ask.noCheck {
-		if out = validateDiagram(ctx, c, r, inv.Command.Name, input, ask.strict); out.Error != nil {
+		if out = validateDiagram(ctx, c, r, inv.Command.Name, input, judging{ask.strict, ask.accept}); out.Error != nil {
 			out.Text = ""
 			return out
 		}
@@ -357,7 +363,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 		dark = api.DiagramLink(c.BaseURL, d, len(api.DiagramLink(c.BaseURL, d, false)) > api.MaxLink)
 		if !ask.noCheck {
 			var drawn bool
-			if out, drawn = withDark(out, validateDiagram(ctx, c, d, inv.Command.Name, input, ask.strict)); !drawn {
+			if out, drawn = withDark(out, validateDiagram(ctx, c, d, inv.Command.Name, input, judging{ask.strict, ask.accept})); !drawn {
 				return out
 			}
 		}

@@ -148,7 +148,7 @@ func TestValidateAndURLCheckThePlayedChart(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
 	srv := serveRecorded(t, "validate_gif")
 	r := srv.chartshot("validate", "option.json", "--gif", "-w", "160", "-h", "100", "--bg", "transparent")
-	want := "warning: a GIF has no partial transparency, so on a transparent ground its soft edges are cut hard; an animated PNG keeps them soft\n" + warningsHint
+	want := "warning: a GIF has no partial transparency, so on a transparent ground its soft edges are cut hard; an animated PNG keeps them soft (W2005)\n" + warningsHint
 	if r != (result{exitcode.Warnings.Int(), "ok, 1 warning\n", want}) {
 		t.Errorf("validate --gif:\n%+v\nwant stderr %q", r, want)
 	}

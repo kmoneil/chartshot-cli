@@ -37,9 +37,11 @@ var renderCommand = Command{
 		"a meaning alone.\n" +
 		"\n" +
 		"Each warning the server finds is a line on stderr,\n" +
-		"`severity path: message`, and the image is still written: exit 4. With\n" +
-		"--strict a warning writes nothing: exit 5. The file is written whole or\n" +
-		"not at all, so a failure never leaves half an image or replaces a good one.\n" +
+		"`severity path: message (code)`, and the image is still written: exit 4.\n" +
+		"With --strict a warning writes nothing: exit 5. --accept CODE, or\n" +
+		"CODE@PATH, lets a known one be: printed as accepted, and not counted.\n" +
+		"The file is written whole or not at all, so a failure never leaves half\n" +
+		"an image or replaces a good one.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
 	Parts: []string{"text", "played", "body", "style", "several", "dark", "print", "diagram"},
@@ -175,6 +177,8 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.StringVar(&b.comment, "comment", "", commentFlag)
 	b.bindDiagram(fs)
 	fs.BoolVar(&b.strict, "strict", false, "write nothing, and exit 5, when the server finds a warning")
+	b.accept = &accepts{}
+	bindAccept(fs, b.accept)
 	fs.StringVar(&b.dir, "d", "", "draw each FILE into `dir`, named as its input")
 	fs.IntVar(&b.jobs, "jobs", 1, "draw `n` at once, 1 or 2: the server draws two at once")
 	fs.BoolVar(&b.failFast, "fail-fast", false, "of several FILEs, stop at the first that is not drawn")
@@ -215,7 +219,7 @@ func bindRender(fs *flag.FlagSet) Run {
 			return *unread
 		}
 		if len(inv.Args) > 1 || b.dir != "" || b.changed || b.sheet || b.dark || b.html || b.narrow[0] > 0 {
-			return noted(renderSeveral(ctx, inv, net, chart, b), inv.Command.Name, said)
+			return b.accept.noted(noted(renderSeveral(ctx, inv, net, chart, b), inv.Command.Name, said), inv.Command.Name)
 		}
 		input := inv.Args[0]
 		if b.out == "" && (b.txt || b.ansi) {
@@ -235,7 +239,8 @@ func bindRender(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		return noted(b.draw(ctx, inv, c, chart.with(set), j, data), inv.Command.Name, append(said, keptNote([]string{input}, kept, b.style)...))
+		drawn := noted(b.draw(ctx, inv, c, chart.with(set), j, data), inv.Command.Name, append(said, keptNote([]string{input}, kept, b.style)...))
+		return b.accept.noted(drawn, inv.Command.Name)
 	}
 }
 
@@ -267,9 +272,9 @@ func (j job) read(ctx context.Context, inv *Invocation, style *overlay, sets []s
 func (b batch) draw(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, data []byte) report.Report {
 	chart = b.darkened(chart, j)
 	if j.dest.diagram {
-		return renderDiagram(ctx, inv, c, b.diagramOptions.request(chart, data, j.dest.format), j.input, j.dest, b.strict, b.twinSaid(j))
+		return renderDiagram(ctx, inv, c, b.diagramOptions.request(chart, data, j.dest.format), j.input, j.dest, judging{b.strict, b.accept}, b.twinSaid(j))
 	}
-	return render(ctx, inv, c, chart.request(data, j.dest.format), j.dest, b.strict)
+	return render(ctx, inv, c, chart.request(data, j.dest.format), j.dest, judging{b.strict, b.accept})
 }
 
 // darkened is chart as a job draws it: under --dark's second drawing,
@@ -552,7 +557,7 @@ func openDestination(dest destination) (*pending, *report.Report) {
 }
 
 // render asks the server to draw r and writes the image to dest.
-func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, dest destination, strict bool) report.Report {
+func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, dest destination, j judging) report.Report {
 	file, bad := openDestination(dest)
 	if bad != nil {
 		return *bad
@@ -593,7 +598,7 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 	if api.IsText(dest.format) {
 		d.text = a.Text
 	}
-	return d.write(inv, dest, file, strict)
+	return d.write(inv, dest, file, j)
 }
 
 // animatedFailure is rep, a request's failure, with an animation's own
@@ -635,8 +640,10 @@ type drawing struct {
 
 // write puts the drawing in its destination, file or stdout, and is the
 // report of it; under strict, a warning writes nothing.
-func (d drawing) write(inv *Invocation, dest destination, file *pending, strict bool) report.Report {
-	if strict && len(d.warnings) > 0 {
+func (d drawing) write(inv *Invocation, dest destination, file *pending, j judging) report.Report {
+	// What --accept takes is reported and not counted (t298).
+	counted := j.accept.weigh(d.warnings)
+	if j.strict && counted > 0 {
 		return report.Report{
 			Exit:     exitcode.StrictRefusal,
 			Warnings: d.warnings,
@@ -644,7 +651,7 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 			Error: &report.Error{
 				Code:   report.CodeStrictRefusal,
 				Title:  "Warnings under --strict",
-				Detail: fmt.Sprintf("the server found %s, so nothing was written", count(len(d.warnings), "warning")),
+				Detail: fmt.Sprintf("the server found %s, so nothing was written", count(counted, "warning")),
 				Hint:   "fix the " + d.noun + " where each warning points, or leave out --strict to write the image with them",
 			},
 		}
@@ -671,7 +678,7 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 		Warnings: d.warnings,
 		RenderMs: &d.renderMs,
 	}
-	if len(d.warnings) > 0 {
+	if counted > 0 {
 		// The server draws an option with a warning of severity "error"
 		// too, and the image is written, so it is 4 as any warning is: 0
 		// and 4 always mean an image was written.
@@ -720,7 +727,7 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 func warningsOf(ws []api.Warning) []report.Warning {
 	out := make([]report.Warning, len(ws))
 	for i, w := range ws {
-		out[i] = report.Warning{Severity: w.Severity, Path: w.Path, Message: w.Message}
+		out[i] = report.Warning{Severity: w.Severity, Path: w.Path, Message: w.Message, Code: w.Code}
 	}
 	return out
 }

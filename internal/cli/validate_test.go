@@ -33,8 +33,8 @@ func TestValidatePrintsEachWarningWhereItIs(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
 	r := serveRecorded(t, "validate_warnings").chartshot("validate", "option.json")
 	want := result{exitcode.Warnings.Int(), "ok, 2 warnings\n",
-		"warning series[0].itemStyle.color: '#zz' is not a recognised colour\n" +
-			"warning bogus: unknown key ignored\n" + warningsHint}
+		"warning series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)\n" +
+			"warning bogus: unknown key ignored (W1001)\n" + warningsHint}
 	if r != want {
 		t.Errorf("got  %+v\nwant %+v", r, want)
 	}
@@ -43,7 +43,7 @@ func TestValidatePrintsEachWarningWhereItIs(t *testing.T) {
 	if o.Command != "validate" || o.Exit != exitcode.Warnings.Int() || o.Error != nil || len(o.Warnings) != 2 || len(o.Outputs) != 0 {
 		t.Errorf("%+v", o)
 	}
-	if string(o.Warnings[1]) != `{"severity":"warning","path":"bogus","message":"unknown key ignored"}` {
+	if string(o.Warnings[1]) != `{"severity":"warning","path":"bogus","message":"unknown key ignored","code":"W1001"}` {
 		t.Errorf("warning 1 is %s", o.Warnings[1])
 	}
 }
@@ -51,9 +51,9 @@ func TestValidatePrintsEachWarningWhereItIs(t *testing.T) {
 func TestValidateErrorIsExit3EvenUnderStrict(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": `{"series":[{"type":"bar","data":[1]}]}`})
 	want := result{exitcode.MalformedInput.Int(), "not ok, 2 errors, 1 warning\n",
-		"error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes\n" +
-			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes\n" +
-			"warning option: draws nothing: its only series has an error\n" +
+		"error series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes (E1113)\n" +
+			"error series[0].yAxisIndex: bar series needs yAxis[0], but there are 0 y axes (E1113)\n" +
+			"warning option: draws nothing: its only series has an error (W1206)\n" +
 			"chartshot validate: The option has an error in it: the server found 2 errors and 1 warning (invalid_option)\n" +
 			"fix the option where each error points\n"}
 	for _, argv := range [][]string{{"validate", "option.json"}, {"validate", "option.json", "--strict"}} {
@@ -153,21 +153,24 @@ func TestValidateUsageMistakes(t *testing.T) {
 
 func TestVerdict(t *testing.T) {
 	for _, c := range []struct {
-		ok           bool
-		errs, others int
-		want         string
+		ok                     bool
+		errs, others, accepted int
+		want                   string
 	}{
-		{true, 0, 0, "ok"},
-		{true, 0, 1, "ok, 1 warning"},
-		{true, 0, 2, "ok, 2 warnings"},
-		{false, 1, 2, "not ok, 1 error, 2 warnings"},
-		{false, 2, 0, "not ok, 2 errors"},
+		{true, 0, 0, 0, "ok"},
+		{true, 0, 1, 0, "ok, 1 warning"},
+		{true, 0, 2, 0, "ok, 2 warnings"},
+		{false, 1, 2, 0, "not ok, 1 error, 2 warnings"},
+		{false, 2, 0, 0, "not ok, 2 errors"},
+		{true, 0, 0, 2, "ok, 2 accepted"},
+		{true, 0, 1, 1, "ok, 1 warning, 1 accepted"},
 	} {
-		if got := verdict(c.ok, c.errs, c.others); got != c.want {
-			t.Errorf("verdict(%t, %d, %d) = %q, want %q", c.ok, c.errs, c.others, got, c.want)
+		if got := verdict(c.ok, c.errs, c.others, c.accepted); got != c.want {
+			t.Errorf("verdict(%t, %d, %d, %d) = %q, want %q", c.ok, c.errs, c.others, c.accepted, got, c.want)
 		}
 	}
-	errs, others := tally([]report.Warning{{Severity: "error"}, {Severity: "warning"}, {Severity: "notice"}})
+	// One --accept took is counted as neither (t298).
+	errs, others := tally([]report.Warning{{Severity: "error"}, {Severity: "warning"}, {Severity: "notice"}, {Severity: "warning", Accepted: true}})
 	if errs != 1 || others != 2 {
 		t.Errorf("tally: %d errors, %d others", errs, others)
 	}
