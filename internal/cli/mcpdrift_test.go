@@ -20,15 +20,23 @@ import (
 // line, in behind, with the card here that follows it. One that matches
 // again is to be taken out.
 func TestTheMCPToolsMatchTheServers(t *testing.T) {
-	// Where the CLI's words lead the server's, and why: the draw tools'
-	// strict (t326), which the server's /mcp is to take (chartshot/t167).
-	ahead := map[string]string{
-		"render_chart.strict":   "chartshot/t167",
-		"render_diagram.strict": "chartshot/t167",
-	}
+	// Where the CLI's words lead the server's, and why: none since the
+	// server's /mcp took the draw tools' strict (chartshot/t167, t333).
+	ahead := map[string]string{}
 	// Where the server's words lead the CLI's, and the card here that
-	// follows them: none since t323 took the chart tools' timeZone.
-	behind := map[string]string{}
+	// follows them.
+	behind := map[string]string{
+		"render_chart.description":    "t334",
+		"validate_chart.description":  "t334",
+		"render_chart.pixelRatio":     "t335",
+		"validate_chart.pixelRatio":   "t335",
+		"render_diagram.pixelRatio":   "t335",
+		"validate_diagram.pixelRatio": "t335",
+		"render_diagram.width":        "t331",
+		"validate_diagram.width":      "t331",
+		"render_diagram.wrap":         "t331",
+		"validate_diagram.wrap":       "t331",
+	}
 	type property struct{ Type, Description string }
 	type tool struct {
 		Name, Title, Description string
@@ -80,9 +88,9 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	// Five tools: three keys each, and their 48 properties.
-	if len(keys) != 63 {
-		t.Errorf("compared %d, want 63: %q", len(keys), keys)
+	// Five tools: three keys each, and their 50 properties.
+	if len(keys) != 65 {
+		t.Errorf("compared %d, want 65: %q", len(keys), keys)
 	}
 	for _, k := range keys {
 		pair, why := differ[k], ahead[k]
