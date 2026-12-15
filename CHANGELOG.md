@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-15
+
 ### Fixed
 
 - `chartshot csv --count --every` left out a period no row fell in,
