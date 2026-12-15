@@ -251,6 +251,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv` bars and lines over names lost every other name at
+  their own size again (eight service names at 600 wide, and on a
+  slide at 800), with a warning and exit 4 on render. The server now
+  fits the names in the plot left once the y axis's labels have their
+  room, where csv measured the plot before it; csv measures it as the
+  server does, and turns the names where they would not fit flat. The
+  width a note gives for them flat is the server's too (`-w 600`
+  where it said `-w 550`, which the server left half of).
 - Charts that each picked out one name with `csv --highlight`, put in
   one figure by `chartshot panels`, drew it in a different colour in
   each panel (blue, then orange, then green), which tells a reader they

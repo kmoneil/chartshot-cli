@@ -113,8 +113,8 @@ func (p csvPlot) textScale() float64 {
 
 // plotWidth is the width in pixels the names along x share: the canvas
 // between a grid's left and right edges, as --slide widens them
-// (slideGrid). The server sizes the names before a grid that holds its
-// labels makes room for the y axis's, so that room is not taken off.
+// (slideGrid), before a grid that holds its labels makes room for the y
+// axis's (plots takes that off).
 func (p csvPlot) plotWidth(left, right int) int {
 	scale := p.textScale()
 	if left > 16 {
@@ -126,11 +126,14 @@ func (p csvPlot) plotWidth(left, right int) int {
 	return p.canvasWidth() - left - right
 }
 
-// plots is the width the names along x share as the server sizes them
-// flat, and as they are drawn, in grid, the chart's one grid, or nil for
-// --split's panels one above the next. In a grid that holds its labels
-// the drawn plot is narrower by the y labels' room, their digits 6.7 px
-// each and a margin.
+// plots is the width the names along x share before a grid that holds
+// its labels makes room for the y axis's, and as they are drawn, in
+// grid, the chart's one grid, or nil for --split's panels one above the
+// next. In a grid that holds its labels the drawn plot is narrower by
+// the y labels' room, their digits 6.7 px each and a margin. The server
+// sizes names, flat or turned, in the drawn plot: until the engine's t608
+// (renderer 4de4604) it sized them flat in the wider one, and eight
+// services at 600 wide, flat for that, lost four (t338).
 func (p csvPlot) plots(grid obj) (flat, drawn int) {
 	if grid == nil {
 		flat = p.plotWidth(p.splitLeft(), p.rightEdge())
@@ -163,8 +166,9 @@ func flatReach(names []string) int {
 // quarters, months), and as far down as their lines go (flatReach); -1
 // where even upright they have no room.
 // The server shows each name where 1.3 times the widest is under its
-// share: payments, the widest of eight services at 52 px, was left out
-// at a share of 67.5 and drawn at 68.1, where 1.3 times it is 67.6. csv
+// share of the drawn plot: payments, the widest of eight services at
+// 52 px, was left out at a share of 67.5 and drawn at 68.1, where 1.3
+// times it is 67.6; at 640 wide they lose four and at 650 none. csv
 // turns them a little before, for its measure of the width. Turned, each
 // share holds one as its line is tall (turnSteps).
 func (p csvPlot) nameTurn(grid obj) (degrees, height int) {
@@ -178,7 +182,7 @@ func (p csvPlot) nameTurn(grid obj) (degrees, height int) {
 		widest = max(widest, textWidth(n, 12*scale))
 	}
 	flat, drawn := p.plots(grid)
-	if 1.3*1.02*widest < float64(flat)/float64(p.nameShares(true)) {
+	if 1.3*1.02*widest < float64(drawn)/float64(p.nameShares(true)) {
 		return 0, flatReach(names)
 	}
 	shares := float64(p.nameShares(false))
@@ -235,8 +239,8 @@ func (p csvPlot) widthFlat(grid obj) int {
 	for _, n := range p.xNames() {
 		widest = max(widest, textWidth(n, 12*p.textScale()))
 	}
-	flat, _ := p.plots(grid)
-	need := p.canvasWidth() - flat + int(math.Ceil(1.3*1.02*widest*float64(p.nameShares(true))))
+	_, drawn := p.plots(grid)
+	need := p.canvasWidth() - drawn + int(math.Ceil(1.3*1.02*widest*float64(p.nameShares(true))))
 	return (need + 49) / 50 * 50
 }
 

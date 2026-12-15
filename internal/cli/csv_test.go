@@ -1555,7 +1555,8 @@ func TestBandsAreTheLeastGapWide(t *testing.T) {
 // Names along x under bars that do not fit flat at the width csv lays
 // the chart out for are turned, each drawn (t167): the server left out
 // every other one of eight services at 400 wide, and warned. It shows
-// each where 1.3 times the widest (payments, 52 px) is under its share.
+// each where 1.3 times the widest (payments, 52 px) is under its share
+// of the plot as drawn, the y labels' room taken off (t338).
 func TestCSVTurnsNamesUnderBarsThatDoNotFit(t *testing.T) {
 	const services = "service,requests,errors\nbilling,182400,1210\ncatalog,964000,5830\ninventory,341200,2210\nledger,98700,640\n" +
 		"mailer,57300,210\npayments,412900,3120\nprofile,688100,4410\nreports,23400,95\n"
@@ -1575,9 +1576,18 @@ func TestCSVTurnsNamesUnderBarsThatDoNotFit(t *testing.T) {
 	if o := chartOf(optionOf(t, csvIn(services, "-y", "errors", "--type", "bar", "--slide", "-w", "700", "-h", "450"))); !strings.Contains(label(o, "xAxis"), `"rotate":30`) {
 		t.Errorf("a slide at 700: %s", label(o, "xAxis"))
 	}
-	// At the server's 600 they fit flat, as on a slide's 800 in its
-	// larger text, and nothing is said.
+	// At the server's 600, and on a slide's 800 in its larger text, the
+	// y labels' room leaves each name too little: the server left out
+	// four flat there once it sized them in the plot as drawn (the engine's
+	// t608), so they are turned.
 	for _, size := range [][]string{nil, {"--slide"}} {
+		r := csvIn(services, append([]string{"-y", "errors", "--type", "bar"}, size...)...)
+		if o := chartOf(optionOf(t, r)); !strings.Contains(label(o, "xAxis"), `"rotate":30`) {
+			t.Errorf("%v: %s\n%s", size, label(o, "xAxis"), r.stderr)
+		}
+	}
+	// At 640, and on a slide at 840, they fit flat, and nothing is said.
+	for _, size := range [][]string{{"-w", "640"}, {"--slide", "-w", "840"}} {
 		r := csvIn(services, append([]string{"-y", "errors", "--type", "bar"}, size...)...)
 		if o := chartOf(optionOf(t, r)); strings.Contains(label(o, "xAxis"), "rotate") || strings.Contains(r.stderr, "turned") {
 			t.Errorf("%v: %s\n%s", size, label(o, "xAxis"), r.stderr)
@@ -1611,7 +1621,7 @@ func TestCSVTurnsNamesUnderBarsThatDoNotFit(t *testing.T) {
 	// the width that has room for them flat: a line has no other form.
 	r = csvIn(services, "-y", "errors", "--type", "line", "-w", "300", "-h", "300")
 	if o := chartOf(optionOf(t, r)); label(o, "xAxis") != `{"interval":0,"rotate":30}` || path(t, o, "xAxis", "boundaryGap") != nil ||
-		!strings.Contains(r.stderr, "chartshot csv: the names along x are turned 30° for each to be drawn at 300 wide: -w 550 has room for them flat\n") {
+		!strings.Contains(r.stderr, "chartshot csv: the names along x are turned 30° for each to be drawn at 300 wide: -w 600 has room for them flat\n") {
 		t.Errorf("a line at 300: %s\n%s", jsonOf(path(t, o, "xAxis")), r.stderr)
 	}
 	r = csvIn(services, "-y", "errors", "--type", "line", "-w", "600", "-h", "300")
