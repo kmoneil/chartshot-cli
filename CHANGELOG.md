@@ -230,9 +230,13 @@ notes, and will not publish a version without one (RELEASING.md).
   draw yet is shorter. The MCP tools' `theme` says that a colour written
   `palette(N)` is the theme's Nth, as the server's tools say.
 - A 429 from the edge in front of the server, its limit on a burst of
-  requests, is said as a rate limit in chartshot's words, with the code
-  `rate_limited` (exit 7 as before), what to do, and a link to
-  chartshot's page on it. It was passed through as `http_429` in
+  more than 150 requests in 10 s from one address, is waited out as the
+  server's own limit is: the edge now says `rate_limited` with a wait of
+  10 s, and chartshot waits it and asks again, or under `--no-retry`
+  says the edge's words with `try again in 10 s` and a link to
+  chartshot's page on it (exit 7). A 429 with no code of chartshot's is
+  said as a rate limit in chartshot's words, with the code
+  `rate_limited`, where it was passed through as `http_429` in
   Cloudflare's words, `Error 1015: ... the website owner's
   configuration`.
 

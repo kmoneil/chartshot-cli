@@ -165,18 +165,25 @@ func failure(err error, base string) report.Report {
 }
 
 // inOwnWords is e in chartshot's words where the status is all that said
-// what it was: a body past what the server reads, and the edge's 429.
+// what it was: a body past what the server reads, and a 429 with no code;
+// and the edge's rate_limited pointed at the docs, as the server's is.
 func inOwnWords(e *report.Error, base string) {
 	if e.Code == "http_413" {
 		// A body past what the server reads of any, a bare "Payload
 		// Too Large" with no word of what to do (t238).
 		e.Title, e.Detail, e.Hint = "The request is too large", "the server reads no request this large, before any plan's limit", hints["option_too_large"]
 	}
+	if e.Code == "rate_limited" && e.Docs == "" {
+		// The edge's limit on a burst, past 150 requests in 10 s: its
+		// type is about:blank, where the server's names the docs, whose
+		// rate_limited says it too (chartshot/t162, t336).
+		e.Docs = base + "/docs/errors#rate_limited"
+	}
 	if e.Code == "http_429" {
-		// The edge's limit on a burst, before the server's own and
-		// with no code of chartshot's: passed through, it read "Error
-		// 1015: ... the website owner's configuration" (t306). A
-		// limit all the same, and its code is the one scripts wait on.
+		// A limit with no code of chartshot's, as the edge's was before
+		// chartshot/t162: passed through, it read "Error 1015: ... the
+		// website owner's configuration" (t306). A limit all the same,
+		// and its code is the one scripts wait on.
 		e.Code, e.Title, e.Docs = "rate_limited", "Too many requests at once", base+"/docs/errors#rate_limited"
 		e.Detail = "the edge in front of the server refused a burst of requests, before the server and any plan's limit saw it"
 		e.Hint = "send fewer at once, and wait a few seconds before the next"

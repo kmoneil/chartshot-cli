@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -263,9 +264,38 @@ func TestARefusalSaysWhatToChange(t *testing.T) {
 	}
 }
 
-// The edge's 429, its own JSON and no code of chartshot's, is said as a
-// rate limit in chartshot's words, where it was passed through as
-// http_429, "Error 1015: ... the website owner's configuration" (t306).
+// The edge's 429, past 150 requests in 10 s from one address, is a
+// rate_limited problem with Retry-After: 10 since chartshot/t162 (t336):
+// its words are kept, its wait is waited out as the server's own is,
+// and it points at the docs' rate_limited, which its about:blank does
+// not.
+func TestTheEdgesRateLimitIsAWaitLikeTheServers(t *testing.T) {
+	edge := func(w http.ResponseWriter) {
+		// As the edge sent it, 2026-12-14.
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Retry-After", "10")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"type":"about:blank","title":"Too Many Requests","status":429,"code":"rate_limited","detail":"too many requests came from this address in 10 s, so the edge in front of the server refuses them for 10 s, before any plan's limit counts them; wait 10 s and send fewer at once","retry_after":10}`)
+	}
+	r, _ := askWith(t, []func(http.ResponseWriter){edge}, "--no-retry")
+	want := "Too Many Requests: too many requests came from this address in 10 s, so the edge in front of the server refuses them for 10 s, before any plan's limit counts them; wait 10 s and send fewer at once (rate_limited)\ntry again in 10 s\nsee http://"
+	if r.code != exitcode.Limit.Int() || !strings.Contains(r.stderr, want) || !strings.HasSuffix(r.stderr, "/docs/errors#rate_limited\n") {
+		t.Errorf("--no-retry: %+v", r)
+	}
+	ok := func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"ok":true,"warnings":[]}`)
+	}
+	r, n, waits := askWaiting(t, []func(http.ResponseWriter){edge, ok})
+	if r.code != 0 || n != 2 || !slices.Equal(waits, []time.Duration{10 * time.Second}) {
+		t.Errorf("waited out: exit %d after %d asks, waits %v: %+v", r.code, n, waits, r)
+	}
+}
+
+// A 429 with no code of chartshot's, as the edge's was before t336 (its
+// own JSON, "Error 1015: ... the website owner's configuration"), is
+// said as a rate limit in chartshot's words, where it was passed through
+// as http_429 (t306).
 func TestAnEdgeRateLimitIsSaidAsOne(t *testing.T) {
 	edge := func(wait string) func(http.ResponseWriter) {
 		return func(w http.ResponseWriter) {
