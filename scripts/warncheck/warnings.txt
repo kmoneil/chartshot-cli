@@ -11,10 +11,6 @@ services-pie -w 400 -h 300: warning series[0].label: 2 of 8 labels are cut short
 services-pie-highlight -w 400 -h 300: warning series[0].label: 2 of 8 labels are cut short to fit beside the pie ('catalog  34.83%' is one); a smaller radius, a center further from the edge or a smaller label.fontSize leaves more room
 services-split -w 400 -h 300: warning yAxis[0].axisLabel: '200,000' overlaps '400,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 services-split -w 400 -h 300: warning yAxis[2].axisLabel: '200,000' overlaps '400,000' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
-uptime-target -w 400 -h 300: warning series[0].label: '-0.01 pts' is drawn under series[1]'s line; set label.position or label.distance
-uptime-target -w 400 -h 300: warning series[0].label: '-0.01 pts' is drawn under series[2]'s line; set label.position or label.distance
-uptime-target --slide: warning series[0].label: '-0.01 pts' is drawn under series[1]'s line; set label.position or label.distance
-uptime-target --slide: warning series[0].label: '-0.01 pts' is drawn under series[2]'s line; set label.position or label.distance
 neg-split-same -w 400 -h 300: warning yAxis[0].axisLabel: '-1,000' overlaps '0' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 neg-split-same -w 400 -h 300: warning yAxis[2].axisLabel: '-1,000' overlaps '0' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones
 neg-split -w 400 -h 300: warning yAxis[0].axisLabel: '-1,000' overlaps '0' (3 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones

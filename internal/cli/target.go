@@ -142,11 +142,18 @@ func (g target) past(v, aim float64) (bool, float64) {
 	return v < aim, aim
 }
 
+// labelledEnd is a number drawn with its label: its place in the
+// column's data, the number, and the target's line it stands against.
+type labelledEnd struct {
+	at      int
+	v, line float64
+}
+
 // held is the column drawn as it stands against its target: each
 // number, with those that miss it in red; the names of those; the least
-// and the largest of the numbers and their targets; and the labelled
-// bars that stop just short of their target's line (shortOfLine).
-func (p csvPlot) held() (data []any, missed []string, low, high float64, short []int) {
+// and the largest of the numbers and their targets; and the numbers
+// drawn with a label, each with its line.
+func (p csvPlot) held() (data []any, missed []string, low, high float64, labelled []labelledEnd) {
 	t, g, vi := p.t, *p.target, p.ys[0]
 	low, high = math.Inf(1), math.Inf(-1)
 	// With --labels, each miss says how far it misses by, to as many
@@ -212,11 +219,55 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, short [
 		data = append(data, plain(v))
 	}
 	for _, e := range ends {
-		if e.labelled && shortOfLine(e.v, e.line, high) {
+		if e.labelled {
+			labelled = append(labelled, labelledEnd{e.at, e.v, e.line})
+		}
+	}
+	return data, missed, low, high, labelled
+}
+
+// shortOf is the places of the bars of labelled that stop just short of
+// their target's line (shortOfLine), under top, the largest drawn.
+func shortOf(labelled []labelledEnd, top float64) []int {
+	var short []int
+	for _, e := range labelled {
+		if shortOfLine(e.v, e.line, top) {
 			short = append(short, e.at)
 		}
 	}
-	return data, missed, low, high, short
+	return short
+}
+
+// underLines is data with the label of each point of labelled under its
+// line written below the point, where above it the label would reach
+// the line and below it there is more room (t339): on a slide, the
+// -0.01 pts of 99.94 under a target of 99.95 was drawn under the line,
+// and the server warned, where -0.04 pts far below it was not. The axis
+// is scaled about the points and their targets, low to high (asPoints),
+// its ends rounded out as the server rounds them (axisEnds), on the
+// height of grid's plot at the size csv lays the chart out for.
+func (p csvPlot) underLines(data []any, labelled []labelledEnd, low, high float64, grid obj) []any {
+	step := niceInterval((high - low) / 5)
+	from, to := math.Floor(low/step)*step, math.Ceil(high/step)*step
+	if to <= from || len(labelled) == 0 {
+		return data
+	}
+	height, scale := float64(p.canvasHeight()), p.textScale()
+	length := height - edgePixels(keyOf(grid, "top"), height) - edgePixels(keyOf(grid, "bottom"), height) - 20*scale
+	pixels := func(v float64) float64 { return (v - from) / (to - from) * length }
+	// The point's half, the label's distance and its line of text.
+	need := 14*scale/2 + 5 + 1.2*12*scale
+	out := slices.Clone(data)
+	for _, e := range labelled {
+		above, below := pixels(e.line)-pixels(e.v), pixels(e.v)
+		item, ok := out[e.at].(obj)
+		if !ok || e.v >= e.line || above >= need || below <= above {
+			continue
+		}
+		label, _ := keyOf(item, "label").(obj)
+		out[e.at] = setKey(slices.Clone(item), "label", setKey(slices.Clone(label), "position", "bottom"))
+	}
+	return out
 }
 
 // shortOfLine is whether a bar of v stops short of a line at line by so
@@ -354,7 +405,7 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	if len(p.ys) != want {
 		return nil, nil, csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y", g.flag(), len(p.ys)-want+1)
 	}
-	data, missed, low, high, short := p.held()
+	data, missed, low, high, labelled := p.held()
 	notes := []string{p.missNote(missed)}
 
 	o := p.axisOption()
@@ -374,11 +425,12 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 		values = asPoints(o, values, valueAxis)
 		notes = append(notes, p.intervalNote(true))
 	case points:
-		values = asPoints(o, values, valueAxis)
+		grid, _ := keyOf(o, "grid").(obj)
+		values = setKey(asPoints(o, values, valueAxis), "data", compact(p.underLines(data, labelled, low, high, grid)))
 		notes = append(notes, fmt.Sprintf("the numbers lie close together, %s to %s, so they are drawn as points on a scale about them: bars from 0 would all look alike",
 			strconv.FormatFloat(low, 'f', -1, 64), strconv.FormatFloat(high, 'f', -1, 64)))
 	default:
-		values[len(values)-1].v = compact(p.inside(data, short, high))
+		values[len(values)-1].v = compact(p.inside(data, shortOf(labelled, high), high))
 	}
 	// The target's line crosses the bars, and a grey one is lost on
 	// them: it is dashed over targetUnder, which shows on a bar of any

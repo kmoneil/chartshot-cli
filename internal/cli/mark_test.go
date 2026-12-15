@@ -435,6 +435,35 @@ func TestCSVTargetWritesANearMissInsideItsBar(t *testing.T) {
 	}
 }
 
+// Numbers close together are drawn as points on a scale about them, and
+// a miss's label just under its target's line was drawn under it, above
+// the point, on a slide and at 400 by 300 (t339): it is written below
+// the point where above it has no room before the line. A miss far
+// under keeps its label above, clear of the axis, and at 600 by 400
+// each has room above.
+func TestCSVTargetWritesANearMissBelowItsPoint(t *testing.T) {
+	const uptime = "day,uptime_pct,target_pct\n2026-11-01,99.98,99.95\n2026-11-02,99.99,99.95\n2026-11-03,99.91,99.95\n" +
+		"2026-11-04,100,99.95\n2026-11-05,99.94,99.95\n2026-11-06,99.93,99.95\n2026-11-07,99.97,99.95\n"
+	positions := func(size ...string) string {
+		o := chartOf(optionOf(t, csvIn(uptime, append([]string{"--target", "target_pct", "--labels"}, size...)...)))
+		var at []string
+		for _, n := range []int{2, 4, 5} {
+			at = append(at, fmt.Sprint(path(t, o, "series", 0, "data", n, "label", "position")))
+		}
+		return strings.Join(at, " ")
+	}
+	for size, want := range map[string]string{
+		"--slide":        "top bottom top",
+		"-w 400 -h 300":  "top bottom top",
+		"":               "top top top",
+		"-w 1000 -h 500": "top top top",
+	} {
+		if got := positions(strings.Fields(size)...); got != want {
+			t.Errorf("%q: -0.04, -0.01 and -0.02 pts at %s, want %s", size, got, want)
+		}
+	}
+}
+
 // A band of --mark's is added to --limit's, each with its own colour and
 // name: a second markArea took the place of --limit's, whose band between
 // its numbers went undrawn, exit 0 (t315).

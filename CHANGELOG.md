@@ -251,6 +251,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --target --labels`, its numbers drawn as points close
+  together, wrote a miss's label just under the target above its
+  point, where it ran into the target's line on a slide and at 400 by
+  300 (`'-0.01 pts' is drawn under series[1]'s line`, exit 4 on
+  render). Such a label is written below its point where above has no
+  room before the line; one further under keeps its place above.
 - `chartshot csv` bars and lines over names lost every other name at
   their own size again (eight service names at 600 wide, and on a
   slide at 800), with a warning and exit 4 on render. The server now
