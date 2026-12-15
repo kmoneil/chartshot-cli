@@ -26,8 +26,6 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 	// Where the server's words lead the CLI's, and the card here that
 	// follows them.
 	behind := map[string]string{
-		"render_chart.description":    "t334",
-		"validate_chart.description":  "t334",
 		"render_chart.pixelRatio":     "t335",
 		"validate_chart.pixelRatio":   "t335",
 		"render_diagram.pixelRatio":   "t335",

@@ -294,6 +294,17 @@ var (
 }`)
 )
 
+// optionDialect is what render_chart and validate_chart say the option
+// is, by its keys and three bars that draw, as the server's tools say it
+// (chartshot/t165): a host may pass a model the descriptions alone, and
+// an option whose format it had to guess was a bare object (t334).
+const optionDialect = "The option is JSON in the option format chartshot reads: title, legend, xAxis, yAxis and series, each series a type and its data. " +
+	"Three bars: " + exampleOption + ". "
+
+// exampleOption is the three bars optionDialect gives, which the server
+// draws with nothing to warn about.
+const exampleOption = `{"xAxis": {"type": "category", "data": ["A", "B", "C"]}, "yAxis": {}, "series": [{"type": "bar", "data": [3, 5, 2]}]}`
+
 // chartTools is the five tools, asking the server through c, with now
 // the run's clock for the answers kept. The server's own MCP endpoint
 // copies them, their names, schemas and words: a change here is one to
@@ -308,7 +319,8 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				"An option with an error in it, or one that draws nothing, is not drawn: the answer says where. " +
 				// What the server's instructions say, which a host may
 				// drop (t213).
-				"The option is JSON, its series, axes and title: start from chart_reference's working option for a type. " +
+				optionDialect +
+				"For another type, start from chart_reference's working option for it. " +
 				"It holds no functions: a formatter is a template string, such as \"{b}: {c}\". " +
 				"A PNG's fonts draw no emoji, Arabic or Hebrew, and an option past 64 KB is refused without an account.",
 			InputSchema: renderChartSchema,
@@ -322,6 +334,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 			Title: "Check a chart's option",
 			Description: "Says what in a chart the server would not draw as asked, and where in its " +
 				"option, without drawing it: ok, ok with warnings, or not ok with an error. " +
+				optionDialect +
 				"Text over other text or a series' line, and text the image's edge cuts, depend on the size: check at the width and height to draw, " +
 				"and with format txt at the columns and rows, for what text leaves out.",
 			InputSchema: chartSchema,

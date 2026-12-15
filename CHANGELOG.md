@@ -171,6 +171,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot mcp`: `render_chart` and `validate_chart` say what an
+  option is by its keys (title, legend, xAxis, yAxis and series, each
+  series a type and its data) and give three bars as one that draws, as
+  the server's tools now do. A host that passes a model the tools'
+  descriptions alone, and not the server's instructions, left it a bare
+  object whose format it had to guess.
 - `chartshot help csv tiles` and the guide say that a sparkline is 240
   wide and a number tile 200, and that the same `-w` on both calls
   (`-w 240`) gives every file of a `-d` set one width, for a column of
