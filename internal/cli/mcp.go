@@ -259,13 +259,14 @@ var referenceSchema = json.RawMessage(`{
 const (
 	diagramSourceArg = `"source": {"type": "string", "description": "The diagram, in Mermaid: its first word names its type, as sequenceDiagram or flowchart."}`
 	diagramFormatArg = `"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence and flowchart diagrams are drawn so far."}`
-	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given. The answer says the size its smallest text shows at, in CSS pixels."},
+	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given. The answer says the size its smallest text shows at, in CSS pixels, and a warning says text shown under 8 px (W0135); wrap lays a long chain out to the width in place of scaling it."},
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 8: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base"], "description": "The theme: default, neutral, dark, forest or base; default when not given."},
 	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."},
 	"shape": {"type": "string", "description": "A shape to wrap a long chain toward, its width to its height: \"16:9\" for a slide, \"11:8.5\" for a letter page on its side, or one number, 0.01 to 100. A flowchart, class, state, ER or requirement diagram whose ranks run long is cut into rows (or columns) to come near it; a note after the answer says the shape reached (W0132), with nothing to fix, and a warning why it was left whole (W0133). Laid out whole when not given; not read as text."},
 	"legend": {"type": "boolean", "description": "true for a row under a flowchart of each role it names, a swatch and what it is. The roles are classes that need no classDef: external (outside the system), topic (a message topic or queue), compute (a service, function or job), store (a database, bucket or cache) and broken (failing or unwatched), as in ` + "`api[API]:::compute` or `class db store`" + `. Not read as text."},
-	"page": {"type": "string", "description": "A page to print it on: letter, legal, tabloid, a3, a4 or a5, each -landscape or -portrait, slide or slide-4:3 (within 1 inch margins; a slide's half an inch), or a size, 6.5x9in or 160x100mm. It prints at its own size (a pixel to 0.75 pt) or smaller to fit, never larger, and one too long for the page is wrapped to its shape first (a note, W0132); the answer says the size it prints at and its smallest text's, and a warning says text printed under 6 pt (W0134). Not read as text."}`
+	"page": {"type": "string", "description": "A page to print it on: letter, legal, tabloid, a3, a4 or a5, each -landscape or -portrait, slide or slide-4:3 (within 1 inch margins; a slide's half an inch), or a size, 6.5x9in or 160x100mm. It prints at its own size (a pixel to 0.75 pt) or smaller to fit, never larger, and one too long for the page is wrapped to its shape first (a note, W0132); the answer says the size it prints at and its smallest text's, and a warning says text printed under 6 pt (W0134). Not read as text."},
+	"wrap": {"type": "boolean", "description": "true to lay a long chain wider than width out again to it, in rows, in place of scaling the whole diagram down: a flowchart, class, state, ER or requirement diagram whose ranks run across, so its text stays readable. A note after the answer says the width reached (W0132). Needs width; a shape asked wins over it. Not read as text."}`
 	diagramTextArgs = `"columns": {"type": "integer", "description": "As text: the width to fit, in columns, 20 to 200: 80 when not given. Labels wrap to fit."},
 	"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (+-|<>) in place of box-drawing characters."}`
 )
@@ -424,6 +425,7 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 		Shape      string   `json:"shape"`
 		Page       string   `json:"page"`
 		Legend     bool     `json:"legend"`
+		Wrap       bool     `json:"wrap"`
 		Columns    *int     `json:"columns"`
 		ASCII      bool     `json:"ascii"`
 	}
@@ -457,6 +459,7 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 		Shape:      a.Shape,
 		Page:       a.Page,
 		Legend:     a.Legend,
+		Wrap:       a.Wrap,
 		Columns:    a.Columns,
 		ASCII:      a.ASCII,
 	}, ""

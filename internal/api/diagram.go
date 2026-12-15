@@ -45,6 +45,11 @@ type DiagramRequest struct {
 	// image's alone, as Shape is.
 	Page   string
 	Legend bool
+	// Wrap lays a long chain wider than Width out again to it, in rows,
+	// in place of scaling the whole diagram down (chartshot/t169). The
+	// server refuses it with no Width; a Shape wins over it. An image's
+	// alone, as Shape is.
+	Wrap bool
 	// Columns and ASCII are the text form's: the width to fit, and plain
 	// ASCII in place of box-drawing characters.
 	Columns *int
@@ -83,6 +88,9 @@ func (r DiagramRequest) body() []byte {
 	}
 	if r.Legend {
 		b.WriteString(`,"legend":true`)
+	}
+	if r.Wrap {
+		b.WriteString(`,"wrap":true`)
 	}
 	if r.Columns != nil {
 		fmt.Fprintf(&b, `,"columns":%d`, *r.Columns)
@@ -274,7 +282,7 @@ type rawText []byte
 // its layout's own size, so w is there only when a width was asked for,
 // as dpr, theme and bg are when they are not the server's defaults,
 // shape for an image when one was asked (its colon left as it is, to be
-// read: shape=16:9), as page and legend=1 are, and cols and ascii for a
+// read: shape=16:9), as page, legend=1 and wrap=1 are, and cols and ascii for a
 // text. d comes last: the
 // source as written but for the blank space after its last line, so one
 // source gives one link, percent-encoded, or as base64url when asBase64.
@@ -312,6 +320,9 @@ func DiagramLink(base string, r DiagramRequest, asBase64 bool) string {
 		}
 		if r.Legend {
 			params = append(params, "legend=1")
+		}
+		if r.Wrap {
+			params = append(params, "wrap=1")
 		}
 	}
 	source := LinkSource(r.Source)

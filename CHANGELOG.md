@@ -8,6 +8,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `--wrap` lays a diagram's long chain out again to `-w`, in rows,
+  where `-w` alone scales the whole diagram down and its text with it
+  (render, validate and url; a link carries `wrap=1`). stderr says the
+  rows and the width reached, a note, with exit 0. A diagram shown at
+  `-w` with its text under 8 px there is a warning from the server
+  (W0135), and the line under it names `--wrap`. `--wrap` with no `-w`,
+  for a chart, or with `--txt` is a usage error, and nothing is sent.
+  The MCP `render_diagram` and `validate_diagram` take `wrap`, as the
+  server's tools do.
 - A time axis labelled in a zone. `chartshot csv --tz Europe/Berlin`
   draws each time at its instant and writes the zone into the file as
   `timeZone`, the clock the server labels the axis on, where it wrote

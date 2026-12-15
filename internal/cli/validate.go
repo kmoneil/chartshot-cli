@@ -43,14 +43,16 @@ var validateCommand = Command{
 		"series colours that look alike, to anyone or to a colour-blind reader:\n" +
 		"worth asking before a chart is shipped.\n" +
 		"\n" +
-		"A diagram in Mermaid (--mermaid, --txt, --shape, --page, --legend):\n" +
+		"A diagram in Mermaid (--mermaid, --txt, --wrap, --shape, --page, --legend):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid: each thing wrong with it is a line on stderr as a compiler\n" +
 		"writes one, `file:line:column: error: message (code)`. A diagram with an\n" +
 		"error is not drawn, so `not ok` and exit 3 mean render would refuse it.\n" +
 		"--txt checks it as text is drawn, at --cols and with --ascii: the server\n" +
 		"lays the text out, and warns when it cannot fit the columns asked.\n" +
-		"--shape is checked as render wraps it: stderr says the shape reached.\n" +
+		"--shape and --wrap are checked as render wraps them: stderr says the\n" +
+		"shape or the width reached. Given -w, text shown under 8 px there is a\n" +
+		"warning.\n" +
 		"--page and --legend are checked as render draws them: text a page\n" +
 		"prints under 6 pt is a warning, at the label that is smallest.",
 	Bind: bindValidate,
@@ -91,7 +93,7 @@ func bindValidate(fs *flag.FlagSet) Run {
 		default:
 			bad = chart.textMistake(asked, false, input)
 		}
-		bad = cmp.Or(bad, diagram.imageMistake(input, asked))
+		bad = cmp.Or(bad, diagram.imageMistake(input, asked, chart.width.v))
 		if bad != "" {
 			return inv.usagef("%s", bad)
 		}

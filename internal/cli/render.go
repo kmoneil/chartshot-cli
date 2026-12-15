@@ -116,13 +116,16 @@ var renderCommand = Command{
 		"width and height, and prints sharp at any size. csv and panels take\n" +
 		"them too, their files carrying the pixels.\n" +
 		"\n" +
-		"A diagram in Mermaid (--mermaid, --shape, --page, --legend):\n" +
+		"A diagram in Mermaid (--mermaid, --wrap, --shape, --page, --legend):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
 		"SVG at its layout's own size, or at -w's width; --dpr, --theme (default,\n" +
 		"neutral, dark, forest, base) and --bg work as they do for a chart, and\n" +
 		"-h is a chart's alone. stderr and --json say the size its smallest text\n" +
-		"shows at, in CSS pixels, which -w scales. --shape wraps a long chain\n" +
+		"shows at, in CSS pixels, which -w scales, and text shown under 8 px is a\n" +
+		"warning. --wrap lays a long chain wider than -w out again to it, in\n" +
+		"rows, where it is scaled down whole: stderr says the rows and the width\n" +
+		"reached. --shape wraps a long chain\n" +
 		"into rows, or columns, toward a shape, its width to its height: 16:9\n" +
 		"for a slide, 11:8.5 for a page on its side, or one number. It is for a\n" +
 		"flowchart, a class, state, ER or requirement diagram, drawn as an\n" +
@@ -407,7 +410,7 @@ func aNoun(noun string) string {
 // checked is d, or what is wrong with the text form's options given for
 // its drawing (textMistake), or with --shape for it (imageMistake).
 func (b batch) checked(d destination, chart *chartOptions, input string) (destination, string) {
-	if bad := cmp.Or(chart.textMistake(d.format, d.diagram, input), b.imageMistake(input, d.format)); bad != "" {
+	if bad := cmp.Or(chart.textMistake(d.format, d.diagram, input), b.imageMistake(input, d.format, chart.width.v)); bad != "" {
 		return destination{}, bad
 	}
 	switch {

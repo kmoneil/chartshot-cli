@@ -456,9 +456,9 @@ FILE, stdin too, with `--mermaid`.
 
 ```
 chartshot render FILE.mmd... [-o OUT | -d DIR] [--svg | --txt] [-w PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
-                          [--shape W:H] [--dark [--dark-bg COLOUR]] [--cols COLUMNS] [--ascii] [--strict]
-chartshot validate FILE.mmd [-w PIXELS] [--dpr RATIO] [--shape W:H]
-chartshot url FILE.mmd [--markdown | --html] [--alt TEXT] [--svg | --txt] [--shape W:H]
+                          [--wrap] [--shape W:H] [--dark [--dark-bg COLOUR]] [--cols COLUMNS] [--ascii] [--strict]
+chartshot validate FILE.mmd [-w PIXELS [--wrap]] [--dpr RATIO] [--shape W:H]
+chartshot url FILE.mmd [--markdown | --html] [--alt TEXT] [--svg | --txt] [-w PIXELS [--wrap]] [--shape W:H]
 ```
 
 ```console
@@ -495,6 +495,10 @@ chartshot render: start.mmd: its smallest text shows at 16 CSS pixels
   a width, and its height follows (`-h` is a usage error), and its
   text with it: stderr says the smallest's size. `--theme` is
   `default`, `neutral`, `dark`, `forest` or `base`, not a chart's.
+- For a narrow column or a phone, `-w 360 --wrap` lays a long chain
+  out again to the width, in rows, where `-w` alone scales it down
+  whole until its text is a few pixels: text shown under 8 px is a
+  warning (W0135). stderr says the rows and the width reached.
 - For a slide or a page, `--shape 16:9` (`11:8.5`, or one number, width
   over height): a flowchart, class, state, ER or requirement diagram
   whose chain runs long, 9 to 1 left to right, is cut into rows toward

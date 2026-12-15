@@ -154,6 +154,11 @@ chain='flowchart LR\n    a[Fetch] --> b[Parse] --> c[Check] --> d[Plan] --> e[Bu
 record diagram_wrapped          /v1/diagram  "{\"source\":\"$chain\",\"format\":\"png\",\"shape\":\"16:9\"}"
 record validate_diagram_wrapped /v1/validate "{\"source\":\"$chain\",\"shape\":\"16:9\"}"
 record diagram_bad_shape        /v1/validate "{\"source\":\"$chain\",\"shape\":\"wide\"}"
+# The chain shown 300 pixels wide: scaled down whole, its text shown
+# under 8 px, a warning (W0135); and wrapped to the width, in rows, with
+# the width reached said in a note (W0132).
+record validate_diagram_shown_small /v1/validate "{\"source\":\"$chain\",\"width\":300}"
+record validate_diagram_wrap_width  /v1/validate "{\"source\":\"$chain\",\"width\":300,\"wrap\":true}"
 # Two steps top down, nearer the shape as they are than wrapped: left
 # whole, with why in a warning (W0133).
 record validate_diagram_whole   /v1/validate '{"source":"flowchart TD\n    a[Fetch the feed] --> b[Parse it]\n","shape":"16:9"}'

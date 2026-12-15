@@ -33,21 +33,26 @@ type diagramOptions struct {
 	shape, page string
 	// legend is --legend: a row under a flowchart of each role it names.
 	legend bool
+	// wrap is --wrap: a long chain wider than -w laid out again to it,
+	// in rows, where it was scaled down whole (chartshot/t169, t331).
+	wrap bool
 }
 
-// bindDiagram declares --mermaid, --shape, --page and --legend.
+// bindDiagram declares --mermaid, --shape, --page, --legend and --wrap.
 func (o *diagramOptions) bindDiagram(fs *flag.FlagSet) {
+	fs.BoolVar(&o.wrap, "wrap", false, "lay a diagram's long chain wider than -w out again to it, in rows, where it is scaled down whole and its text with it: for a narrow column or a phone; needs -w, and --shape wins over it")
 	fs.BoolVar(&o.mermaid, "mermaid", false, "read FILE as a diagram in Mermaid, as one named .mmd or .mermaid is read: for stdin, and other names")
 	fs.StringVar(&o.shape, "shape", "", "wrap a diagram's long chain into rows or columns toward a shape, its width to its height: `W:H`, as 16:9 for a slide or 11:8.5 for a page on its side, or one number (1.78)")
 	fs.StringVar(&o.page, "page", "", "print a diagram on a `PAGE`, at its own size or smaller to fit: letter, legal, tabloid, a3, a4 or a5, each -landscape or -portrait, slide or slide-4:3; or a box, as 6.5x9in or 160x100mm")
 	fs.BoolVar(&o.legend, "legend", false, "draw a row under a flowchart of each role it names: the classes external, topic, compute, store and broken (api[API]:::compute)")
 }
 
-// imageMistake is what is wrong with --shape, --page or --legend for the
-// input, drawn or checked as format, or "": each is a diagram's, and
-// one drawn as an image's, where the server reads none of them for text
-// and would pass it over without a word.
-func (o *diagramOptions) imageMistake(input, format string) string {
+// imageMistake is what is wrong with --shape, --page, --legend or --wrap
+// for the input, drawn or checked as format at width (nil for none), or
+// "": each is a diagram's, and one drawn as an image's, where the server
+// reads none of them for text and would pass it over without a word; and
+// --wrap is to a width, which the server refuses it without.
+func (o *diagramOptions) imageMistake(input, format string, width *int) string {
 	for _, f := range []struct {
 		given bool
 		flag  string
@@ -58,6 +63,7 @@ func (o *diagramOptions) imageMistake(input, format string) string {
 		{o.shape != "", "--shape", [2]string{"wraps a diagram's long chain", "whose shape is its -w by -h"}, [2]string{"wraps a diagram drawn as an image", "fitted to --cols"}},
 		{o.page != "", "--page", [2]string{"prints a diagram on a page", "whose size is its -w by -h"}, [2]string{"prints a diagram drawn as an image", "fitted to --cols"}},
 		{o.legend, "--legend", [2]string{"draws a row under a flowchart of its roles", "whose legend is its option's"}, [2]string{"draws a row under a diagram drawn as an image", "drawn without one"}},
+		{o.wrap, "--wrap", [2]string{"lays a diagram's long chain out to -w", "laid out at its -w by -h"}, [2]string{"lays a diagram drawn as an image out to -w", "fitted to --cols"}},
 	} {
 		switch {
 		case !f.given:
@@ -66,6 +72,9 @@ func (o *diagramOptions) imageMistake(input, format string) string {
 		case format == "txt":
 			return fmt.Sprintf("%s %s, and %s as text is %s: leave out %s, or --txt", f.flag, f.text[0], shownInput(input), f.text[1], f.flag)
 		}
+	}
+	if o.wrap && width == nil {
+		return "--wrap lays a long chain out again to a width, and no -w is given: give -w with it, the width the diagram is shown at"
 	}
 	return ""
 }
@@ -126,7 +135,7 @@ func (o *diagramOptions) request(chart *chartOptions, source []byte, format stri
 	if format == "txt" {
 		r.Columns, r.ASCII = chart.cols.v, chart.ascii
 	} else {
-		r.Shape, r.Page, r.Legend = o.shape, o.page, o.legend
+		r.Shape, r.Page, r.Legend, r.Wrap = o.shape, o.page, o.legend, o.wrap
 	}
 	return r
 }
@@ -331,7 +340,7 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 		noun:     "diagram",
 		// A diagram left whole where a shape was asked (W0133) is at no
 		// line of it, as a text too wide for --cols is.
-		hint: diagramHintFor(warnings),
+		hint: diagramHintFor(warnings) + wrapHint(r, warnings),
 	}
 	d.width, d.height, d.pixelRatio = diagramSize(a, r)
 	if dest.format == "txt" {
@@ -416,7 +425,23 @@ func validateDiagram(ctx context.Context, c *api.Client, r api.DiagramRequest, c
 	if err != nil {
 		return diagramFailure(err, c.BaseURL, input)
 	}
-	return serverNoted(checkedDiagram(v.OK, diagnosticsOf(v.Warnings, input), strict), command, input, noteMessages(v.Notes))
+	warnings := diagnosticsOf(v.Warnings, input)
+	rep := checkedDiagram(v.OK, warnings, strict)
+	if rep.Aside != "" {
+		rep.Aside += wrapHint(r, warnings)
+	}
+	return serverNoted(rep, command, input, noteMessages(v.Notes))
+}
+
+// wrapHint is a line under the warnings of a diagram drawn or checked at
+// a width without --wrap, where one says its text is shown small there
+// (W0135): the server's words name a long chain wrapped to the width,
+// and this is the flag that asks for it (t331).
+func wrapHint(r api.DiagramRequest, ws []report.Warning) string {
+	if r.Wrap || r.Width == nil || !slices.ContainsFunc(ws, func(w report.Warning) bool { return w.Code == "W0135" }) {
+		return ""
+	}
+	return "--wrap lays a long chain out again to -w, in rows, where it is scaled down whole\n"
 }
 
 // checkedDiagram is validate's report of a diagram the server checked:

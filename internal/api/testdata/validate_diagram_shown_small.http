@@ -1,0 +1,5 @@
+HTTP 200
+cache-control: no-store
+content-type: application/json
+
+{"ok":true,"warnings":[{"severity":"warning","message":"shown 300 pixels wide, at 16% of its size: its smallest text, 'Fetch', is 2.6 px, under 8.0; it is shown smaller as a whole, its text with it: a wider screen, a long chain wrapped to the width, the diagram laid out the other way (a flowchart's TB for a long chain, LR for a broad fan), or in two","code":"W0135","line":2,"column":7}],"notes":[]}
