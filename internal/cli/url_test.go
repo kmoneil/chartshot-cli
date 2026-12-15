@@ -121,6 +121,56 @@ func TestURLForms(t *testing.T) {
 	}
 }
 
+// A link checked with the server has the server's words for what it draws
+// in its alt, after its title (t327); --json carries them as description.
+// The option's own aria description still stands alone, and with
+// --no-check (TestURLForms) the title does.
+func TestURLAltSaysWhatTheServerDrew(t *testing.T) {
+	inTempDir(t, map[string]string{
+		"option.json": docsOption,
+		"titled.json": `{"title": {"text": "Signups this week"}, "series": []}`,
+		"aria.json":   `{"aria": {"label": {"description": "Signups, Tuesday highest"}}, "series": []}`,
+	})
+	srv := serveRecorded(t, "validate_clean")
+	for file, want := range map[string]string{
+		"option.json": "![" + cleanDescribed + "](",
+		"titled.json": "![Signups this week. " + cleanDescribed + "](",
+		"aria.json":   "![Signups, Tuesday highest](",
+	} {
+		if r := srv.chartshot("url", file, "--markdown"); r.code != 0 || !strings.HasPrefix(r.stdout, want) {
+			t.Errorf("%s: %+v\nwant it to start %s", file, r, want)
+		}
+	}
+	if o := parseObject(t, "url --json", srv.chartshot("url", "option.json", "--html", "--json")); !strings.Contains(o.raw, `"description":"`+cleanDescribed+`"`) ||
+		!strings.Contains(o.raw, `alt=\"`+cleanDescribed+`\"`) {
+		t.Errorf("%s", o.raw)
+	}
+}
+
+func TestTitledSaysTheTitleAndWhatWasDrawn(t *testing.T) {
+	const drawn = "Bar chart, 2 bars: highest b 2, lowest a 1."
+	for _, c := range []struct{ title, described, want string }{
+		{"Sales", drawn, "Sales. " + drawn},
+		{"Sales by quarter?", drawn, "Sales by quarter? " + drawn},
+		{"Q4:", drawn, "Q4: " + drawn},
+		// A diagram's words name its title already.
+		{"Release", "Flowchart of Release: 2 nodes (A and B), 1 edge.", "Flowchart of Release: 2 nodes (A and B), 1 edge."},
+		{"", drawn, drawn},
+		// The server said nothing: no series, or a server before
+		// chartshot/t168.
+		{"Sales", "", "Sales"},
+		{"", "", ""},
+		{"Sales", "Bar chart,\n  2 bars.", "Sales. Bar chart, 2 bars."},
+	} {
+		if got := titled(c.title, c.described); got != c.want {
+			t.Errorf("titled(%q, %q) = %q, want %q", c.title, c.described, got, c.want)
+		}
+	}
+	if got := altText("", []byte(`{"series":[]}`), ""); got != "Chart" {
+		t.Errorf("no title, nothing said: %q", got)
+	}
+}
+
 func TestURLOfALargeOptionIsBase64ThenRefused(t *testing.T) {
 	// About 5,000 bytes of "1,": past the limit percent-encoded (each
 	// comma is three characters), within it as base64url.
@@ -294,7 +344,7 @@ func TestURLPairsTheLinkWithItsDarkOne(t *testing.T) {
 	dia := serveDiagram(t, "validate_diagram_clean")
 	r = dia.chartshot("url", "hello.mmd", "--html", "--dark")
 	if r.code != 0 || !strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="`+dia.url+`/v1/diagram.png?theme=dark&amp;d=sequenceDiagram`) ||
-		!strings.Contains(r.stdout, `"><img src="`+dia.url+`/v1/diagram.png?d=sequenceDiagram`) || !strings.HasSuffix(r.stdout, `" width="450" height="277" alt="Sequence diagram"></picture>`+"\n") {
+		!strings.Contains(r.stdout, `"><img src="`+dia.url+`/v1/diagram.png?d=sequenceDiagram`) || !strings.HasSuffix(r.stdout, `" width="450" height="277" alt="`+helloDescribed+`"></picture>`+"\n") {
 		t.Errorf("a diagram: %+v", r)
 	}
 

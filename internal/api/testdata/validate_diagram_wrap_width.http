@@ -2,4 +2,4 @@ HTTP 200
 cache-control: no-store
 content-type: application/json
 
-{"ok":true,"warnings":[],"notes":[{"severity":"note","message":"wrapped into 4 rows: drawn 476 pixels wide, where 300 was asked","code":"W0132"}]}
+{"ok":true,"description":"Flowchart: 8 nodes, 7 edges.","warnings":[],"notes":[{"severity":"note","message":"wrapped into 4 rows: drawn 476 pixels wide, where 300 was asked","code":"W0132"}]}

@@ -407,7 +407,8 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
 - `--markdown` prints `![alt](link)`; `--html` prints an `<img>` with
   its width and height. The alt text is `--alt`, or the option's
   `aria.label.description` (csv writes one, its numbers said), or
-  `title.text`, or `Chart`. Give one that says what the chart shows
+  `title.text` and the server's words for what it draws (`Sales.
+  Bar chart, 4 bars: highest Q4 ...`), or `Chart`. Give one that says what the chart shows
   ("Sales by quarter: Q4 highest"), for a reader who cannot see it.
 - With `--html --dpr 2` the image has twice the pixels and is shown at
   the width and height given: sharp on a high-density screen.
@@ -889,7 +890,7 @@ $ chartshot validate --json - <<'EOF'
  "series": [{"type": "bar", "data": [1, 2], "itemStyle": {"color": "#zz"}}],
  "bogus": 1}
 EOF
-{"chartshot":1,"command":"validate","exit":4,"outputs":[],"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour"},{"severity":"warning","path":"bogus","message":"unknown key ignored"}],"renderMs":null,"error":null}
+{"chartshot":1,"command":"validate","exit":4,"outputs":[],"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour"},{"severity":"warning","path":"bogus","message":"unknown key ignored"}],"renderMs":null,"error":null,"description":"Bar chart, 2 bars: highest b 2, lowest a 1."}
 ```
 
 Seven fields are always there:
@@ -898,7 +899,8 @@ Seven fields are always there:
   renamed or removed, without it changing.
 - `command`, and `exit`: the process's exit status.
 - `outputs`: each file written, with its `path`, `format`, `bytes`,
-  `width`, `height` and `pixelRatio`; as text, `columns` and `rows`.
+  `width`, `height` and `pixelRatio`; as text, `columns` and `rows`;
+  `description`, the server's words for what was drawn.
   Empty when none was. The option `csv -o` writes has the format
   `json`, and 0 for its size.
 - `warnings`: each with `severity`, `path` and `message`; a diagram's
@@ -908,7 +910,8 @@ Seven fields are always there:
   `status` (the HTTP status, 0 when no answer came), `retryAfter`
   (seconds, 0 for none), `docs` (the page on the code) and `requestId`.
 
-Some commands add their own: `url` adds `url`, and `markdown` or `html` (and `darkUrl`);
+Some commands add their own: `validate` adds `description`, what it
+draws; `url` adds `url`, `description`, and `markdown` or `html` (and `darkUrl`);
 `examples` adds `examples`, and with a name `option`, or a diagram's
 `source`; `render --txt` with no `-o` adds `chart` (a diagram's
 `diagram`), the text, and writes no file; `capabilities`

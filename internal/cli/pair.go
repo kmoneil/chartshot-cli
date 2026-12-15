@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -72,7 +73,7 @@ func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string, 
 		if j.dark || j.narrow || rows[i].Output == "" {
 			continue
 		}
-		look := twinLook{alt: htmlText(altOf(j, alt)), size: sizeAttrs(drawn[i]), classes: classes}
+		look := twinLook{alt: htmlText(altOf(j, alt, drawn[i])), size: sizeAttrs(drawn[i]), classes: classes}
 		for k := i + 1; k < len(jobs) && (jobs[k].dark || jobs[k].narrow); k++ {
 			if rows[k].Output == "" {
 				continue
@@ -169,25 +170,31 @@ func classed(img, class string) string {
 }
 
 // altOf is an image's alternative text: alt when it was given, a
-// chart's title from its option, and a diagram's title or else its kind
-// from its Mermaid (diagramAlt). A file that is the server's body has
-// its option, and so its title, a level down: read as an option, every
-// one csv wrote with a size or a locale was Chart.
-func altOf(j job, alt string) string {
+// chart's from its option (altText), and a diagram's title or else its
+// kind from its Mermaid (diagramAlt), each with the server's words for
+// what drawn drew. An image not drawn again (--changed) has none, and
+// its title stands alone, as its size is left out. A file that is the
+// server's body has its option, and so its title, a level down: read as
+// an option, every one csv wrote with a size or a locale was Chart.
+func altOf(j job, alt string, drawn report.Report) string {
 	if alt != "" {
 		return alt
+	}
+	var described string
+	if len(drawn.Outputs) > 0 {
+		described = drawn.Outputs[0].Description
 	}
 	data, err := os.ReadFile(j.input)
 	switch {
 	case j.dest.diagram:
-		return diagramAlt(data)
+		return diagramAlt(data, described)
 	case err != nil:
-		return "Chart"
+		return cmp.Or(described, "Chart")
 	}
 	if file, bad := asBody(data, j.input); bad == nil {
 		data = file.option
 	}
-	return altText("", data)
+	return altText("", data, described)
 }
 
 // srcFlag is --src: where a page finds the images --html's tags name.

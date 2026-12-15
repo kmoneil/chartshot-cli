@@ -6,6 +6,25 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `--json` says what the server drew, in its words: each of `render`'s
+  `outputs` has a `description` (`Bar chart, 4 bars: highest Q4 19,
+  lowest Q3 11.`), and `validate` and `url` add one.
+
+### Changed
+
+- An image's alt text (`url --markdown` and `--html`, `render --html`)
+  says what was drawn, in the server's words, after the title:
+  `Sales by quarter. Bar chart, 4 bars: highest Q4 19, lowest Q3 11.`,
+  where it was the title alone. A chart with no title has the words
+  alone, where it was `Chart`; a diagram's name its title already
+  (`Flowchart of Release: 3 nodes (Build, Test and Ship), 2 edges.`),
+  where it was the title or the diagram's kind. `--alt` and an
+  option's own aria description still stand alone, and `url
+  --no-check`, which asks the server nothing, and an image `--changed`
+  did not draw again keep the title.
+
 ## [0.4.4] - 2026-12-15
 
 ### Fixed

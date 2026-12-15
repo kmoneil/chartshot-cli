@@ -2,4 +2,4 @@ HTTP 200
 cache-control: no-store
 content-type: application/json
 
-{"ok":true,"warnings":[]}
+{"ok":true,"description":"Bar chart, 3 bars: highest a 3, lowest b 1.","warnings":[]}

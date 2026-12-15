@@ -319,7 +319,8 @@ type Warning struct {
 	// Line and Column are a diagram's, from 1; 0 in a chart's warning.
 	Line   int `json:"line"`
 	Column int `json:"column"`
-	// Code is a diagram's: "E0100".
+	// Code is the kind's: a diagram's (E0100), and since chartshot/t166 a
+	// chart's (W1001).
 	Code string `json:"code"`
 }
 
@@ -342,6 +343,11 @@ type Answer struct {
 	Warnings []Warning `json:"warnings"`
 	// RenderMs is how long the server took to draw it.
 	RenderMs int64 `json:"renderMs"`
+	// Description is the server's words for what was drawn (Bar chart,
+	// 2 bars: highest b 2, lowest a 1.), or the option's aria description
+	// as written: "" for a chart with no series, and from a server before
+	// chartshot/t168.
+	Description string `json:"description"`
 }
 
 // Format is "png", "svg", "gif" or "txt", from the answer's media type,
@@ -380,6 +386,9 @@ type Validation struct {
 	Warnings []Warning `json:"warnings"`
 	// Notes are a diagram's, as DiagramAnswer's are; a chart's has none.
 	Notes []Warning `json:"notes"`
+	// Description is what it would draw, as Answer's and DiagramAnswer's
+	// are: "" for a diagram with an error.
+	Description string `json:"description"`
 }
 
 // Render draws a chart: POST /v1/chart, asking for the image or the

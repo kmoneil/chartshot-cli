@@ -641,12 +641,13 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 	if r = srv.chartshot("render", "sales.json", "-d", "img", "--html", "--src", "/img/charts/"); !strings.HasPrefix(r.stdout, `<img src="/img/charts/sales.png" width="`) {
 		t.Errorf("--html --src /img/charts/: %+v", r)
 	}
-	// With no --alt the text is the option's title, and a file that
-	// carries its settings has its option a level down (t142): every
-	// one csv wrote with a size or a locale was Chart.
+	// With no --alt the text is the option's title, then the server's
+	// words for what was drawn (t327); and a file that carries its
+	// settings has its option a level down (t142): every one csv wrote
+	// with a size or a locale was Chart.
 	if r = srv.chartshot("render", "titled.json", "slide.json", "untitled.json", "-d", "img", "--html"); r.code != 0 ||
-		!strings.Contains(r.stdout, `<img src="img/titled.png" `) || strings.Count(r.stdout, ` alt="Sales by quarter">`) != 2 ||
-		!strings.Contains(r.stdout, ` alt="Chart">`+"\n") {
+		!strings.Contains(r.stdout, `<img src="img/titled.png" `) || strings.Count(r.stdout, ` alt="Sales by quarter. `+cleanDescribed+`">`) != 2 ||
+		!strings.Contains(r.stdout, ` alt="`+cleanDescribed+`">`+"\n") {
 		t.Errorf("--html, each its title: %+v", r)
 	}
 
@@ -737,8 +738,9 @@ func TestRenderLaysTheTilesOutAsATable(t *testing.T) {
 			t.Errorf("row %d: %s\nwant it to start %s", n, lines[n+2], want)
 		}
 	}
-	// The sparkline's text is its column's, with no title to give it.
-	if !strings.Contains(lines[3], `alt="p95 (ms)"></td><td><img src="t/p95-ms-number.png" width="160" height="100" alt="2.6M"></td></tr>`) {
+	// The sparkline's text is its column's, with no title to give it,
+	// then what the server says was drawn.
+	if !strings.Contains(lines[3], `alt="p95 (ms). `+cleanDescribed+`"></td><td><img src="t/p95-ms-number.png" width="160" height="100" alt="2.6M. `+cleanDescribed+`"></td></tr>`) {
 		t.Errorf("p95's row: %s", lines[3])
 	}
 	r = srv.chartshot("render", "t/p95-ms.json", "t/p95-ms-number.json", "-d", "t", "--dark", "--html", "--table")

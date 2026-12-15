@@ -244,7 +244,7 @@ func TestURLMeasuresADiagramAsItsLinkDraws(t *testing.T) {
 	aConfigOfItsOwn(t)
 	srv := serveDiagram(t, "validate_diagram_clean")
 	env := map[string]string{api.EnvBaseURL: srv.url, cred.EnvKey: testKey}
-	if r := runEnv(env, "url", "hello.mmd", "--html"); r.code != 0 || !strings.HasSuffix(r.stdout, `" width="450" height="277" alt="Sequence diagram">`+"\n") {
+	if r := runEnv(env, "url", "hello.mmd", "--html"); r.code != 0 || !strings.HasSuffix(r.stdout, `" width="450" height="277" alt="`+helloDescribed+`">`+"\n") {
 		t.Errorf("%+v", r)
 	}
 	if sent := srv.requests(); len(sent) != 2 || sent[0].path != "/v1/validate" || sent[0].auth != "Bearer "+testKey ||

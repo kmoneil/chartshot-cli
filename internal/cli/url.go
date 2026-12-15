@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
@@ -74,7 +75,7 @@ func bindURL(fs *flag.FlagSet) Run {
 	var ask urlAsk
 	fs.BoolVar(&ask.markdown, "markdown", false, "print the link as Markdown's ![alt](link)")
 	fs.BoolVar(&ask.html, "html", false, "print the link as an HTML <img> with its width and height")
-	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's aria description (csv writes one of each chart), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
+	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's aria description (csv writes one of each chart), or its title, or a diagram's title (accTitle: in its source sets one) or its kind, each with the server's words for what it draws")
 	fs.BoolVar(&ask.svg, "svg", false, "link to an SVG, not a PNG")
 	fs.BoolVar(&ask.gif, "gif", false, "link to a chart's entry played, as a GIF, which plays wherever an image shows")
 	fs.BoolVar(&ask.apng, "apng", false, "link to a chart's entry played, as an animated PNG, which browsers play")
@@ -257,10 +258,10 @@ func chartURL(ctx context.Context, c *api.Client, r api.Request, ask urlAsk, inp
 	out.URL, out.Text = link, link+"\n"
 	switch {
 	case ask.markdown:
-		out.Markdown = markdownImage(link, altText(ask.alt, option))
+		out.Markdown = markdownImage(link, altText(ask.alt, option, out.Description))
 		out.Text = out.Markdown + "\n"
 	case ask.html:
-		out.HTML = picture(dark, htmlImage(link, altText(ask.alt, option), r))
+		out.HTML = picture(dark, htmlImage(link, altText(ask.alt, option, out.Description), r))
 		out.DarkURL = dark
 		out.Text = out.HTML + "\n"
 	}
@@ -346,6 +347,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 				return diagramFailure(err, c.BaseURL, input)
 			}
 			size = [2]int{a.Width, a.Height}
+			out.Description = cmp.Or(out.Description, a.Description)
 		}
 	}
 	var dark string
@@ -362,7 +364,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 	}
 	alt := ask.alt
 	if alt == "" {
-		alt = diagramAlt(source)
+		alt = diagramAlt(source, out.Description)
 	}
 	out.URL, out.Text = link, link+"\n"
 	switch {
@@ -406,9 +408,31 @@ func asOpened(ctx context.Context, c *api.Client, r api.DiagramRequest) (*api.Di
 
 // altText is an image's alternative text: alt when it was given, else
 // the option's aria description, which says what it shows (csv writes
-// one of a sparkline and of a tile, t206), else its title.
-func altText(alt string, option []byte) string {
-	return cmp.Or(alt, describedAs(option), titleOf(option))
+// one of a sparkline and of a tile, t206), else its title with described,
+// the server's words for what was drawn (titled), else Chart.
+func altText(alt string, option []byte, described string) string {
+	return cmp.Or(alt, describedAs(option), titled(titleOf(option), described), "Chart")
+}
+
+// titled is an image's alternative text from its title and described,
+// the server's words for what was drawn (t327): the title, then
+// described, so that it says what the image is and what it shows (Sales.
+// Bar chart, 2 bars: highest b 2, lowest a 1.); described alone where it
+// names the title already, as a diagram's does (Flowchart of Release: 2
+// nodes ...), or there is no title; the title alone where the server said
+// nothing (no series, or a server before chartshot/t168).
+func titled(title, described string) string {
+	described = strings.Join(strings.Fields(described), " ")
+	switch {
+	case title == "" || strings.Contains(strings.ToLower(described), strings.ToLower(title)):
+		return described
+	case described == "":
+		return title
+	}
+	if last, _ := utf8.DecodeLastRuneInString(title); strings.ContainsRune(".!?:", last) {
+		return title + " " + described
+	}
+	return title + ". " + described
 }
 
 // describedAs is the option's aria description on one line, "" for none.
@@ -503,8 +527,7 @@ func thinForLink(base string, r api.Request, input string) string {
 
 // titleOf is the option's title, for an image's alternative text: its
 // title.text, or the first title's when title is a list; with none, the
-// name of the one series it draws (a sparkline's column, t160), or
-// "Chart".
+// name of the one series it draws (a sparkline's column, t160), or "".
 func titleOf(option []byte) string {
 	var o struct {
 		Title json.RawMessage `json:"title"`
@@ -528,10 +551,7 @@ func titleOf(option []byte) string {
 			}
 		}
 	}
-	if one := soleSeries(option); one != "" {
-		return one
-	}
-	return "Chart"
+	return soleSeries(option)
 }
 
 // markdownText is text for the inside of ![...]: on one line, and with the

@@ -113,9 +113,13 @@ func TestRenderCarriesEveryWarning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A chart's warning has its kind's code since chartshot/t166.
 	want := []Warning{
-		{Severity: "warning", Path: "series[0].itemStyle.color", Message: "'#zz' is not a recognised colour"},
-		{Severity: "warning", Path: "bogus", Message: "unknown key ignored"},
+		{Severity: "warning", Path: "series[0].itemStyle.color", Message: "'#zz' is not a recognised colour", Code: "W1003"},
+		{Severity: "warning", Path: "bogus", Message: "unknown key ignored", Code: "W1001"},
+	}
+	if a.Description != "Bar chart, 2 bars: highest b 2, lowest a 1." {
+		t.Errorf("description %q", a.Description)
 	}
 	if len(a.Warnings) != len(want) {
 		t.Fatalf("%d warnings, want %d: %+v", len(a.Warnings), len(want), a.Warnings)
@@ -184,6 +188,32 @@ func TestValidate(t *testing.T) {
 	v, err = serve(t, "validate_warnings").client.Validate(ctx, Request{Option: []byte(bars)})
 	if err != nil || !v.OK || len(v.Warnings) != 2 || v.Warnings[1].Path != "bogus" {
 		t.Errorf("with warnings: %+v, %v", v, err)
+	}
+}
+
+// Each answer carries the server's words for what it drew or would draw
+// (chartshot/t168), which an image's alt text is made from (t327): none
+// for an option or a diagram with an error in it.
+func TestAnswersSayWhatWasDrawn(t *testing.T) {
+	const clean = "Bar chart, 3 bars: highest a 3, lowest b 1."
+	const sequence = "Sequence diagram: 2 participants (Alice and Bob), 2 messages."
+	a, err := serve(t, "render_clean").client.Render(ctx, Request{Option: []byte(bars)})
+	if err != nil || a.Description != clean {
+		t.Errorf("render: %q, %v", a.Description, err)
+	}
+	v, err := serve(t, "validate_clean").client.Validate(ctx, Request{Option: []byte(bars)})
+	if err != nil || v.Description != clean {
+		t.Errorf("validate: %q, %v", v.Description, err)
+	}
+	d, err := serve(t, "diagram_png").client.RenderDiagram(ctx, DiagramRequest{Source: []byte(hello), Format: "png"})
+	if err != nil || d.Description != sequence {
+		t.Errorf("a diagram: %q, %v", d.Description, err)
+	}
+	if v, err = serve(t, "validate_diagram_clean").client.ValidateDiagram(ctx, DiagramRequest{Source: []byte(hello)}); err != nil || v.Description != sequence {
+		t.Errorf("a diagram checked: %q, %v", v.Description, err)
+	}
+	if v, err = serve(t, "validate_diagram_error").client.ValidateDiagram(ctx, DiagramRequest{Source: []byte(hello)}); err != nil || v.Description != "" {
+		t.Errorf("a diagram with an error: %q, %v", v.Description, err)
 	}
 }
 

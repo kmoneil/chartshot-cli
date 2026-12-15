@@ -350,7 +350,7 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 		p := report.Printed(*a.Printed)
 		d.printed = &p
 	}
-	d.smallestText = a.SmallestText
+	d.smallestText, d.description = a.SmallestText, a.Description
 	rep := d.write(inv, dest, file, strict)
 	said := noteMessages(a.Notes)
 	if rep.Error == nil {
@@ -427,6 +427,7 @@ func validateDiagram(ctx context.Context, c *api.Client, r api.DiagramRequest, c
 	}
 	warnings := diagnosticsOf(v.Warnings, input)
 	rep := checkedDiagram(v.OK, warnings, strict)
+	rep.Description = v.Description
 	if rep.Aside != "" {
 		rep.Aside += wrapHint(r, warnings)
 	}

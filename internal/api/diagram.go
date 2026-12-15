@@ -132,6 +132,10 @@ type DiagramAnswer struct {
 	// server before chartshot/t163.
 	SmallestText *float64  `json:"smallestText"`
 	Warnings     []Warning `json:"warnings"`
+	// Description is the server's words for what was drawn (Flowchart: 2
+	// nodes (Start and Ship), 1 edge.), its title in them, or the
+	// accDescr written in it; "" from a server before chartshot/t168.
+	Description string `json:"description"`
 	// Notes are what the server says that is nothing to fix, at severity
 	// "note": the shape a diagram was wrapped to as asked (W0132). They
 	// came among the warnings before chartshot/t154.

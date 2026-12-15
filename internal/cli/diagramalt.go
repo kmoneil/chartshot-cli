@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"strings"
 )
 
@@ -47,22 +48,18 @@ var titledKinds = map[string]bool{
 }
 
 // diagramAlt is a diagram's alternative text where none was given: the
-// title its Mermaid gives it, or else what kind of diagram it is
-// (Sequence diagram), or Diagram for a kind not known here. The title is
+// title its Mermaid gives it with described, the server's words for what
+// was drawn (titled, t327); or else what kind of diagram it is (Sequence
+// diagram), or Diagram for a kind not known here. The title is
 // accTitle's, which Mermaid has for this; or front matter's; or a title
 // line's, in the types that have one. Every diagram's was the word
 // Diagram, which says nothing of the picture to someone who cannot see
 // it, where a chart's has been its title.
-func diagramAlt(source []byte) string {
+func diagramAlt(source []byte, described string) string {
 	lines := strings.Split(strings.ReplaceAll(string(source), "\r\n", "\n"), "\n")
 	front, body := frontMatterTitle(lines)
 	acc, stated, kind := bodyTitle(body)
-	for _, text := range []string{acc, front, stated, diagramKinds[kind]} {
-		if text != "" {
-			return text
-		}
-	}
-	return "Diagram"
+	return cmp.Or(titled(cmp.Or(acc, front, stated), described), diagramKinds[kind], "Diagram")
 }
 
 // frontMatterTitle is the title in a diagram's front matter, the YAML

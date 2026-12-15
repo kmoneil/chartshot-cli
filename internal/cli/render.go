@@ -489,7 +489,7 @@ func (b *batch) bindPage(fs *flag.FlagSet) {
 		b.classes = splitList(s)
 		return nil
 	})
-	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv writes one of each chart, its numbers said), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
+	fs.StringVar(&b.alt, "alt", "", "with --html, the image's alternative `text`; else the option's aria description (csv writes one of each chart, its numbers said), or its title, or a diagram's title (accTitle: in its source sets one) or its kind, each with the server's words for what it draws")
 }
 
 // narrowSize is --narrow's WIDTH or WIDTHxHEIGHT, each a whole number
@@ -578,16 +578,17 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 			"asked for %s, and the server's answer is %s", formatName(dest.format), formatName(a.Format()))}, c.BaseURL)
 	}
 	d := drawing{
-		bytes:      a.Bytes(),
-		width:      a.Width,
-		height:     a.Height,
-		pixelRatio: a.PixelRatio,
-		columns:    a.Columns,
-		rows:       a.Rows,
-		warnings:   warningsOf(a.Warnings),
-		renderMs:   a.RenderMs,
-		noun:       "option",
-		hint:       chartHint(warningsOf(a.Warnings)),
+		bytes:       a.Bytes(),
+		width:       a.Width,
+		height:      a.Height,
+		pixelRatio:  a.PixelRatio,
+		columns:     a.Columns,
+		rows:        a.Rows,
+		warnings:    warningsOf(a.Warnings),
+		renderMs:    a.RenderMs,
+		noun:        "option",
+		hint:        chartHint(warningsOf(a.Warnings)),
+		description: a.Description,
 	}
 	if api.IsText(dest.format) {
 		d.text = a.Text
@@ -628,6 +629,8 @@ type drawing struct {
 	smallestText *float64
 	// printed is the size a diagram given a page prints at, or nil.
 	printed *report.Printed
+	// description is the server's words for what was drawn, or "".
+	description string
 }
 
 // write puts the drawing in its destination, file or stdout, and is the
@@ -686,6 +689,7 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, strict 
 		Rows:         d.rows,
 		SmallestText: d.smallestText,
 		Printed:      d.printed,
+		Description:  d.description,
 	}
 	switch {
 	case file == nil && inv.JSON && d.noun == "diagram":

@@ -17,6 +17,9 @@ import (
 const (
 	helloDiagram  = "sequenceDiagram\n    Alice->>Bob: Hello\n    Bob-->>Alice: Hi\n"
 	brokenDiagram = "sequenceDiagram\n    Alice->>: Hello\n"
+	// helloDescribed is the server's words for helloDiagram drawn or
+	// checked, in each recording of it: its alt where it has no title.
+	helloDescribed = "Sequence diagram: 2 participants (Alice and Bob), 2 messages."
 )
 
 // recordedDiagram is what a recording of a drawn diagram holds.
@@ -468,10 +471,10 @@ func TestURLLinksADiagram(t *testing.T) {
 		t.Errorf("sent %+v", sent)
 	}
 	for argv, want := range map[string]string{
-		"url hello.mmd --markdown":               "![Sequence diagram](" + link + ")\n",
+		"url hello.mmd --markdown":               "![" + helloDescribed + "](" + link + ")\n",
 		"url hello.mmd --markdown --alt Hello":   "![Hello](" + link + ")\n",
-		"url hello.mmd --html":                   `<img src="` + link + `" width="450" height="277" alt="Sequence diagram">` + "\n",
-		"url hello.mmd --html -w 300 --dpr 2":    `<img src="` + srv.url + `/v1/diagram.png?w=300&amp;dpr=2&amp;` + d + `" width="450" height="277" alt="Sequence diagram">` + "\n",
+		"url hello.mmd --html":                   `<img src="` + link + `" width="450" height="277" alt="` + helloDescribed + `">` + "\n",
+		"url hello.mmd --html -w 300 --dpr 2":    `<img src="` + srv.url + `/v1/diagram.png?w=300&amp;dpr=2&amp;` + d + `" width="450" height="277" alt="` + helloDescribed + `">` + "\n",
 		"url hello.mmd --html -w 300 --no-check": `<img src="` + srv.url + `/v1/diagram.png?w=300&amp;` + d + `" width="300" alt="Sequence diagram">` + "\n",
 		"url hello.mmd --svg --theme forest":     srv.url + "/v1/diagram.svg?theme=forest&" + d + "\n",
 		"url hello.mmd --txt --cols 40 --ascii":  srv.url + "/v1/diagram.txt?cols=40&ascii=1&" + d + "\n",

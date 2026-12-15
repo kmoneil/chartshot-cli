@@ -164,9 +164,10 @@ func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) re
 	warnings := warningsOf(v.Warnings)
 	errs, others := tally(warnings)
 	rep := report.Report{
-		Exit:     exitcode.OK,
-		Warnings: warnings,
-		Text:     verdict(v.OK, errs, others) + "\n",
+		Exit:        exitcode.OK,
+		Warnings:    warnings,
+		Text:        verdict(v.OK, errs, others) + "\n",
+		Description: v.Description,
 	}
 	switch {
 	case !v.OK:

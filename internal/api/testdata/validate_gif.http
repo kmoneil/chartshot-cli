@@ -2,4 +2,4 @@ HTTP 200
 cache-control: no-store
 content-type: application/json
 
-{"ok":true,"warnings":[{"severity":"warning","path":"","message":"a GIF has no partial transparency, so on a transparent ground its soft edges are cut hard; an animated PNG keeps them soft"}]}
+{"ok":true,"description":"Bar chart, 3 bars: highest a 3, lowest b 1.","warnings":[{"severity":"warning","path":"","message":"a GIF has no partial transparency, so on a transparent ground its soft edges are cut hard; an animated PNG keeps them soft","code":"W2005"}]}

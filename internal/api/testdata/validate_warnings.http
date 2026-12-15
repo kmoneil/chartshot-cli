@@ -2,4 +2,4 @@ HTTP 200
 cache-control: no-store
 content-type: application/json
 
-{"ok":true,"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour"},{"severity":"warning","path":"bogus","message":"unknown key ignored"}]}
+{"ok":true,"description":"Bar chart, 2 bars: highest b 2, lowest a 1.","warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour","code":"W1003"},{"severity":"warning","path":"bogus","message":"unknown key ignored","code":"W1001"}]}

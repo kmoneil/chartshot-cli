@@ -60,6 +60,9 @@ type Report struct {
 	HTML     string `json:"html,omitempty"`
 	// DarkURL is the link `url --dark` pairs with URL, for a dark page.
 	DarkURL string `json:"darkUrl,omitempty"`
+	// Description is validate's and url's: the server's words for what
+	// the option or diagram checked draws, as an output's is a render's.
+	Description string `json:"description,omitempty"`
 	// Examples is `examples`'s list, or the one example asked for, and
 	// Option that one's option.
 	Examples []Example       `json:"examples,omitempty"`
@@ -184,6 +187,9 @@ type Output struct {
 	SmallestText *float64 `json:"smallestText,omitempty"`
 	// Printed is the size a diagram given a page prints at.
 	Printed *Printed `json:"printed,omitempty"`
+	// Description is the server's words for what was drawn, which an
+	// image's alt text is made from (t327); absent where it said none.
+	Description string `json:"description,omitempty"`
 }
 
 // Printed is the size a diagram prints at on the page asked, in points,

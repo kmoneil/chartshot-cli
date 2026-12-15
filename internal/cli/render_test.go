@@ -24,6 +24,11 @@ import (
 
 const bars = `{"xAxis":{"type":"category","data":["a","b","c"]},"yAxis":{},"series":[{"type":"bar","data":[3,1,2]}]}`
 
+// cleanDescribed is the server's words for what render_clean drew, which
+// the fake server answers every chart with: each image's alt but for its
+// title (t327).
+const cleanDescribed = "Bar chart, 3 bars: highest a 3, lowest b 1."
+
 // recorded is a fake chartshot server that answers with the live API's
 // recorded answers, in order, the last repeating, and keeps what it was
 // sent.
@@ -225,7 +230,9 @@ func TestRenderJSONReportsTheFileAndTheWarnings(t *testing.T) {
 		t.Fatal(err)
 	}
 	image := recordedImage(t, "render_warnings")
-	if want := (report.Output{Path: "chart.png", Format: "png", Bytes: int64(len(image)), Width: 160, Height: 100, PixelRatio: 1}); out != want {
+	// description is the server's words for what was drawn (t327).
+	if want := (report.Output{Path: "chart.png", Format: "png", Bytes: int64(len(image)), Width: 160, Height: 100, PixelRatio: 1,
+		Description: "Bar chart, 2 bars: highest b 2, lowest a 1."}); out != want {
 		t.Errorf("output %+v, want %+v", out, want)
 	}
 	// record.sh pins a render's time to 2 ms, so 2 is the server's value come

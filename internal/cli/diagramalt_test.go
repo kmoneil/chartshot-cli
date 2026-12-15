@@ -40,7 +40,7 @@ func TestADiagramsAltIsItsTitleOrItsKind(t *testing.T) {
 		{"", "Diagram"},
 		{"%% only a comment\n", "Diagram"},
 	} {
-		if got := diagramAlt([]byte(c.source)); got != c.want {
+		if got := diagramAlt([]byte(c.source), ""); got != c.want {
 			t.Errorf("%q: alt %q, want %q", c.source, got, c.want)
 		}
 	}
@@ -66,8 +66,8 @@ func TestRenderHTMLNamesADiagramInItsAlt(t *testing.T) {
 	inTempDir(t, map[string]string{"hello.mmd": helloDiagram, "ship.mmd": "---\ntitle: How a change ships\n---\n" + helloDiagram})
 	srv := serveRecorded(t, "diagram_png")
 	r := srv.chartshot("render", "hello.mmd", "ship.mmd", "--html")
-	if r.code != 0 || !strings.Contains(r.stdout, `<img src="hello.png" `) || !strings.Contains(r.stdout, ` alt="Sequence diagram">`+"\n") ||
-		!strings.Contains(r.stdout, ` alt="How a change ships">`+"\n") {
+	if r.code != 0 || !strings.Contains(r.stdout, `<img src="hello.png" `) || !strings.Contains(r.stdout, ` alt="`+helloDescribed+`">`+"\n") ||
+		!strings.Contains(r.stdout, ` alt="How a change ships. `+helloDescribed+`">`+"\n") {
 		t.Errorf("%+v", r)
 	}
 	if r = srv.chartshot("render", "hello.mmd", "--html", "--alt", "Alice greets Bob"); r.code != 0 || !strings.HasSuffix(r.stdout, ` alt="Alice greets Bob">`+"\n") {
