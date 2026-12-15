@@ -52,9 +52,9 @@ var panelsCommand = Command{
 		"room between the cells.\n" +
 		"\n" +
 		"What is written is the server's body, the figure's option and its\n" +
-		"size, for render, validate and url. -o figure.png, .svg or .txt draws\n" +
-		"it in the one call, as csv does, and --set changes a key of it (the\n" +
-		"figure's own title is title[0]).",
+		"size, for render, validate and url. -o figure.png, .svg, .gif or .txt\n" +
+		"draws it in the one call, as csv does, and --set changes a key of it\n" +
+		"(the figure's own title is title[0]).",
 	Parts: []string{"moved", "colours", "refused"},
 	More: "How a chart is moved:\n" +
 		"Every place it names (left, top, right, bottom, width and height, or a\n" +
@@ -95,7 +95,7 @@ func bindPanels(fs *flag.FlagSet) Run {
 	fs.IntVar(&ask.across, "across", 0, "how many panels stand in a row: 2 for up to four files and 3 past that, when not given")
 	fs.StringVar(&ask.title, "title", "", "a `TITLE` over the whole figure")
 	fs.IntVar(&ask.gap, "gap", 0, "the room between panels, in `pixels`: none when not given, each chart having its own margins")
-	out := fs.String("o", "", "write the figure's option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, or as text .txt (.ansi in colour)")
+	out := fs.String("o", "", "write the figure's option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, played as .gif or .apng, or as text .txt (.ansi in colour)")
 	sizeFlags(fs, &ask.set.width, &ask.set.height, ": the figure's, which its panels share; when not given, the panels are each as wide as the widest size a file carries, or 600",
 		": the figure's; when not given, each panel is as high as the highest size a file carries, or 400")
 	fs.Var(&ask.set.dpr, "dpr", "the pixel `ratio` it is drawn at, which the file carries: 2 for a PNG sharp on a high-density screen")

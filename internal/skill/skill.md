@@ -190,9 +190,9 @@ the file. `chartshot help COMMAND options` lists a command's options.
 When a newer chartshot is out, a line on stderr says so once a day, and
 how to upgrade: do, since this guide is the installed one's.
 
-- `chartshot render FILE -o chart.png`: draw it to a file, PNG or SVG;
-  `--txt` prints it as text; `render FILE... -d DIR` draws several. A
-  FILE named `.mmd` is a diagram.
+- `chartshot render FILE -o chart.png`: draw it to a file, PNG or SVG,
+  or played as a GIF (`--gif`); `--txt` prints it as text; `render
+  FILE... -d DIR` draws several. A FILE named `.mmd` is a diagram.
 - `chartshot validate FILE`: what is wrong with it, nothing drawn.
 - `chartshot url FILE`: the link that draws it, `--markdown`, `--html`.
 - `chartshot examples [NAME]`: the examples, or one's option or diagram.
@@ -233,18 +233,19 @@ calls above:
 ## Draw an image: chartshot render
 
 ```
-chartshot render FILE [-o OUT] [--svg | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
-                      [--theme NAME] [--bg COLOUR] [--strict] [--check-colors]
+chartshot render FILE [-o OUT] [--svg | --gif | --apng | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
+                      [--theme NAME] [--bg COLOUR] [--strict] [--check-colors] [--plays N]
                       [--cols COLUMNS] [--rows ROWS] [--ascii]
 chartshot render FILE... [-d DIR] [--changed] [--sheet] [--fail-fast] [--jobs 2] [...]
 ```
 
 FILE is the option, or `-` for stdin. The image goes to `-o`'s file,
-and the file's extension, `.png` or `.svg`, is its format; any other is
-a usage error. With no `-o`, `option.json` is drawn to `option.png` in
-the working directory (`option.svg` with `--svg`), and an option from
-stdin needs `-o`. stdout is the path written, one line. `-o -` writes
-the image's bytes to stdout instead, for a pipe:
+and the file's extension, `.png`, `.svg`, `.gif` or `.apng`, is its
+format; any other is a usage error. With no `-o`, `option.json` is
+drawn to `option.png` in the working directory (`option.svg` with
+`--svg`), and an option from stdin needs `-o`. stdout is the path
+written, one line. `-o -` writes the image's bytes to stdout instead,
+for a pipe:
 
 ```console
 $ chartshot render option.json -o - > copy.png
@@ -292,6 +293,12 @@ to `-w` by `-h` when not given); `--ascii` keeps to ASCII. `--ansi` is
 it in colour, for a terminal (`.ansi`). Text leaves turned labels out,
 with a warning, so a chart clean as a PNG may exit 4: `validate --txt`
 says so first.
+
+`--gif` draws the chart's entry played, as its own `animation` runs:
+bars grow and lines draw in, in a README, a chat or an email, where no
+script runs. `--apng` is an animated PNG, full colour, which browsers
+play. `--plays 1` stops it on the finished chart. A frame may have a
+quarter of a still's pixels. A diagram does not play.
 
 The file is written whole or not at all: a failure never leaves half
 an image or replaces a good one. The file is opened before the server
@@ -347,7 +354,7 @@ with its line and column, and nothing is sent.
 ## Check an option: chartshot validate
 
 ```
-chartshot validate FILE [--svg | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
+chartshot validate FILE [--svg | --gif | --apng | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
                         [--cols COLUMNS] [--rows ROWS] [--strict] [--check-colors]
 ```
 
@@ -380,7 +387,7 @@ it both.
 ## Print a link: chartshot url
 
 ```
-chartshot url FILE [--markdown | --html [--dark [--dark-bg COLOUR]]] [--alt TEXT] [--svg | --txt | --ansi]
+chartshot url FILE [--markdown | --html [--dark [--dark-bg COLOUR]]] [--alt TEXT] [--svg | --gif | --apng | --txt | --ansi]
                    [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
                    [--strict] [--no-check]
 ```
@@ -404,7 +411,8 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
   ("Sales by quarter: Q4 highest"), for a reader who cannot see it.
 - With `--html --dpr 2` the image has twice the pixels and is shown at
   the width and height given: sharp on a high-density screen.
-- `--txt` links to the chart as text, `--ansi` in colour: for `curl`.
+- `--gif` links to the chart played (`--plays N`); `--txt` to it as
+  text, `--ansi` in colour: for `curl`.
 - The option is validated first, as `validate` does, so a link printed
   is one that draws: warnings on stderr and exit 4, an error exit 3 and
   no link. `--no-check` asks the server nothing.

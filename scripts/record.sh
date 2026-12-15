@@ -22,8 +22,8 @@
 # 0. Recording again then shows a difference only where the API's answer
 # changed.
 #
-# What it costs, without an account: twelve renders of the day's hundred,
-# five of them diagrams and two charts as text.
+# What it costs, without an account: fourteen renders of the day's hundred,
+# five of them diagrams, two charts as text and two played.
 # The rest are refusals and validates, which count toward the minute only.
 # The requests are paced under the minute's limit, and the last case then
 # spends the burst on purpose, with validates, to record the 429.
@@ -113,6 +113,12 @@ record render_svg      /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":
 # columns, and the rows that keep 600 by 400's aspect, or 10 asked.
 record render_txt      /v1/chart    "{\"option\":$bars,\"format\":\"txt\",\"columns\":40}"
 record render_ansi     /v1/chart    "{\"option\":$bars,\"format\":\"ansi\",\"columns\":40,\"rows\":10}"
+# The chart's entry played, as a GIF that plays once and as an animated
+# PNG; and checked as a GIF on a transparent ground, which warns that
+# its soft edges are cut hard.
+record render_gif      /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":100,\"format\":\"gif\",\"plays\":1}"
+record render_apng     /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":100,\"format\":\"apng\"}"
+record validate_gif    /v1/validate "{\"option\":$bars,\"width\":160,\"height\":100,\"format\":\"gif\",\"background\":\"transparent\"}"
 record validate_clean    /v1/validate "{\"option\":$bars}"
 # Labels turned 45 degrees: clean as an image, and as text left out,
 # which validate says when asked of text.
@@ -188,6 +194,9 @@ record diagram_too_large /v1/diagram "{\"source\":\"$(long 2500)\",\"format\":\"
 record bad_parameter    /v1/chart "{\"option\":$bars,\"width\":99999}"
 record invalid_json     /v1/chart '{"option":{"series":[}}'
 record canvas_too_large /v1/chart "{\"option\":$bars,\"width\":4000,\"height\":4000}"
+# Played at 1300 by 900, past the million pixels a frame a plan without
+# an account animates, where a still of it draws.
+record canvas_too_large_animated /v1/chart "{\"option\":$bars,\"width\":1300,\"height\":900,\"format\":\"gif\"}"
 record not_found        /v1/nothing-here "{\"option\":$bars}"
 
 # An option past 64 KB: 35,000 numbers of two digits, under the 40,000

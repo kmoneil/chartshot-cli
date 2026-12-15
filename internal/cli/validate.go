@@ -26,7 +26,9 @@ var validateCommand = Command{
 		"use, and --svg for an SVG: text the PNG's fonts lack (emoji, Arabic) warns in\n" +
 		"a PNG, and not in an SVG, whose viewer draws it. --txt (or --ansi) checks\n" +
 		"it as text is drawn, at --cols and --rows, which warns of what text\n" +
-		"leaves out: turned labels, and fills told apart only by colour.\n" +
+		"leaves out: turned labels, and fills told apart only by colour. --gif\n" +
+		"(or --apng) checks it as its entry is played: a chart with nothing to\n" +
+		"play, a frame too large, a GIF's hard edges on a transparent ground.\n" +
 		"\n" +
 		"Each warning is a line on stderr, `severity path: message`. stdout is\n" +
 		"one line, `ok`, `ok, 2 warnings` or `not ok, 1 error, 2 warnings`.\n" +
@@ -61,6 +63,8 @@ var validateCommand = Command{
 func bindValidate(fs *flag.FlagSet) Run {
 	strict := fs.Bool("strict", false, "exit 5 when the server finds any warning")
 	svg := fs.Bool("svg", false, "check as an SVG is drawn, not a PNG")
+	gif := fs.Bool("gif", false, "check a chart as its entry is played as a GIF: what does not play, and a transparent ground's hard edges")
+	apng := fs.Bool("apng", false, "check a chart as its entry is played as an animated PNG")
 	txt := fs.Bool("txt", false, "check as text is drawn, at --cols and --rows (a diagram's at --cols)")
 	ansi := fs.Bool("ansi", false, "check a chart as text in colour is drawn")
 	var diagram diagramOptions
@@ -80,12 +84,14 @@ func bindValidate(fs *flag.FlagSet) Run {
 		}
 		input := inv.Args[0]
 		isDiagram := diagram.isDiagram(input)
-		asked, bad := validateFormat(*svg, *txt, *ansi)
+		asked, bad := validateFormat(*svg, *gif, *apng, *txt, *ansi)
 		text := api.IsText(asked) || chart.cols.v != nil || chart.rows.v != nil || chart.ascii
 		switch {
 		case bad != "":
 		case isDiagram && asked == "ansi":
 			bad = fmt.Sprintf("--ansi checks a chart as text in colour is drawn, and %s is a diagram, whose text has none: give --txt", shownInput(input))
+		case isDiagram && api.IsAnimated(asked):
+			bad = fmt.Sprintf("--%s checks a chart's entry played, and %s is a diagram, which has none: leave it out", asked, shownInput(input))
 		case isDiagram && text:
 			bad = cmp.Or(chart.textMistake(asked, true, input), chartOnlyOptions(input, chart))
 		case isDiagram:
@@ -130,12 +136,12 @@ func bindValidate(fs *flag.FlagSet) Run {
 
 // validateFormat is the format validate's options ask a chart checked
 // as, "" for the body's or the server's own, or what is wrong with them.
-func validateFormat(svg, txt, ansi bool) (format, bad string) {
+func validateFormat(svg, gif, apng, txt, ansi bool) (format, bad string) {
 	var asked []string
 	for _, f := range []struct {
 		set  bool
 		name string
-	}{{svg, "svg"}, {txt, "txt"}, {ansi, "ansi"}} {
+	}{{svg, "svg"}, {gif, "gif"}, {apng, "apng"}, {txt, "txt"}, {ansi, "ansi"}} {
 		if f.set {
 			asked = append(asked, f.name)
 		}
@@ -153,7 +159,7 @@ func validateFormat(svg, txt, ansi bool) (format, bad string) {
 func validate(ctx context.Context, c *api.Client, r api.Request, strict bool) report.Report {
 	v, err := c.Validate(ctx, r)
 	if err != nil {
-		return failure(err, c.BaseURL)
+		return animatedFailure(failure(err, c.BaseURL), r.Format)
 	}
 	warnings := warningsOf(v.Warnings)
 	errs, others := tally(warnings)

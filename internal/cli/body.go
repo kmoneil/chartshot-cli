@@ -40,11 +40,13 @@ type settings struct {
 	// columns, rows and ascii are a chart's as text.
 	columns, rows optInt
 	ascii         bool
+	// plays is how many times an animation plays (chartshot/t184).
+	plays optInt
 }
 
 // bodyFields are the server's body's fields, as its POST /v1/chart
 // reads them.
-var bodyFields = []string{"option", "width", "height", "pixelRatio", "format", "theme", "background", "locale", "timeZone", "checkColors", "columns", "rows", "ascii"}
+var bodyFields = []string{"option", "width", "height", "pixelRatio", "format", "theme", "background", "locale", "timeZone", "checkColors", "columns", "rows", "ascii", "plays"}
 
 // chartFile is a chart's file as read: its option as written, and where
 // the file is a body, the body in the order it is written and the
@@ -104,14 +106,14 @@ func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Re
 		}
 		return badBody(fmt.Sprintf("%s's %s is %s, and was %s", shown, name, kind, bytes.TrimSpace(raw)))
 	}
-	var width, height, columns, rows *int
+	var width, height, columns, rows, plays *int
 	var dpr *float64
 	var check, ascii *bool
 	for _, bad := range []*report.Report{
 		field("width", &width, "a whole number of pixels"),
 		field("height", &height, "a whole number of pixels"),
 		field("pixelRatio", &dpr, "a number, such as 2"),
-		field("format", &s.format, "png, svg, txt or ansi"),
+		field("format", &s.format, "png, svg, gif, apng, txt or ansi"),
 		field("theme", &s.theme, "a theme's name"),
 		field("background", &s.bg, "a colour, or transparent"),
 		field("locale", &s.locale, "a language, such as de"),
@@ -120,6 +122,7 @@ func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Re
 		field("columns", &columns, "a whole number of columns"),
 		field("rows", &rows, "a whole number of rows"),
 		field("ascii", &ascii, "true or false"),
+		field("plays", &plays, "a whole number of times, 0 to 100"),
 	} {
 		if bad != nil {
 			return bad
@@ -129,6 +132,7 @@ func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Re
 	s.checkColors = check != nil && *check
 	s.columns, s.rows = optInt{v: columns}, optInt{v: rows}
 	s.ascii = ascii != nil && *ascii
+	s.plays = optInt{v: plays}
 	return nil
 }
 
@@ -139,7 +143,7 @@ func badBody(detail string) *report.Report {
 		Title:  "The file is not a body the server reads",
 		Detail: detail,
 		Hint: "a file whose top level has option is the server's body: option, and beside it width, height, pixelRatio, format, " +
-			"theme, background, locale, timeZone, checkColors, columns, rows and ascii; nothing was sent to the server",
+			"theme, background, locale, timeZone, checkColors, columns, rows, ascii and plays; nothing was sent to the server",
 	}}
 }
 
@@ -161,6 +165,9 @@ func (s settings) or(file settings) settings {
 	if s.rows.v == nil {
 		s.rows = file.rows
 	}
+	if s.plays.v == nil {
+		s.plays = file.plays
+	}
 	s.ascii = s.ascii || file.ascii
 	for _, f := range []struct{ mine, theirs *string }{
 		{&s.format, &file.format}, {&s.theme, &file.theme}, {&s.bg, &file.bg}, {&s.locale, &file.locale}, {&s.timeZone, &file.timeZone},
@@ -178,12 +185,12 @@ func (s settings) or(file settings) settings {
 func (o *chartOptions) with(file settings) *chartOptions {
 	mine := settings{
 		width: o.width, height: o.height, dpr: o.dpr, theme: o.theme, bg: o.bg, locale: o.locale, timeZone: o.timeZone, checkColors: o.checkColors,
-		columns: o.cols, rows: o.rows, ascii: o.ascii,
+		columns: o.cols, rows: o.rows, ascii: o.ascii, plays: o.plays,
 	}.or(file)
 	out := *o
 	out.width, out.height, out.dpr = mine.width, mine.height, mine.dpr
 	out.theme, out.bg, out.locale, out.timeZone, out.checkColors = mine.theme, mine.bg, mine.locale, mine.timeZone, mine.checkColors
-	out.cols, out.rows, out.ascii = mine.columns, mine.rows, mine.ascii
+	out.cols, out.rows, out.ascii, out.plays = mine.columns, mine.rows, mine.ascii, mine.plays
 	return &out
 }
 
@@ -216,6 +223,9 @@ func (s settings) fields() obj {
 	}
 	if s.ascii {
 		o = append(o, kv{"ascii", true})
+	}
+	if s.plays.v != nil {
+		o = append(o, kv{"plays", *s.plays.v})
 	}
 	return o
 }

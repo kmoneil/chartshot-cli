@@ -33,13 +33,14 @@ func bindCSVDraw(fs *flag.FlagSet) *csvDraw {
 	fs.StringVar(&d.chart.bg, "bg", "", "drawing, the background `colour`: a CSS colour, or transparent; it wins over a theme's ground")
 	d.chart.bindText(fs)
 	d.chart.bindDPI(fs)
+	d.chart.bindPlays(fs)
 	d.net = bindNet(fs)
 	return d
 }
 
 // drawnExtensions are the names of -o that csv draws to: any other is
 // the option's own file.
-var drawnExtensions = []string{".png", ".svg", ".txt", ".ansi"}
+var drawnExtensions = []string{".png", ".svg", ".gif", ".apng", ".txt", ".ansi"}
 
 // asked reports whether the call asks for a drawing and not the option:
 // by the name of -o's file, or by --txt or --ansi.
@@ -62,7 +63,7 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 	var given []string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "strict", "theme", "bg", "cols", "rows", "ascii", "comment", "timeout", "no-retry", "dpi":
+		case "strict", "theme", "bg", "cols", "rows", "ascii", "comment", "timeout", "no-retry", "dpi", "plays":
 			given = append(given, "--"+f.Name)
 		}
 	})
@@ -73,7 +74,7 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 	if len(given) > 1 {
 		verb = "are"
 	}
-	return strings.Join(given, ", ") + " " + verb + " of a drawing, and " + command + " writes the option here: name -o's file .png or .svg, or give --txt"
+	return strings.Join(given, ", ") + " " + verb + " of a drawing, and " + command + " writes the option here: name -o's file .png, .svg or .gif, or give --txt"
 }
 
 // destination is where csv's drawing of the CSV in input goes, given -o,

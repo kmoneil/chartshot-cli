@@ -216,8 +216,9 @@ type Request struct {
 	Width      *int
 	Height     *int
 	PixelRatio *float64
-	// Format is "png" or "svg", or as text "txt" (no escapes) or "ansi"
-	// (in 24-bit colour).
+	// Format is "png" or "svg"; a chart's entry played, "gif" or "apng"
+	// (an animated PNG); or as text "txt" (no escapes) or "ansi" (in
+	// 24-bit colour).
 	Format     string
 	Theme      string
 	Background string
@@ -239,12 +240,22 @@ type Request struct {
 	Columns *int
 	Rows    *int
 	ASCII   bool
+	// Plays is how many times an animation plays before it stops on the
+	// finished chart, 1 to 100, or 0 for forever, the server's default
+	// (chartshot/t184); "gif" and "apng" alone.
+	Plays *int
 }
 
 // IsText is whether format draws a chart or a diagram as text: "txt", or
 // for a chart "ansi".
 func IsText(format string) bool {
 	return format == "txt" || format == "ansi"
+}
+
+// IsAnimated is whether format plays a chart's entry: "gif", or "apng",
+// an animated PNG. A diagram has none.
+func IsAnimated(format string) bool {
+	return format == "gif" || format == "apng"
 }
 
 // Body is the request as it is sent, for what is sent to be compared
@@ -291,6 +302,9 @@ func (r Request) body() []byte {
 	if r.ASCII {
 		b.WriteString(`,"ascii":true`)
 	}
+	if r.Plays != nil {
+		fmt.Fprintf(&b, `,"plays":%d`, *r.Plays)
+	}
 	b.WriteString("}")
 	return b.Bytes()
 }
@@ -311,12 +325,13 @@ type Warning struct {
 
 // Answer is a chart, drawn.
 type Answer struct {
-	// Image is the PNG's or the SVG's bytes, and Text the chart as text:
-	// one of the two, by the format asked for.
+	// Image is the PNG's, the SVG's or the GIF's bytes, and Text the
+	// chart as text: one of the two, by the format asked for.
 	Image []byte `json:"image"`
 	Text  string `json:"text"`
-	// MimeType is "image/png", "image/svg+xml" or "text/plain", the last
-	// with its charset, for "txt" and "ansi" alike.
+	// MimeType is "image/png" (an animated PNG's too), "image/svg+xml",
+	// "image/gif" or "text/plain", the last with its charset, for "txt"
+	// and "ansi" alike.
 	MimeType   string  `json:"mimeType"`
 	Width      int     `json:"width"`
 	Height     int     `json:"height"`
@@ -329,9 +344,10 @@ type Answer struct {
 	RenderMs int64 `json:"renderMs"`
 }
 
-// Format is "png", "svg" or "txt", from the answer's media type, or ""
-// for one this build does not know. Text in colour is "txt" too: its
-// media type is plain text's, the escapes in it.
+// Format is "png", "svg", "gif" or "txt", from the answer's media type,
+// or "" for one this build does not know. Text in colour is "txt" too:
+// its media type is plain text's, the escapes in it; and an animated
+// PNG is "png", whose media type it shares.
 func (a *Answer) Format() string {
 	media, _, _ := mime.ParseMediaType(a.MimeType)
 	switch media {
@@ -339,6 +355,8 @@ func (a *Answer) Format() string {
 		return "png"
 	case "image/svg+xml":
 		return "svg"
+	case "image/gif":
+		return "gif"
 	case "text/plain":
 		return "txt"
 	default:

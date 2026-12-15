@@ -1,0 +1,5 @@
+HTTP 422
+cache-control: no-store
+content-type: application/problem+json
+
+{"type":"https://charts.littleguy.dev/docs/errors#canvas_too_large","title":"The image would be too large","status":422,"detail":"the animation would be 1300 by 900 pixels a frame; this plan animates up to 1 million a frame, and draws a still PNG or SVG up to 4 million","code":"canvas_too_large","request_id":"recorded0request"}

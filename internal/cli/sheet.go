@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"image"
+	"image/gif"
 	"image/png"
 	"io"
 	"io/fs"
@@ -220,7 +222,8 @@ func sheetMarkOf(changed bool, row report.Input) string {
 }
 
 // transparent is whether the image at path lets what is behind it show:
-// a PNG whose corner is not opaque, or an SVG with no opaque rectangle of
+// a PNG or a GIF whose corner is not opaque (an animation's first frame,
+// whose ground is every frame's), or an SVG with no opaque rectangle of
 // its own size (the server draws an SVG's background only when one is
 // asked for, by --bg or a theme). When it cannot tell, yes: two grounds
 // cost only room.
@@ -229,8 +232,15 @@ func transparent(path string) bool {
 	if err != nil {
 		return true
 	}
-	if bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
-		img, err := png.Decode(bytes.NewReader(data))
+	var decode func(io.Reader) (image.Image, error)
+	switch {
+	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		decode = png.Decode
+	case bytes.HasPrefix(data, []byte("GIF8")):
+		decode = gif.Decode
+	}
+	if decode != nil {
+		img, err := decode(bytes.NewReader(data))
 		if err != nil {
 			return true
 		}

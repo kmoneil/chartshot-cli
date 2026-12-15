@@ -137,9 +137,9 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 
 | Command | What it does |
 |---|---|
-| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout), or `--txt` text for a terminal or a code block (`--ansi` in colour); several with `-d DIR`, paced to the limit; a diagram from a `.mmd` file |
+| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout), or the chart's entry played as a GIF (`--gif`) or an animated PNG (`--apng`), or `--txt` text for a terminal or a code block (`--ansi` in colour); several with `-d DIR`, paced to the limit; a diagram from a `.mmd` file |
 | `chartshot validate` | what the server would warn about, nothing drawn; a diagram's errors by line and column |
-| `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html`, and `--dark` for a light and dark pair |
+| `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html`, and `--dark` for a light and dark pair; `--gif` for one that plays |
 | `chartshot examples` | a working option for each type of chart, and a diagram of each type, to start from |
 | `chartshot csv` | an option from a CSV file, its columns as series or its rows counted, added up or averaged by name, ready to check and draw, or drawn in the same call where `-o` names an image; with `-d`, a sparkline or a number tile for each column |
 | `chartshot panels` | several charts' options side by side as one figure, each moved into a cell of a grid: one option, or drawn in the same call where `-o` names an image |

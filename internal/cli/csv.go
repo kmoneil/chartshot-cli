@@ -63,7 +63,7 @@ var csvTasks = []Task{
 	{"split", "a panel for each series, small multiples", "--split, --across"},
 	{"sankey", "flows from one name to another", "--type sankey"},
 	{"treemap", "paths and their sizes, as boxes in boxes (du)", "--type treemap"},
-	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg"},
+	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg, --plays"},
 }
 
 var csvCommand = Command{
@@ -453,9 +453,10 @@ var csvCommand = Command{
 		"A path's rows are added up, so a table of spending by\n" +
 		"food/groceries is one too.\n" +
 		"\n" +
-		"Drawn in the one call (-o, --txt, --ansi, --theme, --bg):\n" +
+		"Drawn in the one call (-o, --txt, --ansi, --theme, --bg, --plays):\n" +
 		"-o chart.png or chart.svg sends the option to the server, as render\n" +
-		"does, and writes the image, its path on stdout; -o chart.txt, or --txt\n" +
+		"does, and writes the image, its path on stdout (-o chart.gif its entry\n" +
+		"played, --plays as render takes it); -o chart.txt, or --txt\n" +
 		"with no -o (stdout), its drawing as text, --ansi in colour, with\n" +
 		"--cols, --rows, --ascii and --comment as render takes them. -w, -h,\n" +
 		"--dpr and --locale are the size and the language it is drawn in, and\n" +
@@ -470,7 +471,7 @@ var csvCommand = Command{
 		fs.Var(&y, "y", "the `COLUMNS` to draw, comma-separated, or -y again (every one but x that holds numbers when not given)")
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise; line-stacked is filled areas, one on another)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
-		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, or as text .txt (.ansi in colour)")
+		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, played as .gif or .apng, or as text .txt (.ansi in colour)")
 		draw := bindCSVDraw(fs)
 		print := fs.Bool("print", false, "print the table the chart would draw, and draw nothing: a row for each place along x and a column a series, as counted, added up or averaged, then each column's least and largest and where, sum, mean, first and last")
 		var setKeys setFlag

@@ -145,6 +145,33 @@ func TestRenderSVG(t *testing.T) {
 	}
 }
 
+// A chart's entry played: a GIF is "gif", and an animated PNG is "png",
+// whose media type it shares, its frames in its acTL (t337).
+func TestRenderPlayed(t *testing.T) {
+	f := serve(t, "render_gif")
+	a, err := f.client.Render(ctx, Request{Option: []byte(bars), Width: intp(160), Height: intp(100), Format: "gif", Plays: intp(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(a.Image, []byte("GIF89a")) || a.Format() != "gif" || a.MimeType != "image/gif" {
+		t.Errorf("answer: format %q (%s), opens %q", a.Format(), a.MimeType, a.Image[:min(8, len(a.Image))])
+	}
+	// One play is no loop block, which is what plays forever.
+	if bytes.Contains(a.Image, []byte("NETSCAPE2.0")) {
+		t.Error("the GIF asked to play once loops")
+	}
+	if want := `{"option":` + bars + `,"width":160,"height":100,"format":"gif","plays":1}`; f.seen[0].body != want {
+		t.Errorf("body:\n%s\nwant:\n%s", f.seen[0].body, want)
+	}
+	a, err = serve(t, "render_apng").client.Render(ctx, Request{Option: []byte(bars), Format: "apng"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(a.Image, []byte("\x89PNG\r\n\x1a\n")) || a.Format() != "png" || !bytes.Contains(a.Image, []byte("acTL")) {
+		t.Errorf("animated PNG: format %q, %d bytes, acTL %v", a.Format(), len(a.Image), bytes.Contains(a.Image, []byte("acTL")))
+	}
+}
+
 func TestValidate(t *testing.T) {
 	f := serve(t, "validate_clean")
 	v, err := f.client.Validate(ctx, Request{Option: []byte(bars)})

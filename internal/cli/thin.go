@@ -94,7 +94,7 @@ func optionOutput(inv *Invocation, in, out string) *report.Report {
 		return nil
 	}
 	switch strings.ToLower(filepath.Ext(out)) {
-	case ".png", ".svg":
+	case ".png", ".svg", ".gif", ".apng":
 		rep := inv.usagef("-o %s names an image, and thin writes the option, which is JSON: render draws it", out)
 		return &rep
 	}

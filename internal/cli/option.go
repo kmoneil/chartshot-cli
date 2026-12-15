@@ -50,6 +50,8 @@ type chartOptions struct {
 	// in columns, a chart's height in rows, and plain ASCII alone.
 	cols, rows optInt
 	ascii      bool
+	// plays is --plays, how many times an animation plays (bindPlays).
+	plays optInt
 	// style is --style's file, an option laid under each chart's.
 	style string
 	// sets is --set's, each a key put into the option (parseSets).
@@ -74,6 +76,40 @@ func (o *chartOptions) textMistake(format string, diagram bool, input string) st
 		return fmt.Sprintf("--rows is a chart's height as text, and %s is a diagram, whose height follows its columns", shownInput(input))
 	case format == "ansi" && o.ascii:
 		return "--ascii is plain text's, and --ansi draws in colour: give --txt with --ascii"
+	}
+	return ""
+}
+
+// maxPlays is the most times the server plays an animation before it
+// stops on the finished chart (chartshot/t184); 0 plays it forever.
+const maxPlays = 100
+
+// bindPlays declares --plays, for the commands that draw or link to an
+// animation: render's, url's, and csv's and panels' drawing.
+func (o *chartOptions) bindPlays(fs *flag.FlagSet) {
+	fs.Func("plays", "an animation (--gif, --apng): how many `times` it plays, 1 to 100, before it stops on the finished chart; 0, the default, plays it forever", func(s string) error {
+		n, err := strconv.Atoi(strings.TrimSpace(s))
+		if err != nil || n < 0 || n > maxPlays {
+			return fmt.Errorf("want a whole number from 1 to %d, or 0 to play it forever", maxPlays)
+		}
+		o.plays.v = &n
+		return nil
+	})
+}
+
+// animationMistake is what is wrong with an animation's options given
+// for a drawing in format, of a diagram or a chart, or "": --plays is a
+// chart's animation's, and --dpi a PNG's on paper, where an animation
+// plays on a screen. remedy is how the command asks for one: "give --gif
+// or --apng".
+func (o *chartOptions) animationMistake(format string, diagram bool, input, remedy string) string {
+	switch {
+	case o.plays.v != nil && diagram:
+		return fmt.Sprintf("--plays is how many times a chart's entry plays, and %s is a diagram, which has none", shownInput(input))
+	case o.plays.v != nil && !api.IsAnimated(format):
+		return fmt.Sprintf("--plays is how many times an animation plays, and %s is drawn here: %s", aFormat(format), remedy)
+	case o.dpi > 0 && api.IsAnimated(format):
+		return fmt.Sprintf("--dpi is how fine a PNG prints, and %s plays on a screen: --dpr 2 makes it sharp on a high-density one", aFormat(format))
 	}
 	return ""
 }
@@ -124,9 +160,10 @@ func bindSecondNames(fs *flag.FlagSet) {
 }
 
 // request is the chart to send: option, the JSON as read, and format,
-// "png", "svg", "txt", "ansi" or "" for none. The text form's options
-// go with text alone, and ASCII with "txt" alone: a body's ascii is not
-// a reason to refuse --ansi.
+// "png", "svg", "gif", "apng", "txt", "ansi" or "" for none. The text
+// form's options go with text alone, and ASCII with "txt" alone: a
+// body's ascii is not a reason to refuse --ansi. plays goes with an
+// animation alone, as the server hashes it into no other's ETag.
 func (o *chartOptions) request(option []byte, format string) api.Request {
 	r := api.Request{
 		Option:      option,
@@ -142,6 +179,9 @@ func (o *chartOptions) request(option []byte, format string) api.Request {
 	}
 	if api.IsText(format) {
 		r.Columns, r.Rows, r.ASCII = o.cols.v, o.rows.v, o.ascii && format == "txt"
+	}
+	if api.IsAnimated(format) {
+		r.Plays = o.plays.v
 	}
 	return r
 }

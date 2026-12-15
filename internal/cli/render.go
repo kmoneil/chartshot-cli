@@ -10,6 +10,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -30,7 +31,8 @@ var renderCommand = Command{
 		"option.png in the working directory, or option.svg with --svg; an option\n" +
 		"from stdin needs -o. stdout is the path written, one line. -w and -h\n" +
 		"are its size in pixels, --dpr 2 makes a PNG sharp on a high-density\n" +
-		"screen, and --theme dark draws it dark. --grey writes NAME-grey.png beside\n" +
+		"screen, and --theme dark draws it dark. --gif plays the chart's entry,\n" +
+		"bars growing and lines drawing in. --grey writes NAME-grey.png beside\n" +
 		"a PNG, its greys made here, to see before print that no colour carries\n" +
 		"a meaning alone.\n" +
 		"\n" +
@@ -40,7 +42,7 @@ var renderCommand = Command{
 		"not at all, so a failure never leaves half an image or replaces a good one.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
-	Parts: []string{"text", "body", "style", "several", "dark", "print", "diagram"},
+	Parts: []string{"text", "played", "body", "style", "several", "dark", "print", "diagram"},
 	More: "As text (--txt, --ansi, --cols, --rows, --ascii):\n" +
 		"--txt draws the chart as text, for a terminal or a code block, which can\n" +
 		"be read back: bars and areas fill with a pattern a series, lines draw in\n" +
@@ -55,6 +57,21 @@ var renderCommand = Command{
 		"source code, no line ending in spaces. Text prints level text only: a\n" +
 		"turned label is left out, with a warning, so a chart clean as a PNG can\n" +
 		"exit 4 as text (`chartshot validate --txt` says so before it is drawn).\n" +
+		"\n" +
+		"A chart played (--gif, --apng, --plays):\n" +
+		"--gif draws a chart's entry played, as the option's own animation runs\n" +
+		"(animationDuration, animationEasing), to NAME.gif or -o's .gif: bars\n" +
+		"grow, lines draw in and a pie sweeps, wherever an image shows (a README,\n" +
+		"a chat, an email). --apng draws it as an animated PNG, NAME.apng or -o\n" +
+		"NAME.png, in full colour with soft edges, which browsers play; a viewer\n" +
+		"that does not shows its first frame, the chart's start. It plays at 25\n" +
+		"frames a second and holds the end 2 s, forever, or --plays N times,\n" +
+		"then stops on the finished chart (some chat apps loop a GIF whatever it\n" +
+		"says). A frame is held to a quarter of a still's pixels, and a long or\n" +
+		"large one plays fewer frames: the server warns of that, of a chart with\n" +
+		"nothing to play (drawn as one frame), and of a GIF's soft edges cut hard\n" +
+		"on a transparent ground. validate and url take --gif and --apng too; a\n" +
+		"diagram does not play.\n" +
 		"\n" +
 		bodyHelp + "\n" + styleHelp + "\n" +
 		"Several files (-d, --jobs, --fail-fast, --changed, --sheet):\n" +
@@ -148,9 +165,11 @@ var renderCommand = Command{
 
 func bindRender(fs *flag.FlagSet) Run {
 	var b batch
-	fs.StringVar(&b.out, "o", "", "write the image to `file`, .png or .svg, or as text .txt (.ansi in colour), or - for stdout")
+	fs.StringVar(&b.out, "o", "", "write the image to `file`, .png or .svg, played as .gif or .apng, or as text .txt (.ansi in colour), or - for stdout")
 	fs.BoolVar(&b.svg, "svg", false, "draw an SVG, not a PNG")
 	fs.BoolVar(&b.png, "png", false, "draw a PNG, which is what is drawn when no format is asked for")
+	fs.BoolVar(&b.gif, "gif", false, "draw a chart's entry played, as a GIF: bars grow and lines draw in, and it plays wherever an image shows (a README, a chat, an email)")
+	fs.BoolVar(&b.apng, "apng", false, "draw a chart's entry played, as an animated PNG: full colour and soft edges, played by browsers (-o NAME.png names it so too)")
 	fs.BoolVar(&b.txt, "txt", false, "draw it as text, for a terminal or a code block: to stdout, or to -o's file")
 	fs.BoolVar(&b.ansi, "ansi", false, "draw a chart as text in 24-bit colour, for a terminal: to stdout, or to -o's file")
 	fs.StringVar(&b.comment, "comment", "", commentFlag)
@@ -169,6 +188,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindDPI(fs)
+	chart.bindPlays(fs)
 	chart.bindCheckColors(fs)
 	chart.bindText(fs)
 	chart.bindStyle(fs)
@@ -291,7 +311,7 @@ func (b batch) format() (format, flag, bad string) {
 	for _, f := range []struct {
 		set  bool
 		name string
-	}{{b.png, "png"}, {b.svg, "svg"}, {b.txt, "txt"}, {b.ansi, "ansi"}} {
+	}{{b.png, "png"}, {b.svg, "svg"}, {b.gif, "gif"}, {b.apng, "apng"}, {b.txt, "txt"}, {b.ansi, "ansi"}} {
 		if f.set {
 			asked = append(asked, f.name)
 		}
@@ -310,6 +330,10 @@ func aFormat(format string) string {
 	switch format {
 	case "svg":
 		return "an SVG"
+	case "gif":
+		return "a GIF"
+	case "apng":
+		return "an animated PNG"
 	case "txt":
 		return "text"
 	case "ansi":
@@ -322,7 +346,8 @@ func aFormat(format string) string {
 type destination struct {
 	// path is the file, or "-" for stdout.
 	path string
-	// format is "png" or "svg", or as text "txt", or for a chart "ansi".
+	// format is "png" or "svg", or as text "txt"; or for a chart "ansi",
+	// or its entry played, "gif" or "apng".
 	format string
 	// diagram is whether the input is a diagram in Mermaid, and not a
 	// chart's option.
@@ -352,6 +377,8 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 		return destination{}, bad
 	case diagram && asked == "ansi":
 		return destination{}, fmt.Sprintf("--ansi draws a chart as text in colour, and %s is a diagram, whose text has none: give --txt", shownInput(input))
+	case diagram && api.IsAnimated(asked):
+		return destination{}, fmt.Sprintf("%s plays a chart's entry, and %s is a diagram, which has none: draw it as a PNG or an SVG", flag, shownInput(input))
 	case diagram:
 		if bad := chartOnlyOptions(input, chart); bad != "" {
 			return destination{}, bad
@@ -383,12 +410,18 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 	switch {
 	case named == "ansi" && diagram:
 		return destination{}, fmt.Sprintf("`-o %s`: .ansi is a chart's text in colour, and a diagram's text has none: name the file .txt", out)
-	case named != "png" && named != "svg" && named != "txt" && named != "ansi":
-		also := " and .ansi in colour"
+	case api.IsAnimated(named) && diagram:
+		return destination{}, fmt.Sprintf("`-o %s`: .%s plays a chart's entry, and a diagram has none: name the file .png or .svg", out, named)
+	case !slices.Contains(drawnFormats, named):
+		also := ", a chart's entry played as .gif or .apng, and as text .txt and .ansi in colour"
 		if diagram {
-			also = ""
+			also = ", and as text .txt"
 		}
-		return destination{}, fmt.Sprintf("`-o %s`: the file's extension is the format, and chartshot draws .png and .svg, and as text .txt%s", out, also)
+		return destination{}, fmt.Sprintf("`-o %s`: the file's extension is the format, and chartshot draws .png and .svg%s", out, also)
+	case asked == "apng" && named == "png":
+		// An animated PNG is a PNG, named so: a viewer that plays none
+		// shows its first frame.
+		named = asked
 	case asked != "" && asked != named:
 		return destination{}, fmt.Sprintf("%s asks for %s, and `-o %s` names %s: leave out %s, or name the file .%s",
 			flag, aFormat(asked), out, aFormat(named), flag, asked)
@@ -407,10 +440,15 @@ func aNoun(noun string) string {
 	return "a " + noun
 }
 
+// drawnFormats are the formats an image's file may be named for: its
+// extension, as -o gives it.
+var drawnFormats = []string{"png", "svg", "gif", "apng", "txt", "ansi"}
+
 // checked is d, or what is wrong with the text form's options given for
-// its drawing (textMistake), or with --shape for it (imageMistake).
+// its drawing (textMistake), with --shape for it (imageMistake), or with
+// an animation's (animationMistake).
 func (b batch) checked(d destination, chart *chartOptions, input string) (destination, string) {
-	if bad := cmp.Or(chart.textMistake(d.format, d.diagram, input), b.imageMistake(input, d.format, chart.width.v)); bad != "" {
+	if bad := cmp.Or(chart.textMistake(d.format, d.diagram, input), b.imageMistake(input, d.format, chart.width.v), chart.animationMistake(d.format, d.diagram, input, "draw a .gif or an .apng")); bad != "" {
 		return destination{}, bad
 	}
 	switch {
@@ -524,12 +562,16 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 	}
 	a, err := c.Render(ctx, r)
 	if err != nil {
-		return failure(err, c.BaseURL)
+		return animatedFailure(failure(err, c.BaseURL), r.Format)
 	}
 	want := dest.format
-	if api.IsText(want) {
+	switch {
+	case api.IsText(want):
 		// Text in colour is plain text's media type, the escapes in it.
 		want = "txt"
+	case want == "apng":
+		// An animated PNG is a PNG's media type, its frames in it.
+		want = "png"
 	}
 	if a.Format() != want {
 		return failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
@@ -551,6 +593,18 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 		d.text = a.Text
 	}
 	return d.write(inv, dest, file, strict)
+}
+
+// animatedFailure is rep, a request's failure, with an animation's own
+// hint where it was too large: a frame is held to a quarter of a
+// still's pixels, which the server's detail names, so a still at the
+// size asked may draw, and --dpi and an SVG for print, a still's hint,
+// are no help to it.
+func animatedFailure(rep report.Report, format string) report.Report {
+	if rep.Error != nil && rep.Error.Code == "canvas_too_large" && api.IsAnimated(format) {
+		rep.Error.Hint = "draw it smaller (-w and -h) or at a lower --dpr, or as a still PNG or SVG"
+	}
+	return rep
 }
 
 // drawing is what the server drew, a chart or a diagram, with what it

@@ -25,9 +25,9 @@ const maxJobs = 2
 type batch struct {
 	// out is -o's file, "" for one named as its input, "-" for stdout.
 	out string
-	// svg, png, txt and ansi each ask for a format; none is a PNG, or
-	// what -o's file is named.
-	svg, png, txt, ansi bool
+	// svg, png, gif, apng, txt and ansi each ask for a format; none is a
+	// PNG, or what -o's file is named.
+	svg, png, gif, apng, txt, ansi bool
 	// comment is --comment's prefix for each line of text.
 	comment string
 	// diagramOptions are a diagram's: --mermaid and --shape.

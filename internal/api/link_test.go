@@ -43,6 +43,12 @@ func TestLinkLeavesOutWhatIsTheServersDefault(t *testing.T) {
 		{Request{Option: []byte(`{}`), Locale: "EN"}, "/v1/chart.png?w=600&h=400&c=%7B%7D"},
 		{Request{Option: []byte(`{}`), Locale: "pt-br"}, "/v1/chart.png?w=600&h=400&locale=pt-br&c=%7B%7D"},
 		{Request{Option: []byte(`{}`), PixelRatio: floatp(1.5), Theme: "dark", Background: "#1e293b"}, "/v1/chart.png?w=600&h=400&dpr=1.5&theme=dark&bg=%231e293b&c=%7B%7D"},
+		// An animation's path names it, and plays is in its link alone: a
+		// still's is the same picture whatever it says (t337).
+		{Request{Option: []byte(`{}`), Format: "gif", PixelRatio: floatp(2), Plays: intp(1)}, "/v1/chart.gif?w=600&h=400&dpr=2&plays=1&c=%7B%7D"},
+		{Request{Option: []byte(`{}`), Format: "apng", Plays: intp(0)}, "/v1/chart.apng?w=600&h=400&plays=0&c=%7B%7D"},
+		{Request{Option: []byte(`{}`), Format: "gif"}, "/v1/chart.gif?w=600&h=400&c=%7B%7D"},
+		{Request{Option: []byte(`{}`), Format: "png", Plays: intp(3)}, "/v1/chart.png?w=600&h=400&c=%7B%7D"},
 	}
 	for _, c := range cases {
 		if got := Link("http://127.0.0.1:4000", c.r, false); got != "http://127.0.0.1:4000"+c.want {

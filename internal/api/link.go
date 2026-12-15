@@ -23,11 +23,12 @@ const MaxLink = 8000
 //
 //	https://charts.littleguy.dev/v1/chart.png?w=600&h=400&c=%7B%22series%22...
 //
-// The path names the format (.png, .svg, or .txt for text, f=ansi in
-// colour), for clients that judge an image by its address. w and h are
-// always there; dpr, theme and bg only when they are not the server's
-// defaults, and as text cols, rows and ascii when asked, and no dpr, which
-// text does not read. c comes last: the option with the whitespace between
+// The path names the format (.png, .svg, .gif or .apng, or .txt for
+// text, f=ansi in colour), for clients that judge an image by its
+// address. w and h are always there; dpr, theme and bg only when they are
+// not the server's defaults; an animation's plays when asked; and as text
+// cols, rows and ascii when asked, and no dpr, which text does not read.
+// c comes last: the option with the whitespace between
 // its tokens taken out and nothing else touched, so one option always
 // gives one link, percent-encoded, or as base64url when asBase64, which is
 // shorter for most options and unreadable. r.Option must be JSON.
@@ -66,16 +67,11 @@ func Link(base string, r Request, asBase64 bool) string {
 	if r.TimeZone != "" && !strings.EqualFold(r.TimeZone, "UTC") && r.TimeZone != "Z" {
 		b.WriteString("&tz=" + QueryEscape(r.TimeZone))
 	}
+	if r.Plays != nil && IsAnimated(format) {
+		b.WriteString("&plays=" + strconv.Itoa(*r.Plays))
+	}
 	if IsText(format) {
-		if r.Columns != nil {
-			b.WriteString("&cols=" + strconv.Itoa(*r.Columns))
-		}
-		if r.Rows != nil {
-			b.WriteString("&rows=" + strconv.Itoa(*r.Rows))
-		}
-		if r.ASCII && format == "txt" {
-			b.WriteString("&ascii=1")
-		}
+		textQuery(&b, r, format)
 	}
 	option := Compact(r.Option)
 	if asBase64 {
@@ -84,6 +80,20 @@ func Link(base string, r Request, asBase64 bool) string {
 		b.WriteString("&c=" + QueryEscape(string(option)))
 	}
 	return b.String()
+}
+
+// textQuery writes a link's settings of a chart as text, in format: its
+// cols and rows when asked, and ascii for plain text alone.
+func textQuery(b *strings.Builder, r Request, format string) {
+	if r.Columns != nil {
+		b.WriteString("&cols=" + strconv.Itoa(*r.Columns))
+	}
+	if r.Rows != nil {
+		b.WriteString("&rows=" + strconv.Itoa(*r.Rows))
+	}
+	if r.ASCII && format == "txt" {
+		b.WriteString("&ascii=1")
+	}
 }
 
 // Compact is JSON with the whitespace between its tokens taken out. What is

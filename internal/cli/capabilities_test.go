@@ -43,10 +43,11 @@ func TestCapabilitiesPrintsTheServersAnswer(t *testing.T) {
 	}
 	for _, part := range []string{
 		"  themes      default, dark, paper, pastel, cool, soft, mint, crimson, vivid, bold\n",
-		"  defaults    width 600, height 400, format png, pixelRatio 1, theme default, background auto, locale en, timeZone UTC, checkColors false, columns 80, rows none, ascii false\n",
-		"  limits         anonymous  free       paid\n",
-		"  perMinute      30         60         300\n",
-		"  perDay         100        250        none\n",
+		"  defaults    width 600, height 400, format png, pixelRatio 1, theme default, background auto, locale en, timeZone UTC, checkColors false, columns 80, rows none, ascii false, plays 0\n",
+		"  limits           anonymous  free       paid\n",
+		"  perMinute        30         60         300\n",
+		"  perDay           100        250        none\n",
+		"  animatedPixels   1000000    2000000    4000000\n",
 		"\nwhat does not draw here:\n  - The map series and the geo component:",
 	} {
 		if !strings.Contains(r.stdout, part) {
@@ -89,7 +90,7 @@ func TestCapabilitiesLimitsAlone(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	for _, want := range []string{
-		"a chart's limits, each plan's:\n  limits         anonymous (yours)  free       paid\n  perMinute      30                 60         300\n",
+		"a chart's limits, each plan's:\n  limits           anonymous (yours)  free       paid\n  perMinute        30                 60         300\n",
 		"\n\na diagram's limits, each plan's (a diagram counts as a chart in the rates above):\n  limits       anonymous (yours)  free     paid\n  sourceBytes  50000 ",
 		"\n\nNo key is set, so the anonymous plan's limits are yours, counted for this address.\n",
 	} {

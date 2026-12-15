@@ -107,9 +107,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// is written in the PNG (t283), 50,050 since render_too_large says
 	// fewer grids where it said fewer points (t328), 50,150 since a
 	// diagram says its smallest text's size (t329), 50,450 since --wrap
-	// lays a diagram's long chain out to -w (t331).
-	if len(Text) > 50_450 {
-		t.Errorf("the guide is %d bytes, past its 50,450", len(Text))
+	// lays a diagram's long chain out to -w (t331), 50,900 since --gif and
+	// --apng play a chart's entry (t337).
+	if len(Text) > 50_900 {
+		t.Errorf("the guide is %d bytes, past its 50,900", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

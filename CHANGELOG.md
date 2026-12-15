@@ -8,6 +8,20 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- A chart's entry played: `render --gif` draws an animated GIF, bars
+  growing and lines drawing in as the option's own `animation` runs,
+  which plays wherever an image shows (a README, a chat, an email);
+  `--apng` draws an animated PNG, full colour with soft edges, which
+  browsers play (to `NAME.apng`, or `-o NAME.png`). `-o chart.gif` and
+  `.apng` name them too, for `render`, `csv` and `panels`; `url --gif`
+  prints a link that plays, and `validate --gif` checks it as played.
+  `--plays N` plays it N times, 1 to 100, and stops on the finished
+  chart (0, the default, plays it forever); a file written as the
+  server's body may carry `plays`. A frame may have a quarter of a
+  still's pixels: past it the refusal's hint says to draw smaller or a
+  still. A diagram does not play, and `--plays`, `--dpi`, `--crop` and
+  `--grey` with what they do not apply to are usage errors, nothing
+  sent. `--json`'s `format` is `gif` or `apng`.
 - `--wrap` lays a diagram's long chain out again to `-w`, in rows,
   where `-w` alone scales the whole diagram down and its text with it
   (render, validate and url; a link carries `wrap=1`). stderr says the

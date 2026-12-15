@@ -26,9 +26,11 @@ var urlCommand = Command{
 		"is opened, and no account is needed. --markdown and --html print it ready\n" +
 		"to paste, with --alt as its text, or else the option's aria description\n" +
 		"(csv writes one of each chart, its numbers said), or its title, or a\n" +
-		"diagram's title or what kind it is (Sequence diagram). --txt links to the\n" +
-		"chart as text (--cols, --rows, --ascii), and --ansi in colour, for a\n" +
-		"terminal's curl and not for an image.\n" +
+		"diagram's title or what kind it is (Sequence diagram). --gif links to\n" +
+		"the chart's entry played, bars growing in, and --apng to it as an\n" +
+		"animated PNG; --plays 1 stops it on the finished chart after one play.\n" +
+		"--txt links to the chart as text (--cols, --rows, --ascii), and --ansi\n" +
+		"in colour, for a terminal's curl and not for an image.\n" +
 		"\n" +
 		"The option is checked with the server first, as validate does, so a link\n" +
 		"printed is one that draws: warnings are lines on stderr and exit 4, an\n" +
@@ -74,6 +76,8 @@ func bindURL(fs *flag.FlagSet) Run {
 	fs.BoolVar(&ask.html, "html", false, "print the link as an HTML <img> with its width and height")
 	fs.StringVar(&ask.alt, "alt", "", "the image's alternative `text` for --markdown or --html; else the option's aria description (csv writes one of each chart), or its title, or a diagram's title (accTitle: in its source sets one) or its kind")
 	fs.BoolVar(&ask.svg, "svg", false, "link to an SVG, not a PNG")
+	fs.BoolVar(&ask.gif, "gif", false, "link to a chart's entry played, as a GIF, which plays wherever an image shows")
+	fs.BoolVar(&ask.apng, "apng", false, "link to a chart's entry played, as an animated PNG, which browsers play")
 	fs.BoolVar(&ask.txt, "txt", false, "link to the chart or the diagram as text")
 	fs.BoolVar(&ask.ansi, "ansi", false, "link to the chart as text in 24-bit colour, for a terminal")
 	fs.BoolVar(&ask.dark, "dark", false, "with --html, a <picture> of two links: the dark theme's for a reader whose page is dark, and this one otherwise")
@@ -82,6 +86,7 @@ func bindURL(fs *flag.FlagSet) Run {
 	fs.BoolVar(&ask.strict, "strict", false, "print no link, and exit 5, when the server finds a warning")
 	fs.BoolVar(&ask.noCheck, "no-check", false, "print the link without asking the server about the option first")
 	chart := bindChart(fs)
+	chart.bindPlays(fs)
 	chart.bindText(fs)
 	chart.bindStyle(fs)
 	net := bindNet(fs)
@@ -97,7 +102,8 @@ func bindURL(fs *flag.FlagSet) Run {
 type urlAsk struct {
 	markdown, html  bool
 	alt             string
-	svg, txt, ansi  bool
+	svg, gif, apng  bool
+	txt, ansi       bool
 	strict, noCheck bool
 	// dark pairs the link with the dark theme's, in a <picture>, and
 	// darkBg is that one's background.
@@ -113,6 +119,10 @@ func (a urlAsk) format() string {
 	switch {
 	case a.svg:
 		return "svg"
+	case a.gif:
+		return "gif"
+	case a.apng:
+		return "apng"
 	case a.txt:
 		return "txt"
 	case a.ansi:
@@ -125,7 +135,7 @@ func (a urlAsk) format() string {
 // chart's options, "" for nothing.
 func (a urlAsk) mistake(args []string, chart *chartOptions) string {
 	formats := 0
-	for _, set := range []bool{a.svg, a.txt, a.ansi} {
+	for _, set := range []bool{a.svg, a.gif, a.apng, a.txt, a.ansi} {
 		if set {
 			formats++
 		}
@@ -143,9 +153,11 @@ func (a urlAsk) mistake(args []string, chart *chartOptions) string {
 	case a.strict && a.noCheck:
 		return "--strict exits 5 on a warning, and --no-check asks for none: give one"
 	case formats > 1:
-		return "--svg, --txt and --ansi each name the format, and one link has one: give one"
+		return "--svg, --gif, --apng, --txt and --ansi each name the format, and one link has one: give one"
 	case a.ansi && a.isDiagram(args[0]):
 		return fmt.Sprintf("--ansi links to a chart as text in colour, and %s is a diagram, whose text has none: give --txt", shownInput(args[0]))
+	case api.IsAnimated(a.format()) && a.isDiagram(args[0]):
+		return fmt.Sprintf("--%s links to a chart's entry played, and %s is a diagram, which has none: link to it as a PNG or an SVG", a.format(), shownInput(args[0]))
 	case text && (a.markdown || a.html):
 		return "--markdown and --html are an image's, and --txt and --ansi link to text: give one"
 	case a.dark && !a.html:
@@ -153,7 +165,13 @@ func (a urlAsk) mistake(args []string, chart *chartOptions) string {
 	case a.darkBg != "" && !a.dark:
 		return "--dark-bg is the background of --dark's link: give --dark with it"
 	}
-	return cmp.Or(chart.textMistake(a.format(), a.isDiagram(args[0]), args[0]), a.imageMistake(args[0], a.format(), chart.width.v))
+	var plays string
+	if a.isDiagram(args[0]) || a.format() != "" {
+		// A chart's link with no format asked takes its file's: --plays
+		// is checked once that is read (runURL).
+		plays = chart.animationMistake(a.format(), a.isDiagram(args[0]), args[0], "give --gif or --apng")
+	}
+	return cmp.Or(chart.textMistake(a.format(), a.isDiagram(args[0]), args[0]), a.imageMistake(args[0], a.format(), chart.width.v), plays)
 }
 
 // runURL is url's work: the option in inv.Args[0], checked with the
@@ -192,6 +210,9 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	}
 	if ask.format() == "" && f.set.format != "" {
 		format = f.set.format
+	}
+	if bad := chart.animationMistake(format, false, input, "give --gif or --apng"); bad != "" {
+		return inv.usagef("%s", bad)
 	}
 	// A link has no reader of its warnings: a body's checkColors is
 	// render's and validate's.
