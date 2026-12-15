@@ -351,12 +351,11 @@ notes, and will not publish a version without one (RELEASING.md).
   answer's least and greatest share and where, in the text and in
   `--json`.
 - A render refused for needing more than 256 MB said only `draw fewer
-  points`, where the memory is the image's size times its grids: each
-  grid, and each line with error bars, takes a plane the image's size,
-  so a figure of four panels was refused at 4110 by 1649 however few
-  its points, and drew at half that size. The hint now says a smaller
-  image, a lower `--dpr` or fewer grids, in the CLI, the MCP tools and
-  the skill.
+  points`, where the memory is the image's size. The hint now says a
+  smaller image or a lower `--dpr` or `--dpi`, in the CLI, the MCP tools
+  and the skill. A figure of four panels was refused at 4110 by 1649
+  however few its points, when each grid took a plane the image's size;
+  the server now draws a figure of many grids in what one grid takes.
 - `chartshot csv --slide -w 640 -h 540` said the chart was laid out for
   800 by 450, where the file carries 640 by 540. It says 640 by 540.
 - A line with `--limit 2,8`, its axis taken under the range's low end

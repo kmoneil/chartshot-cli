@@ -256,10 +256,11 @@ func TestARefusalSaysWhatToChange(t *testing.T) {
 			t.Errorf("%s: %q", code, r.stderr)
 		}
 	}
-	// The memory a render takes is its pixels times its grids, not its
-	// points: a figure of four panels at 4110 by 1649 drew at half the
-	// size, where the hint said to draw fewer points (t305, t328).
-	if h := hints["render_too_large"]; !strings.Contains(h, "--dpr") || !strings.Contains(h, "fewer grids") || strings.Contains(h, "points") {
+	// The memory a render takes is its pixels alone, not its points nor,
+	// since the engine's t638, its grids: a figure of four panels at
+	// 4110 by 1649 was refused where the hint said to draw fewer points
+	// (t305, t328, t332).
+	if h := hints["render_too_large"]; !strings.Contains(h, "--dpr") || strings.Contains(h, "grids") || strings.Contains(h, "points") {
 		t.Errorf("render_too_large: %q", h)
 	}
 }
