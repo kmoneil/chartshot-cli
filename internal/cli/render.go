@@ -107,13 +107,14 @@ var renderCommand = Command{
 		"On paper (-w 89mm, --dpi):\n" +
 		"-w and -h take a length on paper, 89mm, 8.9cm, 3.5in or 252pt, laid out\n" +
 		"at 96 pixels to the inch, so type keeps its size in print: 12 px text\n" +
-		"prints at 9 pt, and a journal's 7 pt is 9.3 px. --dpi 288 draws a PNG at\n" +
-		"the pixel ratio 288/96 and writes 288 in it, which a document reads to\n" +
+		"prints at 9 pt, and a journal's 7 pt is 9.3 px. --dpi 600 draws a PNG at\n" +
+		"the pixel ratio 600/96 and writes 600 in it, which a document reads to\n" +
 		"place it at -w's length; at a length with no --dpi it says 96 to a pixel\n" +
-		"of the ratio. The server's ratio stops at 3, so 288 is the finest at\n" +
-		"true size, and --dpi past it is refused: an SVG drawn at a length\n" +
-		"carries it as its width and height, and prints sharp at any size. csv\n" +
-		"and panels take them too, their files carrying the pixels.\n" +
+		"of the ratio. The server's ratio stops at 8, so 768 is the finest at\n" +
+		"true size, and a plan's pixels stop a large figure first (-w 89mm at\n" +
+		"600 is 2100 pixels wide). An SVG drawn at a length carries it as its\n" +
+		"width and height, and prints sharp at any size. csv and panels take\n" +
+		"them too, their files carrying the pixels.\n" +
 		"\n" +
 		"A diagram in Mermaid (--mermaid, --shape, --page, --legend):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +

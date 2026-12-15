@@ -129,7 +129,7 @@ func TestRenderDrawsForPrint(t *testing.T) {
 	}
 
 	for argv, want := range map[string]string{
-		"render sales.json --dpi 300":          "option `--dpi` does not take \"300\": it is a pixel ratio of 3.125, and the server draws at 3 at most, 288 dpi: draw an SVG (-o NAME.svg), which prints sharp at any size",
+		"render sales.json --dpi 800":          "option `--dpi` does not take \"800\": it is a pixel ratio of 8.333, and the server draws at 8 at most, 768 dpi: draw an SVG (-o NAME.svg), which prints sharp at any size",
 		"render sales.json --dpi 288 --dpr 2":  "--dpi and --dpr both set the pixel ratio: give one (--dpi 288 is --dpr 3)",
 		"render sales.json --dpi 192 -o x.svg": "--dpi is how fine a PNG is, and an SVG is drawn here",
 		"render sales.json --dpi 192 --txt":    "--dpi is how fine a PNG is, and text is drawn here",

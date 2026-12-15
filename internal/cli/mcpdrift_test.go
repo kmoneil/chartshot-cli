@@ -26,14 +26,10 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 	// Where the server's words lead the CLI's, and the card here that
 	// follows them.
 	behind := map[string]string{
-		"render_chart.pixelRatio":     "t335",
-		"validate_chart.pixelRatio":   "t335",
-		"render_diagram.pixelRatio":   "t335",
-		"validate_diagram.pixelRatio": "t335",
-		"render_diagram.width":        "t331",
-		"validate_diagram.width":      "t331",
-		"render_diagram.wrap":         "t331",
-		"validate_diagram.wrap":       "t331",
+		"render_diagram.width":   "t331",
+		"validate_diagram.width": "t331",
+		"render_diagram.wrap":    "t331",
+		"validate_diagram.wrap":  "t331",
 	}
 	type property struct{ Type, Description string }
 	type tool struct {

@@ -523,7 +523,7 @@ var csvCommand = Command{
 		share := fs.Bool("share", false, "draw --count's counts as percents of the rows: with --by, of each series' rows, and stacked, of each bar's")
 		var set settings
 		sizeFlags(fs, &set.width, &set.height, ", which the file carries in pixels beside the option (the server's body), so render and url need no -w", ", which the file carries likewise")
-		fs.Var(&set.dpr, "dpr", "the pixel `ratio` it is drawn at, 1 to 3, which the file carries likewise: 2 for a PNG sharp on a high-density screen")
+		fs.Var(&set.dpr, "dpr", "the pixel `ratio` it is drawn at, 1 to 8, which the file carries likewise: 2 for a PNG sharp on a high-density screen")
 		fs.StringVar(&set.locale, "locale", "", "the `language` of its axis numbers and month names, and where a currency's sign goes, which the file carries likewise: de for 80.000 € (€80,000 unless told), fr, es, pt-br, ja, zh")
 		bindSecondNames(fs)
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")

@@ -82,7 +82,7 @@ func (o *chartOptions) textMistake(format string, diagram bool, input string) st
 func bindChart(fs *flag.FlagSet) *chartOptions {
 	o := &chartOptions{}
 	sizeFlags(fs, &o.width, &o.height, "; the server's default when not given", "")
-	fs.Var(&o.dpr, "dpr", "the pixel `ratio`, 1 to 3: 2 for a PNG that is sharp on a high-density screen")
+	fs.Var(&o.dpr, "dpr", "the pixel `ratio`, 1 to 8: 2 for a PNG that is sharp on a high-density screen")
 	fs.StringVar(&o.theme, "theme", "", "the `name` of a theme, such as dark; the server's default when not given")
 	fs.StringVar(&o.locale, "locale", "", "the `language` a chart's axis numbers and month names are written in: de for 80.000, fr, es, pt-br, ja, zh; en when not given")
 	fs.StringVar(&o.timeZone, "tz", "", "the clock a time axis is labelled on, `ZONE`: Europe/Berlin, America/New_York, UTC or +02:00; a time with its zone (Z, +02:00) is drawn at its instant, one without read on this clock; UTC when not given")

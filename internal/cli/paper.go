@@ -77,21 +77,25 @@ func sizeFlags(fs *flag.FlagSet, width, height *optInt, wide, high string) {
 	fs.Var(lengthFlag{height}, "h", "the height in `pixels`, or a length on paper"+high+" (-h is not help here: that is --help)")
 }
 
-// maxDPI is the finest --dpi draws at true size: the server's largest
-// pixel ratio, 3 on every plan (capabilities' maxPixelRatio), at 96
-// pixels to the inch.
-const maxDPI = 3 * 96
+// maxRatio is the server's largest pixel ratio, 8 on every plan
+// (capabilities' maxPixelRatio) since chartshot/t170, where it was 3;
+// maxDPI is the finest --dpi draws at true size, at 96 pixels to the
+// inch. The plan's pixels refuse a figure too large before either does.
+const (
+	maxRatio = 8
+	maxDPI   = maxRatio * 96
+)
 
 // bindDPI declares --dpi, for the commands that write a PNG.
 func (o *chartOptions) bindDPI(fs *flag.FlagSet) {
-	fs.Func("dpi", "the PNG's `dots` to the inch on paper: drawn at the pixel ratio N/96 and written in the PNG, which with -w 89mm prints at 89 mm; at most 288, the server's ratio of 3 (an SVG prints sharp at any size)", func(s string) error {
+	fs.Func("dpi", "the PNG's `dots` to the inch on paper: drawn at the pixel ratio N/96 and written in the PNG, which with -w 89mm prints at 89 mm; at most 768, the server's ratio of 8 (an SVG prints sharp at any size)", func(s string) error {
 		n, err := strconv.Atoi(strings.TrimSpace(s))
 		switch {
 		case err != nil || n <= 0:
 			return errors.New("want a whole number of dots to the inch, such as 300")
 		case n > maxDPI:
-			return fmt.Errorf("it is a pixel ratio of %s, and the server draws at 3 at most, %d dpi: draw an SVG (-o NAME.svg), which prints sharp at any size",
-				strconv.FormatFloat(float64(n)/96, 'g', 4, 64), maxDPI)
+			return fmt.Errorf("it is a pixel ratio of %s, and the server draws at %d at most, %d dpi: draw an SVG (-o NAME.svg), which prints sharp at any size",
+				strconv.FormatFloat(float64(n)/96, 'g', 4, 64), maxRatio, maxDPI)
 		}
 		o.dpi = n
 		return nil

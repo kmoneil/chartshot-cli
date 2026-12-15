@@ -88,7 +88,7 @@ In place of a script (`chartshot skill csv` has each):
    it will be shown at. `--dpr 2` draws twice the pixels each way, sharp
    on a high-density screen or a slide; `chartshot skill render` says
    how each kind of page shows it. Print: `-w 89mm` (cm, in, pt) is
-   96 px an inch, 12 px text 9 pt; `--dpi 288`, the most, is in the PNG. Then look at the image: open the PNG
+   96 px an inch, 12 px text 9 pt; `--dpi 600` (768 the most) is in the PNG. Then look at the image: open the PNG
    and read it, to see that the chart says what it should (`--crop
    300,0,300,120 --dpr 3` writes one region large, to read small
    text; no script is needed to cut a PNG). An SVG is
@@ -255,16 +255,16 @@ $ chartshot render option.json -o - > copy.png
   larger chart has smaller text in proportion. `-h` is the height, so
   help is `--help`.
 - `--dpr 2` draws a PNG with twice the pixels each way, laid out the
-  same: sharp on a high-density screen. Any number from 1 to 3,
+  same: sharp on a high-density screen. Any number from 1 to 8,
   fractions too (1.5, 2.88). The image is `-w` times `--dpr` pixels
   wide.
 - The image may have up to 4 million pixels without an account, width
   times height times the ratio squared: 2000 by 2000, or 1000 by 1000
   at `--dpr 2`. `chartshot capabilities` has each plan's limit.
-- For print, lay it out at a screen's size and raise `--dpr`: `-w` is
-  mm ÷ 25.4 × dpi ÷ dpr (174 mm at 300 dpi: `-w 685 --dpr 3`), and
-  12 px text prints at 12 × dpr ÷ dpi × 72 pt (8.6). Or draw an SVG,
-  sharp at any size. Either carries the mark.
+- For print, give the size on paper and the dpi: `-w 174mm --dpi 300`
+  lays it out at 96 px an inch, so 12 px text prints at 9 pt, and
+  draws it at the ratio 300/96. Or draw an SVG, sharp at any size.
+  Either carries the mark.
 - In Markdown an image is shown at its width in pixels (or the page's,
   if that is less), so a PNG drawn at `--dpr 2` shows twice as large.
   An HTML `<img>` with a width and height shows it at its size:

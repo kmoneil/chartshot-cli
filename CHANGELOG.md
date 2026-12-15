@@ -38,8 +38,10 @@ notes, and will not publish a version without one (RELEASING.md).
   N/96 and writes N in the PNG's pHYs chunk, where the server's PNG says
   nothing and is read as 72 dpi; at a length with no `--dpi` it says 96
   to a pixel of the ratio. An SVG drawn at a length carries it as its
-  width and height. The server's ratio stops at 3, so `--dpi` past 288
-  is refused, naming the SVG.
+  width and height. The server's ratio stops at 8, so `--dpi` past 768
+  is refused, naming the SVG; a journal's 600 dpi draws, as far as the
+  plan's pixels go (`-w 89mm --dpi 600` is 2100 pixels wide). `--dpr`
+  and the MCP tools' `pixelRatio` take 1 to 8, where they took 1 to 3.
 - `chartshot csv --type treemap` draws a table of paths and sizes, such
   as du's output with a header line added, as boxes in boxes: each path
   split at /, its box as big as its size inside its parent's, its name
