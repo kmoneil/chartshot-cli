@@ -3,8 +3,9 @@
 A tag is the release. Pushing `v0.1.0` runs `.github/workflows/release.yml`:
 
 1. the gate again, on the tagged commit: `make ci` on Linux, the tests on
-   macOS and Windows; and the check that the binary says the tag, and that
-   CHANGELOG.md has a section for it;
+   Windows (and on macOS, once GitHub has macOS arm64 runners to spare
+   again: see `ci.yml`); and the check that the binary says the tag, and
+   that CHANGELOG.md has a section for it;
 2. the six archives, from `scripts/dist.sh`, with `checksums.txt`;
 3. build provenance for each archive, and the GitHub release, with the
    tag's section of CHANGELOG.md as its notes.
@@ -54,7 +55,8 @@ prerelease, which `releases/latest` and `@latest` pass over.
 ## After
 
 `.github/workflows/release-check.yml` runs when the release ends well. On
-each of the six systems it downloads the archive as a user would, checks
+each of the six systems (five for now: darwin/arm64 is checked by hand,
+below) it downloads the archive as a user would, checks
 its checksum and `gh attestation verify`, unpacks it, checks that
 `chartshot version` says the tag, and draws a chart on the live API: six
 renders. A second job runs `go install ...@v0.1.0` with the runner's own Go
@@ -64,7 +66,9 @@ and checks its version too. For any release, by hand:
 $ gh workflow run release-check.yml -f tag=v0.1.0
 ```
 
-And on this machine:
+And on this machine, which for now is the only check of darwin/arm64:
+`release-check.yml` leaves it out while GitHub is short of macOS arm64
+runners (`ci.yml` says when it goes back):
 
 ```console
 $ gh release download v0.1.0 --repo kmoneil/chartshot-cli --pattern 'chartshot_*_darwin_arm64.tar.gz' --pattern checksums.txt

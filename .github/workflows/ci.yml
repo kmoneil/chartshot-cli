@@ -37,7 +37,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # macOS is left out while GitHub is short of macOS arm64 runners:
+        # on 2026-12-15 most jobs on macos-latest waited 15 minutes for
+        # one and were cancelled, and 0.4.4 waited on them for over an
+        # hour. make ci runs the tests on a Mac before each commit. Put
+        # macos-latest back here, in ci.yml and release.yml, and in
+        # release-check.yml, once jobs on it start again.
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

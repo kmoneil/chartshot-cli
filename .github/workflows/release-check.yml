@@ -45,7 +45,9 @@ jobs:
           - { os: linux, arch: amd64, runner: ubuntu-latest }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm }
           - { os: darwin, arch: amd64, runner: macos-15-intel }
-          - { os: darwin, arch: arm64, runner: macos-latest }
+          # darwin/arm64 is checked by hand on an arm64 Mac (RELEASING.md)
+          # while GitHub is short of macos-latest runners: see ci.yml.
+          # - { os: darwin, arch: arm64, runner: macos-latest }
           - { os: windows, arch: amd64, runner: windows-latest }
           - { os: windows, arch: arm64, runner: windows-11-arm }
     defaults:
