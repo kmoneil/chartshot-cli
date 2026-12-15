@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-15
+
 ### Added
 
 - `--accept CODE` on `render`, `validate`, `url` and `csv` when it
