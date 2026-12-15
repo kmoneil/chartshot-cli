@@ -82,7 +82,8 @@ func periodX(period string, start time.Time, months monthsAs, years bool) string
 
 // bucket is one period's rows: each column's sum, how many of its cells
 // were numbers rather than gaps, the lowest and highest of them, and the
-// numbers themselves, for a median.
+// numbers themselves, for a median. A zero bucket is a period no row fell
+// in, counted: 0 in every column (withZeros).
 type bucket struct {
 	start      time.Time
 	line       int
@@ -90,6 +91,7 @@ type bucket struct {
 	counts     []int
 	lows, high []float64
 	values     [][]float64
+	zero       bool
 }
 
 // newBucket is a period, or a name's rows, from start, whose first row
@@ -105,8 +107,9 @@ func newBucket(start time.Time, line, n int) *bucket {
 // a part period at either end, since part of a week summed reads as a
 // dip, and notes say so.
 // problem is set, and nothing else, when the dates are already a period
-// or more apart and no period holds two rows.
-func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs) (out *csvTable, notes []string, problem string) {
+// or more apart and no period holds two rows. With counted, the columns
+// are --count's ones, and a period no row fell in is 0 (withZeros).
+func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs, counted bool) (out *csvTable, notes []string, problem string) {
 	stamps := t.stamps(xi)
 	step := spacing(stamps)
 	buckets := t.bucketize(stamps, ys, period)
@@ -120,7 +123,31 @@ func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs) 
 	if how == "" && step > 0 && t.dateStep(xi) < shortest[period] {
 		buckets, notes = partPeriods(buckets, stamps, step, period)
 	}
+	if counted {
+		buckets = withZeros(buckets, period, len(ys))
+	}
 	return t.periodTable(buckets, ys, period, how, months), notes, ""
+}
+
+// withZeros is buckets with each period between the first and the last
+// that no row fell in put in as a zero bucket, in time order: a count of
+// the rows in a period with none is 0, a fact and not a gap. Left out, a
+// line along the periods ran straight from the one before to the one
+// after, and --print's n, least and mean were of the periods that had
+// rows (t342). A zero bucket takes the line of the row after it.
+func withZeros(buckets []*bucket, period string, columns int) []*bucket {
+	out := make([]*bucket, 0, len(buckets))
+	for i, b := range buckets {
+		if i > 0 {
+			for at := nextPeriod(period, buckets[i-1].start); at.Before(b.start); at = nextPeriod(period, at) {
+				z := newBucket(at, b.line, columns)
+				z.zero = true
+				out = append(out, z)
+			}
+		}
+		out = append(out, b)
+	}
+	return out
 }
 
 // stamps is the date of each row, from column xi, on t's clock: UTC's,
@@ -250,11 +277,13 @@ func (t *csvTable) places(ys []int) []int {
 	return places
 }
 
-// text is the period's cell of column c: empty when the column had no
-// number in it, else its sum rounded to places, or with how its mean or
-// median (averaged).
+// text is the period's cell of column c: 0 in a zero bucket, empty when
+// the column had no number in it, else its sum rounded to places, or with
+// how its mean or median (averaged).
 func (b *bucket) text(c, places int, how string) string {
 	switch {
+	case b.zero:
+		return "0"
 	case b.counts[c] == 0:
 		return ""
 	case how != "":

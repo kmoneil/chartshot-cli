@@ -6,6 +6,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- `chartshot csv --count --every` left out a period no row fell in,
+  where its count is 0: a month with nothing filed drew as one slope
+  from the month before to the month after, and `--print`'s n, least
+  and mean were of the months that had rows. Each period between the
+  first and the last is counted now, 0 where it has none, for each
+  series of `--by` too. A sum (`--every` alone) still leaves such a
+  period out, since no reading is not a reading of 0.
+
 ## [0.4.3] - 2026-12-15
 
 ### Added

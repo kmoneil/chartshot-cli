@@ -174,7 +174,8 @@ var csvCommand = Command{
 		"and highest of each name's rows about it: whiskers on bars, a band\n" +
 		"about a line (benchmark runs of a commit, as a median with their\n" +
 		"range). With --by, a name repeated beside one x is put into one so.\n" +
-		"With --every, --count is how many rows each period has.\n" +
+		"With --every, --count is how many rows each period has, and a period\n" +
+		"between the first and the last with none is 0.\n" +
 		"Names that are numbers go in number order, and rows with no name are\n" +
 		"left out. Names along x are in the file's order: --order Low,Medium,High\n" +
 		"puts them in another, and the answers of a scale csv knows (Strongly\n" +
@@ -2164,7 +2165,7 @@ func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		return nil, nil, invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
 			"-x names a column of dates (2026-01-05)")
 	}
-	out, notes, problem := t.every(xi, ys, ask.every, ask.averaging(), ask.namesMonths())
+	out, notes, problem := t.every(xi, ys, ask.every, ask.averaging(), ask.namesMonths(), ask.count)
 	if problem != "" {
 		return nil, nil, csvUsage("%s", problem)
 	}

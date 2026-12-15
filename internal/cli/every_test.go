@@ -325,6 +325,54 @@ func TestCSVEveryLeavesASumTooLargeAGap(t *testing.T) {
 	}
 }
 
+// A period no row fell in is counted 0 (t342): left out, a month with
+// nothing filed drew as one slope from the month before to the month
+// after, and --print's n, least and mean were of the months with rows.
+// A sum's missing period stays out, since no reading is not a reading
+// of 0.
+func TestCSVCountsAPeriodWithNoRowsAsZero(t *testing.T) {
+	const gap = "created,type\n2026-08-03,Bug\n2026-08-20,Task\n2026-09-02,Bug\n2026-12-01,Task\n2027-01-31,Bug\n"
+	r := csvIn(gap, "-x", "created", "--count", "--every", "month", "--print")
+	want := "created  count\n" +
+		"2026-08      2\n" +
+		"2026-09      1\n" +
+		"2026-10      0\n" +
+		"2026-11      0\n" +
+		"2026-12      1\n" +
+		"2027-01      1\n" +
+		"\n" +
+		"       n  min  at       max  at       sum  mean  first  last\n" +
+		"count  6    0  2026-10    2  2026-08    5  0.83      2     1\n"
+	if r.code != 0 || r.stdout != want || !strings.Contains(r.stderr, "6 months counted from 5 rows") {
+		t.Errorf("--count: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+
+	// Each series of --by has its zeros, those of a period another
+	// series filled as well as those of one no series did.
+	o := optionOf(t, csvIn(gap, "-x", "created", "--count", "--by", "type", "--every", "month"))
+	for s, want := range []string{"[1,1,0,0,0,1]", "[1,0,0,0,1,0]"} {
+		if got := jsonOf(numbersOf(path(t, o, "series", s, "data"))); got != want {
+			t.Errorf("--by series %d: %s, want %s", s, got, want)
+		}
+	}
+
+	// Months by name, and weeks.
+	o = optionOf(t, csvIn(gap, "-x", "created", "--count", "--every", "month", "--type", "pie"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); !strings.Contains(got, `{"name":"Oct 2026","value":0}`) {
+		t.Errorf("months by name: %s", got)
+	}
+	o = optionOf(t, csvIn("day,key\n2026-01-05,A\n2026-01-06,B\n2026-01-26,C\n", "-x", "day", "--count", "--every", "week", "--type", "bar"))
+	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != "[2,0,0,1]" {
+		t.Errorf("weeks: %s, want [2,0,0,1]", got)
+	}
+
+	// A sum leaves a month with no rows out.
+	r = csvIn("created,n\n2026-08-01,2\n2026-08-31,3\n2026-12-01,4\n2026-12-31,5\n", "--every", "month", "--print")
+	if r.code != 0 || !strings.HasPrefix(r.stdout, "created  n\n2026-08  5\n2026-12  9\n\n") {
+		t.Errorf("--sum: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
 func TestRoundTo(t *testing.T) {
 	for _, c := range []struct {
 		v      float64
