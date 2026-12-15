@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-15
+
 ### Added
 
 - A chart's entry played: `render --gif` draws an animated GIF, bars
@@ -413,7 +415,7 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot help url` said a link past 8000 characters exits 6, where
   one is first sent as base64url, which is shorter, and refused only
   past 8000 that way too, as the guide says. `--dpr`'s help gives its
-  range, 1 to 3.
+  range.
 - Advice and refusals name a way that works. A series a tenth of
   another is no longer said to read as flat on `--log y`, where it does
   not. Under `--rolling`, which refuses `--split`, the note offers two
