@@ -886,7 +886,11 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 	r := csv.NewReader(bytes.NewReader(data))
 	comma, width := delimiter(data)
 	r.Comma = comma
-	r.TrimLeadingSpace = true
+	// A space after a comma is skipped, so that a, "b, c" is a quoted cell.
+	// The reader skips a tab as such a space too, so in a file of tabs two
+	// were read as one and an empty cell was lost (t341): there each
+	// cell's leading space is cut once it is read (leadingTrimmed).
+	r.TrimLeadingSpace = comma != '\t'
 	// Rows may be of any length until the header is found: a title above
 	// it is often one cell. Under it, footer judges a row of another
 	// length.
@@ -906,6 +910,9 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 			return nil, invalidCSV(shown+": "+err.Error(), "")
 		}
 		line, _ := r.FieldPos(0)
+		if !r.TrimLeadingSpace {
+			leadingTrimmed(record)
+		}
 		records, lines = append(records, record), append(lines, line)
 	}
 	t, ragged := csvRecords(shown, r.Comma, width, records, lines)
@@ -928,6 +935,15 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 	t.clock = clock
 	t.readDates = append(t.readDates, t.onClock(clock, strings.TrimSpace(how.tz))...)
 	return t, nil
+}
+
+// leadingTrimmed cuts the white space at the start of each of record's
+// cells, as the CSV reader's TrimLeadingSpace does where a tab is not
+// the delimiter.
+func leadingTrimmed(record []string) {
+	for i, cell := range record {
+		record[i] = strings.TrimLeftFunc(cell, unicode.IsSpace)
+	}
 }
 
 // csvRecords is the CSV's records as a table: its header the first record of

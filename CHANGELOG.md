@@ -15,6 +15,11 @@ notes, and will not publish a version without one (RELEASING.md).
   first and the last is counted now, 0 where it has none, for each
   series of `--by` too. A sum (`--every` alone) still leaves such a
   period out, since no reading is not a reading of 0.
+- `chartshot csv` refused a tab-separated file with an empty cell as
+  `invalid_csv` (exit 3, `line 2: 2 fields ... and the header has 3`),
+  where the same table with commas read: two tabs were taken as one.
+  They are an empty cell now, first, last or between two others, so
+  an export with an unassigned issue's empty assignee reads.
 
 ## [0.4.3] - 2026-12-15
 

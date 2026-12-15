@@ -689,6 +689,27 @@ func TestCSVReadsNumbersAsTheyAreWritten(t *testing.T) {
 	}
 }
 
+// In a file of tabs, two tabs are an empty cell (t341): the reader took
+// a tab after another as the space it skips after a comma, so a row with
+// an empty cell was a field short, and a Jira export with an unassigned
+// issue was refused as invalid_csv. A cell's leading spaces are still
+// cut, as in a file of commas.
+func TestCSVReadsATabFilesEmptyCells(t *testing.T) {
+	const jira = "key\tassignee\tcreated\nA-1\t\t2026-01-05T10:00:00Z\nA-2\tbob\t2026-02-05T10:00:00Z\nA-3\t\t2026-02-06T10:00:00Z\n"
+	if r := csvIn(jira, "--columns"); r.code != 0 || !strings.Contains(r.stdout, "3 columns, 3 rows") || !strings.Contains(r.stdout, "assignee  labels: 1 name, each on one row; 2 blank\n") {
+		t.Errorf("the card's file: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	// Empty first, in the middle and last; and spaces before a cell.
+	r := csvIn("key\tassignee\tn\n\tbob\t3\nA-2\t\t4\nA-3\tann\t\n A-4\t carl\t 5\n", "-x", "assignee", "-y", "n", "--print")
+	if want := "assignee  n\nbob       3\n          4\nann\ncarl      5\n\n"; r.code != 0 || !strings.HasPrefix(r.stdout, want) {
+		t.Errorf("empty cells: exit %d\n%s%s\nwant\n%s", r.code, r.stdout, r.stderr, want)
+	}
+	// The same table with commas reads the same.
+	if a, b := csvIn(jira, "--columns").stdout, csvIn(strings.ReplaceAll(jira, "\t", ","), "--columns").stdout; a != b {
+		t.Errorf("tabs and commas differ:\n%s\n%s", a, b)
+	}
+}
+
 // Each country's spreadsheet export reads as its numbers are, and stderr
 // says what was decided and what was taken off (t55). Each of these was
 // refused, left out, or read a thousand times off before.
