@@ -491,11 +491,12 @@ func (wide *csvTable) averageRuns(runs map[[2]int][]float64, how string, places 
 			continue
 		}
 		if wide.lowHigh == nil {
-			wide.lowHigh = lowHighs{}
+			wide.lowHigh, wide.each = lowHighs{}, rowsOf{}
 		}
 		w, c := at[0], at[1]
 		wide.rows[w][c] = averaged(values, places[(c-1)%measures], how)
-		wide.lowHigh.put(wide.header[c], strings.TrimSpace(wide.rows[w][0]), slices.Min(values), slices.Max(values))
+		wide.lowHigh.put(wide.header[c], strings.TrimSpace(wide.rows[w][0]), values, how)
+		wide.each.put(wide.header[c], strings.TrimSpace(wide.rows[w][0]), values)
 	}
 	if wide.lowHigh == nil {
 		return

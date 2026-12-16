@@ -60,6 +60,15 @@ notes, and will not publish a version without one (RELEASING.md).
   red band; stderr names each panel's. It was refused, and the lines
   were added to the option by hand. A column of targets is still one
   column's, drawn without `--split`.
+- `chartshot csv --mean --spread sd` draws a standard deviation either
+  side of each mean, as `--low-high` draws a group's lowest and
+  highest: whiskers on bars, a band about a line. `se` is the mean's
+  standard error, `ci` its 95% confidence interval by Student's t.
+  stderr says which, of how many rows each, and names a mean of one
+  row, which has none. `--points` draws each row as a dot over its
+  mean or median, for one column. Replicates of a dose were put into a
+  mean, a standard deviation and their points by a script first.
+  Against `--limit` or `--target` the mean alone is held to it.
 
 ### Changed
 

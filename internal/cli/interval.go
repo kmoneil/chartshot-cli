@@ -29,6 +29,8 @@ func (a csvAsk) intervalMistake() string {
 		return fmt.Sprintf("--low and --high both name %s: give the column of the interval's low end and the one of its high end", a.low)
 	case a.lowHigh:
 		return "--low-high draws the lowest and highest of the rows put into one, and --low and --high read each row's own from two columns: give one"
+	case a.spread != "":
+		return "--spread draws the spread of the rows put into one, and --low and --high read each row's own from two columns: give one"
 	case a.every != "" || a.count || a.sum || a.mean || a.by != "":
 		return "--low and --high are each row's own interval, and --every, --by, --count, --sum and --mean put rows into one or into series: leave them out, or give --mean --low-high for the lowest and highest of the rows put into one"
 	case a.split || a.ratio != "" || a.rolling > 0:
@@ -176,7 +178,7 @@ func (p csvPlot) misses(row []string, v, aim float64) (missing bool, at, by floa
 // extremes is the lowest and the highest of the rows --low-high put into
 // row's period, of the column drawn against a target; false without.
 func (p csvPlot) extremes(row []string) ([2]float64, bool) {
-	if p.lowHigh == "" || len(p.ys) == 0 {
+	if !p.byExtremes() || len(p.ys) == 0 {
 		return [2]float64{}, false
 	}
 	lh, ok := p.t.lowHigh[p.t.header[p.ys[0]]][strings.TrimSpace(row[p.xi])]

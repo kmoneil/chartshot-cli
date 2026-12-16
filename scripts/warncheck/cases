@@ -58,6 +58,9 @@ four|prices-candles|prices.csv --type candlestick --rolling 5
 four|budget-treemap|budget.csv --type treemap
 four|bench-whiskers|bench.csv -y median --low fastest --high slowest --labels --unit ns
 four|bench-whiskers-hbar|bench.csv -y median --low fastest --high slowest --labels --unit ns --type bar-horizontal
+four|dose-spread|dose.csv --mean --spread sd --points
+four|dose-ci-labels|dose.csv --mean --spread ci --labels
+four|daily-week-ci|daily.csv -y api --every week --mean --spread ci --points
 four|survey-ranges|survey.csv -x tenure_years --ranges 3,6,11 --count --labels
 four|survey-mean|survey.csv -x team -y rating --mean --sort desc --labels
 four|survey-pie|survey.csv -x team --count --type pie

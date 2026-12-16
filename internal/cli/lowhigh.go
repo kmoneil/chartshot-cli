@@ -17,18 +17,36 @@ import (
 
 // lowHighMistake is what is wrong with --low-high as it was given with
 // the rest, or "".
+//
+// --spread and --points, which draw about a mean as it does (spread.go),
+// are held to its plot and its types.
 func (a csvAsk) lowHighMistake() string {
+	flag, draws, about := "--low-high", "a band about each line, or whiskers on each bar,", "a band about a line or whiskers on bars"
 	switch {
+	case a.spread != "":
+		flag = "--spread"
+	case a.points:
+		flag, draws, about = "--points", "each row as a dot over its line or bar", "dots over a line or bars"
 	case !a.lowHigh:
 		return ""
+	}
+	switch {
 	case !a.mean:
 		return "--low-high draws the lowest and highest of the rows put into one about their mean or median: give --mean or --median, with --every PERIOD or for the rows of one name"
 	case a.split:
-		return "--low-high draws a band about each line, or whiskers on each bar, in one plot: leave out --split"
+		return flag + " draws " + draws + " in one plot: leave out --split"
 	case a.kind != "" && a.kind != "line" && a.kind != "bar":
-		return fmt.Sprintf("--low-high draws a band about a line or whiskers on bars, and --type %s is neither: --type line or bar", a.kind)
+		return fmt.Sprintf("%s draws %s, and --type %s is neither: --type line or bar", flag, about, a.kind)
 	}
 	return ""
+}
+
+// byExtremes is whether a row misses its target by its group's lowest
+// or highest, as --low-high draws them, and not by its mean alone: a
+// spread's ends (--spread) are no row's, and a mean whose standard
+// deviation reaches past a limit has no reading past it.
+func (p csvPlot) byExtremes() bool {
+	return p.lowHigh != "" && p.t.lowHigh != nil && p.spread == ""
 }
 
 // lowHighOpacity is how faint a line's band is: its colour at this opacity.
@@ -41,6 +59,7 @@ const lowHighOpacity = 0.18
 // the series' colour: its own, where it was given one, else the
 // theme's for its place. o as it is without --low-high.
 func (p csvPlot) withLowHigh(o obj) obj {
+	o = p.withPoints(o)
 	if (p.lowHigh == "" || p.t.lowHigh == nil) && p.t.interval == nil {
 		return o
 	}
@@ -314,7 +333,8 @@ func (p csvPlot) lowHighNote() string {
 	if p.t.interval != nil {
 		return p.intervalNote(false)
 	}
-	if p.lowHigh == "" || p.t.lowHigh == nil {
+	// A spread's is spreadNote, said of any chart of a mean.
+	if p.lowHigh == "" || p.t.lowHigh == nil || p.spread != "" {
 		return ""
 	}
 	if lineKind(p.kind) {

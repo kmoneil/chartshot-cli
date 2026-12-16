@@ -576,7 +576,7 @@ func (p csvPlot) missNote(missed []string) string {
 	how, what := p.target.missWords(t.header[p.ys[len(p.ys)-1]])
 	n := len(missed)
 	one, many := "is", "are"
-	if p.lowHigh != "" && t.lowHigh != nil {
+	if p.byExtremes() {
 		one, many = "has a row", "have a row"
 	}
 	if n == 0 {

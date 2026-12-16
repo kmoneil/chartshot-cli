@@ -440,7 +440,7 @@ func (p csvPlot) missSaid() string {
 	case !g.column:
 		what = "the " + g.word() + " of " + p.numberSaid(vi, g.level)
 	}
-	if p.lowHigh != "" && p.t.lowHigh != nil {
+	if p.byExtremes() {
 		how = "with a row " + how
 	}
 	rows := p.missedRows()

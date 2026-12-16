@@ -20,10 +20,16 @@ func (a csvAsk) grouped() bool {
 
 // averaging is how the rows put into one are averaged: "median" with
 // --median, "mean" with --mean, else "" (summed or counted).
+//
+// A mean with --spread is "mean sd", "mean se" or "mean ci": its rows'
+// spread is kept for each in place of their lowest and highest
+// (lowHighs.put).
 func (a csvAsk) averaging() string {
 	switch {
 	case a.median:
 		return "median"
+	case a.mean && a.spread != "":
+		return "mean " + a.spread
 	case a.mean:
 		return "mean"
 	}
@@ -162,7 +168,7 @@ func byName(cell string) string {
 func (t *csvTable) byNames(xi int, ys []int, how string) (out *csvTable, blank int) {
 	out = &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below, numbers: t.unitsOf(ys), clock: t.clock}
 	if how != "" {
-		out.lowHigh = lowHighs{}
+		out.lowHigh, out.each = lowHighs{}, rowsOf{}
 	}
 	// Its names are x's cells as written, read with x's decimal mark: 1,5
 	// and 10,5 of a file of semicolons are numbers to inNumberOrder.
@@ -195,7 +201,8 @@ func (t *csvTable) byNames(xi int, ys []int, how string) (out *csvTable, blank i
 		for c := range ys {
 			row = append(row, b.text(c, places[c], how))
 			if how != "" && b.counts[c] > 0 {
-				out.lowHigh.put(t.header[ys[c]], names[n], b.lows[c], b.high[c])
+				out.lowHigh.put(t.header[ys[c]], names[n], b.values[c], how)
+				out.each.put(t.header[ys[c]], names[n], b.values[c])
 			}
 		}
 		out.rows = append(out.rows, row)

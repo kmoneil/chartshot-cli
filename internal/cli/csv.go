@@ -41,7 +41,7 @@ var csvTasks = []Task{
 	{"numbers", "a column multiplied, a rate made a count", "--scale"},
 	{"gaps", "cells that are not numbers, or a fault's, as gaps", "--gaps, --missing"},
 	{"long", "a series for each name in a long table", "--by"},
-	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, --median, -n, --ranges"},
+	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, --median, -n, --ranges, --spread, --points"},
 	{"every", "dates put into months, weeks or days, lows and highs", "--every, --low-high"},
 	{"every", "a noisy series as its rolling mean", "--rolling"},
 	{"names", "a series named, a title and a subtitle, the alt text", "--name, --title, --subtitle, --footnote"},
@@ -187,7 +187,12 @@ var csvCommand = Command{
 		"of, n = 12; --median takes their middle. --low-high draws the lowest\n" +
 		"and highest of each name's rows about it: whiskers on bars, a band\n" +
 		"about a line (benchmark runs of a commit, as a median with their\n" +
-		"range). With --by, a name repeated beside one x is put into one so.\n" +
+		"range). --spread sd draws a standard deviation either side of each\n" +
+		"mean the same way (se its standard error, ci its 95% confidence\n" +
+		"interval by Student's t), and --points each row as a dot over it:\n" +
+		"replicates of a dose, of one column. A spread's end past a --limit\n" +
+		"is no row's: the mean alone is held to it.\n" +
+		"With --by, a name repeated beside one x is put into one so.\n" +
 		"With --every, --count is how many rows each period has, and a period\n" +
 		"between the first and the last with none is 0. A file of the one\n" +
 		"column --count counts will do: a list of dates or names.\n" +
@@ -578,6 +583,8 @@ var csvCommand = Command{
 		high := fs.String("high", "", "the `COLUMN` of each row's high end of its interval, with --low")
 		median := fs.Bool("median", false, "as --mean, the middle of the rows put into one in place of their mean: benchmark runs, a skewed spread")
 		lowHigh := fs.Bool("low-high", false, "with --mean or --median, draw the lowest and the highest of the rows put into each one about it, a period's (--every) or a name's: a band about a line, whiskers on bars")
+		spread := fs.String("spread", "", "with --mean, draw the `SPREAD` of the rows put into each one about it, as --low-high draws theirs: sd a standard deviation either side, se its standard error, ci its 95% confidence interval")
+		points := fs.Bool("points", false, "with --mean or --median, draw each row put into one as a dot over it, of one column")
 		withN := fs.Bool("n", false, "with --mean, write under each name along x how many rows its mean is of: n = 12")
 		var scales listFlag
 		fs.Var(&scales, "scale", "multiply a column's numbers by a factor, `COLUMN=FACTOR`: requests_per_min=5 for a rate a minute in rows 5 minutes apart, ms=0.001 for seconds; a FACTOR alone, 0.001, for every column but x; more after commas, or --scale again")
@@ -669,7 +676,7 @@ var csvCommand = Command{
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.first(), averages: rolling, top: *largest,
-				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, low: *low, high: *high,
+				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
 				window: window{*since, *until}, drawn: drawn}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
@@ -717,7 +724,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.colorsMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.lowHighMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.colorsMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.spreadMistake(), ask.lowHighMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep, setBad := setInReport(fromCSV(table, ask), sets)
@@ -867,6 +874,10 @@ type csvTable struct {
 	// --mean put into each period, by the column's name and the period
 	// as x writes it, for --low-high; nil for a table of no periods.
 	lowHigh lowHighs
+	// each is the numbers of the rows --mean or --median put into each
+	// one, as lowHigh is kept: --points' dots, and how many a spread is
+	// of.
+	each rowsOf
 	// interval is --low's and --high's: each row's low and high, by x as
 	// it writes it, of the one column drawn; and the two columns' names.
 	// nil without them.
@@ -1654,6 +1665,10 @@ type csvAsk struct {
 	// lowHigh is --low-high: each period's lowest and highest row drawn
 	// about its mean.
 	lowHigh bool
+	// spread is --spread's, the mean's spread drawn as lowHigh is: sd,
+	// se or ci, "" for none; points is --points, each row a dot.
+	spread string
+	points bool
 	// low and high are --low's and --high's columns: each row's interval.
 	low, high string
 	labels    bool
@@ -1849,7 +1864,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count, sides: ask.sides}
 	p.markFrom, p.yGiven, p.yOrder, p.averages, p.perRow = ask.markFrom, ask.y != "", splitNames(ask.y), ask.averages, ask.across
 	p.ys = p.drawnOrder()
-	p.lowHigh = map[bool]string{true: cmp.Or(ask.every, t.header[xi])}[ask.lowHigh]
+	p.lowHigh = map[bool]string{true: cmp.Or(ask.every, t.header[xi])}[ask.aboutMeans()]
+	p.spread, p.points = ask.spread, ask.points
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
 		return *bad
@@ -2364,8 +2380,12 @@ type csvPlot struct {
 	marks    []mark
 	markFrom string
 	// lowHigh is --every's period when --low-high draws each period's
-	// lowest and highest about its mean, "" for none.
+	// lowest and highest about its mean, or --spread its mean's spread,
+	// "" for none.
 	lowHigh string
+	// spread is --spread's, and points --points (spread.go).
+	spread string
+	points bool
 	// yGiven is whether -y named the columns, and yOrder its names in
 	// its order, which ys keep in the file's; averages is --rolling's
 	// Ns, each a mean over candles.
@@ -2565,6 +2585,9 @@ func (p csvPlot) shapeProblem() *report.Report {
 		return csvUsage("--labels all writes a number at every point, and there are %d along x, past the %d that have room: --labels alone writes %s", len(p.t.rows), maxLabelled, alone)
 	case p.kind == "pie" && len(names) > 1:
 		return csvUsage("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(p.asWrittenNames(names), ", "))
+	case p.points && len(names) > 1:
+		// Beside grouped bars, a dot needs its bar's place (t368).
+		return csvUsage("--points draws the rows of one column as dots about its means, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(p.asWrittenNames(names), ", "))
 	case p.kind == "scatter" && p.xKind != "numbers":
 		held := map[string]string{"dates": "dates", "time": "months, years, quarters or times of day", "labels": "labels"}[p.xKind]
 		return invalidCSV(fmt.Sprintf("a scatter needs numbers along x, and %s's %s holds %s", p.t.shown, p.t.header[p.xi], held),
@@ -2613,6 +2636,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	notes = append(notes, p.offZeroNotes()...)
 	notes = append(notes, nonEmpty([]string{p.unevenNote()})...)
 	notes = append(notes, p.intervalNotes()...)
+	notes = append(notes, nonEmpty([]string{p.spreadNote(), p.pointsNote()})...)
 	if p.target != nil && !p.split && lineKind(p.kind) {
 		option, more := p.targetLine()
 		return option, append(fromZeroAfterAll(option, notes), more...), nil

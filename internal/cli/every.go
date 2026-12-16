@@ -249,14 +249,15 @@ func (t *csvTable) periodTable(buckets []*bucket, ys []int, period, how string, 
 	}
 	places := t.places(ys)
 	if how != "" {
-		out.lowHigh = lowHighs{}
+		out.lowHigh, out.each = lowHighs{}, rowsOf{}
 	}
 	for _, b := range buckets {
 		row := []string{periodX(period, b.start, months, years)}
 		for c := range ys {
 			row = append(row, b.text(c, places[c], how))
 			if how != "" && b.counts[c] > 0 {
-				out.lowHigh.put(t.header[ys[c]], row[0], b.lows[c], b.high[c])
+				out.lowHigh.put(t.header[ys[c]], row[0], b.values[c], how)
+				out.each.put(t.header[ys[c]], row[0], b.values[c])
 			}
 		}
 		out.rows = append(out.rows, row)
@@ -316,15 +317,39 @@ func averaged(values []float64, places int, how string) string {
 }
 
 // lowHighs is the lowest and the highest of the rows put into one, by
-// the column's name and the place along x as x writes it (--low-high).
+// the column's name and the place along x as x writes it (--low-high);
+// or with --spread, the ends of their mean's spread.
 type lowHighs map[string]map[string][2]float64
 
-// put keeps low and high of the column named at x.
-func (lh lowHighs) put(column, x string, low, high float64) {
+// put keeps the lowest and highest of values, the rows put into one, of
+// the column named at x; with how's spread after its mean ("mean sd",
+// averaging), the ends of the mean's spread, and none for one row,
+// which has no spread (spreadAbout).
+func (lh lowHighs) put(column, x string, values []float64, how string) {
+	low, high := slices.Min(values), slices.Max(values)
+	if _, spread, ok := strings.Cut(how, " "); ok {
+		var has bool
+		if low, high, has = spreadAbout(values, spread); !has {
+			return
+		}
+	}
 	if lh[column] == nil {
 		lh[column] = map[string][2]float64{}
 	}
 	lh[column][x] = [2]float64{low, high}
+}
+
+// rowsOf is the numbers of the rows put into one, by the column's name
+// and the place along x as x writes it: --points' dots, and how many a
+// spread is of.
+type rowsOf map[string]map[string][]float64
+
+// put keeps values of the column named at x.
+func (r rowsOf) put(column, x string, values []float64) {
+	if r[column] == nil {
+		r[column] = map[string][]float64{}
+	}
+	r[column][x] = values
 }
 
 // spacing is how far apart the dates usually are: the median of the steps

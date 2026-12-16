@@ -113,7 +113,7 @@ func (p csvPlot) targetLine() (obj, []string) {
 // past it, though the line, their mean, may not be. "" for none, or
 // without --low-high.
 func (p csvPlot) bandPastNote() string {
-	if p.lowHigh == "" || p.t.lowHigh == nil {
+	if !p.byExtremes() {
 		return ""
 	}
 	_, missed, _, _, _ := p.held()
