@@ -1365,13 +1365,21 @@ func TestCSVDrawsALongTablesMeasuresInAPanelForEachName(t *testing.T) {
 		"chartshot csv: line of Umsatz, Kosten by Monat (dates, on a time axis labelled by month; a panel for each Region), 3 rows\n",
 		"chartshot csv: a row for each Monat and Region, so a panel for each Region (Nord, Süd, West), each with Umsatz and Kosten\n",
 		"chartshot csv: 3 panels: laid out 700 high, for room in each; or side by side: csv -w 800 -h 450, or --slide\n",
-		// Said of the panels, not of each column in them.
-		"chartshot csv: the y axes of Nord, Süd and West run about their numbers, not from 0: --from-zero draws them from 0\n",
 		"chartshot csv: --mark 2026-02 is a gap in Umsatz (Süd) alone: drawn there, its line in that panel, and not across Nord and West\n",
 	} {
 		if !strings.Contains(r.stderr, want) {
 			t.Errorf("stderr wants %q:\n%s", want, r.stderr)
 		}
+	}
+	// One measure by region: the panels share one scale from 0, so their
+	// sizes compare, where each ran about its own numbers (t367).
+	for n, y := range path(t, o, "yAxis").([]any) {
+		if got := jsonOf(path(t, y, "max")); got != "200" {
+			t.Errorf("panel %d's max: %s", n, got)
+		}
+	}
+	if strings.Contains(r.stderr, "run about their numbers") || strings.Contains(r.stderr, "own y scale") {
+		t.Errorf("stderr: %s", r.stderr)
 	}
 	// A gap in both of Süd's columns: its line once in Süd's panel.
 	r = csvIn(strings.Replace(long, "2026-02;Süd;;75 €", "2026-02;Süd;;", 1), "--by", "Region", "-y", "Umsatz,Kosten", "--mark", "2026-02=Messe")
@@ -4645,5 +4653,36 @@ func TestCSVSaysEachThingOnce(t *testing.T) {
 	if strings.Count(r.stderr, "--split") != 1 ||
 		!strings.Contains(r.stderr, "Close and Open are under a tenth of Volume, and on one axis read as flat, a second reason to draw them apart\n") {
 		t.Errorf("advice: %s", r.stderr)
+	}
+}
+
+// --by's panels share one y scale unless --same-scale=false, and stderr
+// says which read flat on it (t367): three regions' revenue each on its
+// own scale and baseline made a small one look as large as the rest.
+func TestCSVByPanelsShareAScale(t *testing.T) {
+	const regions = "month,region,revenue,cost\n" +
+		"2026-01,North,1000,800\n2026-01,South,900,700\n2026-01,East,40,30\n" +
+		"2026-02,North,1100,820\n2026-02,South,950,720\n2026-02,East,45,32\n"
+	maxes := func(r result) string {
+		var got []string
+		for _, y := range path(t, chartOf(optionOf(t, r)), "yAxis").([]any) {
+			got = append(got, jsonOf(path(t, y, "max")))
+		}
+		return strings.Join(got, ",")
+	}
+	r := csvIn(regions, "-y", "revenue,cost", "--by", "region")
+	if got := maxes(r); got != "1200,1200,1200" {
+		t.Errorf("shared: %s", got)
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: on the one y scale --by's panels share, East is under a tenth of North and read as flat: --same-scale=false gives each panel its own\n") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+	r = csvIn(regions, "-y", "revenue,cost", "--by", "region", "--same-scale=false")
+	if got := maxes(r); got != "null,null,null" || strings.Contains(r.stderr, "read as flat") {
+		t.Errorf("own: %s\n%s", got, r.stderr)
+	}
+	// Asked for, it says nothing of a flat panel: that was the point.
+	if r := csvIn(regions, "-y", "revenue,cost", "--by", "region", "--same-scale"); maxes(r) != "1200,1200,1200" || strings.Contains(r.stderr, "read as flat") {
+		t.Errorf("asked: %s", r.stderr)
 	}
 }

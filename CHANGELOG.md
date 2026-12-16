@@ -31,6 +31,11 @@ notes, and will not publish a version without one (RELEASING.md).
   description. A name `--name` gives is drawn as given. stderr still
   names each column as the file writes it, `-d` names each file so
   (`p50_ms.json`), and `-y`, `-x` and `--highlight` take either form.
+- `chartshot csv --by` draws its panels, one measure for each name, on
+  one y scale from 0, so a region's size compares with the next; each
+  ran about its own numbers, and a small region looked as large as the
+  rest. stderr says a panel that reads flat on it, and
+  `--same-scale=false` gives each its own scale as before.
 - stderr says warnings alike but for an index in their paths in one
   line: an unknown key on each of twelve axes is `warning
   xAxis[0-11].axisLabel.showMinLabel: unknown key ignored, 12 times

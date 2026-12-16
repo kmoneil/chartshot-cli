@@ -113,9 +113,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// warning's line ends with its code and --accept takes one (t298),
 	// 51,600 since csv draws a column's name spaced (t365), 52,200 since
 	// it says --grey, --comment, a series' common keys and the shape -w
-	// gives csv's file, and quotes --set's brackets (t366).
-	if len(Text) > 52_200 {
-		t.Errorf("the guide is %d bytes, past its 52,200", len(Text))
+	// gives csv's file, and quotes --set's brackets (t366), 52,300 since
+	// --by's panels share a scale (t367).
+	if len(Text) > 52_300 {
+		t.Errorf("the guide is %d bytes, past its 52,300", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

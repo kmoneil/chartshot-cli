@@ -167,9 +167,11 @@ var csvCommand = Command{
 		"when one column fits (not with --sum or --mean, which put a name's\n" +
 		"rows into one), and -y the column of numbers drawn. -y of two\n" +
 		"to four draws a panel for each name, up to four, each column a series\n" +
-		"in it of one colour in all: -y Umsatz,Kosten --by Region. --name\n" +
-		"Umsatz=Revenue renames a column in every panel and the legend, and\n" +
-		"--name Nord=North a panel.\n" +
+		"in it of one colour in all: -y Umsatz,Kosten --by Region. The panels\n" +
+		"share one y scale from 0, so a region's size compares with the next;\n" +
+		"stderr says one that reads flat on it, and --same-scale=false gives\n" +
+		"each its own. --name Umsatz=Revenue renames a column in every panel\n" +
+		"and the legend, and --name Nord=North a panel.\n" +
 		"\n" +
 		"A row a thing (--count, --sum, --mean, --median):\n" +
 		"A table of a row a thing (a row an answer, an order, an error) is put\n" +
@@ -442,9 +444,10 @@ var csvCommand = Command{
 		"it does series on one axis written in different units (%, $, none).\n" +
 		"--unit COLUMN=UNIT gives a panel its unit where the cells have none\n" +
 		"(--unit 'revenue=Mio. €'); a plain --unit goes on every panel.\n" +
-		"--same-scale gives the panels one y scale, for series of one measure\n" +
-		"(revenue by region). Stacked with no -h, the file carries the height\n" +
-		"the panels are laid out for (700 for three), as stderr says. Where\n" +
+		"--same-scale gives the panels one y scale, for series of one measure,\n" +
+		"as --by's panels have by themselves. Stacked with no -h, the file\n" +
+		"carries the height the panels are laid out for (700 for three), as\n" +
+		"stderr says. Where\n" +
 		"csv's -w and -h, or --slide's 800 by 450, are short of the stack and\n" +
 		"wide, the panels are side by side, four two by two, if their x labels\n" +
 		"have room; stderr says what size does. Past four, up to twelve, they\n" +
@@ -542,7 +545,7 @@ var csvCommand = Command{
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450, or taller for panels)")
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
 		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow")
-		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare")
+		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare, as --by's panels have unless --same-scale=false")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series), side by side where -w and -h are wide, in rows past four", maxPanels))
 		across := fs.Int("across", 0, "with --split, how many panels stand in a row, `N`: three past four when not given, two in a canvas under 480 wide; under 240 wide each, small multiples on one scale")
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
@@ -640,7 +643,7 @@ var csvCommand = Command{
 			commas := table.commaNames()
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
-			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
+			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.first(), averages: rolling, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, low: *low, high: *high}
 			for i, m := range marked {
@@ -1573,6 +1576,9 @@ type csvAsk struct {
 	// how many stand in a row.
 	sameScale bool
 	across    int
+	// ownScales is --same-scale=false: each of --by's panels its own
+	// scale, where they share one when it is not given (t367).
+	ownScales bool
 	every     string
 	mean      bool
 	// median is --median, which sets mean too: the middle of the rows
@@ -1792,7 +1798,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.sameScale, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count}
 	p.markFrom, p.yGiven, p.yOrder, p.averages, p.perRow = ask.markFrom, ask.y != "", splitNames(ask.y), ask.averages, ask.across
 	p.ys = p.drawnOrder()
 	p.lowHigh = map[bool]string{true: cmp.Or(ask.every, t.header[xi])}[ask.lowHigh]
@@ -2281,6 +2287,8 @@ type csvPlot struct {
 	xName, yName string
 	split        bool
 	sameScale    bool
+	// sharedByDefault is sameScale given to --by's panels, not asked for.
+	sharedByDefault bool
 	// groups is a long table's names, a panel each, with each of its
 	// measures in every one, where -y named more than one; nil else.
 	groups *grouping
@@ -2571,7 +2579,70 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	if unit := unitNamed(p.t.unit(p.ys[0])); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return unitNamed(p.t.unit(i)) != unit }) {
 		notes = append(notes, fmt.Sprintf("each panel has its own y scale, though all are in %s: --same-scale gives them one, so their sizes compare", unit))
 	}
+	if note := p.flatPanelsNote(); note != "" {
+		notes = append(notes, note)
+	}
 	return option, notes, nil
+}
+
+// scaleShared is whether the panels share one y scale: asked for, or
+// --by's by default.
+func (a csvAsk) scaleShared(group *grouping) bool {
+	return a.sameScale || a.sharedByDefault(group)
+}
+
+// sharedByDefault is whether the panels of group, --by's, share one y
+// scale where --same-scale was not given (t367): each of one measure,
+// whose sizes the panels are there to compare.
+func (a csvAsk) sharedByDefault(group *grouping) bool {
+	return group != nil && !a.sameScale && !a.ownScales
+}
+
+// givenFalse is whether the bool option name was given, as false:
+// --same-scale=false, where --by's panels share a scale when it is not
+// given at all (t367).
+func givenFalse(fs *flag.FlagSet, name string) bool {
+	given := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name && f.Value.String() == "false" {
+			given = true
+		}
+	})
+	return given
+}
+
+// flatPanelsNote says which of --by's panels read flat on the one y
+// scale they share where none was asked for (t367), each under a tenth
+// of the largest's numbers, and how to give each its own; "" else.
+func (p csvPlot) flatPanelsNote() string {
+	if !p.sharedByDefault {
+		return ""
+	}
+	sizes := make([]float64, p.panelCount())
+	top := 0
+	for n := range sizes {
+		for _, i := range p.inPanel(n) {
+			for _, row := range p.t.rows {
+				if v, gap, ok := p.t.cell(i, row[i]); ok && !gap {
+					sizes[n] = max(sizes[n], math.Abs(v))
+				}
+			}
+		}
+		if sizes[n] > sizes[top] {
+			top = n
+		}
+	}
+	var flat []string
+	for n, size := range sizes {
+		if size < sizes[top]/10 {
+			flat = append(flat, p.panelName(n))
+		}
+	}
+	if len(flat) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("on the one y scale --by's panels share, %s %s under a tenth of %s and read as flat: --same-scale=false gives each panel its own",
+		listed(flat), plural(len(flat), "is", "are"), p.panelName(top))
 }
 
 // along is what lies along p's x axis, as the summary says it.

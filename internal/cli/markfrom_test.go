@@ -101,7 +101,9 @@ func TestCSVMarksFromPanelsPutEachCommentInItsOwn(t *testing.T) {
 		"2026-04,North,12,9,\n2026-04,West,14,10,\n" +
 		"2026-05,North,12,9,\n2026-05,West,13,10,\n"
 	for _, name := range []string{"", "West=Westen"} {
-		args := []string{"-y", "sales,cost", "--by", "region", "--mark-from", "note"}
+		// Each panel on its own scale, where North's line runs up
+		// through its words; on the one --by gives (t367) it is low.
+		args := []string{"-y", "sales,cost", "--by", "region", "--mark-from", "note", "--same-scale=false"}
 		if name != "" {
 			// A panel renamed is the same name's: its comment goes there.
 			args = append(args, "--name", name)

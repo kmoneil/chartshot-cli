@@ -99,8 +99,12 @@ func TestCSVLogAxesOnPanels(t *testing.T) {
 		}
 		return strings.Join(got, ", ")
 	}
-	if got := axes(); got != "log <nil> <nil>, log <nil> <nil>" {
+	// --by's panels share a scale unless --same-scale=false (t367).
+	if got := axes("--same-scale=false"); got != "log <nil> <nil>, log <nil> <nil>" {
 		t.Errorf("each panel's own: %s", got)
+	}
+	if got := axes(); got != "log 0.01 10, log 0.01 10" {
+		t.Errorf("--by's own: %s", got)
 	}
 	if got := axes("--same-scale"); got != "log 0.01 10, log 0.01 10" {
 		t.Errorf("--same-scale: %s", got)

@@ -658,7 +658,8 @@ render does; the option is then not kept.
   the file's order.
 - A long table, a row for each x and name, draws a series for each
   name: `--by` names that column (found by itself when one fits), `-y`
-  the column drawn, or 2 to 4 in a panel for each name. Rows above the
+  the column drawn, or 2 to 4 in a panel for each name, on one scale
+  (`--same-scale=false`: each its own). Rows above the
   header, and a total or source under it, are left out and named.
 - Cells part at commas, semicolons or tabs; a number may be
   written `1.234,5`, `$1,234.50`, `(12)` or `45%`. Its decimal mark is
