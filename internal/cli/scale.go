@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"regexp"
@@ -26,7 +27,7 @@ func (t *csvTable) prepared(xi int, ask csvAsk) (int, []string, *report.Report) 
 	if ask.gaps {
 		t.gapBadCells(xi)
 	}
-	notes, bad := t.scaled(ask.scale)
+	notes, bad := t.scaled(xi, ask.scale)
 	if bad != nil {
 		return xi, nil, bad
 	}
@@ -36,21 +37,33 @@ func (t *csvTable) prepared(xi int, ask csvAsk) (int, []string, *report.Report) 
 
 // scaled is t with the columns pairs names, COLUMN=FACTOR and more after
 // commas, multiplied by their factors as each cell is read (cell), and a
-// note of each.
-func (t *csvTable) scaled(pairs string) ([]string, *report.Report) {
+// note of each. A FACTOR alone multiplies every column but x and those
+// named (t379): a file of a dozen columns in ms needed each named.
+func (t *csvTable) scaled(xi int, pairs string) ([]string, *report.Report) {
 	if strings.TrimSpace(pairs) == "" {
 		return nil, nil
 	}
 	var notes []string
+	every := 0.0
 	for _, pair := range splitList(pairs) {
 		column, factor, ok := strings.Cut(pair, "=")
 		column, factor = strings.TrimSpace(column), strings.TrimSpace(factor)
+		if !ok {
+			column, factor = "", column
+		}
 		by, err := strconv.ParseFloat(factor, 64)
 		switch {
-		case !ok || column == "" || factor == "":
+		case !ok && err != nil:
+			return nil, csvUsage("--scale takes COLUMN=FACTOR, or a FACTOR alone for every column, and was given `%s`", strings.TrimSpace(pair))
+		case ok && (column == "" || factor == ""):
 			return nil, csvUsage("--scale takes COLUMN=FACTOR, and was given `%s`", strings.TrimSpace(pair))
 		case err != nil || by == 0 || math.IsInf(by, 0) || math.IsNaN(by):
-			return nil, csvUsage("--scale %s takes a number to multiply by, not 0, and was given `%s`", column, factor)
+			return nil, csvUsage("--scale %s takes a number to multiply by, not 0, and was given `%s`", cmp.Or(column, "alone"), factor)
+		case !ok && every != 0:
+			return nil, csvUsage("--scale gives every column a factor twice, %s and %s: give it one", formatNumber(every), formatNumber(by))
+		case !ok:
+			every = by
+			continue
 		}
 		i, bad := t.column("--scale", column)
 		switch {
@@ -61,6 +74,23 @@ func (t *csvTable) scaled(pairs string) ([]string, *report.Report) {
 		}
 		t.numbers[i].scale = by
 		notes = append(notes, fmt.Sprintf("%s is multiplied by %s (--scale)", t.header[i], formatNumber(by)))
+	}
+	if every == 0 {
+		return notes, nil
+	}
+	n := 0
+	for i := range t.numbers {
+		if i != xi && t.numbers[i].scale == 0 {
+			t.numbers[i].scale = every
+			n++
+		}
+	}
+	if n > 0 {
+		but := t.header[xi]
+		if len(notes) > 0 {
+			but += " and those named"
+		}
+		notes = append(notes, fmt.Sprintf("each column but %s is multiplied by %s (--scale)", but, formatNumber(every)))
 	}
 	return notes, nil
 }

@@ -62,11 +62,36 @@ func TestCSVScalesAColumnAndSaysWhereARateIsSummed(t *testing.T) {
 	for _, c := range []struct{ args, want string }{
 		{"nope=2", "--scale names `nope`, and stdin has no column called that"},
 		{"errors=0", "--scale errors takes a number to multiply by, not 0, and was given `0`"},
-		{"errors", "--scale takes COLUMN=FACTOR, and was given `errors`"},
+		{"errors", "--scale takes COLUMN=FACTOR, or a FACTOR alone for every column, and was given `errors`"},
+		{"0", "--scale alone takes a number to multiply by, not 0, and was given `0`"},
+		{"2,3", "--scale gives every column a factor twice, 2 and 3: give it one"},
 		{"errors=2,errors=3", "--scale names `errors` twice: give it one factor"},
 	} {
 		if r := csvIn(rates, "--scale", c.args); r.code == 0 || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("--scale %s: %s", c.args, r.stderr)
 		}
+	}
+}
+
+// A factor alone multiplies every column but x, and a column named keeps
+// its own (t379): a file of a dozen columns in ms had each named.
+func TestCSVScalesEveryColumnWithAFactorAlone(t *testing.T) {
+	const ms = "day,p50_ms,p90_ms,p99_ms\n2026-01-01,120,340,900\n2026-01-02,130,360,1200\n"
+	r := csvIn(ms, "--scale", "0.001")
+	o := optionOf(t, r)
+	for s, want := range []string{",0.12]", ",0.34]", ",0.9]"} {
+		if got := jsonOf(path(t, o, "series", s, "data")); !strings.Contains(got, want) {
+			t.Errorf("series %d: %s, want %s", s, got, want)
+		}
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: each column but day is multiplied by 0.001 (--scale)\n") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+	r = csvIn(ms, "--scale", "0.001,p99_ms=1")
+	if got := jsonOf(path(t, optionOf(t, r), "series", 2, "data")); !strings.Contains(got, ",900]") {
+		t.Errorf("p99_ms named: %s", got)
+	}
+	if !strings.Contains(r.stderr, "chartshot csv: p99_ms is multiplied by 1 (--scale)\n") || !strings.Contains(r.stderr, "each column but day and those named is multiplied by 0.001 (--scale)\n") {
+		t.Errorf("stderr: %s", r.stderr)
 	}
 }

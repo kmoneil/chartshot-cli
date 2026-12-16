@@ -19,6 +19,9 @@ notes, and will not publish a version without one (RELEASING.md).
   lists `--scale`, as the parts table names it, and so for any option
   there. `chartshot skill mcp`, a command with no topic of its own,
   says that `chartshot help mcp` tells of it.
+- `chartshot csv --scale 0.001`, a factor alone, multiplies every
+  column but x, ms to seconds, where each had to be named; a column
+  named, `--scale 0.001,p99_ms=1`, keeps its own.
 
 ### Changed
 

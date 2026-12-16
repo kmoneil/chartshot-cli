@@ -143,6 +143,7 @@ var csvCommand = Command{
 		"numbers.\n" +
 		"--scale requests_per_min=5 multiplies a column as it is read: a rate\n" +
 		"a minute in rows 5 minutes apart, added up, is then the requests.\n" +
+		"--scale 0.001 alone multiplies every column but x, ms to seconds.\n" +
 		"stderr says where a column named for a rate (per_min, /s, rps) or in\n" +
 		"% is added up, by a tile, --every or --sum, and the factor.\n" +
 		"\n" +
@@ -552,7 +553,7 @@ var csvCommand = Command{
 		lowHigh := fs.Bool("low-high", false, "with --mean or --median, draw the lowest and the highest of the rows put into each one about it, a period's (--every) or a name's: a band about a line, whiskers on bars")
 		withN := fs.Bool("n", false, "with --mean, write under each name along x how many rows its mean is of: n = 12")
 		var scales listFlag
-		fs.Var(&scales, "scale", "multiply a column's numbers by a factor, `COLUMN=FACTOR`: requests_per_min=5 for a rate a minute in rows 5 minutes apart, ms=0.001 for seconds; more after commas, or --scale again")
+		fs.Var(&scales, "scale", "multiply a column's numbers by a factor, `COLUMN=FACTOR`: requests_per_min=5 for a rate a minute in rows 5 minutes apart, ms=0.001 for seconds; a FACTOR alone, 0.001, for every column but x; more after commas, or --scale again")
 		totals := fs.Bool("totals", false, "with --type likert, write each side's total share at its end of each bar: 57% against, 30% for, the middle answer in neither")
 		sum := fs.Bool("sum", false, "add up the rows of each name along x into one")
 		count := fs.Bool("count", false, "draw how many rows each name along x has (each period, with --every); with --by, a series for each name in that column")
