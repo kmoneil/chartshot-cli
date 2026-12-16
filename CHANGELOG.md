@@ -41,8 +41,25 @@ notes, and will not publish a version without one (RELEASING.md).
   light and dark, which the server draws: a host that holds a call to
   the tool's list refused them. `--theme` passed them already;
   `chartshot help render` and the guide name them.
+- `chartshot csv --type heatmap --colors red,green` (and `--type
+  calendar`) colours the scale's two sides: the first under 0 and the
+  second over it, gains in green, where red and blue were the only
+  ones. Red and blue stay the default, which a colour-blind reader
+  tells apart.
 
 ### Changed
+
+- `chartshot csv --type heatmap` and `--type calendar` end the scale
+  short of a number that lies far past the rest: where the farthest
+  from 0 is more than twice the 95th percentile of how far the numbers
+  lie, the scale ends there, the cell past it takes the end's colour,
+  the key's end says so (`≤ -4`), and stderr names the cell and the
+  `--min` and `--max` that draw every number on the scale. A crash
+  month of -38 drew months within -4 and 3 nearly as light as the
+  page. `--max`, `--min` and `--share` keep their own ends.
+- A heatmap or a calendar whose numbers all lie under 0 is drawn from
+  red at the farthest to light at 0, as the side under 0 of a scale of
+  gains and losses is; the farthest was light, and the nearest 0 blue.
 
 - A state diagram (`stateDiagram-v2`) draws as text: `chartshot render
   states.mmd --txt` prints its states as rounded boxes, `[*]` as ● and
@@ -85,6 +102,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --type heatmap --max 8` alone, on numbers both sides
+  of 0, sets the bottom at -8 too, and `--min` alone the top: the
+  bottom stayed at the farthest number, -38, so the scale's light
+  middle was at -15 and small losses were drawn blue, as gains are,
+  while stderr said it was light at 0. Both given and not as far either
+  way, stderr says where the scale is light and what that draws.
+- `chartshot csv --type heatmap` and `--type calendar` say a cell past
+  `--max` or `--min` takes the colour of the end, as it does, where
+  stderr said the axis cut it off.
 - `chartshot csv`'s panels one above the next, given `-h`, are laid
   out in it, equal. Laid out for their own height, with the edges
   between them shares of it, the first panel's bottom moved with `-h`

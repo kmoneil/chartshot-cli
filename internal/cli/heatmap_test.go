@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -100,5 +101,130 @@ func TestCSVHeatmapKeepsTheHoursNoRowHas(t *testing.T) {
 	r = csvIn("id,weekday\n100,Mon\n900,Tue\n", "-x", "id", "--by", "weekday", "--count", "--type", "heatmap")
 	if jsonOf(path(t, optionOf(t, r), "xAxis", "data")) != `["100","900"]` {
 		t.Errorf("ids: %s", jsonOf(path(t, optionOf(t, r), "xAxis", "data")))
+	}
+}
+
+// returns is three years of monthly returns, one a crash month's -38
+// and the rest within -4 and 3.
+const returns = "Year,Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec\n" +
+	"2018,1.2,-0.8,2.1,0.4,-1.9,1.1,2.8,-0.3,0.9,-3.2,1.7,0.6\n" +
+	"2019,0.8,1.9,-1.1,2.2,-3.6,2.9,0.7,-1.4,1.3,1.8,2.4,1.1\n" +
+	"2020,-0.2,-4.0,-38,3.0,1.6,0.9,2.7,2.5,-2.1,-1.8,2.9,1.4\n"
+
+// --colors LOW,HIGH names a heatmap's two sides' colours, red,green for
+// gains in green, where red and blue were the only ones (t369); a scale
+// on one side of 0 runs from light to that side's. A comma inside a
+// colour's parentheses is its own; one colour, or --colors on a chart
+// with no scale, is refused.
+func TestCSVHeatmapColoursItsSidesAsAsked(t *testing.T) {
+	r := csvIn(returns, "--type", "heatmap", "--colors", "red,green")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "visualMap", "inRange", "color")); got != `["red","#f5f5f5","green"]` ||
+		!strings.Contains(r.stderr, "so the scale is red under 0 and green over it, and as light as the page at 0") {
+		t.Errorf("both sides: %s\n%s", got, r.stderr)
+	}
+	o = optionOf(t, csvIn("day,a,b\nMon,1,2\nTue,3,4\n", "--type", "heatmap", "--colors", "rgb(200, 0, 0),rgb(0, 128, 0)"))
+	if got := jsonOf(path(t, o, "visualMap", "inRange", "color")); got != `["#f5f5f5","rgb(0, 128, 0)"]` {
+		t.Errorf("over 0: %s", got)
+	}
+	// Under 0 alone: from the colour under it, at the farthest, to light
+	// at 0, where it ran from light at the farthest to blue near 0.
+	o = optionOf(t, csvIn("day,a,b\nMon,-1,-2\nTue,-3,-4\n", "--type", "heatmap"))
+	if got := jsonOf(path(t, o, "visualMap")); !strings.Contains(got, `"inRange":{"color":["#d8312e","#f5f5f5"]}`) || !strings.Contains(got, `"max":0,"min":-4`) {
+		t.Errorf("under 0: %s", got)
+	}
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--type", "heatmap", "--colors", "red"}, "--colors takes two colours, the one under 0 and the one over it, LOW,HIGH (red,green for gains in green), and was given `red`"},
+		{[]string{"--type", "heatmap", "--colors", "red,green,blue"}, "--colors takes two colours"},
+		{[]string{"--type", "bar", "--colors", "red,green"}, "--colors names a heatmap's or a calendar's two colours, under 0 and over it: give it with --type heatmap or --type calendar"},
+	} {
+		if r := csvIn(returns, c.args...); r.code != exitUsage || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%v: exit %d\n%s", c.args, r.code, r.stderr)
+		}
+	}
+}
+
+// One number far past the rest drew the rest nearly as light as the
+// page: a crash month's -38 among months within -4 and 3. Where the
+// farthest from 0 is more than twice the 95th percentile of how far the
+// numbers lie, the scale ends there, the cell past it takes the end's
+// colour, the key's end says ≤ -4, and stderr names it with the way to
+// draw every number on the scale (t369). Where it is not so far, as on
+// a commit log's hours, the scale reaches it; under --max and --min, or
+// --share's 100%, the ends are theirs.
+func TestCSVHeatmapScaleEndsShortOfAFarNumber(t *testing.T) {
+	r := csvIn(returns, "--type", "heatmap")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "visualMap")); !strings.Contains(got, `"max":4,"min":-4`) || !strings.Contains(got, `"text":["4","≤ -4"]`) {
+		t.Errorf("the key: %s", got)
+	}
+	if want := "Mar -38 at 2020 lies more than 2 times as far from 0 as 95% of the numbers, so the scale ends where they do, at -4 and 4, and its cell takes the colour of the end, the key saying ≤ -4 (--min -38 --max 38 draws every number on the scale)\n"; !strings.Contains(r.stderr, want) {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+	// Over 0 alone: a day of 40 commits among days of 1 to 5.
+	days := "day,commits\n"
+	for d := 1; d <= 28; d++ {
+		days += fmt.Sprintf("2026-02-%02d,%d\n", d, 1+d%5)
+	}
+	days += "2026-03-01,40\n"
+	r = csvIn(days, "--type", "calendar")
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "visualMap")); !strings.Contains(got, `"max":5,"min":0`) || !strings.Contains(got, `"text":["≥ 5","0"]`) ||
+		!strings.Contains(r.stderr, "2026-03-01 lies more than 2 times as far from 0 as 95% of the numbers, so the scale ends where they do, at 5, and its cell takes the colour of the end, the key saying ≥ 5 (--max 40 draws every number on the scale)") {
+		t.Errorf("a calendar: %s\n%s", got, r.stderr)
+	}
+	// Not so far: the scale reaches the farthest.
+	r = csvIn("month,2025,2026\nJan,1.2,-0.4\nFeb,-2.3,0.8\n", "--type", "heatmap")
+	if got := path(t, optionOf(t, r), "visualMap", "min"); got != -2.3 || strings.Contains(r.stderr, "95%") {
+		t.Errorf("a near one: %v\n%s", got, r.stderr)
+	}
+	for _, args := range [][]string{{"--max", "40"}, {"--min", "-40"}} {
+		if r := csvIn(returns, append([]string{"--type", "heatmap"}, args...)...); strings.Contains(r.stderr, "95%") || path(t, optionOf(t, r), "visualMap", "min") != -40.0 {
+			t.Errorf("%v: %s\n%s", args, jsonOf(path(t, optionOf(t, r), "visualMap")), r.stderr)
+		}
+	}
+}
+
+// --max alone set a heatmap's top and left its bottom at the farthest
+// loss: on months within -4 and 3 and one of -38, a scale of -38 to 8
+// was light at -15, and drew small losses blue, as gains are, while
+// stderr said it was light at 0. One of --max and --min, on a scale both
+// sides of 0, sets the other as far the other way (t394); both given and
+// not as far either way, stderr says where it is light, and what that
+// draws. A number past --max or --min was said to be cut off at the
+// axis's end, as a bar is: its cell is drawn, the colour of the end
+// (t395).
+func TestCSVHeatmapMaxAloneKeepsTheScaleAbout0(t *testing.T) {
+	r := csvIn(returns, "--type", "heatmap", "--max", "8")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "visualMap")); !strings.Contains(got, `"max":8,"min":-8`) || !strings.Contains(got, `"text":["8","≤ -8"]`) {
+		t.Errorf("--max 8: %s", got)
+	}
+	for _, want := range []string{
+		"the numbers lie both sides of 0, so the scale is red under 0 and blue over it, and as light as the page at 0: --max 8 sets its top, and its bottom as far under 0, -8\n",
+		"a number lies past the scale's ends, and its cell takes the colour of the end, the key saying ≤ -8: Mar -38 at 2020\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("--max 8: no %q in\n%s", want, r.stderr)
+		}
+	}
+	if strings.Contains(r.stderr, "cuts") {
+		t.Errorf("said as an axis's: %s", r.stderr)
+	}
+	r = csvIn(returns, "--type", "heatmap", "--min", "-5")
+	if got := jsonOf(path(t, optionOf(t, r), "visualMap")); !strings.Contains(got, `"max":5,"min":-5`) || !strings.Contains(r.stderr, "--min -5 sets its bottom, and its top as far over 0, 5") {
+		t.Errorf("--min -5: %s\n%s", got, r.stderr)
+	}
+	r = csvIn(returns, "--type", "heatmap", "--min", "-2", "--max", "8")
+	if want := "the numbers lie both sides of 0, and --min -2 and --max 8 are not as far either side of it, so the scale is as light as the page at 3, their middle: a number between 0 and 3 is drawn red, as one under 0 is (--min -8 --max 8 keeps it light at 0)\n"; !strings.Contains(r.stderr, want) ||
+		strings.Contains(r.stderr, "as light as the page at 0") {
+		t.Errorf("--min -2 --max 8:\n%s", r.stderr)
+	}
+	// A calendar's day past --max likewise.
+	r = csvIn("day,n\n2026-01-01,3\n2026-01-02,12\n2026-01-03,5\n", "--type", "calendar", "--max", "10")
+	if !strings.Contains(r.stderr, "a number lies past the scale's ends, and its cell takes the colour of the end, the key saying ≥ 10: 12 at 2026-01-02\n") {
+		t.Errorf("a calendar's: %s", r.stderr)
 	}
 }

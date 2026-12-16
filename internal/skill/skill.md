@@ -641,8 +641,9 @@ render does; the option is then not kept.
 - `--type treemap` draws paths split at / (du's, a header line added)
   as boxes in boxes; a row others are under is their total.
 - `--type heatmap` colours a grid's cells (a matrix as the file lays it
-  out, or `--count -x hour --by weekday`); `--labels`, `--share` a row's.
-  `--type calendar --count` a year of times a day (commits).
+  out, or `--count -x hour --by weekday`); `--labels`, `--share` a row's,
+  `--colors red,green` gains in green. `--type calendar --count` a year
+  of times a day (commits).
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` stay under (`2,8` within): misses in red; a log of
   dates is a line, stretches named.

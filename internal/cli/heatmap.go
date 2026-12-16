@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -11,13 +12,21 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
-// A heatmap's colours: one from light to the palette's first where its
-// numbers lie one side of 0, and from red through light to blue where
-// they lie both, centred on 0 (gains and losses).
+// A heatmap's and a calendar's colours: as light as the page at 0, and
+// towards red under it and blue over it, or --colors' two (t369): red
+// and green, gains in green. Red and blue stay the default, which a
+// colour-blind reader tells apart. A scale on one side of 0 runs from
+// light to that side's colour; the default's over 0 from a pale blue.
 var (
-	heatScale     = []any{"#eef4fc", "#075fc9"}
-	heatDiverging = []any{"#d8312e", "#f5f5f5", "#075fc9"}
+	heatSides = [2]string{"#d8312e", "#075fc9"}
+	heatLight = "#f5f5f5"
+	heatPale  = "#eef4fc"
 )
+
+// outlierFactor is how many times farther from 0 than the 95th
+// percentile of the numbers one lies for the scale's ends to come in
+// (outlierEnd).
+const outlierFactor = 2
 
 // heatmapMistake is what is wrong with --type heatmap and what was given
 // with it, or "".
@@ -40,6 +49,42 @@ func (a csvAsk) heatmapMistake() string {
 		return "a heatmap of counts is of two columns of names: -x for one, --by for the other (--count -x hour --by weekday)"
 	}
 	return ""
+}
+
+// colorsMistake is what is wrong with --colors as it was given, or "".
+func (a csvAsk) colorsMistake() string {
+	switch {
+	case a.sides == nil:
+	case a.kind != "heatmap" && a.kind != "calendar":
+		return "--colors names a heatmap's or a calendar's two colours, under 0 and over it: give it with --type heatmap or --type calendar"
+	}
+	return ""
+}
+
+// scaleSides is --colors' two colours, under 0 and over it, LOW,HIGH, or
+// nil where it was not given; or what is wrong with it. A comma inside
+// a colour's parentheses, rgb(0, 128, 0)'s, is its own.
+func scaleSides(given string) ([]string, string) {
+	if given == "" {
+		return nil, ""
+	}
+	var sides []string
+	depth, start := 0, 0
+	for i, r := range given {
+		switch {
+		case r == '(':
+			depth++
+		case r == ')':
+			depth--
+		case r == ',' && depth == 0:
+			sides, start = append(sides, strings.TrimSpace(given[start:i])), i+1
+		}
+	}
+	sides = append(sides, strings.TrimSpace(given[start:]))
+	if len(sides) != 2 || sides[0] == "" || sides[1] == "" {
+		return nil, fmt.Sprintf("--colors takes two colours, the one under 0 and the one over it, LOW,HIGH (red,green for gains in green), and was given `%s`", given)
+	}
+	return sides, ""
 }
 
 // acrossX is whether a heatmap's table is a long one: a row for each
@@ -68,7 +113,7 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 	unit, _ := t.axisUnit(p.ys...)
 	places, mark := maxOf(t.places(p.ys)), t.mark(p.ys[0])
 	var data []any
-	var values []float64
+	var cells []heatCell
 	for r, row := range t.rows {
 		for c, i := range p.ys {
 			v, gap, ok := t.cell(i, row[i])
@@ -83,13 +128,13 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 			if p.labels {
 				item = append(item, kv{"label", obj{{"formatter", labelText(v, places, mark, unit)}}})
 			}
-			data, values = append(data, item), append(values, v)
+			data, cells = append(data, item), append(cells, heatCell{t.header[i], strings.TrimSpace(row[p.xi]), v})
 		}
 	}
-	if len(values) == 0 {
+	if len(cells) == 0 {
 		return nil, nil, invalidCSV(t.shown+" has no numbers in its cells to colour", "-y names the columns of numbers")
 	}
-	low, high, colours := p.heatBounds(slices.Min(values), slices.Max(values))
+	s := p.heatBounds(cells)
 	o := p.frame(nil, p.title, 24)
 	o = setKey(o, "grid", setKey(keyOf(o, "grid").(obj), "bottom", int(56*p.textScale())))
 	plain := obj{{"axisTick", obj{{"show", false}}}, {"axisLine", obj{{"show", false}}}}
@@ -100,13 +145,7 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 	}
 	// The first row at the top, as the file reads.
 	y := append(obj{{"type", "category"}, {"data", compact(anys(ys))}, {"inverse", true}}, plain...)
-	key := obj{{"type", "continuous"}, {"min", low}, {"max", high}, {"orient", "horizontal"}, {"left", "center"}, {"bottom", 8},
-		{"itemHeight", int(160 * p.textScale())}, {"calculable", false}, {"text", []any{labelText(high, places, mark, unit), labelText(low, places, mark, unit)}},
-		{"inRange", obj{{"color", colours}}}}
-	if p.textScale() != 1 {
-		// As large as the rest of a slide's text.
-		key = append(key, kv{"textStyle", obj{{"fontSize", int(12 * p.textScale())}}})
-	}
+	key, keyEnds := p.heatKey(s, cells, func(v float64) string { return labelText(v, places, mark, unit) })
 	series := obj{{"type", "heatmap"}, {"itemStyle", obj{{"borderColor", "#fff"}, {"borderWidth", 2}}}}
 	if p.labels {
 		series = append(series, kv{"label", obj{{"show", true}}})
@@ -118,11 +157,7 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 		x, y, o = p.cornerNamed(x, y, o, columns, rows, ys)
 	}
 	o = append(o, kv{"xAxis", x}, kv{"yAxis", y}, kv{"visualMap", key}, kv{"series", []any{append(series, kv{"data", data})}})
-	var notes []string
-	if colours[0] == heatDiverging[0] {
-		notes = append(notes, "the numbers lie both sides of 0, so the scale is red under 0 and blue over it, and as light as the page at 0")
-	}
-	return o, notes, nil
+	return o, p.heatNotes(s, cells, keyEnds), nil
 }
 
 // cornerNames is the two halves of a grid's corner header, true \
@@ -185,29 +220,219 @@ func calendarName(name, full string) bool {
 	return name == full || len(name) == 3 && strings.HasPrefix(full, name)
 }
 
-// heatBounds is the ends of a heatmap's scale of numbers from least to
-// most, and its colours: from 0, or the least where it is under 0, to
-// the most; about 0, as far either way, where they lie both sides;
-// --max's and --min's where given.
-func (p csvPlot) heatBounds(least, most float64) (low, high float64, colours []any) {
-	low, high, colours = min(0, least), most, heatScale
+// heatCell is a heatmap's or a calendar's cell: its number, and where
+// it is, its column's name (none for a calendar's) and its row's.
+type heatCell struct {
+	whose, at string
+	v         float64
+}
+
+// said is c as stderr names it: Feb -27.5 at 2026, or 40 at 2026-03-05.
+func (c heatCell) said() string {
+	return strings.TrimSpace(c.whose + " " + formatNumber(roundTo(c.v, 6)) + " at " + c.at)
+}
+
+// heatScale is the scale a heatmap's or a calendar's cells are coloured
+// on: its ends, and its colours from low to high.
+type heatScale struct {
+	low, high float64
+	colours   []any
+	// both is whether it runs from under 0 to over it, light at its
+	// middle; least and most are the cells' numbers' ends.
+	both        bool
+	least, most float64
+	// clipped is whether its ends came in for a number far past the
+	// rest (outlierEnd); mirrored names the one of --max and --min that
+	// set both ends (t394), or "".
+	clipped  bool
+	mirrored string
+}
+
+// middle is where a scale of both sides is as light as the page.
+func (s heatScale) middle() float64 { return (s.low + s.high) / 2 }
+
+// heatBounds is the scale of a heatmap's or a calendar's cells: from 0,
+// or about 0 as far either way where they lie both sides of it, to the
+// farthest; to the 95th percentile of how far they lie from 0, where
+// one lies far past it (outlierEnd); --max's and --min's where given.
+// One of the two given, on a scale both sides of 0, sets the other as
+// far the other way: --max 8 alone set the top, the bottom stayed at
+// the farthest loss, -38, and the scale's light middle, at -15, drew a
+// small loss blue as a gain is (t394).
+func (p csvPlot) heatBounds(cells []heatCell) heatScale {
+	s := heatScale{least: cells[0].v, most: cells[0].v}
+	for _, c := range cells {
+		s.least, s.most = min(s.least, c.v), max(s.most, c.v)
+	}
+	s.low, s.high = min(0, s.least), max(0, s.most)
 	if p.shares {
-		high = 100
+		s.high = 100
 	}
-	if least < 0 && most > 0 {
-		far := max(-least, most)
-		low, high, colours = -far, far, heatDiverging
+	if s.least < 0 && s.most > 0 {
+		far := max(-s.least, s.most)
+		s.low, s.high = -far, far
 	}
-	if b := p.bounds; b.top != nil {
-		high = *b.top
+	b := p.bounds
+	if end, ok := outlierEnd(cells); ok && !p.shares && !b.given() {
+		s.low, s.high, s.clipped = max(s.low, -end), min(s.high, end), true
 	}
-	if b := p.bounds; b.bottom != nil {
-		low = *b.bottom
+	if b.top != nil {
+		s.high = *b.top
 	}
-	if high <= low {
-		high = low + 1
+	if b.bottom != nil {
+		s.low = *b.bottom
 	}
-	return low, high, colours
+	switch {
+	case b.top != nil && b.bottom == nil && s.low < 0 && s.high > 0:
+		s.low, s.mirrored = -s.high, "--max"
+	case b.bottom != nil && b.top == nil && s.low < 0 && s.high > 0:
+		s.high, s.mirrored = -s.low, "--min"
+	}
+	if s.high <= s.low {
+		s.high = s.low + 1
+	}
+	s.both = s.low < 0 && s.high > 0
+	under, over := heatSides[0], heatSides[1]
+	if p.sides != nil {
+		under, over = p.sides[0], p.sides[1]
+	}
+	switch {
+	case s.both:
+		s.colours = []any{under, heatLight, over}
+	case s.high <= 0:
+		s.colours = []any{under, heatLight}
+	case p.sides == nil:
+		s.colours = []any{heatPale, over}
+	default:
+		s.colours = []any{heatLight, over}
+	}
+	return s
+}
+
+// outlierEnd is how far from 0 a scale's ends lie where one number lies
+// far past the rest: the 95th percentile of how far the cells' numbers
+// lie from 0 (those at 0 left out, a calendar's days with none), where
+// the farthest is more than outlierFactor times it. A crash month of
+// -38 among months within -4 and 3 drew them all nearly as light as the
+// page (t369). Where it is not so far, the scale reaches it.
+func outlierEnd(cells []heatCell) (float64, bool) {
+	var far []float64
+	for _, c := range cells {
+		if c.v != 0 {
+			far = append(far, math.Abs(c.v))
+		}
+	}
+	if len(far) == 0 {
+		return 0, false
+	}
+	slices.Sort(far)
+	end := far[int(math.Ceil(0.95*float64(len(far))))-1]
+	return end, far[len(far)-1] > outlierFactor*end
+}
+
+// heatKey is the scale s's key, under the chart, and the words at its
+// ends, high's first: each end written as the cells' numbers are, by
+// write, with ≥ or ≤ before one that cells lie past, whose colour they
+// take (8 or more).
+func (p csvPlot) heatKey(s heatScale, cells []heatCell, write func(float64) string) (obj, [2]string) {
+	ends := [2]string{write(s.high), write(s.low)}
+	if s.most > s.high {
+		ends[0] = "≥ " + ends[0]
+	}
+	if s.least < s.low {
+		ends[1] = "≤ " + ends[1]
+	}
+	key := obj{{"type", "continuous"}, {"min", s.low}, {"max", s.high}, {"orient", "horizontal"}, {"left", "center"}, {"bottom", 8},
+		{"itemHeight", int(160 * p.textScale())}, {"calculable", false}, {"text", []any{ends[0], ends[1]}},
+		{"inRange", obj{{"color", s.colours}}}}
+	if p.textScale() != 1 {
+		// As large as the rest of a slide's text.
+		key = append(key, kv{"textStyle", obj{{"fontSize", int(12 * p.textScale())}}})
+	}
+	return key, ends
+}
+
+// heatNotes say how the scale s colours cells: about which number it is
+// light where it has both sides, and the cells past its ends, whose
+// colour they take, each named. Under --max and --min a cell past one
+// was said to be cut off at the axis's end, as a bar is, where it is
+// drawn in the end's colour (t395).
+func (p csvPlot) heatNotes(s heatScale, cells []heatCell, ends [2]string) []string {
+	var notes []string
+	if s.both {
+		notes = append(notes, p.sidesNote(s))
+	}
+	var past []string
+	far := cells[0]
+	for _, c := range cells {
+		if c.v > s.high || c.v < s.low {
+			past = append(past, c.said())
+		}
+		if math.Abs(c.v) > math.Abs(far.v) {
+			far = c
+		}
+	}
+	key := strings.Join(slices.DeleteFunc([]string{ends[1], ends[0]}, func(end string) bool {
+		return !strings.HasPrefix(end, "≥") && !strings.HasPrefix(end, "≤")
+	}), " and ")
+	n := len(past)
+	switch {
+	case n == 0:
+		return notes
+	case s.clipped:
+		at, whole := formatNumber(s.high), fmt.Sprintf("--max %s", formatNumber(s.most))
+		switch {
+		case s.both:
+			at = formatNumber(s.low) + " and " + at
+			whole = fmt.Sprintf("--min %s --max %s", formatNumber(-math.Abs(far.v)), formatNumber(math.Abs(far.v)))
+		case s.high <= 0:
+			at, whole = formatNumber(s.low), fmt.Sprintf("--min %s", formatNumber(s.least))
+		}
+		cut := "its cell takes the colour of the end"
+		if n > 1 {
+			cut = fmt.Sprintf("the %d cells past them take the colour of their end", n)
+		}
+		note := fmt.Sprintf("%s lies more than %d times as far from 0 as 95%% of the numbers, so the scale ends where they do, at %s, and %s, the key saying %s (%s draws every number on the scale)",
+			far.said(), outlierFactor, at, cut, key, whole)
+		if n > 1 {
+			note += ": " + shortList(past)
+		}
+		return append(notes, doubt(note))
+	}
+	return append(notes, doubt(fmt.Sprintf("%s past the scale's ends, and %s the colour of the end, the key saying %s: %s",
+		plural(n, "a number lies", fmt.Sprintf("%d numbers lie", n)), plural(n, "its cell takes", "their cells take"), key, shortList(past))))
+}
+
+// sidesNote says the scale s runs from one colour under 0 to another
+// over it, and where it is as light as the page: at 0, where one of
+// --max and --min given set both ends, so (t394); else, where both
+// given are not as far either side of 0, at their middle, which draws
+// the numbers between it and 0 as the other side's.
+func (p csvPlot) sidesNote(s heatScale) string {
+	under, over := "red", "blue"
+	if p.sides != nil {
+		under, over = p.sides[0], p.sides[1]
+	}
+	lead := "the numbers lie both sides of 0"
+	if s.least >= 0 || s.most <= 0 {
+		lead = "the scale's ends lie both sides of 0"
+	}
+	if m := roundTo(s.middle(), 6); m != 0 {
+		between, as := fmt.Sprintf("0 and %s is drawn %s, as one under 0 is", formatNumber(m), under), formatNumber(max(-s.low, s.high))
+		if m < 0 {
+			between = fmt.Sprintf("%s and 0 is drawn %s, as one over 0 is", formatNumber(m), over)
+		}
+		return doubt(fmt.Sprintf("%s, and --min %s and --max %s are not as far either side of it, so the scale is as light as the page at %s, their middle: a number between %s (--min -%s --max %[6]s keeps it light at 0)",
+			lead, formatNumber(s.low), formatNumber(s.high), formatNumber(m), between, as))
+	}
+	note := fmt.Sprintf("%s, so the scale is %s under 0 and %s over it, and as light as the page at 0", lead, under, over)
+	switch s.mirrored {
+	case "--max":
+		note += fmt.Sprintf(": --max %s sets its top, and its bottom as far under 0, %s", formatNumber(s.high), formatNumber(s.low))
+	case "--min":
+		note += fmt.Sprintf(": --min %s sets its bottom, and its top as far over 0, %s", formatNumber(s.low), formatNumber(s.high))
+	}
+	return note
 }
 
 // wholeRun is t with a row of empty cells for each whole number missing

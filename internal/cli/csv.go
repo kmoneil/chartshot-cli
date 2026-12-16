@@ -47,7 +47,7 @@ var csvTasks = []Task{
 	{"names", "a series named, a title and a subtitle, the alt text", "--name, --title, --subtitle, --footnote"},
 	{"ratio", "one column as a percent of another, an order", "--ratio, --sort"},
 	{"top", "the largest kept, the rest added into Other", "--top"},
-	{"heatmap", "a grid of cells coloured by their numbers, a calendar of days", "--type heatmap, --type calendar"},
+	{"heatmap", "a grid of cells coloured by their numbers, a calendar of days", "--type heatmap, --type calendar, --colors"},
 	{"likert", "a survey's answers as shares", "--type likert, --totals"},
 	{"waterfall", "steps up and down from a start to a total", "--type waterfall"},
 	{"candles", "a broker's prices as candles, volume under them", "--type candlestick"},
@@ -252,8 +252,13 @@ var csvCommand = Command{
 		"\n" +
 		"Heatmaps and calendars (--type heatmap, --type calendar):\n" +
 		"--type heatmap colours a cell for each number, on a scale whose key is\n" +
-		"under it: from 0, or about 0 in red and blue where the numbers lie both\n" +
-		"sides of it (gains and losses); --max and --min set its ends. A file\n" +
+		"under it, as light as the page at 0: from 0, or about 0 where the\n" +
+		"numbers lie both sides of it (gains and losses), red under it and blue\n" +
+		"over it, or --colors red,green's two. Where one number lies more than\n" +
+		"twice as far from 0 as 95% of them (a crash month), the scale ends\n" +
+		"where they do, and its cell takes the end's colour, the key's end\n" +
+		"written ≤ -4, as stderr says. --max and --min set the ends; one alone,\n" +
+		"on a scale both sides of 0, sets both, as far either way. A file\n" +
 		"that is the grid (a cohort's weeks, a confusion matrix) is drawn as it\n" +
 		"reads: its first column's names down the side, its header along the\n" +
 		"top, and a corner of true \\ predicted names the side true and the top\n" +
@@ -533,6 +538,7 @@ var csvCommand = Command{
 		var top, bottom optFloat
 		fs.Var(&top, "max", "the value axis's top, a `NUMBER`: 10 for the means of a score out of 10, where the axis would end at the largest drawn")
 		fs.Var(&bottom, "min", "the value axis's bottom, a `NUMBER`: under bars, 0 or under, as a bar's length is its number from 0")
+		colors := fs.String("colors", "", "a heatmap's or a calendar's two `COLOURS`, the one under 0 and the one over it, LOW,HIGH: red,green for gains in green (red and blue when not given)")
 		full := fs.Bool("full", false, "with --type number, write the number whole (2,646,517) where past a million it is written short (2.6M)")
 		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again; x's column too, for the title and an axis that names it")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
@@ -667,6 +673,9 @@ var csvCommand = Command{
 			if ask.missing, unitBad = missingValues(missing); unitBad != "" {
 				return inv.usagef("%s", unitBad)
 			}
+			if ask.sides, unitBad = scaleSides(*colors); unitBad != "" {
+				return inv.usagef("%s", unitBad)
+			}
 			ask.units = units
 			ask.marks, ask.markBad = marksOf(marked)
 			for i := range ask.marks {
@@ -695,7 +704,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.lowHighMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.colorsMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.lowHighMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep, setBad := setInReport(fromCSV(table, ask), sets)
@@ -1677,6 +1686,9 @@ type csvAsk struct {
 	// it writes the option alone: what its colours are named by
 	// (paletteColours).
 	theme string
+	// sides is --colors' two colours, a heatmap's or a calendar's under
+	// 0 and over it, or nil (heatBounds).
+	sides []string
 }
 
 // colours is the palette csv names a colour from (paletteColours).
@@ -1806,7 +1818,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count, sides: ask.sides}
 	p.markFrom, p.yGiven, p.yOrder, p.averages, p.perRow = ask.markFrom, ask.y != "", splitNames(ask.y), ask.averages, ask.across
 	p.ys = p.drawnOrder()
 	p.lowHigh = map[bool]string{true: cmp.Or(ask.every, t.header[xi])}[ask.lowHigh]
@@ -2362,6 +2374,9 @@ type csvPlot struct {
 	// periods is whether the rows are periods, --every's, each dated
 	// by its start.
 	periods bool
+	// sides is --colors' two colours, a heatmap's or a calendar's under
+	// 0 and over it, or nil for red and blue (heatBounds).
+	sides []string
 }
 
 // tall is the height panels ask for (layPanels), or 0 where the chart

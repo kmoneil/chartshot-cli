@@ -171,11 +171,11 @@ func (p csvPlot) calendarOption() (obj, []string, *report.Report) {
 	if len(days) == 0 {
 		return nil, nil, invalidCSV(t.shown+" has no numbers in its cells to colour", "-y names the column of numbers")
 	}
-	values := make([]float64, len(days))
+	cells := make([]heatCell, len(days))
 	for d, day := range days {
-		values[d] = day.v
+		cells[d] = heatCell{at: day.at.Format(time.DateOnly), v: day.v}
 	}
-	low, high, colours := p.heatBounds(slices.Min(values), slices.Max(values))
+	s := p.heatBounds(cells)
 	i := p.ys[0]
 	unit, _ := t.axisUnit(i)
 	places, mark := t.places([]int{i})[0], t.mark(i)
@@ -211,18 +211,9 @@ func (p csvPlot) calendarOption() (obj, []string, *report.Report) {
 		series = append(series, obj{{"type", "heatmap"}, {"coordinateSystem", "calendar"}, {"calendarIndex", k}, {"name", t.header[i]}, {"data", data}})
 		top += 7*cell + int(float64(calendarMonths+calendarGap)*scale)
 	}
-	key := obj{{"type", "continuous"}, {"min", low}, {"max", high}, {"orient", "horizontal"}, {"left", "center"}, {"bottom", 8},
-		{"itemHeight", int(160 * scale)}, {"calculable", false}, {"text", []any{labelText(high, places, mark, unit), labelText(low, places, mark, unit)}},
-		{"inRange", obj{{"color", colours}}}}
-	if scale != 1 {
-		key = append(key, kv{"textStyle", text})
-	}
+	key, ends := p.heatKey(s, cells, func(v float64) string { return labelText(v, places, mark, unit) })
 	o = append(o, kv{"calendar", calendars}, kv{"visualMap", key}, kv{"series", series})
-	var notes []string
-	if colours[0] == heatDiverging[0] {
-		notes = append(notes, "the numbers lie both sides of 0, so the scale is red under 0 and blue over it, and as light as the page at 0")
-	}
-	return o, notes, nil
+	return o, p.heatNotes(s, cells, ends), nil
 }
 
 // calendarSaid is a calendar's description after lead: its first day

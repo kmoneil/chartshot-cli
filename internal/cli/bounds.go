@@ -63,6 +63,11 @@ func (p csvPlot) bars() bool {
 // a note of the numbers they leave out; refused where --min is above 0
 // under bars.
 func (p csvPlot) bounded(o obj) (obj, []string, *report.Report) {
+	if p.kind == "heatmap" || p.kind == "calendar" {
+		// Their scale's ends are set where it is drawn (heatBounds), and
+		// a cell past one takes its colour, as heatNotes say.
+		return o, nil, nil
+	}
 	b := p.bounds
 	if p.wholes && b.top == nil {
 		// Each stack is 100%: where its shares, rounded, add up to
