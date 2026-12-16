@@ -76,6 +76,12 @@ notes, and will not publish a version without one (RELEASING.md).
   there, are red, and stderr names each cycle. `-y` sums a weight into
   each cell. A repository's imports were drawn as a heatmap of each
   side's own names, nothing marking a cycle.
+- `chartshot csv --type parallel` draws each row as a line across an
+  axis for each column `-y` names, coloured on a scale by the last: a
+  sweep's settings and its score, the best runs dark and drawn over the
+  rest. A column of names is an axis of its names, and `--log lr,decay`
+  draws those axes on a log scale. A row with a blank cell is left out
+  and named. The parallel option was written by hand.
 - `chartshot csv --type roc` draws a file of labels and scores, a
   column a model, as each model's ROC curve with its AUC by its name and
   the diagonal dashed; `--type pr` as precision against recall, with

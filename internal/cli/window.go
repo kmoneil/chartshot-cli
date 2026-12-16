@@ -41,7 +41,7 @@ func (w window) said() string {
 func (a csvAsk) windowMistake() string {
 	switch {
 	case !a.window.given():
-	case a.kind == "sankey" || a.kind == dependencyKind || curveKind(a.kind) || a.kind == "treemap" || a.kind == "likert":
+	case a.kind == "sankey" || a.kind == dependencyKind || curveKind(a.kind) || a.kind == parallelKind || a.kind == "treemap" || a.kind == "likert":
 		return fmt.Sprintf("%s draws the rows within dates, and --type %s's rows are not along dates: leave it out", a.window.said(), a.kind)
 	}
 	return ""

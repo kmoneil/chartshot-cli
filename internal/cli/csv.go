@@ -63,6 +63,7 @@ var csvTasks = []Task{
 	{"split", "a panel for each series, small multiples", "--split, --across"},
 	{"sankey", "flows from name to name, or what depends on what", "--type sankey, dependencies"},
 	{"curves", "how well scores tell two labels apart", "--type roc, --type pr, --positive"},
+	{"parallel", "each row a line across many columns, a sweep", "--type parallel, --log"},
 	{"treemap", "paths and their sizes, as boxes in boxes (du)", "--type treemap"},
 	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg, --plays"},
 }
@@ -87,7 +88,7 @@ var csvCommand = Command{
 		"numbers (a total that does not match, a gap), then how the file was\n" +
 		"read. Unless it draws, nothing is sent: it needs no network.",
 	Tasks: csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "candles", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "curves", "treemap", "draw"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "candles", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "curves", "parallel", "treemap", "draw"},
 	More: "The file:\n" +
 		"A table written another way is read too, and stderr says as what:\n" +
 		"JSON, a list of objects (a row each, their keys the columns), a list\n" +
@@ -518,6 +519,14 @@ var csvCommand = Command{
 		"other words, or of more than two, need --positive NAME: the one a\n" +
 		"score should find, the rest the negatives.\n" +
 		"\n" +
+		"Rows as lines (--type parallel):\n" +
+		"--type parallel draws each row as a line across an axis for each\n" +
+		"column -y names (each column of numbers but x when not given; a column\n" +
+		"of names is an axis of its names), coloured on a scale by the last, a\n" +
+		"sweep's score: the highest dark and drawn over the rest. Each axis\n" +
+		"runs about its own numbers; --log lr,decay draws those on a log scale.\n" +
+		"A row with a blank cell is left out, and stderr names it by its x.\n" +
+		"\n" +
 		"Paths and sizes (--type treemap):\n" +
 		"--type treemap reads a row for each path, split at /, and its size:\n" +
 		"-x is the paths (the first column with a / in it), -y the sizes (the\n" +
@@ -564,7 +573,7 @@ var csvCommand = Command{
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
 		footnote := fs.String("footnote", "", "write `TEXT` small at the chart's bottom left, its source or a note (Fiscal year starts in April); --over's file carries it")
-		logAxes := fs.String("log", "", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01)")
+		logAxes := fs.String("log", "", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01); with --type parallel, the columns of the axes so drawn (--log lr,decay)")
 		largest := fs.Int("top", 0, "keep the `N` largest series by their sum, and add the rest into one, Other (in the chart's language); with one series of bars or a pie, its N largest names along x")
 		var rolling windows
 		fs.Var(&rolling, "rolling", "draw each series as the mean of its row and the `N`-1 before it, a line, the numbers themselves faint behind: 7 for a week of days; over candles, the close's, and 20,50 draws two")
@@ -737,7 +746,7 @@ var csvCommand = Command{
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.dependenciesMistake(), ask.curvesMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
+			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.dependenciesMistake(), ask.curvesMistake(), ask.parallelMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.sparklineMistake(); bad != "" {
@@ -820,7 +829,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "calendar", "sankey", dependencyKind, rocKind, prKind, "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "calendar", "sankey", dependencyKind, rocKind, prKind, parallelKind, "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
@@ -1804,6 +1813,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return t.dependencies(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	case rocKind, prKind:
 		return t.curves(xi, ask, around, append(readNotes, unlocalised(ask)...))
+	case parallelKind:
+		return t.parallel(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	case "treemap":
 		return t.treemap(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	}

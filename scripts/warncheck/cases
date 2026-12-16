@@ -94,3 +94,5 @@ four|imports-deps|imports.csv --type dependencies
 four|packages-deps|packages.csv --type dependencies --title Package_dependencies
 four|classifier-roc|classifier.csv --type roc
 four|classifier-pr|classifier.csv --type pr --title Precision_and_recall
+four|trials-parallel|trials.csv --type parallel --log lr,decay
+four|trials-parallel-titled|trials.csv --type parallel --title Trials -y batch,dropout,layers,accuracy

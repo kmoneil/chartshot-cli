@@ -114,6 +114,8 @@ func (p csvPlot) logs(axis string) bool { return strings.Contains(p.log, axis) }
 func (a csvAsk) logMistake() string {
 	switch {
 	case a.log == "":
+	case a.kind == parallelKind:
+		// The columns of its axes, which the table checks (parallelLogs).
 	case a.log != "x" && a.log != "y" && a.log != "xy" && a.log != "yx":
 		return fmt.Sprintf("--log names the axes drawn on a log scale, y, x or xy, and was given %q", a.log)
 	case a.kind != "" && a.kind != "line" && a.kind != "scatter":

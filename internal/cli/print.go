@@ -118,6 +118,8 @@ func drawnTable(o obj, x string, loc *time.Location) printedTable {
 			b.flows(s)
 		case "treemap":
 			b.boxes(s)
+		case "parallel":
+			b.lines(o, s)
 		case "heatmap":
 			if keyOf(s, "coordinateSystem") == "calendar" {
 				b.days(s)
@@ -407,6 +409,30 @@ func (b *tableBuilder) cells(o, s obj) {
 		}
 		if r >= 0 && c >= 0 {
 			b.put(rows[r], nth[r], 0, first+c, cellText(v[2]))
+		}
+	}
+}
+
+// lines are a parallel chart's: a row for each line, under its name, and
+// a column for each axis, its place on it (t371).
+func (b *tableBuilder) lines(o, s obj) {
+	first := len(b.t.cols)
+	for _, a := range anyList(keyOf(o, "parallelAxis")) {
+		b.t.cols = append(b.t.cols, fmt.Sprint(cmp.Or(keyOf(objOf(a), "name"), any(""))))
+	}
+	for i, e := range anyList(keyOf(s, "data")) {
+		name, _ := keyOf(objOf(e), "name").(string)
+		if name == "" {
+			name = strconv.Itoa(i + 1)
+		}
+		nth := b.next(name)
+		for c, v := range anyList(valueOf(e)) {
+			// An axis of names holds a name.
+			cell, named := v.(string)
+			if !named {
+				cell = cellText(v)
+			}
+			b.put(name, nth, 0, first+c, cell)
 		}
 	}
 }
