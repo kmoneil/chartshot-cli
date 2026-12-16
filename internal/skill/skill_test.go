@@ -110,9 +110,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// lays a diagram's long chain out to -w (t331), 50,900 since --gif and
 	// --apng play a chart's entry (t337), 51,150 since an image's alt
 	// and --json say what the server drew (t327), 51,500 since each
-	// warning's line ends with its code and --accept takes one (t298).
-	if len(Text) > 51_500 {
-		t.Errorf("the guide is %d bytes, past its 51,500", len(Text))
+	// warning's line ends with its code and --accept takes one (t298),
+	// 51,600 since csv draws a column's name spaced (t365).
+	if len(Text) > 51_600 {
+		t.Errorf("the guide is %d bytes, past its 51,600", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

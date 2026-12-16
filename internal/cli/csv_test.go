@@ -2963,7 +2963,8 @@ func TestCSVListOptionsGivenAgainAddUp(t *testing.T) {
 	if got := names(optionOf(t, csvIn(latency, "--name", "p50_ms=p50", "--name", "p95_ms=p95,p99_ms=p99"))); got != "p50,p95,p99" {
 		t.Errorf("--name again: %s", got)
 	}
-	if got := names(optionOf(t, csvIn(latency, "-y", "p50_ms", "-y", "p99_ms"))); got != "p50_ms,p99_ms" {
+	// Drawn spaced (t365), and -y takes either.
+	if got := names(optionOf(t, csvIn(latency, "-y", "p50_ms", "-y", "p99 ms"))); got != "p50 ms,p99 ms" {
 		t.Errorf("-y again: %s", got)
 	}
 	o := optionOf(t, csvIn(latency, "--highlight", "p50_ms", "--highlight", "p99_ms"))
@@ -4161,7 +4162,7 @@ func TestCSVNamesTheAxesWhereTheTitleNoLongerSaysThem(t *testing.T) {
 			t.Errorf("%s: y %v", c.why, path(t, o, "yAxis", "name"))
 		}
 	}
-	if got := path(t, optionOf(t, csvIn(strings.Replace(years, "score", "mean_score", 1), "-x", "years", "-y", "mean_score", "--mean", "--ranges", "3,6,11")), "title", "text"); got != "mean_score by years" {
+	if got := path(t, optionOf(t, csvIn(strings.Replace(years, "score", "mean_score", 1), "-x", "years", "-y", "mean_score", "--mean", "--ranges", "3,6,11")), "title", "text"); got != "mean score by years" {
 		t.Errorf("a column that says it: %v", got)
 	}
 	// A count is a count; bars on their side have the numbers along the

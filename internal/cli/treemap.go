@@ -548,7 +548,7 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 		{"levels", []any{obj{{"upperLabel", obj{{"show", false}}}, {"itemStyle", obj{{"borderWidth", 0}, {"gapWidth", 4}}}}, obj{{"itemStyle", obj{{"gapWidth", 2}}}}}},
 		{"data", tops},
 	}}})
-	o = withDescription(o, altFittedAs(fmt.Sprintf("Treemap of %s by %s, %d %s in %d %s, %s in all.", t.header[vi], t.header[xi],
+	o = withDescription(o, altFittedAs(fmt.Sprintf("Treemap of %s by %s, %d %s in %d %s, %s in all.", spaced(t.header[vi]), spaced(t.header[xi]),
 		l.drawn, plural(l.drawn, "box", "boxes"), l.deepest, plural(l.deepest, "level", "levels"), amount(all)), largestBoxes(tops, all, amount), "box", "boxes"))
 
 	o, laid, bad := dressed(o, ask)

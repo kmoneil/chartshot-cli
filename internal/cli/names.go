@@ -12,10 +12,36 @@ import (
 // column is named for a database (p50_ms): this is the legend's name
 // for it. The column along x, x (-1 for none), is named so too, for
 // the title and the axis that say it (t181). A pair that names no
-// column drawn is a usage error.
+// column drawn is a usage error. A column no pair names is drawn spaced.
 func (t *csvTable) renamed(x int, ys []int, pairs string) (*csvTable, *report.Report) {
+	out, given, bad := t.namedAs(x, ys, pairs)
+	if bad != nil {
+		return nil, bad
+	}
+	if x >= 0 && !slices.Contains(ys, x) {
+		ys = append(slices.Clone(ys), x)
+	}
+	for _, i := range ys {
+		if _, named := given[i]; !named && spaced(out.header[i]) != out.header[i] {
+			if out == t {
+				clone := *t
+				clone.header = slices.Clone(t.header)
+				if clone.asRead == nil {
+					clone.asRead = slices.Clone(t.header)
+				}
+				out = &clone
+			}
+			out.header[i] = spaced(out.header[i])
+		}
+	}
+	return out, nil
+}
+
+// namedAs is t with the columns ys named as pairs says, and the names
+// given to each column, by its index.
+func (t *csvTable) namedAs(x int, ys []int, pairs string) (*csvTable, map[int]string, *report.Report) {
 	if strings.TrimSpace(pairs) == "" {
-		return t, nil
+		return t, nil, nil
 	}
 	out := *t
 	out.header = slices.Clone(t.header)
@@ -34,7 +60,7 @@ func (t *csvTable) renamed(x int, ys []int, pairs string) (*csvTable, *report.Re
 		column, name, ok := strings.Cut(pair, "=")
 		column, name = strings.TrimSpace(column), strings.TrimSpace(name)
 		if !ok || column == "" || name == "" {
-			return nil, csvUsage("--name takes COLUMN=NAME, and was given `%s`", strings.TrimSpace(pair))
+			return nil, nil, csvUsage("--name takes COLUMN=NAME, and was given `%s`", strings.TrimSpace(pair))
 		}
 		// A ratio's series is named a / b, and typed as --ratio has it,
 		// a/b: the spaces about the slash are not asked for.
@@ -45,22 +71,61 @@ func (t *csvTable) renamed(x int, ys []int, pairs string) (*csvTable, *report.Re
 		}
 		if at < 0 {
 			if x < 0 {
-				return nil, csvUsage("--name names `%s`, and no series drawn is of that column: they are %s%s",
+				return nil, nil, csvUsage("--name names `%s`, and no series drawn is of that column: they are %s%s",
 					column, listed(drawn), didYouMean(nearest(column, drawn)))
 			}
-			return nil, csvUsage("--name names `%s`, and neither a series drawn (%s) nor x (%s) is of that column%s",
+			return nil, nil, csvUsage("--name names `%s`, and neither a series drawn (%s) nor x (%s) is of that column%s",
 				column, listed(drawn), t.header[x], didYouMean(nearest(column, append(slices.Clone(drawn), t.header[x]))))
 		}
 		// Named twice, the second put the first out unsaid; now that a
 		// --name given again adds to the list, a column named again is
 		// more likely a mistake than a change of mind.
 		if was, twice := given[ys[at]]; twice {
-			return nil, csvUsage("--name names `%s` twice, %s and %s: give it one name", t.header[ys[at]], was, name)
+			return nil, nil, csvUsage("--name names `%s` twice, %s and %s: give it one name", t.header[ys[at]], was, name)
 		}
 		given[ys[at]] = name
 		out.header[ys[at]] = name
 	}
-	return &out, nil
+	return &out, given, nil
+}
+
+// spaced is a column's name as a chart draws it: its underscores as
+// spaces, tenure_years as tenure years (t365). A database or a
+// script names a column so, and five runs of one round handed over
+// charts with p50_ms in the legend and a score_out_of_10 on an axis, or
+// renamed each with --name first. A name of underscores alone is kept.
+func spaced(name string) string {
+	if !strings.Contains(name, "_") {
+		return name
+	}
+	if words := strings.Fields(strings.ReplaceAll(name, "_", " ")); len(words) > 0 {
+		return strings.Join(words, " ")
+	}
+	return name
+}
+
+// asWritten is column i's name as the file writes it where csv only
+// spaced it, and as --name gave it where it did: what stderr names a
+// column by, and a file of it is named for, so that -y and a script
+// find it (t365).
+func (t *csvTable) asWritten(i int) string {
+	if raw := t.fileHeader(i); spaced(raw) == t.header[i] {
+		return raw
+	}
+	return t.header[i]
+}
+
+// asWrittenNames is names, csv's names of p's series, with each column csv
+// only spaced as the file writes it (asWritten): what stderr says, and
+// -d names a column's file for.
+func (p csvPlot) asWrittenNames(names []string) []string {
+	out := slices.Clone(names)
+	for c, i := range p.ys {
+		if c < len(out) && out[c] == p.t.header[i] {
+			out[c] = p.t.asWritten(i)
+		}
+	}
+	return out
 }
 
 // fileHeader is column i's header as the file has it, before --name:

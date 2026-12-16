@@ -609,7 +609,8 @@ render does; the option is then not kept.
   counts as percents.
   `--order Low,Medium,High` orders the names; a survey's scale orders
   itself.
-- `--name COLUMN=NAME,...` names series; `--subtitle TEXT`;
+- A series is drawn as its column is named, `p50_ms` as `p50 ms`;
+  `--name COLUMN=NAME,...` names it otherwise; `--subtitle TEXT`;
   `--footnote TEXT` a source line at the bottom (by hand, a `graphic`
   text a line, the last at `bottom` 8, the grid raised); `--unit
   ms`, the unit where the cells have none (`COLUMN=UNIT,...`, each its own).

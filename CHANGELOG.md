@@ -11,6 +11,19 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv --target 99.9=SLO` (and `--limit`, a range's too)
   names the target's line in place of `target 99.9`, as `--mark` names
   its marks; `--target 99.9=` draws it with no label.
+- `chartshot csv --type heatmap` of a grid whose corner cell says what
+  its rows and columns are, `true \ predicted` as a confusion matrix
+  has it, names its axes so: the side `true`, the top `predicted`.
+  Nothing in the image said which side was the truth.
+
+### Changed
+
+- `chartshot csv` draws a column's name with its underscores as spaces:
+  `p50_ms` is `p50 ms` in the legend, `tenure_years` is `tenure
+  years` on an axis, and so in the title csv makes and the
+  description. A name `--name` gives is drawn as given. stderr still
+  names each column as the file writes it, `-d` names each file so
+  (`p50_ms.json`), and `-y`, `-x` and `--highlight` take either form.
 
 ### Fixed
 

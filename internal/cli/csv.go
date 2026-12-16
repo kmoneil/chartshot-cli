@@ -209,7 +209,9 @@ var csvCommand = Command{
 		"rows a 7-point mean. A gap in a window is left out of its mean.\n" +
 		"\n" +
 		"Names (--name, --title, --subtitle, --footnote):\n" +
-		"A series is named for its column, and the chart for its one series.\n" +
+		"A series is named for its column, and the chart for its one series,\n" +
+		"each drawn with its underscores as spaces: p50_ms as p50 ms, where\n" +
+		"stderr, -y and --highlight take it as the file writes it, or as drawn.\n" +
 		"--name p50_ms=p50,p95_ms=p95 names series for the legend, --title the\n" +
 		"chart, and --subtitle puts a line under the title. Rows put into one\n" +
 		"are titled by how (mean score by years); where --title takes that\n" +
@@ -251,7 +253,8 @@ var csvCommand = Command{
 		"sides of it (gains and losses); --max and --min set its ends. A file\n" +
 		"that is the grid (a cohort's weeks, a confusion matrix) is drawn as it\n" +
 		"reads: its first column's names down the side, its header along the\n" +
-		"top. A long table, a row for each pair, is drawn with -x along the\n" +
+		"top, and a corner of true \\ predicted names the side true and the top\n" +
+		"predicted. A long table, a row for each pair, is drawn with -x along the\n" +
 		"bottom and --by's names up the side (days and months in their order):\n" +
 		"-y the number, or --count how many rows each pair has (--count -x hour\n" +
 		"--by weekday). An x of whole numbers runs from its first to its last,\n" +
@@ -1531,6 +1534,13 @@ func (t *csvTable) column(flagName, name string) (int, *report.Report) {
 			return i, nil
 		}
 	}
+	// A column a chart draws spaced is found by the name drawn too, and
+	// stderr's word for it by its own (t365): p50 ms is p50_ms.
+	for i, h := range t.header {
+		if spaced(h) == spaced(name) {
+			return i, nil
+		}
+	}
 	rep := csvUsage("%s names `%s`, and %s has no column called that%s", flagName, name, t.shown, didYouMean(nearest(name, t.header)))
 	rep.Error.Hint = "its columns are " + strings.Join(t.header, ", ")
 	return 0, rep
@@ -1808,7 +1818,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	notes = slices.Concat(notes, more, ask.slideNotes(p.tall()))
 	text := format(option)
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
-		kind, strings.Join(names, ", "), t.header[xi], p.along(), ask.counted(len(t.rows), rows))
+		kind, strings.Join(p.asWrittenNames(names), ", "), t.asWritten(xi), p.along(), ask.counted(len(t.rows), rows))
 	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split, ask), sizeNote(text, xKind, ask.every, lineKind(kind), len(ys)))
 	notes, aside := csvAside(notes, 1)
 	// A column of the file left out is a warning, as render's are, and
@@ -2475,7 +2485,7 @@ func (p csvPlot) shapeProblem() *report.Report {
 		return csvUsage("--across is how many of --split's panels stand in a row, and this is one plot: give --split")
 	case p.split && len(names) > maxPanels:
 		return csvUsage("--split draws up to %d panels, and %d series are to be drawn (%s): give -y up to %d of them",
-			maxPanels, len(names), strings.Join(names, ", "), maxPanels)
+			maxPanels, len(names), strings.Join(p.asWrittenNames(names), ", "), maxPanels)
 	case p.labels && !p.everyPoint && p.target != nil && lineKind(p.kind) && len(p.t.rows) > maxLabelled:
 		return csvUsage("--labels writes how far each miss is, and a line of %d rows marks each stretch past its %s in red, named on stderr: leave out --labels",
 			len(p.t.rows), p.target.word())
@@ -2486,7 +2496,7 @@ func (p csvPlot) shapeProblem() *report.Report {
 		}
 		return csvUsage("--labels all writes a number at every point, and there are %d along x, past the %d that have room: --labels alone writes %s", len(p.t.rows), maxLabelled, alone)
 	case p.kind == "pie" && len(names) > 1:
-		return csvUsage("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(names, ", "))
+		return csvUsage("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(p.asWrittenNames(names), ", "))
 	case p.kind == "scatter" && p.xKind != "numbers":
 		held := map[string]string{"dates": "dates", "time": "months, years, quarters or times of day", "labels": "labels"}[p.xKind]
 		return invalidCSV(fmt.Sprintf("a scatter needs numbers along x, and %s's %s holds %s", p.t.shown, p.t.header[p.xi], held),
@@ -2657,11 +2667,11 @@ func (t *csvTable) advice(ys []int, kind string, split bool, ask csvAsk) []strin
 	}
 	names := make([]string, len(small))
 	for n, i := range small {
-		names[n] = t.header[i]
+		names[n] = t.asWritten(i)
 	}
-	note := fmt.Sprintf("%s is under a tenth of %s, and on one axis reads as flat: ", listed(names), t.header[big])
+	note := fmt.Sprintf("%s is under a tenth of %s, and on one axis reads as flat: ", listed(names), t.asWritten(big))
 	if len(small) > 1 {
-		note = fmt.Sprintf("%s are under a tenth of %s, and on one axis read as flat: ", listed(names), t.header[big])
+		note = fmt.Sprintf("%s are under a tenth of %s, and on one axis read as flat: ", listed(names), t.asWritten(big))
 	}
 	switch {
 	case t.unitNote(ys, kind, split) != "":

@@ -235,9 +235,10 @@ func tileFit(text string, width int) int {
 // and leftOut the columns left out.
 func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut []report.Warning) report.Report {
 	names := p.names()
+	written := p.asWrittenNames(names)
 	if len(names) > 1 && ask.dir == "" {
 		return *csvUsage("a number tile is of one column, and %d are to be drawn (%s): -d DIR writes one for each into DIR, or give -y one of them",
-			len(names), strings.Join(names, ", "))
+			len(names), strings.Join(written, ", "))
 	}
 	set := ask.carried(0)
 	rest := set.fields()
@@ -249,21 +250,21 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 	for c, i := range p.ys {
 		v, at, n := p.tileNumber(i, ask)
 		if n == 0 {
-			return *csvUsage("%s holds no numbers, and a number tile is of a column's: -y names the columns of numbers", names[c])
+			return *csvUsage("%s holds no numbers, and a number tile is of a column's: -y names the columns of numbers", written[c])
 		}
 		values[c], ats[c], counts[c] = v, at, n
 		if len(p.ys) > 1 && math.Abs(v) >= shortFrom {
 			from = shortFromSet
 		}
 	}
-	for c, stem := range fileNames(names) {
+	for c, stem := range fileNames(written) {
 		i, v, at := p.ys[c], values[c], ats[c]
 		text, short := p.tileText(i, v, ask, from)
 		inSet = inSet || short && math.Abs(v) < shortFrom
 		aria := described(p.tileSaid(names[c], i, v, at, counts[c], ask))
 		texts[c] = format(append(tileOption(text, *set.width.v, *set.height.v), aria))
 		files = append(files, report.File{Name: stem + tileSuffix + ".json", Text: bodyText(texts[c], rest)})
-		one := names[c] + " " + text
+		one := written[c] + " " + text
 		if at != "" {
 			one += " at " + at
 		}
@@ -285,7 +286,7 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 	if len(names) == 1 {
 		how = strings.Replace(how, "each column's", "its", 1)
 	}
-	notes := []string{fmt.Sprintf("number of %s, %s %s: %s", strings.Join(names, ", "), how, counted, strings.Join(said, ", "))}
+	notes := []string{fmt.Sprintf("number of %s, %s %s: %s", strings.Join(written, ", "), how, counted, strings.Join(said, ", "))}
 	notes = append(notes, read...)
 	if len(shortened) > 0 {
 		beside := ""

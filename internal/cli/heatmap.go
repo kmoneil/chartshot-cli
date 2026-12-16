@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -110,12 +111,48 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 	if p.labels {
 		series = append(series, kv{"label", obj{{"show", true}}})
 	}
+	if rows, columns, ok := cornerNames(t.header[p.xi]); ok {
+		if p.across {
+			rows, columns = columns, rows
+		}
+		x, y, o = p.cornerNamed(x, y, o, columns, rows, ys)
+	}
 	o = append(o, kv{"xAxis", x}, kv{"yAxis", y}, kv{"visualMap", key}, kv{"series", []any{append(series, kv{"data", data})}})
 	var notes []string
 	if colours[0] == heatDiverging[0] {
 		notes = append(notes, "the numbers lie both sides of 0, so the scale is red under 0 and blue over it, and as light as the page at 0")
 	}
 	return o, notes, nil
+}
+
+// cornerNames is the two halves of a grid's corner header, true \
+// predicted: what its rows are and what its columns are. A confusion
+// matrix says so there, and its heatmap named neither axis, so nothing
+// in the image said which side was the truth (t365).
+func cornerNames(header string) (rows, columns string, ok bool) {
+	rows, columns, ok = strings.Cut(header, `\`)
+	rows, columns = strings.TrimSpace(rows), strings.TrimSpace(columns)
+	return rows, columns, ok && rows != "" && columns != "" && !strings.Contains(columns, `\`)
+}
+
+// cornerNamed is a heatmap's axes x and y named along and up, and o
+// with room for the names: x's over its names along the top, or under
+// them at the bottom; y's up the side past the widest of its names,
+// sideNames.
+func (p csvPlot) cornerNamed(x, y, o obj, along, up string, sideNames []string) (obj, obj, obj) {
+	grid := keyOf(o, "grid").(obj)
+	edge := map[bool]string{false: "top", true: "bottom"}[p.across]
+	x = append(x, kv{"name", along}, kv{"nameLocation", "middle"}, kv{"nameGap", 28})
+	grid = setKey(grid, edge, keyOf(grid, edge).(int)+22)
+	widest := 0
+	for _, n := range sideNames {
+		widest = max(widest, utf8.RuneCountInString(n))
+	}
+	y = append(y, kv{"name", up}, kv{"nameLocation", "middle"}, kv{"nameGap", 7*widest + 18})
+	// Past the plot's own room by more for longer names, which are
+	// narrower than 7 pixels a letter, so that the name clears the edge.
+	grid = setKey(grid, "left", max(keyOf(grid, "left").(int), 30+widest))
+	return x, y, setKey(o, "grid", grid)
 }
 
 // calendarOrdered is the columns ys in the order of the week or the

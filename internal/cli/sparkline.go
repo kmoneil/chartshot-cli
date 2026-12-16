@@ -162,19 +162,19 @@ func (p csvPlot) sparklines(ask csvAsk, counted string, read []string, leftOut [
 	names := p.names()
 	if len(names) > 1 && ask.dir == "" {
 		return *csvUsage("a sparkline draws one column, and %d are to be drawn (%s): -d DIR writes one for each into DIR, or give -y one of them",
-			len(names), strings.Join(names, ", "))
+			len(names), strings.Join(p.asWrittenNames(names), ", "))
 	}
 	set := ask.carried(0)
 	rest := set.fields()
 	texts := make([]string, len(p.ys))
 	var files []report.File
-	for c, stem := range fileNames(names) {
+	for c, stem := range fileNames(p.asWrittenNames(names)) {
 		one := p
 		one.ys = p.ys[c : c+1]
 		texts[c] = format(one.sparkOption())
 		files = append(files, report.File{Name: stem + ".json", Text: bodyText(texts[c], rest)})
 	}
-	notes := []string{fmt.Sprintf("sparkline of %s by %s (%s), %s", strings.Join(names, ", "), p.t.header[p.xi], p.along(), counted)}
+	notes := []string{fmt.Sprintf("sparkline of %s by %s (%s), %s", strings.Join(p.asWrittenNames(names), ", "), p.t.asWritten(p.xi), p.along(), counted)}
 	notes = append(notes, read...)
 	if p.timeAxis() {
 		notes = append(notes, p.t.sameDates(p.xi, false)...)

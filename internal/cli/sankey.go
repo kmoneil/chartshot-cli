@@ -123,7 +123,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	o = append(o, kv{"series", []any{slices.Concat(
 		obj{{"type", "sankey"}, {"left", max(16, room.left)}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}}, series)}})
 	o = withDescription(o, sankeySaid(fmt.Sprintf("Sankey chart of %s by %s and %s, %d %s between %d names",
-		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names)), flows, names, amount))
+		spaced(t.header[vi]), spaced(t.header[xi]), spaced(t.header[ti]), len(flows), plural(len(flows), "flow", "flows"), len(names)), flows, names, amount))
 
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {

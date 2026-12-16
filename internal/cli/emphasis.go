@@ -485,7 +485,8 @@ type lit struct {
 }
 
 // matching is the places in list of name: as it is written, or else in
-// any case, and a ratio's a / b as --ratio has it, a/b.
+// any case, a ratio's a / b as --ratio has it, a/b, and a column drawn
+// spaced as the file writes it, p50_ms for p50 ms (t365).
 func matching(list []string, name string) []int {
 	var at []int
 	for n, s := range list {
@@ -496,7 +497,7 @@ func matching(list []string, name string) []int {
 	if at != nil {
 		return at
 	}
-	tight := func(s string) string { return strings.ReplaceAll(s, " / ", "/") }
+	tight := func(s string) string { return strings.ReplaceAll(spaced(s), " / ", "/") }
 	for n, s := range list {
 		if strings.EqualFold(tight(s), tight(name)) {
 			at = append(at, n)
