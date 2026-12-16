@@ -87,3 +87,51 @@ func TestCSVMarksFromAColumnOfComments(t *testing.T) {
 		}
 	}
 }
+
+// A long table's comment is of its row's name: in a panel for each name,
+// drawn in that one alone, its words shown there, and written where the
+// panel's own lines do not run through them (t348). West's comment was
+// written on North's panel, its line across both, and North's peak ran
+// through the words at the top of a line, where all were written.
+func TestCSVMarksFromPanelsPutEachCommentInItsOwn(t *testing.T) {
+	const regions = "month,region,sales,cost,note\n" +
+		"2026-01,North,10,8,\n2026-01,West,12,9,\n" +
+		"2026-02,North,11,8,\n2026-02,West,13,9,\n" +
+		"2026-03,North,13,9,launch week\n2026-03,West,30,10,trade fair\n" +
+		"2026-04,North,12,9,\n2026-04,West,14,10,\n" +
+		"2026-05,North,12,9,\n2026-05,West,13,10,\n"
+	for _, name := range []string{"", "West=Westen"} {
+		args := []string{"-y", "sales,cost", "--by", "region", "--mark-from", "note"}
+		if name != "" {
+			// A panel renamed is the same name's: its comment goes there.
+			args = append(args, "--name", name)
+		}
+		r := csvIn(regions, args...)
+		o := chartOf(optionOf(t, r))
+		north := fmt.Sprintf(`[{"label":{"formatter":"{b}","position":"insideMiddleTop"},"name":"launch week","xAxis":%d}]`, msOf("2026-03-01"))
+		west := fmt.Sprintf(`[{"label":{"formatter":"{b}","position":"insideMiddleTop","show":true},"name":"trade fair","xAxis":%d}]`, msOf("2026-03-01"))
+		if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != north {
+			t.Errorf("%s North's panel:\n got %s\nwant %s", name, got, north)
+		}
+		if got := jsonOf(path(t, o, "series", 2, "markLine", "data")); got != west {
+			t.Errorf("%s West's panel:\n got %s\nwant %s", name, got, west)
+		}
+		if strings.Contains(r.stderr, "left off") {
+			t.Errorf("%s: %s", name, r.stderr)
+		}
+	}
+
+	// Three lines of a panel, at its top, its middle and its foot where
+	// the comment stands: it is left off, said, as a crowded one is.
+	const three = "month,region,a,b,c,note\n" +
+		"2026-01,North,10,5,1,\n2026-01,West,12,6,1,\n" +
+		"2026-02,North,11,5,1,\n2026-02,West,30,15,1,a fair\n" +
+		"2026-03,North,13,6,1,\n2026-03,West,14,7,1,\n"
+	r := csvIn(three, "-y", "a,b,c", "--by", "region", "--mark-from", "note")
+	if o := chartOf(optionOf(t, r)); path(t, o, "series", 3).(map[string]any)["markLine"] != nil {
+		t.Errorf("drawn where the lines cross it: %s", jsonOf(path(t, o, "series", 3, "markLine")))
+	}
+	if !strings.Contains(r.stderr, "--mark-from note: the comment on line 5 is left off, where its panel's lines would run through its words wherever on its line they were written: --footnote carries it under the chart\n") {
+		t.Errorf("stderr %s", r.stderr)
+	}
+}

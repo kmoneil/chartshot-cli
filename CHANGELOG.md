@@ -72,6 +72,14 @@ notes, and will not publish a version without one (RELEASING.md).
 - A request the server did not answer in time was "The server could
   not be reached", while it was up and busy drawing others: it is now
   "The server did not answer in time", with a hint to call again.
+- `chartshot csv --mark-from` with a panel for each name (`--by`) wrote
+  every comment on the first panel and drew its line across all of
+  them: West's comment read as North's. Each is now drawn in its own
+  row's panel, renamed or not. Its words were written down the top of
+  its line, where a peak could run through them and the server warned
+  (W1202): they go at the top, the foot or the middle, wherever the
+  panel's lines leave room, and a comment with room at none is left
+  off, its line named on stderr with `--footnote` to carry it.
 
 ## [0.4.5] - 2026-12-15
 

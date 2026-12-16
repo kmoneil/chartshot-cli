@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -53,10 +54,13 @@ func (l *listFlag) Set(v string) error {
 // mark is one of --mark's: where it stands along x as it was given, a
 // date or a name, or two with a slash between them for a band, and the
 // name written by it, "" for none; and the line of the file a comment
-// --mark-from carried is on, 0 for one given by hand.
+// --mark-from carried is on, 0 for one given by hand; and the name in
+// a long table's column of names on a comment's row, whose panel alone
+// it is drawn on, "" for any other (t348).
 type mark struct {
 	at, label string
 	line      int
+	name      string
 }
 
 // marksOf is --mark's values as marks, or what is wrong with one. A
@@ -246,11 +250,14 @@ func rowNamed(lists [][]string, cells []string, when func(string) (int64, bool))
 	}
 }
 
-// placed is a mark on an axis: a line at from, or a band from it to to.
+// placed is a mark on an axis: a line at from, or a band from it to to;
+// and in a panel, which end of its line its words are written down
+// from, "" for the top as ever (wordsEnd).
 type placed struct {
 	mark
 	from, to stand
 	band     bool
+	end      string
 }
 
 // place is where m stands on a, and a note of a band cut to the axis; or
@@ -347,26 +354,49 @@ func (p csvPlot) draw() (obj, []string, *report.Report) {
 	// all, where only one had no figure.
 	at, scoped, gapNotes := p.scopedMarks(at, axis.dates)
 	notes = append(notes, gapNotes...)
+	series, crossed := p.markedSeries(o, at, scoped, axis.first)
+	if n := len(crossed); n > 0 {
+		notes = append(notes, fmt.Sprintf("--mark-from %s: the %s on %s %s left off, where %s lines would run through %s words wherever on %s they were written: --footnote carries %s under the chart",
+			p.markFrom, plural(n, "comment", "comments"), linesSaid(crossed), plural(n, "is", "are"), plural(n, "its panel's", "their panels'"), plural(n, "its", "their"), plural(n, "its line", "their lines"), plural(n, "it", "them")))
+	}
+	return setKey(o, "series", series), notes, nil
+}
+
+// markedSeries is o's series with the marks at on them, and those at a
+// gap (scoped) on the series that have it; and the lines of the file of
+// the comments left off where a panel's lines would cross their words,
+// in order. A panel's marks are drawn once, on its first series: a long
+// table's measures share their name's panel (t179).
+func (p csvPlot) markedSeries(o obj, at []placed, scoped map[int][]gapMark, first stand) ([]any, []string) {
 	series := slices.Clone(keyOf(o, "series").([]any))
-	// A panel's marks are drawn once, on its first series: a long
-	// table's measures share their name's panel (t179).
 	drawn := map[[2]int]bool{}
+	var crossed []string
 	for n := range series {
 		if n == 0 || p.split && p.firstOfPanel(n) {
-			series[n] = p.withMarks(series[n].(obj), at, axis.first, n == 0)
+			on := p.onPanel(at, n)
+			if p.split {
+				var off []string
+				on, off = p.clearOfLines(o, on, p.panelOf(n), n == 0)
+				crossed = append(crossed, off...)
+			}
+			series[n] = p.withMarks(series[n].(obj), on, first, n == 0)
 		}
 		var own []gapMark
 		for _, m := range scoped[n] {
+			if panel := p.markPanel(m.mark); panel >= 0 && panel != p.panelOf(n) {
+				continue
+			}
 			if key := [2]int{p.panelOf(n), int(m.from.order)}; !p.split || !drawn[key] {
 				drawn[key] = true
 				own = append(own, m)
 			}
 		}
 		if len(own) > 0 {
-			series[n] = p.withGapMarks(series[n].(obj), own, axis.first)
+			series[n] = p.withGapMarks(series[n].(obj), own, first)
 		}
 	}
-	return setKey(o, "series", series), notes, nil
+	slices.SortFunc(crossed, func(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), cmp.Compare(a, b)) })
+	return series, crossed
 }
 
 // gapMark is a mark at a gap in one series: where it stands, and the
@@ -513,8 +543,8 @@ func (p csvPlot) withGapMarks(s obj, at []gapMark, first stand) obj {
 func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
 	s = slices.Clone(s)
 	line := obj{{"color", markColour}, {"type", "solid"}, {"width", 1}}
-	name := func(position string) obj {
-		if !named {
+	name := func(shown bool, position string) obj {
+		if !shown {
 			return obj{{"show", false}}
 		}
 		return obj{{"formatter", "{b}"}, {"position", position}}
@@ -532,6 +562,10 @@ func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
 		if m.label != "" {
 			item = append(obj{{"name", m.label}}, item...)
 		}
+		// A comment of a panel's name is written in it, the first or
+		// not (t348); its words at the end of its line clear of the
+		// panel's own lines.
+		shown := named || p.markPanel(m.mark) >= 0
 		switch {
 		case m.band:
 			bands = append(bands, []any{item, obj{{"xAxis", m.to.x}}})
@@ -546,9 +580,14 @@ func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
 			// date in milliseconds.
 			item = append(item, kv{"label", obj{{"show", false}}})
 		case m.from.order == first.order && (p.timeAxis() || lineKind(p.kind)):
-			item = append(item, kv{"label", name("insideEndBottom")})
-		case beside:
-			item = append(item, kv{"label", name(over)})
+			item = append(item, kv{"label", name(shown, "insideEndBottom")})
+		case beside || shown != named || m.end != "":
+			label := name(shown, cmp.Or(m.end, over))
+			if shown && !named {
+				// Over the series' own, which shows none.
+				label = append(obj{{"show", true}}, label...)
+			}
+			item = append(item, kv{"label", label})
 		}
 		if beside {
 			item = append(item, kv{"lineStyle", line})
@@ -563,9 +602,9 @@ func (p csvPlot) withMarks(s obj, at []placed, first stand, named bool) obj {
 		// Under the line, z 1 to its 3, not through the peak it
 		// explains (t176, t208); not under an area's fill, which hides
 		// it, nor a bar's.
-		s = append(s, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"z", 1}, {"lineStyle", line}, {"label", name(over)}, {"data", lines}}})
+		s = append(s, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"z", 1}, {"lineStyle", line}, {"label", name(named, over)}, {"data", lines}}})
 	default:
-		s = append(s, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", name(over)}, {"data", lines}}})
+		s = append(s, kv{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", name(named, over)}, {"data", lines}}})
 	}
 	if len(bands) > 0 {
 		// A place's band is named over it, where its line was; the

@@ -2,8 +2,10 @@ package cli
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,8 +41,17 @@ func (t *csvTable) commentMarks(xi int, ask csvAsk) (*csvTable, int, []mark, *re
 	case ask.grouped():
 		return nil, 0, nil, csvUsage("--mark-from writes each comment at its row, and the rows are %s into a row a name: leave out --mark-from, or write a name's comment with --mark", ask.groupedHow())
 	}
+	rest, restX := t.withoutColumn(ci), xi
+	if ci < xi {
+		restX--
+	}
+	// A long table's row is of a name, and a comment on it of that name:
+	// in a panel for each, drawn on its own (t348). Which column holds
+	// the names is asked as the long table will ask it; what is wrong
+	// with --by is said there.
+	bi, _, _ := rest.byColumn(restX, ask)
 	var out []mark
-	at := map[string]int{}
+	at := map[[2]string]int{}
 	for r, row := range t.rows {
 		if ci >= len(row) || xi >= len(row) {
 			continue
@@ -50,19 +61,51 @@ func (t *csvTable) commentMarks(xi int, ask csvAsk) (*csvTable, int, []mark, *re
 			continue
 		}
 		where = isoMark(where, t.slashOrder)
-		if n, ok := at[where]; ok {
-			if !slices.Contains(strings.Split(out[n].label, "; "), words) {
-				out[n].label += "; " + words
-			}
+		name := ""
+		if bi >= 0 && bi < len(rest.rows[r]) {
+			name = strings.TrimSpace(rest.rows[r][bi])
+		}
+		key := [2]string{name, where}
+		if n, ok := at[key]; ok {
+			out[n].label = joinedWords(out[n].label, words)
 			continue
 		}
-		at[where] = len(out)
-		out = append(out, mark{at: where, label: words, line: t.lines[r]})
+		at[key] = len(out)
+		out = append(out, mark{at: where, label: words, line: t.lines[r], name: name})
 	}
-	if ci < xi {
-		xi--
+	return rest, restX, out, nil
+}
+
+// joinedWords is the words of a mark with more joined on, once each.
+func joinedWords(label, more string) string {
+	for _, words := range strings.Split(more, "; ") {
+		if !slices.Contains(strings.Split(label, "; "), words) {
+			label += "; " + words
+		}
 	}
-	return t.withoutColumn(ci), xi, out, nil
+	return label
+}
+
+// unpanelled is marks for a chart with no panel a name: the comments at
+// one place, of several names, one mark, their words joined, as on a
+// wide table's row.
+func unpanelled(marks []mark) []mark {
+	var out []mark
+	at := map[string]int{}
+	for _, m := range marks {
+		if m.line == 0 {
+			out = append(out, m)
+			continue
+		}
+		m.name = ""
+		if n, ok := at[m.at]; ok {
+			out[n].label = joinedWords(out[n].label, m.label)
+			continue
+		}
+		at[m.at] = len(out)
+		out = append(out, m)
+	}
+	return out
 }
 
 // trimmed is each of list with the spaces around it cut.
@@ -113,6 +156,10 @@ func (p csvPlot) placedMarks(axis markedAxis) ([]placed, []string, *report.Repor
 	for _, m := range p.marks {
 		on, note, bad := axis.place(m)
 		switch {
+		case m.name != "" && p.groups != nil && p.markPanel(m) < 0:
+			// Of a name with no panel: it would be drawn on all of them.
+			missed = append(missed, strconv.Itoa(m.line))
+			continue
 		case bad != nil && m.line > 0:
 			missed = append(missed, strconv.Itoa(m.line))
 			continue
@@ -135,6 +182,9 @@ func (p csvPlot) placedMarks(axis markedAxis) ([]placed, []string, *report.Repor
 type markBox struct {
 	mid, half float64
 	comment   bool
+	// panel is the one panel it is drawn on, -1 for each: words in two
+	// panels never meet.
+	panel int
 }
 
 // markGap is the least room in pixels between two marks' words.
@@ -237,6 +287,9 @@ func (p csvPlot) roomFor(o obj, at []placed, axis markedAxis, width int) (drawn,
 		}
 		fits := true
 		for _, t := range taken {
+			if b.panel >= 0 && t.panel >= 0 && b.panel != t.panel {
+				continue
+			}
 			if b.mid-t.mid < b.half+t.half+markGap && t.mid-b.mid < b.half+t.half+markGap {
 				fits = false
 			}
@@ -258,7 +311,7 @@ func (p csvPlot) markBoxes(at []placed, axis markedAxis, along float64) []markBo
 	line := 8 * p.textScale()
 	boxes := make([]markBox, len(at))
 	for n, m := range at {
-		b := markBox{mid: place(m.from), half: textWidth(m.label, 12*p.textScale()) / 2, comment: m.line > 0}
+		b := markBox{mid: place(m.from), half: textWidth(m.label, 12*p.textScale()) / 2, comment: m.line > 0, panel: p.markPanel(m.mark)}
 		switch {
 		case m.label == "":
 			b.half = 0
@@ -323,4 +376,188 @@ func (p csvPlot) markPlace(axis markedAxis, along float64) func(stand) float64 {
 		}
 		return float64(s.order) / (n - 1) * along
 	}
+}
+
+// markPanel is the panel m is drawn on alone: a comment on a long
+// table's row is of the row's name, drawn in that name's panel (t348);
+// -1 for a mark drawn on every panel. West's comment was written on
+// North's panel, and its line drawn across all three.
+func (p csvPlot) markPanel(m mark) int {
+	if m.name == "" || p.groups == nil {
+		return -1
+	}
+	return p.groups.panelOfName(m.name)
+}
+
+// onPanel is those of at drawn on the series c's panel: every one not
+// of a name, and those of its name.
+func (p csvPlot) onPanel(at []placed, c int) []placed {
+	var out []placed
+	for _, m := range at {
+		if panel := p.markPanel(m.mark); panel < 0 || panel == p.panelOf(c) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// Where a panel's mark writes its words: down its line from the top,
+// up it from the foot, or about its middle.
+const (
+	wordsTop    = "insideEndTop"
+	wordsFoot   = "insideStartTop"
+	wordsMiddle = "insideMiddleTop"
+)
+
+// clearOfLines is at, the marks of panel, each with the end of its line
+// its words are written at (wordsEnd), less the comments whose words
+// the panel's lines would run through at either end; and those lines of
+// the file. Those given by hand are drawn whatever, at the top.
+func (p csvPlot) clearOfLines(o obj, at []placed, panel int, named bool) ([]placed, []string) {
+	var out []placed
+	var crossed []string
+	for _, m := range at {
+		if m.band || m.label == "" || !named && p.markPanel(m.mark) < 0 {
+			out = append(out, m)
+			continue
+		}
+		switch end := p.wordsEnd(o, m, panel); {
+		case end == "" && m.line > 0:
+			crossed = append(crossed, strconv.Itoa(m.line))
+			continue
+		case end != wordsTop:
+			// At the top, the series' own label's place, as ever.
+			m.end = end
+		}
+		out = append(out, m)
+	}
+	return out, crossed
+}
+
+// wordsEnd is the end of m's line in panel that its words are written
+// from, turned down it: the top (wordsTop) where no line of the panel
+// runs through them, else the foot (wordsFoot), else the middle
+// (wordsMiddle), else "" (t348). Nord's
+// June peak ran through "inkl. Nachbuchung Juni", written at the top as
+// every panel's were, and the server warned of it (W1202). Each line is
+// taken beside the mark a line of text either way, toward its next
+// numbers; the axis from its least to its most, or 0.
+func (p csvPlot) wordsEnd(o obj, m placed, panel int) string {
+	if p.log != "" {
+		return wordsTop
+	}
+	l := p.layout(p.splitLeft())
+	high, wide := float64(l.panel), float64(l.wide)
+	if l.cols == 1 {
+		wide = float64(p.canvasWidth() - p.splitLeft() - p.rightEdge())
+	}
+	scale := p.textScale()
+	words := (textWidth(m.label, 12*scale) + 8) / high
+	lines, low, top, ok := p.nearMark(o, m, panel, 18*scale, wide)
+	if !ok {
+		return wordsTop
+	}
+	if axis, ok := keyOf(o, "yAxis").([]any); ok && panel < len(axis) {
+		y, _ := axis[panel].(obj)
+		if v, ok := numberIn(keyOf(y, "min")); ok {
+			low = v
+		} else if keyOf(y, "scale") != true {
+			low = min(low, 0)
+		}
+		if v, ok := numberIn(keyOf(y, "max")); ok {
+			top = v
+		} else if keyOf(y, "scale") != true {
+			top = max(top, 0)
+		}
+	}
+	if top <= low {
+		return wordsTop
+	}
+	atTop, atFoot, atMiddle := false, false, false
+	for _, reach := range lines {
+		from, to := (reach[0]-low)/(top-low), (reach[1]-low)/(top-low)
+		atTop = atTop || to > 1-words
+		atFoot = atFoot || from < words
+		atMiddle = atMiddle || to > (1-words)/2 && from < (1+words)/2
+	}
+	switch {
+	case !atTop:
+		return wordsTop
+	case !atFoot:
+		return wordsFoot
+	case !atMiddle:
+		return wordsMiddle
+	}
+	return ""
+}
+
+// nearMark is, for each line drawn in panel, the least and the most it
+// reaches within beside pixels of m's line either way, a panel wide
+// pixels across; the least and the most number of the panel's lines;
+// and false where m stands at no row of theirs.
+func (p csvPlot) nearMark(o obj, m placed, panel int, beside, wide float64) (lines [][2]float64, low, top float64, ok bool) {
+	low, top = math.Inf(1), math.Inf(-1)
+	series, _ := keyOf(o, "series").([]any)
+	for _, s := range series {
+		if at, _ := keyOf(s.(obj), "xAxisIndex").(int); at != panel {
+			continue
+		}
+		data := dataList(keyOf(s.(obj), "data"))
+		values := make([]float64, len(data))
+		here := -1
+		for r, item := range data {
+			v, x, gap := pointAt(item)
+			values[r] = v
+			if !gap {
+				low, top = min(low, v), max(top, v)
+			}
+			if p.timeAxis() && x == m.from.x || !p.timeAxis() && int64(r) == m.from.order {
+				here = r
+			}
+		}
+		if here < 0 || math.IsNaN(values[here]) {
+			continue
+		}
+		step := wide / float64(max(1, len(data)-1))
+		toward := min(1, beside/step)
+		v := values[here]
+		reach := [2]float64{v, v}
+		for _, r := range []int{here - 1, here + 1} {
+			if r >= 0 && r < len(data) && !math.IsNaN(values[r]) {
+				w := v + (values[r]-v)*toward
+				reach = [2]float64{min(reach[0], w), max(reach[1], w)}
+			}
+		}
+		lines = append(lines, reach)
+	}
+	return lines, low, top, len(lines) > 0
+}
+
+// pointAt is a series' data item's number, NaN and true for a gap, and
+// on a time axis its date.
+func pointAt(item any) (v float64, x any, gap bool) {
+	value := valueOf(item)
+	if pair := dataList(value); len(pair) == 2 {
+		x, value = pair[0], pair[1]
+	}
+	if n, ok := numberIn(value); ok {
+		return n, x, false
+	}
+	return math.NaN(), x, true
+}
+
+// numberIn is v as a number, where it is one.
+func numberIn(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case json.Number:
+		f, err := n.Float64()
+		return f, err == nil
+	}
+	return 0, false
 }

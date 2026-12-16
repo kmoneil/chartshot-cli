@@ -323,6 +323,10 @@ var csvCommand = Command{
 		"at its row, as --mark does, and does not draw the column: an export's\n" +
 		"comments. Words that would run into another's are left off, and\n" +
 		"stderr names their lines, the width that fits them, and --footnote.\n" +
+		"In a panel for each name of a long table (--by), a comment is drawn in\n" +
+		"its row's name's panel, its words down the line where the panel's\n" +
+		"own lines do not cross them: the top, the foot or the middle; where\n" +
+		"they cross each, it is left off and said.\n" +
 		"\n" +
 		"Emphasis (--highlight, --labels, --unit, --slide):\n" +
 		"--highlight checkout draws that series in its colour and the rest grey;\n" +
@@ -1679,6 +1683,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	wide, ms, group, longNotes, bad := t.longTable(xi, ask)
 	if bad != nil {
 		return *bad
+	}
+	if group == nil {
+		ask.marks = unpanelled(ask.marks)
 	}
 	readNotes = append(readNotes, longNotes...)
 	// gapAt is where along x the first gap the notes speak of lies; of is

@@ -55,7 +55,7 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 	case len(names) == 1:
 		note = fmt.Sprintf("a row for each %s and %s, and %s holds one, %s: %s of it", t.header[xi], t.header[bi], t.header[bi], names[0], listed(measures))
 	default:
-		group = &grouping{by: t.header[bi], names: names, measures: measures}
+		group = &grouping{by: t.header[bi], names: names, measures: measures, asRead: names}
 		if bad := group.mistake(ask); bad != nil {
 			return nil, nil, nil, nil, bad
 		}
@@ -140,6 +140,14 @@ type grouping struct {
 	by       string
 	names    []string
 	measures []string
+	// asRead is the names as the file has them, before --name renamed
+	// any: what a comment of --mark-from's row says it is of.
+	asRead []string
+}
+
+// panelOfName is the panel of the name the file calls name, -1 for none.
+func (g *grouping) panelOfName(name string) int {
+	return slices.Index(g.asRead, name)
 }
 
 // groupHeader is the header of a grouped wide table's column of measure
@@ -171,7 +179,7 @@ func (g *grouping) renamed(t *csvTable, xi int, pairs string) (*grouping, *csvTa
 	if g == nil || strings.TrimSpace(pairs) == "" {
 		return g, t, pairs, nil
 	}
-	out := &grouping{by: g.by, names: slices.Clone(g.names), measures: slices.Clone(g.measures)}
+	out := &grouping{by: g.by, names: slices.Clone(g.names), measures: slices.Clone(g.measures), asRead: g.asRead}
 	given := map[string]string{}
 	var rest []string
 	for _, pair := range splitList(pairs) {
