@@ -244,7 +244,9 @@ var csvCommand = Command{
 		"top. A long table, a row for each pair, is drawn with -x along the\n" +
 		"bottom and --by's names up the side (days and months in their order):\n" +
 		"-y the number, or --count how many rows each pair has (--count -x hour\n" +
-		"--by weekday). A blank cell is none. --labels writes each cell's\n" +
+		"--by weekday). An x of whole numbers runs from its first to its last,\n" +
+		"those with no row kept; one headed as hours (hour, Stunde) the whole\n" +
+		"day, 0 to 23. A blank cell is none. --labels writes each cell's\n" +
 		"number, dark or light by its colour; --share draws each row's as\n" +
 		"percents of it, on a scale to 100%.\n" +
 		"\n" +

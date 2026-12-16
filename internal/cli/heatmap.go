@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -178,6 +180,11 @@ func (p csvPlot) heatBounds(least, most float64) (low, high float64, colours []a
 // rows are only drawn, so they carry no line of the file; each cell is
 // fill, "0" for a count, else a gap. Numbers 100 or more apart are left
 // as they are: no run, but names written in digits.
+//
+// A column of a day's hours, headed so, runs the whole day, 0 to 23:
+// one with no row before 06 began there, and the night read as no part
+// of it (t358). A number filled in is written as the file writes its
+// own, 08 among 07 and 09, where it was 8.
 func (t *csvTable) wholeRun(xi int, fill string) *csvTable {
 	var at []int
 	for _, row := range t.rows {
@@ -187,23 +194,56 @@ func (t *csvTable) wholeRun(xi int, fill string) *csvTable {
 		}
 		at = append(at, n)
 	}
-	if len(at) < 2 || at[len(at)-1]-at[0]+1 == len(at) || at[len(at)-1]-at[0] >= 100 {
+	if len(at) == 0 {
 		return t
 	}
+	low, high := at[0], at[len(at)-1]
+	if t.dayHours(xi, low, high) {
+		low, high = 0, 23
+	}
+	if len(at) < 2 && high == low || high-low+1 == len(at) || high-low >= 100 {
+		return t
+	}
+	width := t.zeroPadded(xi)
 	out := *t
 	out.rows = nil
-	for r, row := range t.rows {
-		for n := at[max(r-1, 0)] + 1; r > 0 && n < at[r]; n++ {
-			empty := make([]string, len(row))
-			for i := range empty {
-				empty[i] = fill
-			}
-			empty[xi] = strconv.Itoa(n)
-			out.rows = append(out.rows, empty)
+	r := 0
+	for n := low; n <= high; n++ {
+		if r < len(at) && at[r] == n {
+			out.rows = append(out.rows, t.rows[r])
+			r++
+			continue
 		}
-		out.rows = append(out.rows, row)
+		empty := make([]string, len(t.header))
+		for i := range empty {
+			empty[i] = fill
+		}
+		empty[xi] = fmt.Sprintf("%0*d", width, n)
+		out.rows = append(out.rows, empty)
 	}
 	return &out
+}
+
+// hourWord is a header that names a day's hours: hour, Stunde, heure.
+var hourWord = regexp.MustCompile(`(?i)^\s*(hours?|hr|hour of (the )?day|stunde|uhrzeit|heure|hora)\s*$`)
+
+// dayHours is whether column xi is a day's hours: headed so, its numbers
+// from low to high all within 0 to 23.
+func (t *csvTable) dayHours(xi, low, high int) bool {
+	return low >= 0 && high <= 23 && hourWord.MatchString(t.header[xi])
+}
+
+// zeroPadded is the width column xi writes its numbers to with zeros in
+// front, 2 for 06 and 23; 0 where it writes none so.
+func (t *csvTable) zeroPadded(xi int) int {
+	width := 0
+	for _, row := range t.rows {
+		cell := strings.TrimSpace(row[xi])
+		if len(cell) > 1 && cell[0] == '0' {
+			width = max(width, len(cell))
+		}
+	}
+	return width
 }
 
 // drawnOrder is p's columns in the order they are drawn: a heatmap's up

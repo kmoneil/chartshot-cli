@@ -113,6 +113,12 @@ notes, and will not publish a version without one (RELEASING.md).
   their new names, and the `-y` advice names the file's. The volume's
   caption is placed from the bottom, with its panel: at `render -h 450`
   it was left in the candles' panel.
+- `chartshot csv --type heatmap -x hour` ran its hours from the first
+  row's to the last's, so a file with nothing before 06 began there and
+  the night read as no part of the day, with nothing said. A column
+  headed as a day's hours (hour, Stunde, heure, hora) now runs 0 to 23.
+  An hour filled in was written `8` among the file's `07` and `09`: it
+  is written as the file writes its own.
 
 ## [0.4.5] - 2026-12-15
 
