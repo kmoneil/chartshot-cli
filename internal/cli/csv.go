@@ -61,7 +61,7 @@ var csvTasks = []Task{
 	{"print", "the chart's numbers as a table", "--print"},
 	{"tiles", "sparklines and number tiles, one a column", "--type sparkline, --type number, -d"},
 	{"split", "a panel for each series, small multiples", "--split, --across"},
-	{"sankey", "flows from one name to another", "--type sankey"},
+	{"sankey", "flows from one name to another, or what depends on what", "--type sankey, dependencies"},
 	{"treemap", "paths and their sizes, as boxes in boxes (du)", "--type treemap"},
 	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg, --plays"},
 }
@@ -499,6 +499,12 @@ var csvCommand = Command{
 		"are drawn in its order, each name's children under it, so no band\n" +
 		"crosses another. --highlight checkout draws that name and the flows\n" +
 		"into and out of it in colour, and the rest faded.\n" +
+		"--type dependencies reads a row the same way, a name and one it\n" +
+		"depends on (an import), and draws a square matrix: the names along\n" +
+		"both sides, each after what it depends on, so a row's cells lie left\n" +
+		"of the diagonal; those in a cycle, which no order can put there, are\n" +
+		"red, and stderr names each cycle. A cell is how many rows, or -y's\n" +
+		"sum, written in it with -y or --labels.\n" +
 		"\n" +
 		"Paths and sizes (--type treemap):\n" +
 		"--type treemap reads a row for each path, split at /, and its size:\n" +
@@ -718,7 +724,7 @@ var csvCommand = Command{
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
+			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.dependenciesMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.sparklineMistake(); bad != "" {
@@ -801,7 +807,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "calendar", "sankey", "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "calendar", "sankey", dependencyKind, "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
@@ -1777,6 +1783,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	switch ask.kind {
 	case "sankey":
 		return t.sankey(xi, ask, around, append(readNotes, unlocalised(ask)...))
+	case dependencyKind:
+		return t.dependencies(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	case "treemap":
 		return t.treemap(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	}

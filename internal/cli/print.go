@@ -165,6 +165,11 @@ type tableBuilder struct {
 	// heads is each series' column head where its panel's name is in it
 	// (panelHeads), or nil.
 	heads []string
+	// heatCols is where the first heatmap's columns begin, those of the
+	// next on the same axes too, and heated whether one was put: a
+	// dependency matrix's edges and its cycle's are one grid (t373).
+	heatCols int
+	heated   bool
 }
 
 // rowKey is a row's label, and which coming of it the row is, from 0.
@@ -363,13 +368,30 @@ func (b *tableBuilder) cells(o, s obj) {
 	if byRow {
 		rows, cols = ys, xs
 	}
+	if onDiagonal(s) {
+		// A dependency matrix's names on themselves, drawn faint to read
+		// its triangle by: no number of the file's.
+		return
+	}
 	nth, come := make([]int, len(rows)), map[string]int{}
 	for i, r := range rows {
 		nth[i] = come[r]
 		come[r]++
 	}
-	first := len(b.t.cols)
-	b.t.cols = append(b.t.cols, cols...)
+	if !b.heated {
+		b.heatCols, b.heated = len(b.t.cols), true
+		b.t.cols = append(b.t.cols, cols...)
+		// Each row in the axis's order, though its first cell comes
+		// later: a dependency matrix's rows are in its order, its cells
+		// in the file's.
+		for i, r := range rows {
+			if _, ok := b.rowAt[rowKey{r, nth[i]}]; !ok {
+				b.rowAt[rowKey{r, nth[i]}] = len(b.t.rows)
+				b.t.rows = append(b.t.rows, printedRow{label: r})
+			}
+		}
+	}
+	first := b.heatCols
 	for _, e := range anyList(keyOf(s, "data")) {
 		v := anyList(valueOf(e))
 		if len(v) < 3 {
@@ -383,6 +405,19 @@ func (b *tableBuilder) cells(o, s obj) {
 			b.put(rows[r], nth[r], 0, first+c, cellText(v[2]))
 		}
 	}
+}
+
+// onDiagonal is whether s is a heatmap of nothing but cells of 0 on its
+// diagonal, one name on itself: a dependency matrix's (dependencies).
+func onDiagonal(s obj) bool {
+	data := anyList(keyOf(s, "data"))
+	for _, e := range data {
+		v := anyList(valueOf(e))
+		if len(v) < 3 || cellText(v[0]) != cellText(v[1]) || cellText(v[2]) != "0" {
+			return false
+		}
+	}
+	return len(data) > 0 && keyOf(s, "name") == ""
 }
 
 // series is the nth series' column: a line's, bars', a scatter's points

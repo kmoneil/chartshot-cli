@@ -18,8 +18,10 @@ import (
 // sankey, or with --to given without it; "" for nothing.
 func (a csvAsk) sankeyMistake() string {
 	switch {
+	case a.kind == dependencyKind:
+		// --to is what each row depends on (dependencyColumns).
 	case a.kind != "sankey" && a.to != "":
-		return "--to names where a sankey's flows end, and --type is not sankey"
+		return "--to names where a sankey's flows end, or what a dependency matrix's rows depend on, and --type is neither sankey nor dependencies"
 	case a.kind != "sankey":
 	case a.name != "":
 		return "--name names a series for the legend, and a sankey has none: its names are the file's own"

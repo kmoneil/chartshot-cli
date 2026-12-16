@@ -69,6 +69,13 @@ notes, and will not publish a version without one (RELEASING.md).
   mean or median, for one column. Replicates of a dose were put into a
   mean, a standard deviation and their points by a script first.
   Against `--limit` or `--target` the mean alone is held to it.
+- `chartshot csv --type dependencies` draws a list of edges, a name and
+  one it depends on (`-x`, `--to`), as a square matrix: the names along
+  both sides, each after what it depends on, so a layered graph's cells
+  all lie left of the diagonal. A cycle's cells, which no order can put
+  there, are red, and stderr names each cycle. `-y` sums a weight into
+  each cell. A repository's imports were drawn as a heatmap of each
+  side's own names, nothing marking a cycle.
 - `chartshot url FILE -o seen.png` writes what the link draws beside
   the link printed, opened as a reader's browser opens it: with no key,
   so a link the key's plan draws and a reader's would not (past 4

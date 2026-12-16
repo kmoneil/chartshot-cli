@@ -2557,7 +2557,7 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 			t.Errorf("%s: %+v\nwant exit %d and stderr holding %q", c.name, r, c.code, c.want)
 		}
 	}
-	if r := csvIn("a,b,n\nA,B,1\n", "--to", "b"); r.code != exitUsage || !strings.Contains(r.stderr, "--to names where a sankey's flows end, and --type is not sankey") {
+	if r := csvIn("a,b,n\nA,B,1\n", "--to", "b"); r.code != exitUsage || !strings.Contains(r.stderr, "--to names where a sankey's flows end, or what a dependency matrix's rows depend on, and --type is neither sankey nor dependencies") {
 		t.Errorf("--to alone: %+v", r)
 	}
 }
