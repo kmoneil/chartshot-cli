@@ -73,8 +73,11 @@ type batch struct {
 	crop cropFlag
 	// grey is --grey: each PNG in greys too, beside it.
 	grey bool
-	// sets is --set's settings, put into each chart's option.
-	sets []setting
+	// sets is --set's settings, put into each chart's option;
+	// narrowSets --narrow-set's, put into --narrow's drawing alone, after
+	// them (t374), with narrowSetsGiven as they were given.
+	sets, narrowSets []setting
+	narrowSetsGiven  setFlag
 	// style is --style's file as read, laid under each chart, or nil.
 	style *overlay
 }
@@ -479,7 +482,12 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 			rep, asked = crashed(v), true
 		}
 	}()
-	data, set, kept, bad := j.read(r.ctx, r.inv, r.b.style, r.b.sets)
+	sets := r.b.sets
+	if j.narrow && len(r.b.narrowSets) > 0 {
+		// A phone's shorter title or fewer labels, from the same file.
+		sets = append(slices.Clone(sets), r.b.narrowSets...)
+	}
+	data, set, kept, bad := j.read(r.ctx, r.inv, r.b.style, sets)
 	if bad != nil {
 		return *bad, true, "", ""
 	}

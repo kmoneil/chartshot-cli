@@ -39,6 +39,8 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 		return "--classes is the light image's class, a comma, then the dark one's: --classes light-only,dark-only"
 	case b.alt != "" && len(inputs) > 1:
 		return "--alt is one image's text, and several are drawn: each has its own title"
+	case len(b.narrowSetsGiven) > 0 && b.narrow[0] == 0:
+		return "--narrow-set sets a key of --narrow's drawing alone: give --narrow with it, or --set for every drawing"
 	case (b.dark || b.html || b.narrow[0] > 0) && b.out == "-":
 		return "--dark, --narrow and --html are of image files, and `-o -` writes the image to stdout: name a file"
 	case (b.dark || b.html || b.narrow[0] > 0) && (b.txt || b.ansi):

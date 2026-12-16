@@ -885,6 +885,21 @@ func TestRenderDrawsANarrowTwinForAPhone(t *testing.T) {
 	if len(sent) != 2 || !strings.Contains(sent[0].body, `"width":720,`) || !strings.Contains(sent[1].body, `"width":360,"height":480,`) {
 		t.Errorf("sent %+v", sent)
 	}
+	// --narrow-set edits the narrow drawing's option alone, after --set's:
+	// a phone's shorter title from the same file (t374).
+	srv = serveRecorded(t, "render_clean")
+	r = srv.chartshot("render", "sales.json", "--narrow", "360", "--set", "title.text=Sales by region, 2026", "--narrow-set", "title.text=Sales, 2026", "--narrow-set", "legend.show=false")
+	sent = slices.DeleteFunc(srv.requests(), func(r sentRequest) bool { return r.path != "/v1/chart" })
+	if r.code != 0 || len(sent) != 2 || !strings.Contains(sent[0].body, `"text":"Sales by region, 2026"`) || strings.Contains(sent[0].body, `"show":false`) ||
+		!strings.Contains(sent[1].body, `"text":"Sales, 2026"`) || !strings.Contains(sent[1].body, `"legend":{"show":false}`) {
+		t.Errorf("--narrow-set: %+v\nsent %+v", r, sent)
+	}
+	if err := os.WriteFile("hello.mmd", []byte(helloDiagram), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := srv.chartshot("render", "hello.mmd", "--narrow", "360", "--narrow-set", "a=1"); r.code != exitUsage || !strings.Contains(r.stderr, "--narrow-set puts a key into a chart's option, and hello.mmd is a diagram") {
+		t.Errorf("a diagram: %+v", r)
+	}
 
 	r = srv.chartshot("render", "sales.json", "-d", "img", "--dark", "--narrow", "360", "--html")
 	for _, want := range []string{
@@ -920,10 +935,12 @@ func TestRenderDrawsANarrowTwinForAPhone(t *testing.T) {
 		t.Errorf("a narrow drawing's warnings: %+v", r)
 	}
 	for argv, want := range map[string]string{
-		"render sales.json --narrow 0":         "option `--narrow` does not take \"0\"",
-		"render sales.json --narrow 360x":      "a width in pixels, 360, or a width and height, 360x640",
-		"render - --narrow 360 -o a.png":       "--dark and --narrow draw their input again, and stdin is read once",
-		"render sales.json --narrow 360 --txt": "--txt and --ansi draw text",
+		"render sales.json --narrow 0":                      "option `--narrow` does not take \"0\"",
+		"render sales.json --narrow 360x":                   "a width in pixels, 360, or a width and height, 360x640",
+		"render - --narrow 360 -o a.png":                    "--dark and --narrow draw their input again, and stdin is read once",
+		"render sales.json --narrow 360 --txt":              "--txt and --ansi draw text",
+		"render sales.json --narrow-set a=1":                "--narrow-set sets a key of --narrow's drawing alone: give --narrow with it",
+		"render sales.json --narrow 360 --narrow-set title": "--narrow-set takes PATH=VALUE",
 	} {
 		if r := srv.chartshot(strings.Fields(argv)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
 			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)

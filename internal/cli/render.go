@@ -106,7 +106,8 @@ var renderCommand = Command{
 		"with classDefs for a dark ground, for one input. --narrow 360 (or\n" +
 		"360x640) draws each FILE again at that size into NAME-narrow, and\n" +
 		"with --dark NAME-narrow-dark too; its warnings say the width, as an\n" +
-		"option laid out at 720 may crowd at 360. --html\n" +
+		"option laid out at 720 may crowd at 360. --narrow-set PATH=VALUE edits\n" +
+		"its option alone, as --set does each: a phone's shorter title. --html\n" +
 		"prints each image's <img> with its width and height, a <picture> of the\n" +
 		"two with --dark: what a README shown in two themes takes. An image\n" +
 		"one of whose drawings failed has no tag, and stderr says so. With\n" +
@@ -222,8 +223,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		if bad := cmp.Or(chart.dpiRatio(&chart.dpr), b.pairMistake(inv.Args, chart), b.cropMistake(inv.Args)); bad != "" {
 			return inv.usagef("%s", bad)
 		}
-		var bad string
-		if b.sets, bad = parseSets(chart.sets); bad != "" {
+		if bad := b.readSets(chart); bad != "" {
 			return inv.usagef("%s", bad)
 		}
 		var said []string
@@ -240,10 +240,11 @@ func bindRender(fs *flag.FlagSet) Run {
 			// nowhere named goes to stdout.
 			b.out = "-"
 		}
-		j := job{input: input}
-		if j.dest, bad = destinationOf(input, b, chart, inv.JSON); bad != "" {
+		dest, bad := destinationOf(input, b, chart, inv.JSON)
+		if bad != "" {
 			return inv.usagef("%s", bad)
 		}
+		j := job{input: input, dest: dest}
 		c, rep := net.client(inv)
 		if rep != nil {
 			return *rep
@@ -255,6 +256,19 @@ func bindRender(fs *flag.FlagSet) Run {
 		drawn := noted(b.draw(ctx, inv, c, chart.with(set), j, data), inv.Command.Name, append(said, keptNote([]string{input}, kept, b.style)...))
 		return b.accept.noted(drawn, inv.Command.Name)
 	}
+}
+
+// readSets reads --set's settings, each drawing's, and --narrow-set's,
+// the narrow one's alone (t374), or says what is wrong with one.
+func (b *batch) readSets(chart *chartOptions) string {
+	var bad string
+	if b.sets, bad = parseSets(chart.sets); bad != "" {
+		return bad
+	}
+	if b.narrowSets, bad = parseSets(b.narrowSetsGiven); bad != "" {
+		return strings.Replace(bad, "--set", "--narrow-set", 1)
+	}
+	return ""
 }
 
 // read reads the job's input: a chart's option, and the settings its
@@ -397,6 +411,8 @@ func destinationOf(input string, b batch, chart *chartOptions, asJSON bool) (des
 		return destination{}, fmt.Sprintf("--ansi draws a chart as text in colour, and %s is a diagram, whose text has none: give --txt", shownInput(input))
 	case diagram && api.IsAnimated(asked):
 		return destination{}, fmt.Sprintf("%s plays a chart's entry, and %s is a diagram, which has none: draw it as a PNG or an SVG", flag, shownInput(input))
+	case diagram && len(b.narrowSets) > 0:
+		return destination{}, fmt.Sprintf("--narrow-set puts a key into a chart's option, and %s is a diagram, whose source is its own", shownInput(input))
 	case diagram:
 		if bad := chartOnlyOptions(input, chart); bad != "" {
 			return destination{}, bad
@@ -503,6 +519,7 @@ func (b *batch) bindPage(fs *flag.FlagSet) {
 		b.narrow = [2]int{w, h}
 		return nil
 	})
+	fs.Var(&b.narrowSetsGiven, "narrow-set", "with --narrow, set one key of its drawing's option alone, `PATH=VALUE` as --set takes: a phone's shorter title, title.text=Sales, or fewer labels; --narrow-set again for more")
 	fs.Func("classes", "with --dark and --html, the class of each of the two images, `LIGHT,DARK`, both written in place of a <picture>: for a page whose own class picks its theme (light-only,dark-only, its CSS hiding one)", func(s string) error {
 		b.classes = splitList(s)
 		return nil

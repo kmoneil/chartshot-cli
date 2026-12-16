@@ -22,6 +22,10 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv --scale 0.001`, a factor alone, multiplies every
   column but x, ms to seconds, where each had to be named; a column
   named, `--scale 0.001,p99_ms=1`, keeps its own.
+- `chartshot render --narrow 360 --narrow-set 'title.text=Sales'` sets
+  a key of the narrow drawing's option alone, as `--set` does each: a
+  phone's shorter title or fewer labels from the same file, where a
+  second file was written by a script.
 
 ### Changed
 
