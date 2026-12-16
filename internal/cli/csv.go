@@ -3673,7 +3673,7 @@ func (l panels) gridNote() string {
 const compactWidth = 240
 
 // gridLayout lays count panels out in rows (t292): --across's to a row,
-// else three, or two in a canvas under 480 wide. A newsroom's run could
+// else three, or two in a canvas under 480 wide. A run of charts could
 // not have four across in 620 pixels, nor twelve in a phone's width.
 // Under compactWidth each, they are small multiples: one y scale, its
 // numbers left of the first column alone, and as little room between as

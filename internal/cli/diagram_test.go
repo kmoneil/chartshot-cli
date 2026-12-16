@@ -74,8 +74,8 @@ func TestRenderDrawsADiagramNamedMmd(t *testing.T) {
 }
 
 // Every diagram drawn as an image says how small its words show, in CSS
-// pixels as drawn, where only --page said a text size: a cold run spent
-// most of its work getting five diagrams readable at 900 wide (t329).
+// pixels as drawn, where only --page said a text size: one person spent
+// most of their work getting five diagrams readable at 900 wide (t329).
 // -w scales it (the recorded SVG is drawn 300 wide, its own 450). Under
 // --dark and --narrow, each drawing says its own, named as their
 // warnings are, where they read as the first's said again.

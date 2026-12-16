@@ -356,7 +356,7 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 	said := noteMessages(a.Notes)
 	if rep.Error == nil {
 		// How small its words show, said of every image: getting five
-		// diagrams readable at 900 wide took a cold run most of its
+		// diagrams readable at 900 wide took one person most of their
 		// work, with --page the only way to learn a size (t329).
 		if a.SmallestText != nil {
 			said = append(said, "its smallest text shows at "+smallestSaid(*a.SmallestText))

@@ -12,7 +12,7 @@ import (
 // A sparkline is one column's line alone, as the sparkline example draws
 // one: no axis, a scale about its numbers, a dot on its last, and room
 // at its foot for the mark; its file carries the size it is laid out for
-// (t127: every status-tiles run wrote a script to make them).
+// (t127: people each wrote a script to make them).
 func TestCSVDrawsASparkline(t *testing.T) {
 	r := csvIn(signupsCSV, "--type", "sparkline", "-y", "pro")
 	body := optionOf(t, r)

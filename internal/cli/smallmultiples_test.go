@@ -7,7 +7,7 @@ import (
 )
 
 // twelveRegions is a table of twelve series, a region a column, a row a
-// month: a newsroom's small multiples.
+// month: a page of small multiples.
 var twelveRegions = func() string {
 	var b strings.Builder
 	b.WriteString("month")
@@ -25,7 +25,7 @@ var twelveRegions = func() string {
 	return b.String()
 }()
 
-// --split draws up to twelve panels, in rows (t292): a newsroom's run
+// --split draws up to twelve panels, in rows (t292): a run of charts
 // could not have four across in 620 pixels, nor twelve in a phone's
 // width. Panels under 240 wide are small multiples: one y scale, its
 // numbers left of the first column alone, the x labels under the bottom
