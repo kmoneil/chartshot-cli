@@ -459,11 +459,12 @@ var csvCommand = Command{
 		"--type treemap reads a row for each path, split at /, and its size:\n" +
 		"-x is the paths (the first column with a / in it), -y the sizes (the\n" +
 		"one column of numbers). Each path is a box inside its parent's, as\n" +
-		"big as its size, its name and size written on it where they fit. A\n" +
-		"row others are under is their total, as du's is, where each is at\n" +
-		"least what is under it, its own files a box of its name inside it;\n" +
-		"else its own size, added to theirs. stderr says which. du writes the\n" +
-		"size first and no header:\n" +
+		"big as its size, its name and size written on it where they fit, a\n" +
+		"long name over two lines; stderr names a box with no room for one,\n" +
+		"and the -w and -h that name each. A row others are under is their\n" +
+		"total, as du's is, where each is at least what is under it, its own\n" +
+		"files a box of its name inside it; else its own size, added to\n" +
+		"theirs. stderr says which. du writes the size first and no header:\n" +
 		"\n" +
 		"  (printf 'KB\\tpath\\n'; du -k -d 2 .) |\n" +
 		"    chartshot csv - --type treemap -x path -y KB --unit KB -o disk.png\n" +

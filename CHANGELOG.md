@@ -119,6 +119,11 @@ notes, and will not publish a version without one (RELEASING.md).
   headed as a day's hours (hour, Stunde, heure, hora) now runs 0 to 23.
   An hour filled in was written `8` among the file's `07` and `09`: it
   is written as the file writes its own.
+- `chartshot csv --type treemap` left a box with no room for its name
+  unnamed in silence where fewer than half were (8 of 26 at 900x600),
+  and never broke a name over two lines. A long name is broken at its
+  spaces where that fits, stderr names each box left unnamed, and gives
+  the `-w` and `-h`, up to twice the size, that name them all.
 
 ## [0.4.5] - 2026-12-15
 

@@ -118,3 +118,30 @@ func TestCSVTreemapMistakes(t *testing.T) {
 		t.Errorf("a size below nothing: %+v", r)
 	}
 }
+
+// A box with no room for its name is said, each by name, where a few
+// were left unnamed in silence, with the size that names them all; and
+// a name too wide for its box on one line is broken at its spaces, where
+// it was left off (t360).
+func TestCSVTreemapNamesTheBoxesItLeavesUnnamed(t *testing.T) {
+	const budget = "path,millions\nSafety/Police,100\nSafety/Fire and Rescue,73\nSafety/Emergency Communications,25\n" +
+		"Safety/Court,9\nWorks/Water,62\nWorks/Fleet and Facilities,12\n"
+	// Sized, the option is under "option", beside its width and height.
+	emergency := func(o map[string]any) any {
+		return path(t, o, "option", "series", 0, "data", 0, "children", 2, "label")
+	}
+	r := csvIn(budget, "--type", "treemap", "-w", "900", "-h", "600")
+	if got := jsonOf(emergency(optionOf(t, r))); got != `{"formatter":"Emergency\nCommunications\n25"}` || strings.Contains(r.stderr, "no room") {
+		t.Errorf("900x600: %s\n%s", got, r.stderr)
+	}
+	r = csvIn(budget, "--type", "treemap", "-w", "600", "-h", "400")
+	if got := jsonOf(emergency(optionOf(t, r))); got != `{"show":false}` ||
+		!strings.Contains(r.stderr, "1 of the 6 boxes has no room for a name, and is drawn with none: Emergency Communications; -w 900 -h 600 names each\n") {
+		t.Errorf("600x400: %s\n%s", got, r.stderr)
+	}
+	// A slide's size is its own: no -w and -h to give.
+	r = csvIn(budget, "--type", "treemap", "--slide", "-w", "600", "-h", "400")
+	if strings.Contains(r.stderr, "names each") {
+		t.Errorf("--slide: %s", r.stderr)
+	}
+}

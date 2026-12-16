@@ -53,6 +53,7 @@ four|survey-likert-one|survey.csv --type likert -y 'Builds are fast'
 four|survey-count|survey.csv -x team --count
 four|survey-count-by|survey.csv -x team --count --by language --type stacked-bars --share
 four|prices-candles|prices.csv --type candlestick --rolling 5
+four|budget-treemap|budget.csv --type treemap
 four|survey-ranges|survey.csv -x tenure_years --ranges 3,6,11 --count --labels
 four|survey-mean|survey.csv -x team -y rating --mean --sort desc --labels
 four|survey-pie|survey.csv -x team --count --type pie

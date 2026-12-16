@@ -164,6 +164,10 @@ type laying struct {
 	lines                   func(obj) []string
 	drawn, unnamed, deepest int
 	whole                   []string
+	// nameless is the names of the boxes with no room for one, in the
+	// order laid out; roomy the size that names them all, or "".
+	nameless []string
+	roomy    string
 }
 
 // written is items, a treemap's boxes laid out in r, each with what is
@@ -207,24 +211,40 @@ func (l *laying) written(items []any, r area, depth int) {
 }
 
 // label sets item, depth levels down, to the box o with as many of its
-// lines as fit in r,
-// the first alone where all do not, and none where it does not; and is
-// whether any do.
+// lines as fit in r, its name broken at its spaces where it does not fit
+// on one (t360), the name alone where all do not, and none where it does
+// not; and is whether any do. Emergency Communications had no name in a
+// box 146 pixels wide, where it fits on two lines.
 func (l *laying) label(item *any, o obj, r area, depth int) bool {
 	l.drawn, l.deepest = l.drawn+1, max(l.deepest, depth)
 	lines := l.lines(o)
-	for n := len(lines); n > 0; n-- {
+	fits := func(lines []string) bool {
 		wide := 0.0
-		for _, line := range lines[:n] {
+		for _, line := range lines {
 			wide = max(wide, textWidth(line, l.text))
 		}
-		if wide+10 <= r.w && float64(n)*l.text*1.25+8 <= r.h {
-			*item = setKey(o, "label", obj{{"formatter", strings.Join(lines[:n], "\n")}})
+		return len(lines) > 0 && wide+10 <= r.w && float64(len(lines))*l.text*1.25+8 <= r.h
+	}
+	tries := [][]string{lines}
+	broken := wrapWords(lines[0], r.w-10, l.text)
+	if len(broken) > 1 {
+		tries = append(tries, slices.Concat(broken, lines[1:]))
+	}
+	for n := len(lines) - 1; n > 0; n-- {
+		tries = append(tries, lines[:n])
+	}
+	if len(broken) > 1 {
+		tries = append(tries, broken)
+	}
+	for _, try := range tries {
+		if fits(try) {
+			*item = setKey(o, "label", obj{{"formatter", strings.Join(try, "\n")}})
 			return true
 		}
 	}
 	*item = setKey(o, "label", obj{{"show", false}})
 	l.unnamed++
+	l.nameless = append(l.nameless, lines[0])
 	return false
 }
 
@@ -515,7 +535,9 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 			laidTop += 8
 		}
 	}
-	l.written(tops, ask.treemapArea(laidTop), 0)
+	laidArea, asGiven := ask.treemapArea(laidTop), cloneBoxes(tops)
+	l.written(tops, laidArea, 0)
+	l.roomy = l.roomFor(asGiven, int(laidArea.w)+16, int(laidArea.h)+laidTop+8, laidTop, ask.slide)
 	notes = append(notes, l.notes()...)
 	o = append(o, kv{"series", []any{obj{
 		{"type", "treemap"}, {"name", t.header[vi]}, {"top", top}, {"bottom", 8}, {"left", 8}, {"right", 8},
@@ -548,17 +570,56 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 }
 
 // notes are what stderr says of how the boxes were written: those of
-// boxes drawn as one, and how many had no room for a name where most.
+// boxes drawn as one, how many had no room for a name where most, and
+// else which had none, with the size that names them (t360).
 func (l *laying) notes() []string {
 	var notes []string
 	if n := len(l.whole); n > 0 {
 		notes = append(notes, fmt.Sprintf("%s, with no room for %s name over the boxes in %s, %s drawn as one box: a larger chart draws %s",
 			listed(firstFew(l.whole, 3)), plural(n, "its", "their"), plural(n, "it", "them"), plural(n, "is", "are each"), plural(n, "them", "theirs")))
 	}
-	if l.unnamed*2 > l.drawn && l.drawn > 20 {
+	switch {
+	case l.unnamed*2 > l.drawn && l.drawn > 20:
 		notes = append(notes, fmt.Sprintf("%d of the %d boxes have no room for a name: fewer levels (a smaller du -d) or a larger chart name more", l.unnamed, l.drawn))
+	case l.unnamed > 0:
+		// Each said, where a few were left unnamed in silence (t360).
+		notes = append(notes, fmt.Sprintf("%d of the %d boxes %s no room for a name, and %s drawn with none: %s; %s",
+			l.unnamed, l.drawn, plural(l.unnamed, "has", "have"), plural(l.unnamed, "is", "are"), listed(firstFew(l.nameless, 3)), cmp.Or(l.roomy, "a larger chart names more")))
 	}
 	return notes
+}
+
+// roomFor is the -w and -h, the canvas w by h grown a tenth at a time to
+// twice it, at which every box of tops (as they were before l laid them
+// out) has room for its name, top pixels down; "" at none, or on a
+// slide, whose size is its own.
+func (l *laying) roomFor(tops []any, w, h, top int, slide bool) string {
+	if l.unnamed == 0 || slide {
+		return ""
+	}
+	for tenths := 11; tenths <= 20; tenths++ {
+		wide, high := (w*tenths+50)/100*10, (h*tenths+50)/100*10
+		try := laying{text: l.text, header: l.header, lines: l.lines}
+		try.written(cloneBoxes(tops), area{8, float64(top), float64(wide - 16), float64(high - top - 8)}, 0)
+		if try.unnamed == 0 {
+			return fmt.Sprintf("-w %d -h %d names each", wide, high)
+		}
+	}
+	return ""
+}
+
+// cloneBoxes is a treemap's boxes, and theirs, copied, for a layout that
+// sets their labels to leave the drawn ones as they are.
+func cloneBoxes(items []any) []any {
+	out := make([]any, len(items))
+	for i, it := range items {
+		o := slices.Clone(objOf(it))
+		if kids := anyList(keyOf(o, "children")); kids != nil {
+			o = setKey(o, "children", cloneBoxes(kids))
+		}
+		out[i] = o
+	}
+	return out
 }
 
 // largestBoxes are the description's words for the largest boxes at the
