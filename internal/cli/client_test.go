@@ -314,7 +314,7 @@ func TestAnEdgeRateLimitIsSaidAsOne(t *testing.T) {
 	}
 	r, _ := askWith(t, []func(http.ResponseWriter){edge("")})
 	if r.code != exitcode.Limit.Int() || !strings.Contains(r.stderr, "Too many requests at once: the edge in front of the server refused a burst of requests") ||
-		!strings.Contains(r.stderr, "(rate_limited)\nsend fewer at once, and wait a few seconds before the next\n") || strings.Contains(r.stderr, "1015") {
+		!strings.Contains(r.stderr, "(rate_limited)\nsend fewer at once, and wait a few seconds before the next\n") || strings.Contains(r.stderr, "Error 1015") || strings.Contains(r.stderr, "owner's configuration") {
 		t.Errorf("no wait: %+v", r)
 	}
 	r, _ = askWith(t, []func(http.ResponseWriter){edge("10")}, "--no-retry")
