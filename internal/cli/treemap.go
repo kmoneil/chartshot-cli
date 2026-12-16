@@ -698,8 +698,13 @@ func (t *csvTable) sizeColumn(xi int, ask csvAsk) (int, []report.Warning, *repor
 // xAsked is -x, or where it is not given and the chart is a treemap, the
 // column of paths: as du writes them, after the sizes.
 func (t *csvTable) xAsked(ask csvAsk) string {
-	if ask.kind == "treemap" && ask.x == "" {
+	switch {
+	case ask.kind == "treemap" && ask.x == "":
 		return t.pathColumn()
+	case curveKind(ask.kind) && ask.x == "":
+		// The column of labels: 0 and 1, true and false, or with
+		// --positive the one holding it (t372).
+		return t.labelColumn(ask.positive)
 	}
 	return ask.x
 }

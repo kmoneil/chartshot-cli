@@ -47,7 +47,7 @@ var csvTasks = []Task{
 	{"names", "a series named, a title and a subtitle, the alt text", "--name, --title, --subtitle, --footnote"},
 	{"ratio", "one column as a percent of another, an order", "--ratio, --sort"},
 	{"top", "the largest kept, the rest added into Other", "--top"},
-	{"heatmap", "a grid of cells coloured by their numbers, a calendar of days", "--type heatmap, --type calendar, --colors"},
+	{"heatmap", "cells coloured by their numbers, a calendar of days", "--type heatmap, --type calendar, --colors"},
 	{"likert", "a survey's answers as shares", "--type likert, --totals"},
 	{"waterfall", "steps up and down from a start to a total", "--type waterfall"},
 	{"candles", "a broker's prices as candles, volume under them", "--type candlestick"},
@@ -61,7 +61,8 @@ var csvTasks = []Task{
 	{"print", "the chart's numbers as a table", "--print"},
 	{"tiles", "sparklines and number tiles, one a column", "--type sparkline, --type number, -d"},
 	{"split", "a panel for each series, small multiples", "--split, --across"},
-	{"sankey", "flows from one name to another, or what depends on what", "--type sankey, dependencies"},
+	{"sankey", "flows from name to name, or what depends on what", "--type sankey, dependencies"},
+	{"curves", "how well scores tell two labels apart", "--type roc, --type pr, --positive"},
 	{"treemap", "paths and their sizes, as boxes in boxes (du)", "--type treemap"},
 	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg, --plays"},
 }
@@ -86,7 +87,7 @@ var csvCommand = Command{
 		"numbers (a total that does not match, a gap), then how the file was\n" +
 		"read. Unless it draws, nothing is sent: it needs no network.",
 	Tasks: csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "candles", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "treemap", "draw"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "candles", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "curves", "treemap", "draw"},
 	More: "The file:\n" +
 		"A table written another way is read too, and stderr says as what:\n" +
 		"JSON, a list of objects (a row each, their keys the columns), a list\n" +
@@ -506,6 +507,17 @@ var csvCommand = Command{
 		"red, and stderr names each cycle. A cell is how many rows, or -y's\n" +
 		"sum, written in it with -y or --labels.\n" +
 		"\n" +
+		"Curves of scores (--type roc, --type pr):\n" +
+		"--type roc reads a row for each case, its label and a score from each\n" +
+		"model: -x is the labels (the first column of 0 and 1, or true and\n" +
+		"false), -y the scores (each column of numbers but x). Each model is\n" +
+		"its true positive rate against its false positive rate, from its\n" +
+		"highest score down, its AUC by its name, the diagonal dashed. --type\n" +
+		"pr is its precision against its recall, its average precision by its\n" +
+		"name, the base rate dashed. Rows of one score are one step. Labels of\n" +
+		"other words, or of more than two, need --positive NAME: the one a\n" +
+		"score should find, the rest the negatives.\n" +
+		"\n" +
 		"Paths and sizes (--type treemap):\n" +
 		"--type treemap reads a row for each path, split at /, and its size:\n" +
 		"-x is the paths (the first column with a / in it), -y the sizes (the\n" +
@@ -606,7 +618,8 @@ var csvCommand = Command{
 		bindSecondNames(fs)
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits); with -y of two or more, a panel for each name; with --type likert, a bar for each group in it")
-		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given)")
+		to := fs.String("to", "", "with --type sankey, the `COLUMN` of the names the flows end at (the first of names besides x when not given); with --type dependencies, of the names each row depends on")
+		positive := fs.String("positive", "", "with --type roc or pr, the `LABEL` a score should find, the rest the negatives (1 or true where the labels are 0 and 1, or true and false)")
 		columns := fs.Bool("columns", false, "print each column as csv reads it, what it holds (dates, numbers and their unit, labels, answers on a scale) and its blanks, and draw nothing")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
 		var missing listFlag
@@ -680,7 +693,7 @@ var csvCommand = Command{
 			commas := table.commaNames()
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
-			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
+			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, positive: *positive, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.first(), averages: rolling, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
 				window: window{*since, *until}, drawn: drawn}
@@ -724,7 +737,7 @@ var csvCommand = Command{
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.dependenciesMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
+			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.dependenciesMistake(), ask.curvesMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.sparklineMistake(); bad != "" {
@@ -807,7 +820,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "calendar", "sankey", dependencyKind, "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "calendar", "sankey", dependencyKind, rocKind, prKind, "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
@@ -1611,9 +1624,13 @@ type csvAsk struct {
 	x, y, kind, title string
 	// by is --by, the column of a long table's names.
 	by string
-	// to is --to, the column a sankey's flows end at.
-	to    string
-	split bool
+	// to is --to, the column a sankey's flows end at, or what a
+	// dependency matrix's rows depend on.
+	to string
+	// positive is --positive, the label a curve's score should find
+	// (curves).
+	positive string
+	split    bool
 	// name is --name's pairs, a series' name for its column's, and
 	// subtitle the line under the title.
 	name, subtitle string
@@ -1785,6 +1802,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return t.sankey(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	case dependencyKind:
 		return t.dependencies(xi, ask, around, append(readNotes, unlocalised(ask)...))
+	case rocKind, prKind:
+		return t.curves(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	case "treemap":
 		return t.treemap(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	}

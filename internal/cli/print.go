@@ -63,6 +63,10 @@ func printedX(kind, by, x, first string) string {
 		return cmp.Or(by, "question")
 	case "treemap":
 		return cmp.Or(x, "path")
+	case rocKind:
+		return "false positive rate"
+	case prKind:
+		return "recall"
 	}
 	return cmp.Or(x, first)
 }

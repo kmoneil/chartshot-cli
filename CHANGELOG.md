@@ -76,6 +76,13 @@ notes, and will not publish a version without one (RELEASING.md).
   there, are red, and stderr names each cycle. `-y` sums a weight into
   each cell. A repository's imports were drawn as a heatmap of each
   side's own names, nothing marking a cycle.
+- `chartshot csv --type roc` draws a file of labels and scores, a
+  column a model, as each model's ROC curve with its AUC by its name and
+  the diagonal dashed; `--type pr` as precision against recall, with
+  its average precision and the base rate. Rows of one score are one
+  step. Labels of 0 and 1, or true and false, are read as they are;
+  others name the positive with `--positive NAME`. The curves were
+  worked out by a script and their points typed into a line chart.
 - `chartshot url FILE -o seen.png` writes what the link draws beside
   the link printed, opened as a reader's browser opens it: with no key,
   so a link the key's plan draws and a reader's would not (past 4

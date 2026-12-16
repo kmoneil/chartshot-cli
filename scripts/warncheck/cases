@@ -92,3 +92,5 @@ four|survey-mean-n|survey.csv -x team -y rating --mean -n --max 5 --labels
 four|survey-likert-totals|survey.csv --type likert --totals --sort desc
 four|imports-deps|imports.csv --type dependencies
 four|packages-deps|packages.csv --type dependencies --title Package_dependencies
+four|classifier-roc|classifier.csv --type roc
+four|classifier-pr|classifier.csv --type pr --title Precision_and_recall

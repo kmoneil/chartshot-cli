@@ -21,7 +21,7 @@ type bounds struct{ top, bottom *float64 }
 func (b bounds) given() bool { return b.top != nil || b.bottom != nil }
 
 // noValueAxis is the types --max and --min have nothing to set on.
-var noValueAxis = []string{"pie", "sankey", "treemap", "number", "sparkline"}
+var noValueAxis = []string{"pie", "sankey", dependencyKind, "treemap", "number", "sparkline"}
 
 // boundsMistake is what is wrong with --max and --min as they were
 // given, or "".
@@ -37,6 +37,8 @@ func (a csvAsk) boundsMistake() string {
 		return fmt.Sprintf("%s sets the value axis's %s, and --type %s draws none", named, end(named), a.kind)
 	case a.kind == "likert":
 		return fmt.Sprintf("%s sets the value axis's %s, and --type likert's is the answers' shares, which it sets itself", named, end(named))
+	case curveKind(a.kind):
+		return fmt.Sprintf("%s sets the value axis's %s, and a curve's axes are rates, 0 to 1", named, end(named))
 	case b.top != nil && b.bottom != nil && *b.top <= *b.bottom:
 		return fmt.Sprintf("--max %s is not above --min %s", formatNumber(*b.top), formatNumber(*b.bottom))
 	case b.bottom != nil && a.fromZero:
