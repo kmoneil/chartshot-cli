@@ -27,7 +27,9 @@ const sparkFoot = 20
 // sparklineMistake is what is wrong with a call for sparklines, or with
 // -d without one: a sparkline is the line alone, so what names, labels
 // or measures a chart has nothing of its to act on. --target and --limit
-// are refused before it, for any type but bars' (derivedMistake).
+// are refused before it, for any type but bars' (derivedMistake). --unit
+// is taken: it writes nothing on the line, and its description says the
+// numbers in it, which said none where the file's cells name none (t350).
 func (a csvAsk) sparklineMistake() string {
 	if a.kind != "sparkline" {
 		if a.dir != "" && a.kind != "number" {
@@ -40,7 +42,7 @@ func (a csvAsk) sparklineMistake() string {
 		flag  string
 	}{
 		{a.title != "", "--title"}, {a.subtitle != "", "--subtitle"}, {a.split, "--split"}, {a.labels, "--labels"},
-		{len(a.highlight) > 0, "--highlight"}, {a.slide, "--slide"}, {a.unit != "", "--unit"}, {a.sort != "", "--sort"},
+		{len(a.highlight) > 0, "--highlight"}, {a.slide, "--slide"}, {a.sort != "", "--sort"},
 		{a.over != nil, "--over"},
 	} {
 		if f.given {

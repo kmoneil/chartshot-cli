@@ -54,12 +54,14 @@ func TestCSVDescribesWhatItsChartShows(t *testing.T) {
 		{"month,a\n2026-01,5\n2026-02,5\n", nil, "Line chart of a by month, 2026-01 to 2026-02: each 5."},
 		// Past three series, three said and the rest counted.
 		{"day,alpha,bravo,charlie,delta,echo\n2026-01-01,1,2,3,4,5\n2026-01-02,2,3,1,5,4\n2026-01-03,3,1,2,6,9\n", nil,
-			"Line chart of 5 series by day, 2026-01-01 to 2026-01-03. alpha: 1 to 3. bravo: 2 to 1, high 3 in 2026-01-02. charlie: 3 to 2, low 1 in 2026-01-02. And 2 more series."},
-		// No plain sentence: the type, what by what, and how many.
+			"Line chart of 5 series by day, 2026-01-01 to 2026-01-03. alpha: 1 to 3. bravo: 2 to 1, high 3 on 2026-01-02. charlie: 3 to 2, low 1 on 2026-01-02. And 2 more series."},
+		// No plain sentence: the type, what by what, and how many; a
+		// sankey, how much leaves where the flows start, and its largest
+		// flows (t350).
 		{months, []string{"--split"}, "Line chart of revenue and costs by month in 2 panels, 2026-01 to 2026-05."},
 		{months, []string{"--type", "scatter", "-x", "revenue", "-y", "costs"}, "Scatter chart of costs by revenue, 5 points."},
 		{"day,9,10,11\nMon,1,2,3\nTue,4,5,6\n", []string{"--type", "heatmap"}, "Heatmap of 9, 10 and 11 by day, 2 by 3 cells."},
-		{flows, []string{"--type", "sankey"}, "Sankey chart of amount by from and to, 4 flows between 5 names."},
+		{flows, []string{"--type", "sankey"}, "Sankey chart of amount by from and to, 4 flows between 5 names: 70 from Budget. Largest: Budget to People 50; People to Engineering 30; People to Sales 20."},
 		{answers, []string{"--type", "likert"}, "Likert chart of 2 questions (Easy to use and Fast): each a bar of the shares of its answers, Disagree to Strongly agree, of 4 rows."},
 	} {
 		r := csvIn(tc.csv, tc.args...)
@@ -163,6 +165,110 @@ func TestALinkLeavesOutADescriptionThatWouldNotFit(t *testing.T) {
 	} {
 		if got := withoutDescription([]byte(given)); string(got) != want || len(got) > 0 && !json.Valid(got) {
 			t.Errorf("%s: %s, want %s", given, got, want)
+		}
+	}
+}
+
+// A place along x is said with the word it takes: on a day, at a time of
+// day or a number, in a month, a year or a name. 'high 2,614 in
+// 2026-06-15' read wrong (t350).
+func TestADescriptionSaysOnADayAndAtATime(t *testing.T) {
+	for csv, want := range map[string]string{
+		"day,a\n2026-06-01,1\n2026-06-15,9\n2026-06-29,2\n":                              "high 9 on 2026-06-15.",
+		"day,a\n01.06.2026,1\n15.06.2026,9\n29.06.2026,2\n":                              "high 9 on 15.06.2026.",
+		"at,a\n2026-06-15 08:00,1\n2026-06-15 09:00,9\n2026-06-15 10:00,2\n":             "high 9 at 2026-06-15 09:00.",
+		"hour,a\n08:00,1\n09:00,9\n10:00,2\n":                                            "high 9 at 09:00.",
+		"dose,a\n0.5,1\n1,9\n2,2\n":                                                      "high 9 at 1.",
+		"month,a\n2026-05,1\n2026-06,9\n2026-07,2\n":                                     "high 9 in 2026-06.",
+		"month,a\nMay,1\nJun,9\nJul,2\n":                                                 "high 9 in Jun.",
+		"year,a\n2024,1\n2025,9\n2026,2\n":                                               "high 9 in 2025.",
+		"day,a,b\n2026-06-01,1,5\n2026-06-15,9,5\n2026-06-29,2,5\n":                      "a: 1 to 2, high 9 on 2026-06-15. b: each 5.",
+		"day,a\n2026-06-01,\n2026-06-15,9\n2026-06-29,\n":                                ": 9 on 2026-06-15.",
+		"at,a\n2026-06-15T08:00:00Z,1\n2026-06-15T09:00:00Z,9\n2026-06-15T10:00:00Z,2\n": "high 9 at 2026-06-15T09:00:00Z.",
+	} {
+		if got := descriptionOf(t, csvIn(csv)); !strings.HasSuffix(got, want) {
+			t.Errorf("%q:\n got %q\nwant it to end %q", csv, got, want)
+		}
+	}
+}
+
+// Each series is said short, its low and high left out from the last
+// back, before one is left out whole: the third of three was 'And 1
+// more series.' for want of room its neighbours' highs took (t350).
+func TestADescriptionShortensEachSeriesBeforeLeavingOneOut(t *testing.T) {
+	const downloads = "week,Linux,macOS,Windows\n2026-01-05,570,365,900\n2026-03-02,800,500,1100\n2026-06-15,2614,1954,2000\n2026-06-29,1947,1183,1700\n"
+	want := "Line chart of Linux, macOS and Windows by week, 2026-01-05 to 2026-06-29. Linux: 570 to 1,947, high 2,614 on 2026-06-15. macOS: 365 to 1,183, high 1,954 on 2026-06-15. Windows: 900 to 1,700."
+	if got := descriptionOf(t, csvIn(downloads)); got != want {
+		t.Errorf("\n got %q\nwant %q", got, want)
+	}
+
+	lead := strings.Repeat("x", 150) + "."
+	parts := []altPart{{" a: 1 to 2, high 99.", " a: 1 to 2."}, {" b: 1 to 2, high 99.", " b: 1 to 2."}, {" c: 1 to 2, high 99.", " c: 1 to 2."}}
+	if got := altFitted(lead, parts); got != lead+" a: 1 to 2, high 99. b: 1 to 2. c: 1 to 2." {
+		t.Errorf("the first in full, the rest short: %q", got)
+	}
+	lead = strings.Repeat("x", 165) + "."
+	if got := altFitted(lead, parts); got != lead+" a: 1 to 2. b: 1 to 2. c: 1 to 2." {
+		t.Errorf("each short: %q", got)
+	}
+	lead = strings.Repeat("x", 175) + "."
+	if got := altFitted(lead, parts); got != lead+" And 3 more series." {
+		t.Errorf("none fits: %q", got)
+	}
+	if got := altFittedAs(strings.Repeat("x", 150)+".", parts, "box", "boxes"); !strings.HasSuffix(got, " c: 1 to 2.") {
+		t.Errorf("all three fit: %q", got)
+	}
+	if got := altFittedAs(strings.Repeat("x", 170)+".", parts, "box", "boxes"); !strings.HasSuffix(got, ". a: 1 to 2. And 2 more boxes.") {
+		t.Errorf("a treemap's boxes: %q", got)
+	}
+	if got := descriptionOf(t, csvIn("path,KB\na,5\nb,4\nc,3\nd,2\ne,1\n", "--type", "treemap")); !strings.HasSuffix(got, " And 2 more boxes.") {
+		t.Errorf("a treemap's boxes are not series: %q", got)
+	}
+}
+
+// A chart against a target or a limit says which places miss it, after
+// its lead and before its series, its numbers as its labels write them:
+// a chart of spending against its plan said its series' ends and high,
+// and nothing of the red bars it was drawn for (t350).
+func TestADescriptionSaysWhatMissesItsTarget(t *testing.T) {
+	const spend = "month,spend,plan\n2026-01,48200,55000\n2026-02,57300,55000\n2026-03,71400,55000\n2026-04,58700,56000\n2026-05,54300,56000\n"
+	const ends = "Bar chart of spend by month, 2026-01 to 2026-05: 48,200 to 54,300, high 71,400 in 2026-03."
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--limit", "plan"}, "Bar chart of spend and plan by month, 2026-01 to 2026-05. 3 of 5 over plan: 2026-02, 2026-03 and 2026-04. spend: 48,200 to 54,300, high 71,400 in 2026-03. plan: 55,000 to 56,000."},
+		{[]string{"-y", "spend", "--limit", "56000"}, ends + " 3 of 5 over the limit of 56,000: 2026-02, 2026-03 and 2026-04."},
+		{[]string{"-y", "spend", "--limit", "80000"}, ends + " None of the 5 over the limit of 80,000."},
+		{[]string{"-y", "spend", "--limit", "50000,60000"}, ends + " 2 of 5 outside 50,000 to 60,000: 2026-01 and 2026-03."},
+		{[]string{"-y", "spend", "--target", "50000"}, ends + " 1 of 5 under the target of 50,000: 2026-01."},
+		{[]string{"-y", "spend", "--limit", "50000"}, ends + " 4 of 5 over the limit of 50,000: 2026-02, 2026-03, 2026-04 and 1 more."},
+	} {
+		if got := descriptionOf(t, csvIn(spend, tc.args...)); got != tc.want {
+			t.Errorf("%v:\n got %q\nwant %q", tc.args, got, tc.want)
+		}
+	}
+	if got := descriptionOf(t, csvIn("m,a\nJan,1\nFeb,9\n")); strings.Contains(got, " of 2 ") {
+		t.Errorf("no target, nothing said of one: %q", got)
+	}
+}
+
+// A sankey says how much leaves the names its flows start at, and its
+// largest flows, as many as fit, in amounts as its labels write them: it
+// said 12 flows between 13 names, and no euro (t350).
+func TestASankeyDescriptionSaysItsAmounts(t *testing.T) {
+	for _, tc := range []struct{ csv, want string }{
+		{"from,to,n\nSalary,Account,3000\nBonus,Account,500\nAccount,Rent,1200\nAccount,Savings,900\n",
+			"Sankey chart of n by from and to, 4 flows between 5 names: 3,500 from Salary and Bonus. Largest: Salary to Account 3,000; Account to Rent 1,200; Account to Savings 900."},
+		{"from,to,n\na,b,5\n", "Sankey chart of n by from and to, 1 flow between 2 names: 5 from a."},
+		{"from,to,n\na,x,1\nb,x,2\nc,x,3\nd,x,4\n", "Sankey chart of n by from and to, 4 flows between 5 names: 10 from 4 names. Largest: d to x 4; c to x 3; b to x 2."},
+		// As many of the largest as fit: two of three here.
+		{"Quelle;Ziel;Summe\nStadthaushalt 2027;Schulen;310.000,00 €\nStadthaushalt 2027;Straßen;145.500,00 €\nSchulen;Gehälter;225.000,00 €\nSchulen;Gebäude;85.000,00 €\nStraßen;Winterdienst;61.000,00 €\n",
+			"Sankey chart of Summe by Quelle and Ziel, 5 flows between 6 names: 455.500 € from Stadthaushalt 2027. Largest: Stadthaushalt 2027 to Schulen 310.000 €; Schulen to Gehälter 225.000 €."},
+	} {
+		got := descriptionOf(t, csvIn(tc.csv, "--type", "sankey"))
+		if got != tc.want || utf8.RuneCountInString(got) > altMost {
+			t.Errorf("%q:\n got %q\nwant %q", tc.csv, got, tc.want)
 		}
 	}
 }

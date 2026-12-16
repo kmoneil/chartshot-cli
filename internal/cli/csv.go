@@ -44,7 +44,7 @@ var csvTasks = []Task{
 	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, --median, -n, --ranges"},
 	{"every", "dates put into months, weeks or days, lows and highs", "--every, --low-high"},
 	{"every", "a noisy series as its rolling mean", "--rolling"},
-	{"names", "a series named, a title and a subtitle", "--name, --title, --subtitle, --footnote"},
+	{"names", "a series named, a title and a subtitle, the alt text", "--name, --title, --subtitle, --footnote"},
 	{"ratio", "one column as a percent of another, an order", "--ratio, --sort"},
 	{"top", "the largest kept, the rest added into Other", "--top"},
 	{"heatmap", "a grid of cells coloured by their numbers", "--type heatmap"},
@@ -221,6 +221,14 @@ var csvCommand = Command{
 		"raised over it. By hand, it is a graphic text: {\"graphic\": [{\"type\":\n" +
 		"\"text\", \"left\": 16, \"bottom\": 8, \"style\": {\"text\": \"Source: ...\",\n" +
 		"\"fontSize\": 11}}]}, with the grid's bottom raised by 20 for it.\n" +
+		"Each chart says what it shows in its aria description, the alt text\n" +
+		"render --html and url --markdown give it where --alt is not: its type,\n" +
+		"what by what, and each series' first and last number and its low or\n" +
+		"high, three series at most; a sankey's amounts and largest flows; and\n" +
+		"against --target or --limit, which miss it. It is 200 characters at\n" +
+		"most: each series' low and high go first, from the last back, then\n" +
+		"whole series, counted (And 1 more series.). --set\n" +
+		"aria.label.description=TEXT writes one's own.\n" +
 		"\n" +
 		"A percent of another column (--ratio), and --sort:\n" +
 		"--ratio errors/requests draws errors as a percent of requests, in\n" +
@@ -411,7 +419,8 @@ var csvCommand = Command{
 		"(gateway.json), and stdout is their paths: chartshot render\n" +
 		"DIR/*.json -d DIR then draws the row of them. DIR/order.txt holds\n" +
 		"the columns' order, which render --table's rows keep; and each file\n" +
-		"says what it shows, its numbers in full, for render --html's alt.\n" +
+		"says what it shows, its numbers in full, for render --html's alt,\n" +
+		"in --unit's unit where the file's cells name none (--unit req/min).\n" +
 		"--type number is a tile of one number of a column: its sum, --mean's,\n" +
 		"or --last's, its newest; written as the file writes it ($2,646,517),\n" +
 		"but short past a million ($2.6M) unless --full, and in a -d set with\n" +
@@ -523,7 +532,7 @@ var csvCommand = Command{
 		var labels labelsFlag
 		fs.Var(&labels, "labels", "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it; --labels all, every point's number too, up to 24 along a line")
 		var unit listFlag
-		fs.Var(&unit, "unit", "the `UNIT` of the numbers, on the axis and the labels: ms after each, % right after, $, £ or ¥ before (from the file's numbers, or % from a name such as uptime_pct, when not given); COLUMN=UNIT gives one column its own, as panels in other units want, more after commas or --unit again")
+		fs.Var(&unit, "unit", "the `UNIT` of the numbers, on the axis, the labels and the alt text: ms after each, % right after, $, £ or ¥ before (from the file's numbers, or % from a name such as uptime_pct, when not given); COLUMN=UNIT gives one column its own, as panels in other units want, more after commas or --unit again")
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450, or taller for panels)")
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
 		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow")

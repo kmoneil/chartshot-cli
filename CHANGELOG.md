@@ -14,6 +14,18 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- The description `chartshot csv` writes of a chart, its alt text,
+  says what the chart is drawn for. A sankey's says how much leaves the
+  names its flows start at and its largest flows, each in amount, where
+  it said only how many flows there were. A chart against `--target` or
+  `--limit` says which miss it: "3 of 11 over Plan: 2026-03, 2026-06
+  and 2026-10". A day is "on 2026-06-15" and a time "at 09:00", where
+  each was "in". To fit in 200 characters it left out a whole series
+  (the third of three) where leaving out the others' lows and highs
+  made room: those go first now, from the last series back, and `help
+  csv` says what is left out. A sparkline takes `--unit`, which its
+  description says its numbers in; it was refused. A treemap's boxes
+  past three are counted as boxes, not series.
 - `chartshot csv --type heatmap --print` of a file that is the grid (a
   confusion matrix, a cohort table) printed it turned over: the file's
   rows as columns under the file's own first header, so the row `cat,

@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -120,8 +122,8 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	}
 	o = append(o, kv{"series", []any{slices.Concat(
 		obj{{"type", "sankey"}, {"left", max(16, room.left)}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}}, series)}})
-	o = withDescription(o, altFitted(fmt.Sprintf("Sankey chart of %s by %s and %s, %d %s between %d names.",
-		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names)), nil))
+	o = withDescription(o, sankeySaid(fmt.Sprintf("Sankey chart of %s by %s and %s, %d %s between %d names",
+		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names)), flows, names, amount))
 
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
@@ -593,6 +595,38 @@ func firstFew(names []string, n int) []string {
 func through(flows []flow, n string) float64 {
 	in, out := inOut(flows, n)
 	return max(in, out)
+}
+
+// sankeySaid is a sankey's description, after its lead (the type, what
+// by what and the count): how much leaves the names nothing flows into,
+// then its largest flows, as many as fit, each in amount, as the chart's
+// labels write it. It said no amount at all, so a reader of the alt text
+// heard 12 flows between 13 names and not a euro of them (t350).
+func sankeySaid(lead string, flows []flow, names []string, amount func(float64) string) string {
+	var starts []string
+	total := 0.0
+	for _, n := range names {
+		if in, out := inOut(flows, n); in == 0 && out > 0 {
+			starts, total = append(starts, n), total+out
+		}
+	}
+	from := listed(starts)
+	if len(starts) > altSeries {
+		from = fmt.Sprintf("%d names", len(starts))
+	}
+	lead += fmt.Sprintf(": %s from %s.", amount(total), from)
+	largest := slices.Clone(flows)
+	slices.SortStableFunc(largest, func(a, b flow) int { return cmp.Compare(b.value, a.value) })
+	for k := min(len(largest), altSeries); k > 0 && len(flows) > 1; k-- {
+		said := make([]string, k)
+		for c, f := range largest[:k] {
+			said[c] = f.from + " to " + f.to + " " + amount(f.value)
+		}
+		if s := lead + " Largest: " + strings.Join(said, "; ") + "."; utf8.RuneCountInString(s) <= altMost {
+			return s
+		}
+	}
+	return altFitted(lead, nil)
 }
 
 // inOut is what flows into the name n, and what flows out of it.

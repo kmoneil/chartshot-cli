@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -57,6 +59,7 @@ func (p csvPlot) describe(names []string) string {
 		return ""
 	}
 	lead := kind + " of " + altNames(names) + " by " + t.header[xi]
+	missed := p.missSaid()
 	switch {
 	case p.split:
 		return altFitted(lead+fmt.Sprintf(" in %d panels, %s.", p.panelCount(), p.endsSaid()), nil)
@@ -80,18 +83,20 @@ func (p csvPlot) describe(names []string) string {
 	} else {
 		lead += ", " + p.endsSaid()
 	}
-	var parts []string
+	var parts []altPart
 	for c, i := range p.ys {
 		said := p.spanSaid(i)
 		if unordered {
 			said = p.extremesSaid(i)
 		}
-		if said == "" {
+		if said.full == "" {
 			continue
 		}
 		if len(p.ys) == 1 {
-			if one := lead + ": " + said + "."; utf8.RuneCountInString(one) <= altMost {
-				return one
+			for _, s := range []string{said.full, said.short} {
+				if one := lead + ": " + s + "." + missed; utf8.RuneCountInString(one) <= altMost {
+					return one
+				}
 			}
 			break
 		}
@@ -99,9 +104,9 @@ func (p csvPlot) describe(names []string) string {
 		if c < len(names) {
 			name = names[c]
 		}
-		parts = append(parts, " "+name+": "+said+".")
+		parts = append(parts, altPart{" " + name + ": " + said.full + ".", " " + name + ": " + said.short + "."})
 	}
-	return altFitted(lead+".", parts)
+	return altFitted(lead+"."+missed, parts)
 }
 
 // altNames is the series a description's lead names: each, three at
@@ -113,20 +118,45 @@ func altNames(names []string) string {
 	return listed(names)
 }
 
+// altPart is what a description says of one series: in full, and short,
+// with its low and its high, or its lowest, left out.
+type altPart struct{ full, short string }
+
 // altFitted is lead, then as many of parts as fit in altMost, three at
 // most, with a sentence for those left out; lead alone cut at a word
-// where even that is too long.
-func altFitted(lead string, parts []string) string {
-	for k := min(len(parts), altSeries); k >= 0; k-- {
-		s := lead + strings.Join(parts[:k], "")
-		if left := len(parts) - k; left > 0 {
-			s += fmt.Sprintf(" And %d more series.", left)
-		}
-		if utf8.RuneCountInString(s) <= altMost {
-			return s
+// where even that is too long. Each series is said short, from the last
+// back, before one is left out: a chart of three series lost its third
+// to 'And 1 more series.' for want of room its neighbours' highs took,
+// and no reader of it knew why (t350).
+func altFitted(lead string, parts []altPart) string {
+	return altFittedAs(lead, parts, "series", "series")
+}
+
+// altFittedAs is altFitted with the parts called one or many where those
+// left out are counted: a treemap's are boxes, not series.
+func altFittedAs(lead string, parts []altPart, one, many string) string {
+	for m := min(len(parts), altSeries); m >= 0; m-- {
+		for k := m; k >= 0; k-- {
+			if s := altJoined(lead, parts, m, k, one, many); utf8.RuneCountInString(s) <= altMost {
+				return s
+			}
 		}
 	}
 	return cutAtWord(lead, altMost)
+}
+
+// altJoined is lead, then the first m of parts, the first k of those in
+// full and the rest short, and a sentence counting the parts left out.
+func altJoined(lead string, parts []altPart, m, k int, one, many string) string {
+	var b strings.Builder
+	b.WriteString(lead)
+	for c, part := range parts[:m] {
+		b.WriteString(map[bool]string{true: part.full, false: part.short}[c < k])
+	}
+	if left := len(parts) - m; left > 0 {
+		fmt.Fprintf(&b, " And %d more %s.", left, plural(left, one, many))
+	}
+	return b.String()
 }
 
 // cutAtWord is s, cut at the last space before most characters with an
@@ -173,8 +203,9 @@ func (p csvPlot) unorderedX() bool {
 
 // spanSaid is column i along x: its first number and its last, then its
 // low and its high where each is neither, in the order they come:
-// 10 to 16, low 3 in Mar. "" where it holds no number.
-func (p csvPlot) spanSaid(i int) string {
+// 10 to 16, low 3 in Mar; short, without the low and the high. "" where
+// it holds no number.
+func (p csvPlot) spanSaid(i int) altPart {
 	t := p.t
 	first, last, lo, hi := -1, -1, -1, -1
 	var vs = make([]float64, len(t.rows))
@@ -197,14 +228,17 @@ func (p csvPlot) spanSaid(i int) string {
 	}
 	switch {
 	case first < 0:
-		return ""
+		return altPart{}
+	case first == last:
+		// One number, and where: 9 on 2026-06-15, not 'each 9'.
+		one := p.numberSaid(i, vs[first]) + " " + p.placeWord(p.xAt(first)) + " " + p.xAt(first)
+		return altPart{one, one}
 	case vs[lo] == vs[hi]:
-		return "each " + p.numberSaid(i, vs[lo])
+		each := "each " + p.numberSaid(i, vs[lo])
+		return altPart{each, each}
 	}
 	said := p.numberSaid(i, vs[first]) + " to " + p.numberSaid(i, vs[last])
-	if first == last {
-		said = p.numberSaid(i, vs[first]) + " in " + p.xAt(first)
-	}
+	short := said
 	type extreme struct {
 		r    int
 		word string
@@ -220,14 +254,37 @@ func (p csvPlot) spanSaid(i int) string {
 		ends[0], ends[1] = ends[1], ends[0]
 	}
 	for _, e := range ends {
-		said += fmt.Sprintf(", %s %s in %s", e.word, p.numberSaid(i, vs[e.r]), p.xAt(e.r))
+		said += fmt.Sprintf(", %s %s %s %s", e.word, p.numberSaid(i, vs[e.r]), p.placeWord(p.xAt(e.r)), p.xAt(e.r))
 	}
-	return said
+	return altPart{said, short}
+}
+
+// clock is a time of day alone: 08:30, 23:55:00.
+var clock = regexp.MustCompile(`^([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d)?$`)
+
+// placeWord is the word a description says before s, a place along x:
+// on a day (on 2026-06-15), at a time of day or a number (at 14:00, at
+// 2026-06-15 14:00, at 2.5), and in a month, a year or a name (in Mar,
+// in 2026-06, in West). 'high 2,614 in 2026-06-15' read wrong (t350).
+func (p csvPlot) placeWord(s string) string {
+	switch {
+	case writtenAs("2006-01-02", s) || writtenAs("2.1.2006", s):
+		return "on"
+	case clock.MatchString(s) || p.xKind == "numbers":
+		return "at"
+	case year.MatchString(s) || writtenAs("2006-01", s) || writtenAs("01.2006", s):
+		return "in"
+	}
+	if _, ok := whenIn(s, time.UTC); ok {
+		return "at"
+	}
+	return "in"
 }
 
 // extremesSaid is column i's highest and lowest, and where: highest West
-// 42, lowest North 7. "" where it holds no number.
-func (p csvPlot) extremesSaid(i int) string {
+// 42, lowest North 7; short, the highest alone. "" where it holds no
+// number.
+func (p csvPlot) extremesSaid(i int) altPart {
 	t := p.t
 	lo, hi := -1, -1
 	var vs = make([]float64, len(t.rows))
@@ -246,11 +303,52 @@ func (p csvPlot) extremesSaid(i int) string {
 	}
 	switch {
 	case lo < 0:
-		return ""
+		return altPart{}
 	case vs[lo] == vs[hi]:
-		return "each " + p.numberSaid(i, vs[lo])
+		each := "each " + p.numberSaid(i, vs[lo])
+		return altPart{each, each}
 	}
-	return fmt.Sprintf("highest %s %s, lowest %s %s", p.xAt(hi), p.numberSaid(i, vs[hi]), p.xAt(lo), p.numberSaid(i, vs[lo]))
+	highest := fmt.Sprintf("highest %s %s", p.xAt(hi), p.numberSaid(i, vs[hi]))
+	return altPart{highest + fmt.Sprintf(", lowest %s %s", p.xAt(lo), p.numberSaid(i, vs[lo])), highest}
+}
+
+// missSaid is a sentence of the places along x that miss a chart's
+// target or limit, after a space (t350): 3 of 11 over Plan: 2026-03,
+// 2026-06 and 2026-10. A chart of spending against its plan said each
+// series' ends and its high, and not the red bars it was drawn for. ""
+// with no target, and on a forest plot, whose line is no target.
+func (p csvPlot) missSaid() string {
+	if p.target == nil || p.t.interval != nil || len(p.ys) == 0 {
+		return ""
+	}
+	g, vi := *p.target, p.ys[0]
+	how, what := g.missWords(p.t.header[p.ys[len(p.ys)-1]])
+	// The target's numbers as the labels write them, as the rest is: the
+	// limit of 56.000 €, not of 56000.
+	switch {
+	case g.ranged:
+		what = p.numberSaid(vi, g.low) + " to " + p.numberSaid(vi, g.level)
+	case !g.column:
+		what = "the " + g.word() + " of " + p.numberSaid(vi, g.level)
+	}
+	if p.lowHigh != "" && p.t.lowHigh != nil {
+		how = "with a row " + how
+	}
+	rows := p.missedRows()
+	n := len(rows)
+	if n == 0 {
+		return fmt.Sprintf(" None of the %d %s %s.", len(p.t.rows), how, what)
+	}
+	// Each place as the file writes it, as the ends and the highs are.
+	missed := make([]string, min(n, altSeries))
+	for c := range missed {
+		missed[c] = p.xAt(rows[c])
+	}
+	which := listed(missed)
+	if n > altSeries {
+		which = strings.Join(missed, ", ") + fmt.Sprintf(" and %d more", n-altSeries)
+	}
+	return fmt.Sprintf(" %d of %d %s %s: %s.", n, len(p.t.rows), how, what, which)
 }
 
 // pieSaid is a pie's slices after its lead: how many, and the largest

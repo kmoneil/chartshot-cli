@@ -227,12 +227,7 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 			continue
 		}
 		low, high = p.reach(row, v, low, high)
-		aim, has := g.level, true
-		if g.column {
-			var none bool
-			aim, none, _ = t.cell(p.ys[1], row[p.ys[1]])
-			has = !none
-		}
+		aim, has := p.aimOf(row)
 		if !has {
 			data = append(data, plain(v))
 			continue
@@ -266,6 +261,35 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 		}
 	}
 	return data, missed, low, high, labelled
+}
+
+// aimOf is row's target: the one number, or its cell of the targets'
+// column; false where that cell is empty.
+func (p csvPlot) aimOf(row []string) (float64, bool) {
+	if !p.target.column {
+		return p.target.level, true
+	}
+	aim, none, _ := p.t.cell(p.ys[1], row[p.ys[1]])
+	return aim, !none
+}
+
+// missedRows are the rows whose number misses its target, as held
+// draws them in red.
+func (p csvPlot) missedRows() []int {
+	var rows []int
+	vi := p.ys[0]
+	for r, row := range p.t.rows {
+		v, gap, _ := p.t.cell(vi, row[vi])
+		if gap {
+			continue
+		}
+		if aim, has := p.aimOf(row); has {
+			if missing, _, _ := p.misses(row, v, aim); missing {
+				rows = append(rows, r)
+			}
+		}
+	}
+	return rows
 }
 
 // shortOf is the places of the bars of labelled that stop just short of

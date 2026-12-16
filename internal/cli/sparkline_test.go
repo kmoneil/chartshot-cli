@@ -56,6 +56,16 @@ func TestCSVDrawsASparkline(t *testing.T) {
 		string(asked.Settings) != `{"width":240,"height":60}` {
 		t.Errorf("--json: %v %s", err, r.stdout)
 	}
+	// --unit is taken, and said in the description alone: a file whose
+	// cells name no unit had sparklines whose alternative text said none,
+	// and --unit was refused (t350). The line is the same.
+	unit := chartOf(optionOf(t, csvIn(signupsCSV, "--type", "sparkline", "-y", "pro", "--unit", "{value} users")))
+	if got := jsonOf(unit["aria"]); got != `{"enabled":true,"label":{"description":"pro by month, Jan to Mar: between 184 users and 233 users, the last 233 users"}}` {
+		t.Errorf("--unit: %s", got)
+	}
+	if jsonOf(unit["series"]) != jsonOf(o["series"]) || jsonOf(unit["yAxis"]) != jsonOf(o["yAxis"]) {
+		t.Errorf("--unit drew something: %s", jsonOf(unit))
+	}
 }
 
 // Dates are spaced by time, on a time axis that is not shown, and the dot

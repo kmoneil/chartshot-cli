@@ -548,8 +548,8 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 		{"levels", []any{obj{{"upperLabel", obj{{"show", false}}}, {"itemStyle", obj{{"borderWidth", 0}, {"gapWidth", 4}}}}, obj{{"itemStyle", obj{{"gapWidth", 2}}}}}},
 		{"data", tops},
 	}}})
-	o = withDescription(o, altFitted(fmt.Sprintf("Treemap of %s by %s, %d %s in %d %s, %s in all.", t.header[vi], t.header[xi],
-		l.drawn, plural(l.drawn, "box", "boxes"), l.deepest, plural(l.deepest, "level", "levels"), amount(all)), largestBoxes(tops, all, amount)))
+	o = withDescription(o, altFittedAs(fmt.Sprintf("Treemap of %s by %s, %d %s in %d %s, %s in all.", t.header[vi], t.header[xi],
+		l.drawn, plural(l.drawn, "box", "boxes"), l.deepest, plural(l.deepest, "level", "levels"), amount(all)), largestBoxes(tops, all, amount), "box", "boxes"))
 
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
@@ -624,7 +624,7 @@ func cloneBoxes(items []any) []any {
 
 // largestBoxes are the description's words for the largest boxes at the
 // top, each with its share of the whole: what a treemap is read for.
-func largestBoxes(tops []any, all float64, amount func(float64) string) []string {
+func largestBoxes(tops []any, all float64, amount func(float64) string) []altPart {
 	type top struct {
 		name string
 		size float64
@@ -635,9 +635,10 @@ func largestBoxes(tops []any, all float64, amount func(float64) string) []string
 		sizes = append(sizes, top{fmt.Sprint(keyOf(b, "name")), boxSize(b)})
 	}
 	slices.SortStableFunc(sizes, func(a, b top) int { return cmp.Compare(b.size, a.size) })
-	parts := make([]string, len(sizes))
+	parts := make([]altPart, len(sizes))
 	for n, s := range sizes {
-		parts[n] = fmt.Sprintf(" %s: %s, %s.", s.name, amount(s.size), percentOf(s.size, all))
+		said := fmt.Sprintf(" %s: %s, %s.", s.name, amount(s.size), percentOf(s.size, all))
+		parts[n] = altPart{said, said}
 	}
 	return parts
 }
