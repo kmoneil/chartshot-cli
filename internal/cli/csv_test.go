@@ -1558,9 +1558,9 @@ const negatives = "month,profit,cash,returns\n2026-01,1200,-300,-40\n2026-02,-85
 // has (t189): the server put each at the axis's line, away from its bar,
 // and a panel of returns all under 0 had all six over its name. Where
 // the end has no room for it over the axis's lowest number, -75 over
-// -80 in a panel 29 px high (the last of three in 300), it is inside the
-// end, as -40 and -60 are. Bars that lie, and the
-// parts of a stack, keep theirs.
+// -80 in a plot 38 px high (the last of three equal panels in 300,
+// t389), it is inside the end, as -60 is. Bars that lie,
+// and the parts of a stack, keep theirs.
 func TestCSVWritesANumberUnderZeroPastItsBar(t *testing.T) {
 	positions := func(o map[string]any, n int) []string {
 		var out []string
@@ -1584,7 +1584,7 @@ func TestCSVWritesANumberUnderZeroPastItsBar(t *testing.T) {
 		t.Errorf("returns side by side: %s", got)
 	}
 	o = chartOf(optionOf(t, csvIn(negatives, "--type", "bar", "--labels", "--split", "-w", "400", "-h", "300")))
-	if got := strings.Join(positions(o, 2), " "); got != "insideBottom bottom insideBottom bottom insideBottom bottom" {
+	if got := strings.Join(positions(o, 2), " "); got != "bottom bottom insideBottom bottom insideBottom bottom" {
 		t.Errorf("returns stacked, 300 high: %s", got)
 	}
 	for _, kind := range []string{"bar-horizontal", "stacked-bars"} {
@@ -2155,6 +2155,62 @@ func TestCSVStartsEachPanelsNameAtItsLine(t *testing.T) {
 		if slices.Contains(args, "--slide") && path(t, o, "yAxis", 0, "nameTextStyle", "fontSize") == nil {
 			t.Errorf("--slide: no font size: %s", jsonOf(path(t, o, "yAxis", 0)))
 		}
+	}
+}
+
+// panelHeights is the height of each of a file's grids, in pixels of the
+// height it carries: an edge is pixels, or a share of it ("37.7%").
+func panelHeights(t *testing.T, body map[string]any) []float64 {
+	t.Helper()
+	height, _ := body["height"].(float64)
+	at := func(v any) float64 {
+		if s, ok := v.(string); ok {
+			share, err := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
+			if err != nil {
+				t.Fatalf("an edge %q", s)
+			}
+			return share * height / 100
+		}
+		return v.(float64)
+	}
+	var out []float64
+	for _, g := range path(t, body, "option", "grid").([]any) {
+		g := g.(map[string]any)
+		out = append(out, math.Round(height-at(g["top"])-at(g["bottom"])))
+	}
+	return out
+}
+
+// A stack is laid out in -h's height, the height its file carries
+// (t389): its margins keep their pixels, its gaps scale with it, and the
+// panels share the rest, as equal as whole pixels make them. Laid out in the stack's
+// own 750 and drawn at 300, a title and subtitle with the legend under
+// them put the first panel's bottom over its top, and it drew nothing
+// (W1214). Where the margins take all of -h, the note says none draws.
+func TestCSVStackIsLaidOutInTheHeightAsked(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("month,region,sales,costs\n")
+	for m := 1; m <= 6; m++ {
+		for r, region := range []string{"north", "south", "west"} {
+			fmt.Fprintf(&b, "2026-%02d,%s,%d,%d\n", m, region, 100000+m*1000+r*7000, 70000+m*900)
+		}
+	}
+	regions := b.String()
+	titled := []string{"--by", "region", "-y", "sales,costs", "--title", "Sales_and_costs_by_region", "--subtitle", "Monthly,_2026", "-w", "400"}
+	for _, h := range []string{"300", "500", "900"} {
+		body := optionOf(t, csvIn(regions, append(titled, "-h", h)...))
+		heights := panelHeights(t, body)
+		if len(heights) != 3 || slices.Min(heights) <= 0 || slices.Max(heights)-slices.Min(heights) > 2 {
+			t.Errorf("-h %s: panels %v high", h, heights)
+		}
+	}
+	r := csvIn(regions, append(titled, "-h", "150")...)
+	if !strings.Contains(r.stderr, "chartshot csv: 3 panels: -h 150 leaves them no room, and none draws: -h 750 or taller gives room in each") {
+		t.Errorf("-h 150: %s", r.stderr)
+	}
+	// With no -h the file carries the stack's own height, laid out in it.
+	if body := optionOf(t, csvIn(regions, titled...)); body["height"] != 750.0 || slices.Min(panelHeights(t, body)) < 150 {
+		t.Errorf("no -h: %v at %v", panelHeights(t, body), body["height"])
 	}
 }
 
@@ -4319,6 +4375,36 @@ func TestCSVLabelsAnAverageToAPlaceMoreThanItsCells(t *testing.T) {
 	o = optionOf(t, csvIn(scores, "-x", "role", "-y", "score", "--mean", "--limit", "5.75", "--labels"))
 	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label", "formatter")); got != `"+0.028"` {
 		t.Errorf("a miss: %s", jsonOf(path(t, o, "series", 0, "data")))
+	}
+}
+
+// A Likert chart's questions have at most the left three fifths of the
+// image, so that its bars keep the rest (t389): at 160 wide the left was
+// 150 for an 18-character question, past the image less its right
+// margin, and no bar drew (W1214). Where a question is longer than the
+// room, the note says so, and how one is given a shorter name.
+func TestCSVLikertLeavesItsBarsRoomInANarrowImage(t *testing.T) {
+	const survey = "id,The docs are clear,Builds are fast,Reviews are timely\n" +
+		"1,Agree,Disagree,Strongly agree\n2,Neutral,Agree,Disagree\n3,Strongly agree,Agree,Agree\n"
+	const long = "the longest question is 18 characters, and the left of the image has room for 10: --name COLUMN=NAME gives one a shorter name"
+	for _, c := range []struct {
+		args []string
+		left float64
+		said bool
+	}{
+		{nil, 150, false},
+		{[]string{"-w", "400"}, 150, false},
+		{[]string{"-w", "160", "-h", "160"}, 94, true},
+	} {
+		r := csvIn(survey, append([]string{"--type", "likert"}, c.args...)...)
+		grid := path(t, chartOf(optionOf(t, r)), "grid").(map[string]any)
+		width := 600.0
+		if len(c.args) > 0 {
+			width, _ = strconv.ParseFloat(c.args[1], 64)
+		}
+		if grid["left"] != c.left || width-c.left-grid["right"].(float64) < 40 || strings.Contains(r.stderr, long) != c.said {
+			t.Errorf("%v: grid %v\n%s", c.args, grid, r.stderr)
+		}
 	}
 }
 

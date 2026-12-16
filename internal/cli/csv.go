@@ -2373,7 +2373,10 @@ func (p csvPlot) tall() int {
 	if !p.split {
 		return 0
 	}
-	if l := p.layout(p.splitLeft()); l.cols == 1 || l.carried {
+	switch l := p.layout(p.splitLeft()); {
+	case l.cols == 1:
+		return l.own
+	case l.carried:
 		return l.height
 	}
 	return 0
@@ -2586,7 +2589,13 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	option, layout := p.splitOption()
 	option = p.ends(p.recoloured(option))
 	notes = append(notes, nonEmpty([]string{p.turnNote(option), layout.gridNote()})...)
-	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.height, layout.need, p.given == 0, p.given); note != "" && layout.cols == 1 {
+	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.own, layout.need, p.given == 0, p.given); note != "" && layout.cols == 1 {
+		if layout.panel <= 0 {
+			// Its margins and gaps take all of -h's height: the server
+			// warns that each grid draws nothing (W1214), and "their
+			// labels crowd" said less than that (t389).
+			note = fmt.Sprintf("%d panels: -h %d leaves them no room, and none draws: -h %d or taller gives room in each", layout.count, p.given, layout.own)
+		}
 		notes = append(notes, note+p.acrossHint())
 	}
 	if unit := unitNamed(p.t.unit(p.ys[0])); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return unitNamed(p.t.unit(i)) != unit }) {
@@ -3614,6 +3623,12 @@ func (p csvPlot) layout(left int) panels {
 	// ones' 16 pixels (t167).
 	_, reach := p.nameTurn(nil)
 	stacked := layPanels(count, p.panelTop(), 44+max(0, reach-16))
+	if p.given > 0 {
+		// The file carries -h's height, so the edges between panels are
+		// shares of it: shares of the stack's own, at -h 300 they put the
+		// first panel's bottom over its top, and it drew nothing (t389).
+		stacked = stacked.in(p.given)
+	}
 	width, height := p.box()
 	if height == 0 || stacked.need <= height || width*3 < height*4 {
 		return stacked
@@ -3850,14 +3865,17 @@ func (p csvPlot) panelAxes(l panels) []any {
 // panels is --split's layout of count panels, in cols columns: room
 // above each for its axis's name, and below the last for the x labels
 // and the mark drawn there without an account. It is laid out for
-// height, and side by side for width, at which the panels are equal and
-// each has room; drawn at another, the margins keep their pixels and the
-// panels share the rest.
+// height, and side by side for width, at which the panels are equal; at
+// own or taller each has room. The edges between panels are shares of
+// height, so drawn at another the first panel's top keeps its pixels
+// while its bottom moves: a stack is laid out for -h's height where one
+// is given (t389), its gaps scaled with it.
 type panels struct {
 	count, top, bottom, gap, panel, height int
-	// need is the least height a stack has room at: height is it rounded
-	// up to a fifty, and a -h between the two is no crowding (t246).
-	need int
+	// need is the least height a stack has room at: own is it rounded up
+	// to a fifty, the height a file carries where -h gives none, and a
+	// -h between the two is no crowding (t246).
+	need, own int
 	// cols is how many panels are side by side, 1 for a stack; wide is
 	// each one's width, room the first one's y labels' before it, right
 	// the room after the last, and inner the room from one plot's end to
@@ -3877,10 +3895,24 @@ const minPanelWidth = 100
 // over the first for a title or a legend, and bottom under the last for
 // its names and the mark.
 func layPanels(count, top, bottom int) panels {
-	l := panels{count: count, top: top, bottom: bottom, gap: 48, panel: 160, cols: 1}
+	l := panels{count: count, top: top, bottom: bottom, gap: stackGap, panel: 160, cols: 1}
 	l.need = max(400, l.top+l.bottom+(count-1)*l.gap+count*l.panel)
-	l.height = (l.need + 49) / 50 * 50
-	l.panel = (l.height - l.top - l.bottom - (count-1)*l.gap) / count
+	l.own = (l.need + 49) / 50 * 50
+	return l.in(l.own)
+}
+
+// stackGap is the room between panels one above the next, for the name
+// over each, at the stack's own height.
+const stackGap = 48
+
+// in is the stack l laid out in a canvas height high: its margins as
+// they are, its gaps the share of it they are at its own height, and the
+// panels sharing the rest equally. Under its need they crowd; at 150
+// high, gaps kept whole left three panels none (t389).
+func (l panels) in(height int) panels {
+	l.height = height
+	l.gap = (stackGap*height + l.own/2) / l.own
+	l.panel = (height - l.top - l.bottom - (l.count-1)*l.gap) / l.count
 	return l
 }
 

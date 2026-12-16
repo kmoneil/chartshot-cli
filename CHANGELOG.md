@@ -85,6 +85,18 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv`'s panels one above the next, given `-h`, are laid
+  out in it, equal. Laid out for their own height, with the edges
+  between them shares of it, the first panel's bottom moved with `-h`
+  and its top did not: three panels under a title, a subtitle and a
+  legend at `-h 300` drew the first one empty, and at `-h 900` the
+  panels differed by 20 pixels. Where `-h` leaves them no room at all,
+  stderr says none draws, and the height that has room.
+- `chartshot csv --type likert` in a narrow image leaves its bars room:
+  a question's labels take at most three fifths of the width. At
+  `-w 160` they took 150 pixels for an 18-character question, and no
+  bar drew; stderr says the room a question has, and that `--name`
+  gives a long one a shorter name.
 - A request that reached no server says whether it went through a
   proxy, by its host alone, or that `HTTPS_PROXY` is not set, and
   `chartshot help mcp` says a host passes the proxy in `env`: a host

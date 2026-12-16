@@ -533,17 +533,12 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	for _, a := range given {
 		legend = append(legend, a.name)
 	}
-	const most = 40 // the characters of a question that the left of the image has room for
-	top := 16
-	var o obj
-	if ask.title != "" {
-		o = append(o, kv{"title", obj{{"text", ask.title}, {"left", 16}, {"top", 12}}})
-		top = 48
-	}
-	round := func(v float64) float64 { return math.Ceil((v+1)/5) * 5 }
-	gridLeft := 24 + 7*min(longest, most)
 	// The height each bar needs, and the height drawn: a slide's bars
 	// and text are a third larger, in an image 450 high.
+	top := 16
+	if ask.title != "" {
+		top = 48
+	}
 	height, drawnHigh := top+48+46*len(qs), 400
 	if ask.slide {
 		height, drawnHigh = height*4/3, 450
@@ -555,6 +550,17 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		tall = height
 	}
 	wide, usual := ask.likertWide(tall)
+	// most is the characters of a question that the left of the image
+	// has room for: 40, or fewer where three fifths of the image is less,
+	// so that the bars keep the rest. At 160 wide, 40 characters' room
+	// was wider than the image, and no bar drew (W1214, t389).
+	most := max(1, min(40, (usual*3/5-24)/7))
+	var o obj
+	if ask.title != "" {
+		o = append(o, kv{"title", obj{{"text", ask.title}, {"left", 16}, {"top", 12}}})
+	}
+	round := func(v float64) float64 { return math.Ceil((v+1)/5) * 5 }
+	gridLeft := 24 + 7*min(longest, most)
 	room := ask.totalsRoom(gridLeft, usual, left+right)
 	lo, hi := -round(left+room), round(right+room)
 	small := smallShare(gridLeft, hi-lo, usual)
