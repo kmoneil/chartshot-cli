@@ -340,7 +340,8 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 		noun:     "diagram",
 		// A diagram left whole where a shape was asked (W0133) is at no
 		// line of it, as a text too wide for --cols is.
-		hint: diagramHintFor(warnings) + wrapHint(r, warnings),
+		hint:  diagramHintFor(warnings) + wrapHint(r, warnings),
+		label: diagramAlt(r.Source, a.Description),
 	}
 	d.width, d.height, d.pixelRatio = diagramSize(a, r)
 	if dest.format == "txt" {

@@ -44,7 +44,7 @@ var renderCommand = Command{
 		"an image or replaces a good one.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help render`.",
-	Parts: []string{"text", "played", "body", "style", "several", "dark", "print", "diagram"},
+	Parts: []string{"text", "played", "body", "style", "several", "dark", "print", "page", "diagram"},
 	More: "As text (--txt, --ansi, --cols, --rows, --ascii):\n" +
 		"--txt draws the chart as text, for a terminal or a code block, which can\n" +
 		"be read back: bars and areas fill with a pattern a series, lines draw in\n" +
@@ -137,6 +137,14 @@ var renderCommand = Command{
 		"600 is 2100 pixels wide). An SVG drawn at a length carries it as its\n" +
 		"width and height, and prints sharp at any size. csv and panels take\n" +
 		"them too, their files carrying the pixels.\n" +
+		"\n" +
+		"An SVG for a page:\n" +
+		"An SVG's ids begin with its file's name (spending-c0 in spending.svg),\n" +
+		"so several inlined in one page keep their own clip paths and markers;\n" +
+		"on stdout, with chart- and a hash of it. Its root is role img, named\n" +
+		"by the option's aria description, which the server writes, or else by\n" +
+		"a title: the chart's title or a diagram's, with the server's words for\n" +
+		"what it draws, as --html's alt is.\n" +
 		"\n" +
 		"A diagram in Mermaid (--mermaid, --wrap, --shape, --page, --legend):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
@@ -597,6 +605,7 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 		noun:        "option",
 		hint:        chartHint(warningsOf(a.Warnings), r.Option),
 		description: a.Description,
+		label:       altText("", r.Option, a.Description),
 	}
 	if api.IsText(dest.format) {
 		d.text = a.Text
@@ -639,6 +648,10 @@ type drawing struct {
 	printed *report.Printed
 	// description is the server's words for what was drawn, or "".
 	description string
+	// label is an SVG's name for a page, its title (svgForPage): the
+	// option's aria description, or its title, or a diagram's, each with
+	// the server's words, as --html's alt is.
+	label string
 }
 
 // write puts the drawing in its destination, file or stdout, and is the
@@ -675,6 +688,7 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, j judgi
 		d.bytes = withDPI(d.bytes, dpi)
 	case dest.format == "svg":
 		d.bytes = svgOnPaper(d.bytes, dest.paper, d.width, d.height)
+		d.bytes = svgForPage(d.bytes, svgIDPrefix(dest.path, d.bytes), d.label)
 	}
 	rep := report.Report{
 		Exit:     exitcode.OK,

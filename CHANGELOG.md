@@ -135,6 +135,14 @@ notes, and will not publish a version without one (RELEASING.md).
   it through. The number stands past the whisker's end, over the high
   (under the low for a bar below 0), and the axis is a step longer
   where the farthest has no room.
+- An SVG's ids were the same in every file (`c0`, `p0`), so several
+  inlined in one page took each other's clip paths and markers. Each
+  id, and each reference to it, now begins with the file's name
+  (`spending-c0` in `spending.svg`; on stdout, `chart-` and a hash). An
+  SVG with no accessible name, a chart with no aria description or a
+  diagram with no `accTitle`, is given one: `role="img"` and a title
+  of the chart's or the diagram's title and the server's words for it,
+  as `--html`'s alt is.
 
 ## [0.4.5] - 2026-12-15
 
