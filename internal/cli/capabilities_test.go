@@ -44,10 +44,10 @@ func TestCapabilitiesPrintsTheServersAnswer(t *testing.T) {
 	for _, part := range []string{
 		"  themes      default, dark, paper, pastel, cool, soft, mint, crimson, vivid, bold\n",
 		"  defaults    width 600, height 400, format png, pixelRatio 1, theme default, background auto, locale en, timeZone UTC, checkColors false, columns 80, rows none, ascii false, plays 0\n",
-		"  limits           anonymous  free       paid\n",
-		"  perMinute        30         60         300\n",
-		"  perDay           100        250        none\n",
-		"  animatedPixels   1000000    2000000    4000000\n",
+		"  limits              anonymous  free       paid\n",
+		"  perMinute           30         60         300\n",
+		"  perDay              100        250        none\n",
+		"  animatedPixels      1000000    2000000    4000000\n",
 		"\nwhat does not draw here:\n  - The map series and the geo component:",
 	} {
 		if !strings.Contains(r.stdout, part) {
@@ -90,7 +90,7 @@ func TestCapabilitiesLimitsAlone(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	for _, want := range []string{
-		"a chart's limits, each plan's:\n  limits           anonymous (yours)  free       paid\n  perMinute        30                 60         300\n",
+		"a chart's limits, each plan's:\n  limits              anonymous (yours)  free       paid\n  perMinute           30                 60         300\n",
 		"\n\na diagram's limits, each plan's (a diagram counts as a chart in the rates above):\n  limits       anonymous (yours)  free     paid\n  sourceBytes  50000 ",
 		"\n\nNo key is set, so the anonymous plan's limits are yours, counted for this address.\n",
 	} {
@@ -172,7 +172,7 @@ func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 	// whether one draws as text.
 	// Where it draws otherwise than Mermaid, a sentence each, is a line
 	// each and not one line joined with commas (t249).
-	for _, want := range []string{"\n  diagrams\n", "sequence      sequenceDiagram     png, svg, txt\n", "themes    default, neutral, dark, forest, base\n",
+	for _, want := range []string{"\n  diagrams\n", "sequence      sequenceDiagram     png, svg, txt\n", "themes    default, neutral, dark, forest, base, redux-color, redux-dark-color\n",
 		"    mermaid   12.4.1\n", "\n    differences\n      - Text is measured, not rendered:", " fonts.\n      - Labels are plain text:"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in:\n%s", want, text)

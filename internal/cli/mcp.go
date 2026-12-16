@@ -264,7 +264,7 @@ func chartSchemaWith(more string) json.RawMessage {
 var (
 	chartThemes   = []string{"default", "dark", "paper", "pastel", "cool", "soft", "mint", "crimson", "vivid", "bold"}
 	chartLocales  = []string{"en", "de", "es", "fr", "ja", "pt-br", "zh"}
-	diagramThemes = []string{"default", "neutral", "dark", "forest", "base"}
+	diagramThemes = []string{"default", "neutral", "dark", "forest", "base", "redux-color", "redux-dark-color"}
 )
 
 // enumOf is a JSON array of names, for a schema's enum.
@@ -289,7 +289,7 @@ const (
 	diagramFormatArg = `"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence, flowchart and state diagrams are drawn so far."}`
 	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given. The answer says the size its smallest text shows at, in CSS pixels, and a warning says text shown under 8 px (W0135); wrap lays a long chain out to the width in place of scaling it."},
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 8: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
-	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base"], "description": "The theme: default, neutral, dark, forest or base; default when not given."},
+	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base", "redux-color", "redux-dark-color"], "description": "The theme: default, neutral, dark, forest, base, redux-color or redux-dark-color; default when not given."},
 	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."},
 	"shape": {"type": "string", "description": "A shape to wrap a long chain toward, its width to its height: \"16:9\" for a slide, \"11:8.5\" for a letter page on its side, or one number, 0.01 to 100. A flowchart, class, state, ER or requirement diagram whose ranks run long is cut into rows (or columns) to come near it; a note after the answer says the shape reached (W0132), with nothing to fix, and a warning why it was left whole (W0133). Laid out whole when not given; not read as text."},
 	"legend": {"type": "boolean", "description": "true for a row under a flowchart of each role it names, a swatch and what it is. The roles are classes that need no classDef: external (outside the system), topic (a message topic or queue), compute (a service, function or job), store (a database, bucket or cache) and broken (failing or unwatched), as in ` + "`api[API]:::compute` or `class db store`" + `. Not read as text."},

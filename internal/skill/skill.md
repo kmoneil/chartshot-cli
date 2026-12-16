@@ -514,7 +514,9 @@ chartshot render: start.mmd: its smallest text shows at 16 CSS pixels
 - A PNG or an SVG is drawn at the layout's own size: `-w` scales it to
   a width, and its height follows (`-h` is a usage error), and its
   text with it: stderr says the smallest's size. `--theme` is
-  `default`, `neutral`, `dark`, `forest` or `base`, not a chart's.
+  `default`, `neutral`, `dark`, `forest`, `base`, `redux-color` or
+  `redux-dark-color` (Mermaid's newer colours, light and dark), not a
+  chart's.
 - For a narrow column or a phone, `-w 360 --wrap` lays a long chain
   out again to the width, in rows, where `-w` alone scales it down
   whole until its text is a few pixels: text shown under 8 px is a

@@ -36,6 +36,11 @@ notes, and will not publish a version without one (RELEASING.md).
   finished chart, and the line under it says so. `validate_chart`
   checks a chart as one. `gif` and `svg` are still refused: an image
   there is a PNG.
+- `chartshot mcp`'s `render_diagram` and `validate_diagram` take the
+  themes `redux-color` and `redux-dark-color`, Mermaid's newer colours,
+  light and dark, which the server draws: a host that holds a call to
+  the tool's list refused them. `--theme` passed them already;
+  `chartshot help render` and the guide name them.
 
 ### Changed
 
