@@ -242,11 +242,12 @@ Homebrew's is linked in, it refuses rather than write into what the
 link points to.
 
 An agent whose client starts MCP servers, and gives it no shell, has
-the same through `chartshot mcp`: `render_chart` (the PNG and its
-warnings), `validate_chart`, `chart_reference` (a working option or
-diagram for each type), `render_diagram` (the PNG, or the diagram as
-text) and `validate_diagram`, on stdin and stdout. `chartshot help mcp` has the config
-for other clients.
+the same through `chartshot mcp`: `render_chart` (the PNG, played as
+an animated PNG, or as text, and its warnings), `validate_chart`,
+`chart_reference` (a working option or diagram for each type),
+`render_diagram` (the PNG, or the diagram as text) and
+`validate_diagram`, on stdin and stdout. `chartshot help mcp` has the
+config for other clients.
 
 ```sh
 claude mcp add chartshot -- chartshot mcp

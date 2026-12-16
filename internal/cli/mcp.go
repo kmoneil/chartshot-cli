@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,8 +27,9 @@ var mcpCommand = Command{
 	Name:    "mcp",
 	Summary: "serve the chart and diagram tools to an AI agent over MCP, on stdin and stdout",
 	Help: "Serves five tools over the Model Context Protocol, for a client that\n" +
-		"starts chartshot itself: render_chart (an option in; the PNG, or the\n" +
-		"chart as text, and its warnings out), validate_chart (the warnings\n" +
+		"starts chartshot itself: render_chart (an option in; the PNG, its\n" +
+		"entry played as an animated PNG, or the chart as text, and its\n" +
+		"warnings out), validate_chart (the warnings\n" +
 		"only, nothing drawn), chart_reference (the types, and a working\n" +
 		"option or diagram for each), render_diagram (a diagram in Mermaid in;\n" +
 		"the PNG, or the diagram as text, out) and validate_diagram (what is\n" +
@@ -178,7 +180,7 @@ const mcpInstructions = "chartshot draws charts with its own charting engine, wr
 	"and validate_chart says what it did not read. Start with chart_reference: with no type it lists the types " +
 	"of chart; with one it gives a working option to change. validate_chart says what the " +
 	"server would not draw as asked (a key left out, text over text), and where, without " +
-	"drawing; render_chart returns the PNG, or the chart as text for a terminal or a code block, and " +
+	"drawing; render_chart returns the PNG, its entry played as an animated PNG, or the chart as text for a terminal or a code block, and " +
 	"those warnings. Each warning has a path into the option: fix the option there and draw again. " +
 	"It draws diagrams in Mermaid too (sequence, flowchart, class, state, gantt and more): " +
 	"render_diagram returns the PNG, or the diagram as text for a terminal or a code block, and " +
@@ -229,14 +231,15 @@ func strictArg(noun string) string {
 }
 
 // chartSchemaWith is render_chart's and validate_chart's arguments, and
-// more after them. format is render's --txt, the one format a tool's
-// answer holds beside a PNG.
+// more after them. format is render's --apng and --txt, the formats a
+// tool's answer holds beside a still PNG: an image block is a PNG, still
+// or played (t387).
 func chartSchemaWith(more string) json.RawMessage {
 	return json.RawMessage(fmt.Sprintf(`{
 	"type": "object",
 	"properties": {
 		"option": {"type": "object", "description": "The chart: its series, axes, title and the rest, as JSON. chart_reference gives a working one for each type, to start from."},
-		"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the chart as text, which shows where no image does (a terminal, a code block) and can be read back: bars and areas as patterns, lines as braille, a series' points as markers, each told apart in the legend. Text leaves turned labels out, and says so."},
+		"format": {"type": "string", "enum": ["png", "apng", "txt"], "description": "png, the default, for an image; apng for an animated PNG that plays the chart's entry, bars growing and lines drawing, and shows the finished chart where it does not play; or txt for the chart as text, which shows where no image does (a terminal, a code block) and can be read back: bars and areas as patterns, lines as braille, a series' points as markers, each told apart in the legend. Text leaves turned labels out, and says so."},
 		"width": {"type": "integer", "description": "The width it is laid out at, in pixels: %d when not given."},
 		"height": {"type": "integer", "description": "The height it is laid out at, in pixels: %d when not given."},
 		"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 8: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
@@ -340,7 +343,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 		{
 			Name:  "render_chart",
 			Title: "Draw a chart",
-			Description: "Draws a chart from its option and returns the PNG, or with format txt the chart as text, " +
+			Description: "Draws a chart from its option and returns the PNG, with format apng its entry played, or with format txt the chart as text, " +
 				"with each warning the server found: something in the option it did not draw as asked, at its path in the option. " +
 				"An option with an error in it, or one that draws nothing, is not drawn: the answer says where. " +
 				// What the server's instructions say, which a host may
@@ -583,7 +586,13 @@ func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) m
 	if err != nil {
 		return toolFailure("render_chart", failure(err, c.BaseURL))
 	}
-	if a.Format() != r.Format {
+	want := r.Format
+	if want == "apng" {
+		// An animated PNG is a PNG's media type, its frames in it, as
+		// render --apng reads it.
+		want = "png"
+	}
+	if a.Format() != want {
 		return toolFailure("render_chart", failure(&api.TransportError{Status: 200, Detail: fmt.Sprintf(
 			"asked for %s, and the server's answer is %s", formatName(r.Format), formatName(a.Format()))}, c.BaseURL))
 	}
@@ -609,7 +618,13 @@ func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) m
 			mcp.Text(fmt.Sprintf("drawn as %stext, %d columns by %d rows", asciiSaid(r.ASCII), a.Columns, a.Rows) + found + textHint),
 		}}
 	}
-	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(drawnAt(a.Width, a.Height, a.PixelRatio) + found)}}
+	drawn := drawnAt(a.Width, a.Height, a.PixelRatio)
+	if r.Format == "apng" {
+		// The still a host shows, and a model sees, is the finished chart:
+		// the server writes it before the frames.
+		drawn += ", as an animated PNG of the chart's entry, which shows the finished chart where it does not play"
+	}
+	return mcp.Result{Content: []mcp.Content{mcp.Image(a.Image, a.MimeType), mcp.Text(drawn + found)}}
 }
 
 // strictOf takes strict out of a draw tool's arguments, which are the
@@ -727,9 +742,10 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 	if len(option) == 0 || option[0] != '{' || !json.Valid(option) {
 		return api.Request{}, "option is the chart as a JSON object; chart_reference gives a working one to start from"
 	}
-	// An image block is a PNG, and text for a model has no escapes.
-	if a.Format != "" && a.Format != "png" && a.Format != "txt" {
-		return api.Request{}, "A parameter is wrong: format is png or txt: an image here is a PNG, and text has no colour"
+	// An image block is a PNG, still or played, and text for a model has
+	// no escapes.
+	if a.Format != "" && !slices.Contains([]string{"png", "apng", "txt"}, a.Format) {
+		return api.Request{}, "A parameter is wrong: format is png, apng or txt: an image here is a PNG, still or played, and text has no colour"
 	}
 	return api.Request{
 		Option:      option,

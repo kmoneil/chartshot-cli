@@ -30,6 +30,12 @@ notes, and will not publish a version without one (RELEASING.md).
   of each year, a cell a day: `--count` counts a column of times a day,
   a year of commits, with each day no row fell in a 0, and a file of a
   number a day is drawn as it is. `--print` lists the days.
+- `chartshot mcp`'s `render_chart` takes `format: "apng"`, the chart's
+  entry played as an animated PNG, as the server's own `/mcp` does: the
+  image block is a PNG, whose still, where a host plays nothing, is the
+  finished chart, and the line under it says so. `validate_chart`
+  checks a chart as one. `gif` and `svg` are still refused: an image
+  there is a PNG.
 
 ### Changed
 

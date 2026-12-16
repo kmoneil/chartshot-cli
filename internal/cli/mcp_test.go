@@ -187,6 +187,32 @@ func TestAnMCPClientListsDrawsAndReadsTheWarnings(t *testing.T) {
 	}
 }
 
+// render_chart's format apng is the chart's entry played, in an image
+// block that is a PNG: a host that plays none shows its still, the
+// finished chart, and the line under it says so, as the server's /mcp
+// does (t387). validate_chart checks it as one.
+func TestRenderChartPlaysTheEntryAsAnAnimatedPNG(t *testing.T) {
+	srv := serveRecorded(t, "render_apng", "validate_gif")
+	c := startMCP(t, srv.url)
+	content, isError := c.call("render_chart", `{"option":`+bars+`,"format":"apng"}`)
+	if isError || len(content) != 2 || content[0]["type"] != "image" || content[0]["mimeType"] != "image/png" {
+		t.Fatalf("%v %v", isError, content)
+	}
+	if apng, err := base64.StdEncoding.DecodeString(content[0]["data"].(string)); err != nil || !bytes.Equal(apng, recordedImage(t, "render_apng")) || !bytes.Contains(apng, []byte("acTL")) {
+		t.Errorf("not the animated PNG: %v", err)
+	}
+	if want := "drawn at 160 by 100, pixel ratio 1, as an animated PNG of the chart's entry, which shows the finished chart where it does not play, with nothing to warn about\n"; content[1]["text"] != want {
+		t.Errorf("text:\n%s\nwant:\n%s", content[1]["text"], want)
+	}
+	if _, isError = c.call("validate_chart", `{"option":`+bars+`,"format":"apng"}`); isError {
+		t.Errorf("validate_chart refused apng")
+	}
+	sent := srv.requests()
+	if len(sent) != 2 || !strings.HasSuffix(sent[0].body, `,"format":"apng"}`) || sent[1].path != "/v1/validate" || !strings.HasSuffix(sent[1].body, `,"format":"apng"}`) {
+		t.Errorf("sent %+v", sent)
+	}
+}
+
 // Given strict, a draw tool returns no chart or diagram the server found
 // a warning in: an error result that lists them, as render's --strict
 // writes nothing, and a line in the log as each failed call has (t326).

@@ -189,9 +189,9 @@ func TestTheChartToolsDrawText(t *testing.T) {
 	if body := srv.requests()[1].body; !strings.HasSuffix(body, `,"format":"txt","rows":20}`) {
 		t.Errorf("validate_chart sent %s", body)
 	}
-	for _, format := range []string{"svg", "ansi"} {
+	for _, format := range []string{"svg", "ansi", "gif"} {
 		content, isError = c.call("render_chart", `{"option":`+bars+`,"format":"`+format+`"}`)
-		if isError != true || content[0]["text"] != "A parameter is wrong: format is png or txt: an image here is a PNG, and text has no colour" {
+		if isError != true || content[0]["text"] != "A parameter is wrong: format is png, apng or txt: an image here is a PNG, still or played, and text has no colour" {
 			t.Errorf("%s: %v %v", format, isError, content)
 		}
 	}
