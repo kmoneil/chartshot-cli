@@ -10,9 +10,9 @@ import (
 )
 
 // --style (t224): one look for a set of charts written by hand, kept in
-// a file and laid under each as it is sent. Two runs of a round held a
-// house style over eight images, and one palette and text size over
-// five, with a script of shared constants: csv --over lays a file over
+// a file and laid under each as it is sent. A house style over a set,
+// a palette and a text size, was otherwise held with a script of shared
+// constants: csv --over lays a file over
 // the option csv makes, and nothing did it for an option of one's own.
 //
 // A style is laid under a chart, where --over's file is laid over

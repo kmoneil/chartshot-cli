@@ -16,8 +16,8 @@ const brokerExport = "Date,Open,High,Low,Close,Adj Close,Volume\n" +
 
 // A broker's export draws as candles in date order, its volume as bars
 // in a panel under them coloured as each candle, and --rolling's means
-// of the close over them (t282), where a run built two grids and a
-// colour for each bar by hand.
+// of the close over them (t282), where by hand it takes two grids and a
+// colour for each bar.
 func TestCSVDrawsABrokersPricesAsCandles(t *testing.T) {
 	r := csvIn(brokerExport, "--type", "candlestick", "--rolling", "2,3")
 	o := optionOf(t, r)

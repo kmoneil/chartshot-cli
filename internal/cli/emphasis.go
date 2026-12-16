@@ -13,9 +13,9 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
-// --highlight, --labels, --unit and --slide (t139): what fresh agents
-// of every round otherwise did to csv's option by hand, a third to a
-// half of a run, and lost on the next export.
+// --highlight, --labels, --unit and --slide (t139): what was otherwise
+// done to csv's option by hand, much of the work of a chart, and lost on
+// the next export.
 
 // fadedColour is what --highlight draws the rest in: a grey seen half
 // through, so that it falls back on a white page and on a dark one. A
@@ -104,8 +104,8 @@ func unitNamed(unit string) string {
 
 // percentNamed is t with the columns ys whose names say they are
 // percents (uptime_pct, error_percent, share %) in %, where their cells
-// carry no unit, and a note naming them (t203): a run drew uptime_pct
-// as plain numbers and drew it again with --unit %. A long table's
+// carry no unit, and a note naming them (t203): drawn as plain numbers,
+// uptime_pct took a second drawing with --unit %. A long table's
 // series are named for its names, Nord, and hold its one measure, held:
 // uptime_pct; or carry it, uptime_pct (Nord). Not with --unit, which
 // names the unit itself.

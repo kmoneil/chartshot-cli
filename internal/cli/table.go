@@ -139,7 +139,7 @@ func imageRows(jobs []job, tags []string) ([]string, map[string]*tableRow, map[s
 	return order, byKey, heads
 }
 
-// A table's headings (t206): the run that wrote its own page wanted a
+// A table's headings (t206): a page written by hand wants a
 // row of them. A column of csv's sparklines is a trend; of its tiles,
 // what they all are, the sum of a column's rows or its mean or newest,
 // as each one's description says (tileSaid); and else a chart or a

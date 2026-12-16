@@ -15,7 +15,7 @@ import (
 // --ranges and --share (t135): a column of numbers along x put into
 // ranges before its rows are counted (years of experience drew 19 bars,
 // the last few of one or two people each), and counts as percents of
-// the rows. Fresh agents of four rounds did both in a script.
+// the rows, both otherwise done in a script.
 
 // rangesMistake is what is wrong with --ranges and --share as they were
 // given, or "".

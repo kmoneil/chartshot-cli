@@ -12,11 +12,11 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
-// panels lays several charts' options into one figure (t258). Of two
-// rounds of agents drawing charts, 22 calls built an option by hand and
-// 56 more patched the scripts that did, most of it the arithmetic of a
-// grid of charts of different kinds (left = 60 + col*400, top = 70 +
-// row*170), which csv --split does only for one table's series. Here
+// panels lays several charts' options into one figure (t258). By hand
+// such a figure is an option built and a script patched over and over,
+// most of it the arithmetic of a grid of charts of different kinds
+// (left = 60 + col*400, top = 70 + row*170), which csv --split does
+// only for one table's series. Here
 // each file is a chart as csv, an example or a hand wrote it, and the
 // figure is one option, to edit, check and draw as any other.
 

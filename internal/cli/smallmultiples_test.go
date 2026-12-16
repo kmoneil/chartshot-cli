@@ -25,8 +25,8 @@ var twelveRegions = func() string {
 	return b.String()
 }()
 
-// --split draws up to twelve panels, in rows (t292): a run of charts
-// could not have four across in 620 pixels, nor twelve in a phone's
+// --split draws up to twelve panels, in rows (t292): four across do
+// not fit in 620 pixels, nor twelve in a phone's
 // width. Panels under 240 wide are small multiples: one y scale, its
 // numbers left of the first column alone, the x labels under the bottom
 // row, and the height laid out for them carried in the file.

@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// A column whose name says it is in percents is drawn in % (t203): a
-// run drew uptime_pct as plain numbers, and drew it again with --unit %.
+// A column whose name says it is in percents is drawn in % (t203), not
+// as plain numbers that take a second drawing with --unit %.
 func TestCSVDrawsAColumnNamedForPercentsInPercent(t *testing.T) {
 	const ops = "day,uptime_pct,error percent,requests\nMon,99.62,0.28,1200\nTue,99.95,0.11,1300\nWed,99.91,0.4,1250\n"
 	r := csvIn(ops, "-y", "uptime_pct,error percent")

@@ -501,9 +501,9 @@ notes, and will not publish a version without one (RELEASING.md).
   csv options`, and `chartshot help csv all` prints the whole. `help
   render`, `validate`, `url` and `panels` open the same way, each under
   1.5 KB, and `chartshot help COMMAND options` lists any command's
-  options. Twelve runs of 22 could not take the help or the guide in
-  whole, and one never saw the list of csv's parts at the end of its
-  help.
+  options. A host that shows only the start of a command's output cut
+  the help and the guide short, and the list of csv's parts at the end
+  of its help went unseen.
 - `chartshot skill` names its topics under its first paragraph as well
   as at its end, and `chartshot skill --all` opens with a line saying
   that it is the whole guide, not a first read, and where the short
@@ -739,10 +739,9 @@ notes, and will not publish a version without one (RELEASING.md).
   mix.json --title "Q3" -o q3.png`. Each file is a chart as csv, an
   example or a hand wrote it, of any kind, moved into a cell of a grid
   (`--across`; `-w` and `-h` for the figure's size, and else each cell
-  as large as its file is drawn alone; `--gap`). Agents built such
-  figures by hand, 22 options and 56 patches of the scripts that wrote
-  them in two rounds, most of it grid arithmetic, where `csv --split`
-  lays out only one table's series. Every place a chart names is
+  as large as its file is drawn alone; `--gap`). By hand such a figure
+  is options built and scripts patched over and over, most of it grid
+  arithmetic, where `csv --split` lays out only one table's series. Every place a chart names is
   written in the figure's pixels, and a part that names none is given
   the place the server gives one by itself, so a chart is drawn in its
   cell as it is alone; what the server lays out against an image's
@@ -759,14 +758,14 @@ notes, and will not publish a version without one (RELEASING.md).
   objects, a row each; a list of lists under a header; an object whose
   one list is either, as an API's `{"data": [...]}`), an object a line
   (NDJSON), a Markdown table, and columns lined up with spaces as a
-  terminal prints them. Agents wrote a script to turn each into a CSV
-  first. stderr says what the file was read as, and every option works
+  terminal prints them. Each otherwise took a script to turn it into a
+  CSV first. stderr says what the file was read as, and every option works
   on it as on a CSV; JSON with no table in it is refused by name.
 - `chartshot render --crop X,Y,W,H` writes one region of the PNG, in the
   chart's pixels from its top left: `--crop 300,0,300,120 --dpr 3` is
   the top right of a 600 by 400 chart, large enough to read a legend or
-  an axis's labels. Agents checking a drawing cut the PNG themselves,
-  one with a PNG decoder written for it. It is cut on this machine from
+  an axis's labels. Checking a drawing otherwise meant cutting the PNG
+  with a tool of one's own. It is cut on this machine from
   the image the server drew, of a chart or a diagram; a box past an
   edge ends there, and `--json` reports the region's size.
 - `chartshot csv --print` prints the table a chart would draw and draws
@@ -774,9 +773,8 @@ notes, and will not publish a version without one (RELEASING.md).
   `--count`, `--sum`, `--mean`, `--by`, `--every`, `--ratio`, `--top`
   and `--rolling` have made them, then a line for each column with how
   many numbers it holds, the least and the largest and where, their sum
-  and mean, the first and the last. Fifteen of twenty-two agent sessions
-  wrote a script to count, average or rank a CSV's rows before they
-  chose a chart; csv did that work already and only drew it. A survey's
+  and mean, the first and the last. A script to count, average or rank
+  a CSV's rows was the usual step before a chart was chosen; csv did that work already and only drew it. A survey's
   shares (`--type likert`), a heatmap's cells and a sankey's flows print
   too. `--json` has every row under `table`; the text leaves out the
   middle of a table past 200 rows. No network.
@@ -784,10 +782,10 @@ notes, and will not publish a version without one (RELEASING.md).
   key into the option before it is written or sent: `--set
   title.text=Sales`, `--set series[].smooth=true` for each of a list,
   `--set grid[0].top=118` for one by its place, `--set
-  series[pro].lineStyle.width=4` for the entry of that name. Agents
-  changed one to three keys of an option csv had made with a `jq`
-  program or a script each time (a panel's top, a sankey's node gap, one
-  bar's colour). The value is JSON where it reads as JSON and else the
+  series[pro].lineStyle.width=4` for the entry of that name. One to
+  three keys of an option csv had made were otherwise changed with a
+  `jq` program or a script each time (a panel's top, a sankey's node
+  gap, one bar's colour). The value is JSON where it reads as JSON and else the
   text as it stands; a key that is not there is added, and a list entry
   that is not there is refused with what the list has. `--set` again
   sets more, and csv's file is written as csv writes it, the set keys
@@ -801,15 +799,15 @@ notes, and will not publish a version without one (RELEASING.md).
   server as `render` does and writes the image, and `--txt` or `--ansi`
   prints it as text, to stdout or to `-o`'s `.txt` or `.ansi`. It
   refused an `-o` that named an image and said to run `render` after,
-  two commands and a file between for the plainest chart, and agents
-  wrote scripts around the pair. `--theme`, `--bg`, `--strict`,
+  two commands and a file between for the plainest chart, and scripts
+  were written around the pair. `--theme`, `--bg`, `--strict`,
   `--cols`, `--rows`, `--ascii`, `--timeout` and `--no-retry` are
   render's; `-w`, `-h`, `--dpr` and `--locale` are the size and
   language it is drawn in. stderr has csv's notes and then the
   server's warnings, and the exit is render's. The option is not kept:
   `-o chart.json` writes it as before, with no network.
-- chartshot says when a newer release is out. A whole session ran on
-  0.3.2 while 0.4.1 was out, and its built-in guide gave a limit the
+- chartshot says when a newer release is out. 0.3.2 stayed in use
+  while 0.4.1 was out, and its built-in guide gave a limit the
   server had since raised fourfold. Once the server names the current
   release (in a header of each answer), a line on stderr says so once
   a day, `chartshot 0.4.1 is out, and this is 0.3.2: brew upgrade
@@ -823,8 +821,8 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot skill diagram` ends with the release of Mermaid the server
   reads a source as (12.4.1) and each place it draws otherwise on
   purpose, so that a difference reads as a choice and anything else as
-  a bug. A session took Mermaid's own rule (a subgraph's `direction` is
-  passed over when a node in it links outside it) for chartshot's. The
+  a bug. Mermaid's own rule (a subgraph's `direction` is passed over
+  when a node in it links outside it) was taken for chartshot's. The
   topic asks the server as `capabilities` does, kept an hour, and
   without an answer in 5 seconds prints its own text alone, which
   points at `capabilities`. No other topic asks.
@@ -971,7 +969,7 @@ notes, and will not publish a version without one (RELEASING.md).
   named for a rate (`per_min`, `/s`, `rps`), stderr says so and gives
   the factor from the rows' dates; and where it adds up percents, that
   a sum of them is none. A tile had written a fifth of a day's
-  requests, and a run wrote a second CSV with a script to fix it.
+  requests, and only a second CSV made by a script fixed it.
 - `chartshot csv --type likert --totals` writes each side's total at
   its end of every bar, `57%` against and `30%` for in the side's
   colour, the middle answer in neither: the audience added the parts
@@ -984,12 +982,12 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv` checks the total it leaves out under an export's rows
   against what the column's cells add up to, to the places the total
   is written to, and says where they differ and by how much, naming a
-  cell drawn as a gap that may hold it (`line 3's n.v.`). A run found a
-  total 117,285.60 over its cells only with a script of its own. A row
+  cell drawn as a gap that may hold it (`line 3's n.v.`). A total over
+  its cells was otherwise found only with a script of one's own. A row
   named Total that holds the mean is left as it is.
 - `chartshot csv` draws a column named for percents (`uptime_pct`,
   `error_percent`, `Share (%)`) in %, where its cells carry no unit,
-  and stderr says so: a run drew one as plain numbers and drew it
+  and stderr says so: one drawn as plain numbers had to be drawn
   again with `--unit %`. `--unit` names another. A miss between
   percents under `--target` or `--limit` is written in points,
   `-0.28 pts`, where `-0.28%` read as a change of 0.28 percent.
@@ -1110,7 +1108,7 @@ notes, and will not publish a version without one (RELEASING.md).
   so before, without a word; `-w` wider, or `--labels` left off, clears
   them.
 
-- The help and the guide say what runs looked for: `help csv` lists
+- The help and the guide say what was looked for there: `help csv` lists
   `--dpr` among the settings the file carries, and says `--highlight`
   picks out a sankey's names and their flows; `help render` and `skill
   diagram` say a diagram as text ends with the mark; and `skill render`
@@ -1218,8 +1216,8 @@ notes, and will not publish a version without one (RELEASING.md).
   a `name` is that series' in any chart, one with a `type` alone every
   series' of the type, and one with neither every series'. A style has
   no data, and one that is the server's body gives its settings where
-  no flag or chart's file does. Two runs kept a house style over a set
-  with a script of shared constants.
+  no flag or chart's file does. A house style over a set was otherwise
+  kept with a script of shared constants.
 - `render --html --src DIR` names each image in its tag as a page
   finds it, `DIR` and the file's name, in place of the path it was
   written to: `--src .` for a page in `-d`'s own directory, where the
@@ -1309,7 +1307,7 @@ notes, and will not publish a version without one (RELEASING.md).
   too; a diagram past its size is called a diagram, where the server
   calls it an option. The diagram tools' `background` no longer speaks
   of an option.
-- Round twelve's small ones. `csv` exits 4 when it says its option is
+- Small fixes. `csv` exits 4 when it says its option is
   past the 16 KB a render without an account takes, where it exited 0,
   and the note names `chartshot thin` for lines, and `-y` only when more
   than one column is drawn. `thin` exits 4 when, asked to fit with no
@@ -2233,9 +2231,9 @@ sandbox that shuts off the system's certificate service.
   charts.littleguy.dev's own charting engine, written from scratch in
   Zig, with no browser or JavaScript. Keys that look familiar are read as
   this engine reads them: `validate` says what it did not read, and
-  `chartshot capabilities` lists what it does not draw. Without it, an
-  agent that knew the option's keys took the server for another tool and
-  expected that tool's features.
+  `chartshot capabilities` lists what it does not draw. Without it, the
+  option's keys read as another tool's, and that tool's features were
+  expected.
 
 - The server refuses a key it does not hold, whichever version of
   chartshot sends it: a stale or mistyped `CHARTSHOT_KEY`, or a
@@ -2519,9 +2517,9 @@ summed by week or month for a long file.
 - `chartshot csv FILE` prints an option with a CSV's columns as
   its series, ready for `validate` and `render`: `-x` and `-y` pick the
   columns, `--type` the form (line, bar, stacked bars or areas,
-  horizontal bars, scatter, pie), and dates go on a time axis. Every
-  "chart this CSV" task had an agent type the table out as JSON; a long
-  one cost it the whole file twice. `-o FILE` writes the option with
+  horizontal bars, scatter, pie), and dates go on a time axis. Without
+  it, a CSV was charted by typing the table out as JSON; a long one
+  cost the whole file twice. `-o FILE` writes the option with
   no shell redirect. A column left out for a cell that is not a number
   is named on stderr, and a column asked for with one is an error at
   its line (`invalid_csv`, exit 3). stderr says, too, when one series
@@ -2531,14 +2529,14 @@ summed by week or month for a long file.
 - `chartshot csv --split` puts each series in its own panel, one above
   the next, each with its own axis, for columns whose sizes are far
   apart (visits and signups), and stderr gives the height to render it
-  at. An agent given a year of daily visits and signups built the two
-  panels by hand, retyping the 365 rows twice.
+  at. By hand, a year of daily visits and signups in two panels meant
+  retyping the 365 rows twice.
 - `chartshot csv --every week` (or `day`, `month`, `quarter`, `year`)
   sums each column over each period of the dates along x, and leaves
   out a part period at either end, whose sum would read as a dip;
-  `--mean` averages each period instead, and keeps them. Agents given
-  a year of days reached first for awk or python to sum them by week,
-  and their command checks refused both; a long file is also past the
+  `--mean` averages each period instead, and keeps them. Summing a year
+  of days by week otherwise took awk or python, which command checks
+  can refuse; a long file is also past the
   16 KB the server takes without an account until it is summed.
 - A CSV not in UTF-8 is refused at its line, with how to save it as
   UTF-8: Excel's plain "CSV" is in the Windows code page, and a column
@@ -2574,10 +2572,10 @@ no longer writes into Homebrew's copy.
   `unwritable_output`, as before for a skill that cannot be written.
 - The guide for agents (`chartshot skill`) says to keep the option in a
   file beside its image, written with the agent's file-writing tool:
-  each agent tested first wrote it as a shell heredoc, which its own
-  command checks stopped. Its loop now gives the size flags, `-w`, `-h`
-  and `--dpr`, which agents otherwise looked up in `chartshot help
-  render` or left at 600 by 400.
+  a shell heredoc is the first reach, and an agent's own command checks
+  stop it. Its loop now gives the size flags, `-w`, `-h` and `--dpr`,
+  which were otherwise looked up in `chartshot help render` or left at
+  600 by 400.
 
 ## [0.1.0] - 2026-12-02
 

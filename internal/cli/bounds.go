@@ -10,8 +10,7 @@ import (
 
 // --max and --min (t202): the value axis's top and bottom, given. The
 // means of a score out of 10 drew on an axis to 7, where they read as
-// near the top, and the run wrote {yAxis: {max: 10}} and --over to fix
-// it. An axis to a scale's top does not mislead, where one cut above 0
+// near the top, and only {yAxis: {max: 10}} and --over fixed it. An axis to a scale's top does not mislead, where one cut above 0
 // under bars would: a bar's length is its number from 0, so under bars
 // --min is 0 or under.
 

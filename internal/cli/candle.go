@@ -14,8 +14,8 @@ import (
 // --type candlestick (t282): a broker's export of prices, a row a day
 // with its open, high, low and close and most often its volume, drawn
 // as candles, the volume as bars in a panel under them, and --rolling's
-// means of the close as lines over them. Runs drew it by hand, two grids
-// and a colour for each bar, in most of their time with the tool.
+// means of the close as lines over them. By hand it takes two grids and
+// a colour for each bar, most of the work of the chart.
 
 // candleWords are the headers each of a candle's columns is found by, in
 // any case, the first that is there: open, high, low and close, then the

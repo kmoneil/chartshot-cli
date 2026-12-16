@@ -523,7 +523,7 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 }
 
 // A time axis's labels are written so that none is taken for a mistake,
-// as the server's were by three agents of six (t81): a year of months
+// as the server's were (t81): a year of months
 // labels January Jan, not 2026, and a week of hours or days each day by
 // its weekday, Mon 30 and Tue 1, not 30 then Dec (t205), the axis named
 // for the dates. Where a template could overlap, or a year must show,
@@ -2506,7 +2506,7 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 	}
 }
 
-// From fresh agents on 0.3.0 (t116): a cell that says in a word that
+// Found on 0.3.0 (t116): a cell that says in a word that
 // it holds no value is a gap that stderr counts, where n.v. went
 // unsaid; and a column of labels with one label on several rows says
 // that each row is drawn as its own.
@@ -2743,7 +2743,7 @@ func TestASankeysNamesSayTheirAmounts(t *testing.T) {
 	}
 }
 
-// What a second round of fresh agents found in --count and the sankey's
+// What was found in --count and the sankey's
 // amounts: names that are numbers go in number order, rows with no name
 // are left out and counted, a middle name that takes in one amount and
 // gives out another is said, and a line's last label has room.
@@ -2957,8 +2957,8 @@ func TestCSVNamesSeriesAndPutsALineUnderTheTitle(t *testing.T) {
 }
 
 // A list option given again adds to its list, as --mark does (t172): a
-// second --name put the first out unsaid, and a run with five lost four
-// of the names with exit 0. One column named twice is refused.
+// second --name put the first out unsaid, so five names given could
+// lose four with exit 0. One column named twice is refused.
 func TestCSVListOptionsGivenAgainAddUp(t *testing.T) {
 	const latency = "day,p50_ms,p95_ms,p99_ms\nMon,12,40,90\nTue,14,55,99\nWed,13,50,95\n"
 	names := func(o map[string]any) string {
@@ -3093,7 +3093,7 @@ func TestCSVTellsADecimalCommasFileOfLocale(t *testing.T) {
 	}
 }
 
-// From a fifth round of fresh agents: times of day draw as a line, a
+// Times of day draw as a line, a
 // column of comments is said, horizontal bars' labels carry the unit,
 // and the rows counted are those that had a name.
 func TestCSVReadsTimesOfDayAndSaysWhatAChartLeavesOut(t *testing.T) {

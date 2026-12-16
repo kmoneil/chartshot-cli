@@ -8,7 +8,7 @@ import (
 
 // --scale multiplies a column as it is read (t199): a rate a minute, a
 // row every 5 minutes, summed into a tile wrote a fifth of the requests,
-// and the run wrote a second CSV with a script to multiply it.
+// and only a second CSV, multiplied by a script, put it right.
 func TestCSVScalesAColumnAndSaysWhereARateIsSummed(t *testing.T) {
 	const rates = "time,requests_per_min,uptime_pct,errors\n2026-12-01 00:00,1000,99.9,3\n2026-12-01 00:05,1200,99.8,1\n2026-12-01 00:10,800,100,2\n"
 	r := csvIn(rates, "--type", "number", "-y", "requests_per_min")

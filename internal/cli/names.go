@@ -91,9 +91,9 @@ func (t *csvTable) namedAs(x int, ys []int, pairs string) (*csvTable, map[int]st
 
 // spaced is a column's name as a chart draws it: its underscores as
 // spaces, tenure_years as tenure years (t365). A database or a
-// script names a column so, and five runs of one round handed over
-// charts with p50_ms in the legend and a score_out_of_10 on an axis, or
-// renamed each with --name first. A name of underscores alone is kept.
+// script names a column so, and a chart came out with p50_ms in the
+// legend and a score_out_of_10 on an axis, or each was renamed with
+// --name first. A name of underscores alone is kept.
 func spaced(name string) string {
 	if !strings.Contains(name, "_") {
 		return name

@@ -56,7 +56,7 @@ func (a csvAsk) acrossX() bool {
 // it, from 0 or the least, or about 0 where the numbers lie both sides;
 // --max and --min set its ends. A gap is no cell. --labels writes each
 // cell's number, which the server writes dark or light by the cell's
-// colour. Three runs of fourteen wrote one by hand: a cohort's weeks, a
+// colour. Each was otherwise written by hand: a cohort's weeks, a
 // confusion matrix, commits by weekday and hour.
 func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 	p.t = p.t.wholeRun(p.xi, map[bool]string{true: "0"}[p.counts])

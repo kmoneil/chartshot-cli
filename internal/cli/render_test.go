@@ -678,17 +678,16 @@ func TestRenderHelpSaysHowToAskForIt(t *testing.T) {
 	}
 }
 
-// What runs looked for in the help and the guide and did not find, or
+// What was looked for in the help and the guide and not found, or
 // found said otherwise (t177).
-func TestHelpSaysWhatRunsLookedFor(t *testing.T) {
+func TestHelpSaysWhatWasLookedFor(t *testing.T) {
 	csv, render := chartshot("help", "csv", "all").stdout, chartshot("help", "render", "all").stdout
 	readme, _ := skill.Topic("render")
 	diagram, _ := skill.Topic("diagram")
 	for _, c := range []struct{ where, text, part string }{
 		// --dpr is carried as -w and -h are, and its own line says so.
 		{"help csv", csv, "Settings the file carries (--locale, -w, -h, --dpr):"},
-		// A sankey's names are highlighted, and the run that tried it
-		// nearly did not.
+		// A sankey's names are highlighted, which went nearly unseen.
 		{"help csv", csv, "on a sankey, those names and their flows"},
 		{"help csv", csv, "--highlight checkout draws that name and the flows\ninto and out of it"},
 		// The last line of a diagram as text is the mark.

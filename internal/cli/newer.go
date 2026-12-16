@@ -16,9 +16,8 @@ import (
 )
 
 // A newer chartshot (t252). The guide is the one built in, so a chartshot
-// left behind teaches what the server no longer says: a session on 0.3.2
-// built a dashboard to fit the 16 KB its guide gave, when the server took
-// 64. The server names the current release in a header of each answer
+// left behind teaches what the server no longer says: 0.3.2's guide gave
+// 16 KB as the most an option could be, when the server took 64. The server names the current release in a header of each answer
 // (api.HeaderRelease); the release last named is kept in the user's
 // cache directory, a file for each server, as its answers are. When this
 // chartshot is a release older than that, the report's newer field says

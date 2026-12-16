@@ -12,8 +12,8 @@ import (
 
 // --type waterfall (t281): a column of steps up and down, each a bar
 // floating from the running total to the next, from where they start to
-// where they end. Runs drew one by hand, an invisible base series under
-// the steps, and did the arithmetic for it in a script of their own.
+// where they end. By hand it is an invisible base series under the
+// steps, and the arithmetic for it in a script of one's own.
 
 // totalWords is Total in each language a chart is drawn in, the name of
 // a waterfall's closing bar where the file has none (otherWords).

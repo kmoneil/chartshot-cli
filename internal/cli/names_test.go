@@ -8,8 +8,8 @@ import (
 
 // A column's name is drawn with its underscores as spaces: in the
 // legend, on the axes, in the title csv makes and in the description
-// (t365). Five runs of one round handed over p50_ms and
-// score_out_of_10, or renamed each with --name first. stderr names a
+// (t365), where p50_ms and score_out_of_10 were drawn as written, or
+// each renamed with --name first. stderr names a
 // column as the file writes it, and -y, --name and --highlight take
 // either.
 func TestCSVDrawsAColumnsNameSpaced(t *testing.T) {

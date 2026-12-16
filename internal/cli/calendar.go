@@ -10,9 +10,9 @@ import (
 )
 
 // A calendar (t370): a number a day laid out as the weeks of a year, a
-// column a week and a row a weekday, its colour the number. Asked in
-// two rounds for a year of commits, each run writing the option by
-// hand: a column of their times, counted a day.
+// column a week and a row a weekday, its colour the number. A year of
+// commits is the usual one, a column of their times counted a day,
+// where the option was otherwise written by hand.
 
 // The calendar's room, in pixels at 12 px text: left of it for the
 // weekdays' names, right of it for a year's, over it for the months',

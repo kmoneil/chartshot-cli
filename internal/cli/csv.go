@@ -1446,7 +1446,7 @@ func (t *csvTable) timeAxis(xi int, keys ...kv) obj {
 
 // ticks is the least step between the labels of a time axis along column
 // xi, and the template they are written in where the server's own were
-// taken for mistakes (t81, by three agents of six): a year of months
+// taken for mistakes (t81): a year of months
 // labelled its January 2026, and a week of hours its first day 30, with
 // no month. Dates all on a month's first day are months, 2026-01-01 as
 // 2026-01 is. Months in one year read {MMM}. A week or less of days, or
@@ -3004,8 +3004,8 @@ func (t *csvTable) firstNonNumber(i int) (line int, bad string, someNumber bool)
 // yearName is the year every date along x is in, for the x axis to be
 // named, where its labels do not say it and the title and subtitle do
 // not either (t148): a year of months reads Jan to Nov, and weeks from
-// 5 January Feb to Jun, with no 2026 anywhere, and run after run typed
-// the year into a title. "" for dates over more than a year; for the
+// 5 January Feb to Jun, with no 2026 anywhere, so the year was typed
+// into a title each time. "" for dates over more than a year; for the
 // file's own dates as labels, which say theirs; and for charts with no
 // axis of dates (a pie, a sparkline) or with one under panels (--split),
 // whose labels have no room under them. Horizontal bars' is up the side
@@ -3673,8 +3673,8 @@ func (l panels) gridNote() string {
 const compactWidth = 240
 
 // gridLayout lays count panels out in rows (t292): --across's to a row,
-// else three, or two in a canvas under 480 wide. A run of charts could
-// not have four across in 620 pixels, nor twelve in a phone's width.
+// else three, or two in a canvas under 480 wide. Four across do not fit
+// in 620 pixels, nor twelve in a phone's width.
 // Under compactWidth each, they are small multiples: one y scale, its
 // numbers left of the first column alone, and as little room between as
 // a name over each needs. With no -h, each is three quarters as tall as

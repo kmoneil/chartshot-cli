@@ -14,8 +14,8 @@ import (
 
 // A rate summed over time (t199): a column of requests a minute, a row
 // every 5 minutes, summed into a tile wrote a fifth of the day's
-// requests, 2.6M where 13.2M was right, and a reader trusts a tile. The
-// run wrote a second CSV with a script of its own to multiply it. csv
+// requests, 2.6M where 13.2M was right, and a reader trusts a tile; the
+// fix was a second CSV, multiplied by a script of one's own. csv
 // cannot know a column is a rate, but its name can say so (per_min,
 // /s, rps), and a column in % summed is never a percent.
 

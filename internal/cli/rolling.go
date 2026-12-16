@@ -76,8 +76,9 @@ func (a csvAsk) rollingMistake() string {
 // from kept as unrolled, whose numbers are drawn faint behind. A
 // series' first n-1 rows have no mean, which a mean of fewer would pass
 // off as one, nor do the rows past its last number; within a window a
-// gap is left out of the mean, and a window of gaps is one. Three runs of fourteen smoothed a noisy series in a script first:
-// daily actives with the week's rhythm, a loss by step, a stock's price.
+// gap is left out of the mean, and a window of gaps is one. A noisy
+// series was otherwise smoothed in a script first: daily actives with
+// the week's rhythm, a loss by step, a stock's price.
 func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*csvTable, string, *report.Report) {
 	if split {
 		return nil, "", csvUsage("--rolling draws the means on one chart, and a long table's measures are drawn in a panel for each name: give -y one column")

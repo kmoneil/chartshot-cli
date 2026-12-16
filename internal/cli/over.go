@@ -14,8 +14,8 @@ import (
 
 // --over (t132): an option of one's own laid over the one csv makes, so
 // that what was typed into it by hand (colours, a band over an outage,
-// a font) is kept when csv draws next month's file. Fresh agents of two
-// rounds wrote a build script for it.
+// a font) is kept when csv draws next month's file, with no build script
+// for it.
 
 // overlay is --over's file: its option, read in the order it is
 // written, and the file as a note names it.

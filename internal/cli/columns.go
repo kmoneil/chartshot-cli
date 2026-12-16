@@ -13,9 +13,8 @@ import (
 )
 
 // csv --columns (t161): each column of the file as csv reads it, and no
-// option. One run checked with jq that a blank and the rows were taken
-// as it meant, and another profiled the columns in Python to find which
-// held a story.
+// option: whether a blank and the rows were taken as meant, and which
+// columns hold a story, without jq or a script of one's own.
 
 // columnsTake is the options --columns reads the file by: those that
 // change how a cell is read, and --json. Any other draws, and is refused.

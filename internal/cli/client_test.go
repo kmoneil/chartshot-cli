@@ -248,8 +248,8 @@ func TestAnAddressThatIsNotOneIsAUsageError(t *testing.T) {
 }
 
 // A refusal whose detail says what was wrong and not what to change has a
-// line under it that does (the fresh-agent trial, t10, met
-// canvas_too_large with nothing to go on).
+// line under it that does (t10: canvas_too_large came with nothing to
+// go on).
 func TestARefusalSaysWhatToChange(t *testing.T) {
 	for _, name := range []string{"canvas_too_large", "option_too_large", "option_too_complex", "render_too_large.byhand", "render_timeout.byhand"} {
 		code := strings.TrimSuffix(name, ".byhand")

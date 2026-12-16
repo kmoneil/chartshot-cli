@@ -9,8 +9,8 @@ import (
 
 // A number tile is one column's one number, as the number-tile example
 // draws one: the number alone, centred, the foot clear for the mark; its
-// file carries the size it is laid out for (t149: run after run summed a
-// column in a script and wrote the tile's JSON by hand).
+// file carries the size it is laid out for (t149: otherwise a column is
+// summed in a script and the tile's JSON written by hand).
 func TestCSVDrawsANumberTile(t *testing.T) {
 	r := csvIn(signupsCSV, "--type", "number", "-y", "free")
 	body := optionOf(t, r)

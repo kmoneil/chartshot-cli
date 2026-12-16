@@ -8,7 +8,7 @@ import (
 // --type calendar lays a number a day out as the weeks of a year (t370):
 // a column of times, counted a day, each day no row fell in a 0, the
 // last day kept though part of it, and the height carried for the
-// weeks' rows. Two rounds each wrote a year of commits' calendar by hand.
+// weeks' rows. A year of commits' calendar was otherwise written by hand.
 func TestCSVDrawsACalendarOfDays(t *testing.T) {
 	const commits = "committed,author\n2026-01-05 09:12,ann\n2026-01-05 14:40,bo\n2026-01-07 10:00,ann\n2026-02-11 08:00,cy\n"
 	r := csvIn(commits, "--type", "calendar", "--count")

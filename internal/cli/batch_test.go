@@ -757,7 +757,7 @@ func TestRenderLaysTheTilesOutAsATable(t *testing.T) {
 // images, each with its class, in place of a <picture> (t287): a page
 // with its own theme switch, or a light part and a dark one, picks the
 // image by its class, where a <picture> follows the reader's system.
-// Two runs wrote their own page for each.
+// Without it, each such page is written by hand.
 func TestRenderTableTakesItsHeadingsAndTheImagesTheirClasses(t *testing.T) {
 	spark := `{"series":[{"name":"p95 (ms)","type":"line","data":[1,2]}]}`
 	tile := `{"option":{"title":{"text":"2.6M"}},"width":200,"height":60}`
@@ -870,8 +870,9 @@ func TestCSVsTilesSayTheirNumbersAndTheirOrder(t *testing.T) {
 // --narrow draws each input again at a phone's size, into NAME-narrow,
 // and --html's <picture> gives a screen 480 pixels wide or less that
 // one, at its own size; with --dark, four images, the narrow dark one's
-// source first (t285). Runs drew one option at a desk's width and a
-// phone's and wrote the markup that picks by width by hand. A narrow
+// source first (t285), where otherwise one option is drawn at a desk's
+// width and a phone's and the markup that picks by width is written by
+// hand. A narrow
 // drawing's warnings say its width: one option may crowd at 360 where
 // it did not at 720.
 func TestRenderDrawsANarrowTwinForAPhone(t *testing.T) {

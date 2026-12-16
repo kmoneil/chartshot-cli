@@ -77,7 +77,7 @@ func TestHelpCSVComesAPartAtATime(t *testing.T) {
 
 // A command's first read, `chartshot help NAME`, fits what a host shows
 // of a command's output, so the part an agent needs is never cut off
-// (t299: twelve runs of 22 could not take help csv or the guide in). A
+// (t299: help csv and the guide were cut short in whole). A
 // help past it is put in parts, which its first read names. Moved with
 // a reason only, as the guide's budget is.
 const firstRead = 4_000

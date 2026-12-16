@@ -6,8 +6,8 @@ import (
 )
 
 // A total csv leaves out under the rows is checked against them (t200):
-// a run found only with a script of its own that a total was over the
-// cells' sum by one cell, n.v., read as a gap.
+// a total over the cells' sum by one cell, n.v., read as a gap, was
+// otherwise found only with a script of one's own.
 func TestCSVChecksATotalItLeavesOutAgainstTheRows(t *testing.T) {
 	r := csvIn("Region;Monat;Umsatz\nNord;Jan;1.200,50\nNord;Feb;n.v.\nSued;Jan;900,25\nSued;Feb;1.000,00\nSumme;;4.100,75\n", "--by", "Region", "-x", "Monat")
 	if want := "chartshot csv: Umsatz: line 6's total, 4.100,75, is 1.000 more than its cells add up to, 3.100,75: line 3's n.v., drawn as a gap, may hold it\n"; !strings.Contains(r.stderr, want) {

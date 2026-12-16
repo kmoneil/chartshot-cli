@@ -531,7 +531,7 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 }
 
 // missLabel is the legend's name for the red of a bar that misses (t185):
-// nothing said what red meant, and runs wrote it in a subtitle. It is
+// nothing said what red meant, short of a subtitle written by hand. It is
 // in the file's own words, the column's and the target's, and signs, so
 // it reads in any language: spend > plan, uptime < 99.9, spend < 2, > 8.
 // "" where none misses, and red is drawn nowhere.

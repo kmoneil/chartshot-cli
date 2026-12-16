@@ -206,7 +206,7 @@ func validate(ctx context.Context, c *api.Client, r api.Request, j judging) repo
 
 // warningsHint follows the warnings of a chart that was checked or drawn
 // with them: "ok, 2 warnings" read alone sounds like nothing is wrong
-// (seen in the fresh-agent trial, t10). It does not say the chart draws
+// (t10). It does not say the chart draws
 // without what a warning names: text drawn over other text is drawn, and
 // so is a layout cut short (t32).
 const warningsHint = "the chart draws, but not as asked where each warning points; fix each there\n"

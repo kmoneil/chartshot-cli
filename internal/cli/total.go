@@ -7,9 +7,8 @@ import (
 )
 
 // A total row checked (t200): csv leaves out the total under an export's
-// rows, and a run found only with its own script that the revenue's
-// total was 117,285.60 over what the cells add up to: one cell, n.v.,
-// read as a gap, held it. A total the cells do not add up to points at
+// rows, and only a script of one's own showed a total over what the
+// cells add up to: one cell, n.v., read as a gap, held it. A total the cells do not add up to points at
 // a cell csv did not read as the file means it, or a row not there.
 
 // totalNotes say where a total left out under the table is not what the
