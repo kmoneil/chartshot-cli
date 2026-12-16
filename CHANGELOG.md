@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-16
+
 ### Added
 
 - `chartshot csv --target 99.9=SLO` (and `--limit`, a range's too)
