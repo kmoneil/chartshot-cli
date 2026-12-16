@@ -536,7 +536,7 @@ var csvCommand = Command{
 		var set settings
 		sizeFlags(fs, &set.width, &set.height, ", which the file carries in pixels beside the option (the server's body), so render and url need no -w", ", which the file carries likewise")
 		fs.Var(&set.dpr, "dpr", "the pixel `ratio` it is drawn at, 1 to 8, which the file carries likewise: 2 for a PNG sharp on a high-density screen")
-		fs.StringVar(&set.locale, "locale", "", "the `language` of its axis numbers and month names, and where a currency's sign goes, which the file carries likewise: de for 80.000 € (€80,000 unless told), fr, es, pt-br, ja, zh")
+		fs.Var(localeFlag{&set.locale}, "locale", "the `language` of its axis numbers and month names, and where a currency's sign goes, which the file carries likewise: de for 80.000 € (€80,000 unless told), fr, es, pt-br, ja, zh")
 		bindSecondNames(fs)
 		decimal := fs.String("decimal", "", "the `MARK` the numbers' decimals follow, comma or point (from the file when not given)")
 		by := fs.String("by", "", "a series for each name in `COLUMN`, from a long table: a row for each x and name (found by itself when one column fits); with -y of two or more, a panel for each name; with --type likert, a bar for each group in it")
@@ -1667,9 +1667,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	readNotes = append(readNotes, scaled...)
 	switch ask.kind {
 	case "sankey":
-		return t.sankey(xi, ask, around, readNotes)
+		return t.sankey(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	case "treemap":
-		return t.treemap(xi, ask, around, readNotes)
+		return t.treemap(xi, ask, around, append(readNotes, unlocalised(ask)...))
 	}
 	// All the rows there were, whatever they are put into below; less
 	// those with no name to be counted under.

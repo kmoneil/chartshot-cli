@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -120,7 +121,7 @@ func bindChart(fs *flag.FlagSet) *chartOptions {
 	sizeFlags(fs, &o.width, &o.height, "; the server's default when not given", "")
 	fs.Var(&o.dpr, "dpr", "the pixel `ratio`, 1 to 8: 2 for a PNG that is sharp on a high-density screen")
 	fs.StringVar(&o.theme, "theme", "", "the `name` of a theme, such as dark; the server's default when not given")
-	fs.StringVar(&o.locale, "locale", "", "the `language` a chart's axis numbers and month names are written in: de for 80.000, fr, es, pt-br, ja, zh; en when not given")
+	fs.Var(localeFlag{&o.locale}, "locale", "the `language` a chart's axis numbers and month names are written in: de for 80.000, fr, es, pt-br, ja, zh; en when not given")
 	fs.StringVar(&o.timeZone, "tz", "", "the clock a time axis is labelled on, `ZONE`: Europe/Berlin, America/New_York, UTC or +02:00; a time with its zone (Z, +02:00) is drawn at its instant, one without read on this clock; UTC when not given")
 	fs.StringVar(&o.bg, "bg", "", "the background `colour` where the option sets none: a CSS colour, or transparent; it wins over a theme's ground")
 	bindSecondNames(fs)
@@ -445,4 +446,29 @@ func runeStart(data []byte, at int) int {
 		}
 	}
 	return at
+}
+
+// localeFlag is --locale: a language the server writes in (chartLocales),
+// as one may write it (DE, pt_BR), or what is wrong with it. Unchecked,
+// csv --locale xx wrote a file the server then refused, and a link url
+// made with it drew nothing (t349).
+type localeFlag struct{ to *string }
+
+func (l localeFlag) String() string {
+	if l.to == nil {
+		return ""
+	}
+	return *l.to
+}
+
+func (l localeFlag) Set(s string) error {
+	v := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), "_", "-")
+	if slices.Contains(chartLocales, v) {
+		*l.to = v
+		return nil
+	}
+	if lang, _, cut := strings.Cut(v, "-"); cut && slices.Contains(chartLocales, lang) {
+		return fmt.Errorf("want the language alone, %s: the server writes %s", lang, listedOr(chartLocales))
+	}
+	return fmt.Errorf("want a language the server writes: %s", listedOr(chartLocales))
 }

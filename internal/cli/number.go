@@ -990,3 +990,15 @@ func (t *csvTable) localeNote(ys []int, kind string, carried bool) []string {
 	}
 	return nil
 }
+
+// unlocalised is the note that --locale changes nothing drawn on a
+// sankey or a treemap (t349): neither has an axis or month names, and
+// their labels are csv's own, written as the file writes its numbers
+// (t183). A bar chart had a note of how its axis and labels part, and
+// these nothing, though the language is written into the file.
+func unlocalised(ask csvAsk) []string {
+	if ask.set.locale == "" {
+		return nil
+	}
+	return []string{fmt.Sprintf("--locale %s changes nothing drawn on a %s: it has no axis, and its labels are csv's, written as the file writes its numbers", ask.set.locale, ask.kind)}
+}

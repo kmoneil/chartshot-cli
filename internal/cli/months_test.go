@@ -26,7 +26,6 @@ func TestCSVNamesMonthsOnLabelsInTheChartsLanguage(t *testing.T) {
 		{"with no locale", monthly, []string{"--limit", "plan"}, "xAxis", `["Jan","Feb","Mar"]`},
 		{"horizontal bars", monthly, []string{"-y", "spend", "--limit", "plan", "--type", "bar-horizontal", "--locale", "fr"}, "yAxis", `["Jan","Fév","Mars"]`},
 		{"a locale written in capitals", monthly, []string{"-y", "spend", "--limit", "plan", "--type", "bar-horizontal", "--locale", "PT-BR"}, "yAxis", `["Jan","Fev","Mar"]`},
-		{"a locale with no names here", monthly, []string{"-y", "spend", "--limit", "plan", "--type", "bar-horizontal", "--locale", "nl"}, "yAxis", `["Jan","Feb","Mar"]`},
 		{"two years", twoYears, []string{"--target", "5", "--type", "bar-horizontal", "--locale", "de"}, "yAxis", `["Dez 2025","Jan 2026"]`},
 		{"two years in Japanese", twoYears, []string{"--target", "5", "--type", "bar-horizontal", "--locale", "ja"}, "yAxis", `["2025年12月","2026年1月"]`},
 		{"--every month against a limit", days("2026-01-01", 90), []string{"--every", "month", "-y", "visits", "--limit", "1000", "--locale", "de"}, "xAxis", `["Jan","Feb","Mrz"]`},
@@ -122,6 +121,43 @@ func TestEveryLocaleHasItsMonths(t *testing.T) {
 			if name == "" {
 				t.Errorf("%s has no name for month %d", locale, m+1)
 			}
+		}
+	}
+}
+
+// --locale is a language the server writes in, checked as given (t349):
+// csv --locale xx wrote a file the server refused, and url's link drew
+// nothing. It may be written in capitals or with _; a language and its
+// country is told to give the language. On a sankey or a treemap, whose
+// labels csv writes as the file writes its numbers, it changes nothing
+// drawn, and says so.
+func TestLocaleIsALanguageTheServerWrites(t *testing.T) {
+	for given, want := range map[string]string{"DE": "de", "pt_BR": "pt-br", "zh": "zh"} {
+		r := csvIn(monthly, "--locale", given)
+		if r.code != 0 || !strings.Contains(r.stdout, `"locale": "`+want+`"`) {
+			t.Errorf("--locale %s: %+v", given, r)
+		}
+	}
+	for given, want := range map[string]string{
+		"xx":    "option `--locale` does not take \"xx\": want a language the server writes: en, de, es, fr, ja, pt-br or zh\n",
+		"de-DE": "option `--locale` does not take \"de-DE\": want the language alone, de: the server writes en, de, es, fr, ja, pt-br or zh\n",
+	} {
+		if r := csvIn(monthly, "--locale", given); r.code != exitUsage || !strings.Contains(r.stderr, "chartshot csv: "+want) {
+			t.Errorf("csv --locale %s: %+v", given, r)
+		}
+		for _, command := range []string{"render", "url"} {
+			if r := chartshot(command, "a.json", "--locale", given); r.code != exitUsage || !strings.Contains(r.stderr, "chartshot "+command+": "+want) {
+				t.Errorf("%s --locale %s: %+v", command, given, r)
+			}
+		}
+	}
+	const flows = "from,to,amount\nBudget,Rent,1200.5\nBudget,Food,800\n"
+	for _, kind := range []string{"sankey", "treemap"} {
+		if r := csvIn(flows, "--type", kind, "--locale", "de"); !strings.Contains(r.stderr, "chartshot csv: --locale de changes nothing drawn on a "+kind+": it has no axis, and its labels are csv's, written as the file writes its numbers\n") {
+			t.Errorf("%s: %s", kind, r.stderr)
+		}
+		if r := csvIn(flows, "--type", kind); strings.Contains(r.stderr, "--locale") {
+			t.Errorf("%s with no --locale: %s", kind, r.stderr)
 		}
 	}
 }

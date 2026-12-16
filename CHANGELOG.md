@@ -87,6 +87,13 @@ notes, and will not publish a version without one (RELEASING.md).
   the image file, and `.chartshot-drawn.json` keeps the server's
   description of each image (under `descriptions`, which a chartshot
   of before reads past), so the tag is the one it was when drawn.
+- `--locale` on `csv`, `render` and `url` took any word: `csv --locale
+  xx` wrote a file the server then refused, and `url`'s link drew
+  nothing. It is now one of the languages the server writes (en, de,
+  es, fr, ja, pt-br, zh), in capitals or with `_` as well (`DE`,
+  `pt_BR`), and `de-DE` is told to give `de`. On a sankey or a treemap,
+  whose labels csv writes as the file writes its numbers, `--locale`
+  changes nothing drawn, and csv now says so.
 
 ## [0.4.5] - 2026-12-15
 
