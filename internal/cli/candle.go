@@ -120,9 +120,14 @@ func (p csvPlot) candleOption() (obj, []string, *report.Report) {
 	if !p.candlesFound() {
 		return nil, nil, p.candleMiss()
 	}
+	// The rows before --since count: the means take them in (t377).
+	rows := len(t.rows)
+	if t.led != nil {
+		rows += t.led.n
+	}
 	for _, n := range p.averages {
-		if n > len(t.rows) {
-			return nil, nil, csvUsage("--rolling %d is a mean of %d rows, and %s has %d", n, n, t.shown, len(t.rows))
+		if n > rows {
+			return nil, nil, csvUsage("--rolling %d is a mean of %d rows, and %s has %d", n, n, t.shown, rows)
 		}
 	}
 	candles, wrong, ups := p.candles()
@@ -240,11 +245,16 @@ func (p csvPlot) candleMeans() []obj {
 	t, closing := p.t, p.ys[3]
 	places := t.places([]int{closing})[0]
 	unit := p.candleUnit()
+	// Taken in the rows before --since too, which are not drawn (t377).
+	full, k := t, 0
+	if t.led != nil {
+		full, k = t.led.t, t.led.n
+	}
 	var lines []obj
 	for _, n := range p.averages {
 		data := make(compact, len(t.rows))
 		for r := range t.rows {
-			if s := t.windowMean(closing, r, n, places); s != "" {
+			if s := full.windowMean(closing, r+k, n, places); s != "" {
 				data[r], _ = strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
 			}
 		}

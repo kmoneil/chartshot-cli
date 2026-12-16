@@ -31,8 +31,12 @@ func (t *csvTable) prepared(xi int, ask csvAsk) (int, []string, *report.Report) 
 	if bad != nil {
 		return xi, nil, bad
 	}
-	xi, bad = t.intervalColumns(xi, ask)
-	return xi, notes, bad
+	if xi, bad = t.intervalColumns(xi, ask); bad != nil {
+		return xi, nil, bad
+	}
+	// The rows within --since and --until (t377).
+	more, bad := t.windowed(xi, ask)
+	return xi, append(notes, more...), bad
 }
 
 // scaled is t with the columns pairs names, COLUMN=FACTOR and more after

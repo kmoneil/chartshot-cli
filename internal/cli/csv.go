@@ -35,7 +35,7 @@ const csvName = "csv"
 // (t299). A test holds every heading's options among its part's rows.
 var csvTasks = []Task{
 	{"file", "how the file is read, JSON and Markdown too", ""},
-	{"dates", "dates and labels along x, a time's zone", "--dates, --tz"},
+	{"dates", "dates and labels along x, a time's zone, a window", "--dates, --tz, --since, --until"},
 	{"numbers", "numbers as a spreadsheet writes them", "--decimal"},
 	{"numbers", "the value axis's ends, as a score's scale", "--max, --min, --from-zero, --log"},
 	{"numbers", "a column multiplied, a rate made a count", "--scale"},
@@ -119,6 +119,11 @@ var csvCommand = Command{
 		"and a change of the clock among them is said.\n" +
 		"Months drawn as labels (--type pie, --target and --limit) are written\n" +
 		"by name, in --locale's language: Mrz with de.\n" +
+		"--since 2026-10 and --until 2026-12-31 draw the rows dated within\n" +
+		"them, both days kept, a month or a year given whole: the last quarter\n" +
+		"of a year's prices. --rolling's means take in the rows before\n" +
+		"--since, so the first drawn is a mean of as many as the rest;\n" +
+		"--every's periods and --top's sums are the window's.\n" +
 		"\n" +
 		"Numbers:\n" +
 		"Numbers are read as a spreadsheet in any country writes them: 1,234.5\n" +
@@ -562,6 +567,8 @@ var csvCommand = Command{
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series), side by side where -w and -h are wide, in rows past four", maxPanels))
 		across := fs.Int("across", 0, "with --split, how many panels stand in a row, `N`: three past four when not given, two in a canvas under 480 wide; under 240 wide each, small multiples on one scale")
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
+		since := fs.String("since", "", "draw the rows dated `DATE` or after, as the file writes one: 2026-10-01, or 2026-10 for the month whole; --rolling's means take in the rows before it")
+		until := fs.String("until", "", "draw the rows dated `DATE` or before, as the file writes one: 2026-12-31, or 2026-12 for the month whole")
 		mean := fs.Bool("mean", false, "average the rows of each name along x into one; with --every, each period's in place of summing them")
 		low := fs.String("low", "", "the `COLUMN` of each row's low end of its interval, a confidence interval's, with --high: whiskers on bars, a band about a line, and against --target points, a forest plot")
 		high := fs.String("high", "", "the `COLUMN` of each row's high end of its interval, with --low")
@@ -658,7 +665,8 @@ var csvCommand = Command{
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.first(), averages: rolling, top: *largest,
-				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, low: *low, high: *high}
+				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, low: *low, high: *high,
+				window: window{*since, *until}}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
 			}
@@ -699,7 +707,7 @@ var csvCommand = Command{
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
+			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.sparklineMistake(); bad != "" {
@@ -843,6 +851,14 @@ type csvTable struct {
 	// unrolled is the table --rolling made this one's means from, whose
 	// numbers are drawn faint behind them; nil for any other.
 	unrolled *csvTable
+	// lead is how many of its first rows lie before --since, which
+	// --rolling's means take in and are not drawn (windowed); led is the
+	// table those rows led, once they are taken off (afterLead), nil
+	// where none were. starts is each row's period's start, a table of
+	// --every's periods' (periodTable), nil for any other.
+	lead   int
+	led    *leadIn
+	starts []time.Time
 	// lowHigh is the lowest and the highest number of the rows --every
 	// --mean put into each period, by the column's name and the period
 	// as x writes it, for --low-high; nil for a table of no periods.
@@ -1690,6 +1706,8 @@ type csvAsk struct {
 	// sides is --colors' two colours, a heatmap's or a calendar's under
 	// 0 and over it, or nil (heatBounds).
 	sides []string
+	// window is --since's and --until's dates, the rows drawn (windowed).
+	window window
 }
 
 // colours is the palette csv names a colour from (paletteColours).
@@ -1742,7 +1760,9 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	// All the rows there were, whatever they are put into below; less
 	// those with no name to be counted under.
-	rows := len(t.rows) - t.nameless(xi, ask)
+	// --since's lead, the rows before it --rolling's means take in, are
+	// not drawn (windowed), and are taken off once they are (afterLead).
+	rows := len(t.rows) - t.lead - t.nameless(xi, ask)
 	var drawnRanges, rangeNotes []string
 	// Said before --count's rows put into one take --by's column.
 	ask.byGiven = ask.by != ""

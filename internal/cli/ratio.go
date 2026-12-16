@@ -227,9 +227,13 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		return nil, nil, nil, nil, bad
 	}
 	t, more, bad := t.withUnits(ys, ask, ask.split)
-	if bad != nil || ask.rolling == 0 || ask.kind == "candlestick" {
-		return t, ys, group, append(notes, more...), bad
+	notes = append(notes, more...)
+	if bad == nil && ask.rolling > 0 && ask.kind != "candlestick" {
+		// Its first rows, before --since, are taken in and not drawn.
+		t.lead = t.leading(xi, ask)
+		var rolling string
+		t, rolling, bad = t.rolled(xi, ys, xKind, ask.rolling, group != nil)
+		notes = append(notes, rolling)
 	}
-	t, rolling, bad := t.rolled(xi, ys, xKind, ask.rolling, group != nil)
-	return t, ys, group, slices.Concat(notes, more, []string{rolling}), bad
+	return t.afterLead(xi, ask), ys, group, notes, bad
 }

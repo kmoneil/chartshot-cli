@@ -261,6 +261,7 @@ func (t *csvTable) periodTable(buckets []*bucket, ys []int, period, how string, 
 		}
 		out.rows = append(out.rows, row)
 		out.lines = append(out.lines, b.line)
+		out.starts = append(out.starts, b.start)
 	}
 	return out
 }

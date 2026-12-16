@@ -46,6 +46,14 @@ notes, and will not publish a version without one (RELEASING.md).
   second over it, gains in green, where red and blue were the only
   ones. Red and blue stay the default, which a colour-blind reader
   tells apart.
+- `chartshot csv --since 2026-10 --until 2026-12-31` draws the rows
+  dated within them, both days kept, a month or a year given whole:
+  the last quarter of a year's prices. `--rolling`'s means, over
+  candles too, take in the rows before `--since`, so a 50-day mean is
+  whole from the first day drawn; `--every`'s periods and `--top`'s
+  sums are the window's. A window was drawn by zooming the axis by hand,
+  its percents worked out from the rows. `--from` says it is
+  `--since`, and `--to` with a date outside a sankey says `--until`.
 
 ### Changed
 

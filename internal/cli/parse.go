@@ -104,6 +104,9 @@ func unknownOption(fs *flag.FlagSet, arg, name string, hasValue bool) error {
 		return fmt.Errorf("unknown option `%s`: an option and its value are two words, %s %s, or one with =, %s=%s",
 			arg, dashed(word), strings.TrimSpace(rest), dashed(word), strings.TrimSpace(rest))
 	}
+	if to, ok := typedFirst[name]; ok && fs.Lookup(to) != nil {
+		return fmt.Errorf("unknown option `%s`: it is %s", dashed(name), dashed(to))
+	}
 	return fmt.Errorf("unknown option `%s`%s", dashed(name), didYouMean(nearest(name, optionNames(fs))))
 }
 

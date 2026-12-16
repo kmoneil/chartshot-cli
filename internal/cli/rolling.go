@@ -119,12 +119,21 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*c
 	if unit != "point" {
 		row = unit
 	}
-	before, first := fmt.Sprintf("the %d before it", n-1), fmt.Sprintf("the first %d", n-1)
+	before := fmt.Sprintf("the %d before it", n-1)
 	if n == 2 {
-		before, first = "the one before it", "the first"
+		before = "the one before it"
 	}
-	note := fmt.Sprintf("--rolling %d: each point is the mean of its %s and %s, %s left out, and the numbers themselves are drawn faint behind",
-		n, row, before, first)
+	// The rows before --since, which are not drawn, give the first drawn
+	// their means (t377).
+	left := ", those before --since among them"
+	if short := n - 1 - t.lead; short > 0 {
+		left = fmt.Sprintf(", the first %d left out", short)
+		if short == 1 {
+			left = ", the first left out"
+		}
+	}
+	note := fmt.Sprintf("--rolling %d: each point is the mean of its %s and %s%s, and the numbers themselves are drawn faint behind",
+		n, row, before, left)
 	if unit == "point" && xKind == "dates" {
 		note += "; the dates are not evenly apart, so each mean's " + strconv.Itoa(n) + " rows are no one length of time"
 	}
