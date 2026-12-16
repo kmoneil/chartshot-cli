@@ -42,6 +42,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Modern is the revision with no handshake. Legacy is what initialize may
@@ -75,6 +76,23 @@ const MaxFrameBytes = 8 << 20
 // side by side and leave the rest of the burst to the other things the
 // same key may be drawing.
 const MaxCalls = 4
+
+// arrivedKey is the key of a tool call's context to when it came.
+type arrivedKey struct{}
+
+// WithArrival is ctx of a tool call that came at t, before any wait for
+// its turn (MaxCalls).
+func WithArrival(ctx context.Context, t time.Time) context.Context {
+	return context.WithValue(ctx, arrivedKey{}, t)
+}
+
+// Arrived is when ctx's tool call came, before it waited its turn, so
+// that a time it is given in all counts the wait (t355); false outside
+// a call.
+func Arrived(ctx context.Context) (time.Time, bool) {
+	t, ok := ctx.Value(arrivedKey{}).(time.Time)
+	return t, ok
+}
 
 // errCancelled is a call's cancel by the client: notifications/cancelled
 // named it. It is not answered.
@@ -387,7 +405,7 @@ func (s *Server) start(ctx context.Context, req request) {
 		return
 	}
 	c := &call{key: key, req: req}
-	c.ctx, c.cancel = context.WithCancelCause(ctx)
+	c.ctx, c.cancel = context.WithCancelCause(WithArrival(ctx, time.Now()))
 	s.calls[key] = c
 	s.running.Add(1)
 	if s.active < MaxCalls {

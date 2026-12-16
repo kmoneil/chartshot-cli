@@ -603,3 +603,42 @@ func TestABatchIsAnsweredWithAListIn20250326(t *testing.T) {
 		}
 	}
 }
+
+// A call knows when it came, before it waited its turn, so that a time it
+// is given in all counts the wait (t355): five calls at once were each
+// given 9 s from when they started, and the fifth was answered at 14.6 s.
+func TestACallKnowsWhenItCameBeforeItsTurn(t *testing.T) {
+	const hold = 150 * time.Millisecond
+	waits := make(chan time.Duration, 16)
+	s := &Server{Name: "chartshot", Version: "1.2.3", Tools: []Tool{{
+		Name: "slow", Description: "waits", InputSchema: json.RawMessage(`{"type":"object"}`),
+		Call: func(ctx context.Context, args json.RawMessage) Result {
+			at, ok := Arrived(ctx)
+			if !ok {
+				t.Error("a call with no time it came")
+			}
+			waits <- time.Since(at)
+			time.Sleep(hold)
+			return Result{Content: []Content{Text("drawn")}}
+		},
+	}}}
+	c := open(t, s)
+	for id := 1; id <= MaxCalls+1; id++ {
+		c.send(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"slow","arguments":{}}}`, id))
+	}
+	for range MaxCalls + 1 {
+		c.next()
+	}
+	c.in.Close()
+	if err := <-c.done; err != nil {
+		t.Error(err)
+	}
+	close(waits)
+	var longest time.Duration
+	for w := range waits {
+		longest = max(longest, w)
+	}
+	if longest < hold-10*time.Millisecond {
+		t.Errorf("the last call had waited %s when it started, want a turn's %s at the least", longest, hold)
+	}
+}

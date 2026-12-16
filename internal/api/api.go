@@ -119,8 +119,16 @@ type budgetKey struct{}
 // call at its own limit, 10 s for some, and a call that would wait past
 // it is better answered with the wait than not at all (t307).
 func (c *Client) Within(ctx context.Context, d time.Duration) (context.Context, context.CancelFunc) {
-	ctx = context.WithValue(ctx, budgetKey{}, budget{within: d, end: c.now().Add(d)})
-	return context.WithTimeout(ctx, d)
+	return c.WithinAfter(ctx, d, 0)
+}
+
+// WithinAfter is Within for a call that has waited already, before any
+// request: given d in all from when it came, waited ago, it has d less
+// that left, and its errors still say d (t355).
+func (c *Client) WithinAfter(ctx context.Context, d, waited time.Duration) (context.Context, context.CancelFunc) {
+	left := d - waited
+	ctx = context.WithValue(ctx, budgetKey{}, budget{within: d, end: c.now().Add(left)})
+	return context.WithTimeout(ctx, left)
 }
 
 // left is what is left of the time ctx's call is given, and false when
@@ -602,7 +610,7 @@ func unreached(ctx context.Context, req *http.Request, err error, within string)
 	case errors.Is(err, context.Canceled):
 		return &TransportError{Detail: "interrupted before " + host + " answered", Err: err}
 	case errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return &TransportError{Detail: fmt.Sprintf("no answer from %s within %s", host, within), Err: err}
+		return &TransportError{Detail: fmt.Sprintf("no answer from %s within %s", host, within), Err: err, Late: true}
 	default:
 		return &TransportError{Detail: fmt.Sprintf("%s could not be reached: %v", host, err), Err: err}
 	}

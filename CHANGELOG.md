@@ -64,6 +64,14 @@ notes, and will not publish a version without one (RELEASING.md).
   there: it writes each point's number beside it, clear of its
   whisker. The line, read against and not aimed at, is labelled with
   its number (`0`), where it read `target 0`.
+- `chartshot mcp --within` (9 s) counted a call's time from when it
+  started, not from when it came: five calls at once, the fifth waiting
+  its turn, were answered at 9 s and then at 14.6 s. The time now
+  counts the wait for a turn, and a call that waited too long to be
+  drawn in what is left is answered at once, unsent, saying so.
+- A request the server did not answer in time was "The server could
+  not be reached", while it was up and busy drawing others: it is now
+  "The server did not answer in time", with a hint to call again.
 
 ## [0.4.5] - 2026-12-15
 

@@ -155,8 +155,14 @@ func failure(err error, base string) report.Report {
 	}
 
 	e := &report.Error{Code: report.CodeNetwork, Title: "The server could not be reached", Detail: err.Error()}
-	if errors.As(err, &te) && te.Status != 0 {
+	switch {
+	case errors.As(err, &te) && te.Status != 0:
 		e.Code, e.Title, e.Status = report.CodeBadAnswer, "The answer was not the server's", te.Status
+	case te != nil && te.Late:
+		// Reached, and slow to answer: five calls at once, the server
+		// drawing others, were told it "could not be reached" (t355).
+		e.Title = "The server did not answer in time"
+		e.Hint = "it may be busy drawing others: call again in a moment, or give it longer"
 	}
 	if base != api.DefaultBaseURL {
 		e.Hint = api.EnvBaseURL + " is set, and points chartshot at " + base

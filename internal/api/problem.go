@@ -78,6 +78,9 @@ type TransportError struct {
 	Detail string
 	// Err is the cause, when there is one.
 	Err error
+	// Late is whether the request had no answer within the time it was
+	// given: sent, and the server perhaps busy, not out of reach (t355).
+	Late bool
 }
 
 func (e *TransportError) Error() string { return e.Detail }

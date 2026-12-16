@@ -636,3 +636,62 @@ func TestTheToolsSayASizeAlike(t *testing.T) {
 		}
 	}
 }
+
+// A call's time in all runs from when it came, its wait for a turn
+// counted (t355): five calls at once were answered at 9 s, 9 s and 14.6 s
+// where help mcp says within 9 s, and those at 9 s said the server
+// "could not be reached" while it was up and drawing the others. A call
+// that waited too long to be drawn in what is left is answered at once,
+// unsent; one that has time gives up at what is left, and says the
+// server did not answer in time.
+func TestAnMCPCallsTimeCountsItsWaitForATurn(t *testing.T) {
+	var mu sync.Mutex
+	asked := 0
+	requests := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return asked
+	}
+	over := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body)
+		mu.Lock()
+		asked++
+		mu.Unlock()
+		select {
+		case <-r.Context().Done():
+		case <-over:
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(over) })
+	c := api.New(srv.URL, "test")
+	render := func(d time.Duration) mcp.Tool {
+		for _, tool := range withinEach(chartTools(c, time.Now), c, d) {
+			if tool.Name == "render_chart" {
+				return tool
+			}
+		}
+		t.Fatal("no render_chart")
+		return mcp.Tool{}
+	}
+	args := json.RawMessage(`{"option":` + bars + `}`)
+
+	ctx := mcp.WithArrival(context.Background(), time.Now().Add(-8*time.Second))
+	start := time.Now()
+	r := render(9*time.Second).Call(ctx, args)
+	if took := time.Since(start); took > time.Second || !r.IsError || !strings.Contains(r.Content[0].Text, "waited 8.0 s for its turn") || requests() != 0 {
+		t.Errorf("8 s of 9 waited: %s, %d requests, %+v", took, requests(), r)
+	}
+
+	ctx = mcp.WithArrival(context.Background(), time.Now().Add(-700*time.Millisecond))
+	start = time.Now()
+	r = render(time.Second).Call(ctx, args)
+	text := r.Content[0].Text
+	if took := time.Since(start); took > 700*time.Millisecond || !r.IsError || requests() != 1 {
+		t.Errorf("700 ms of 1 s waited: answered after %s, %d requests, %+v", took, requests(), r)
+	}
+	if !strings.Contains(text, "did not answer in time") || !strings.Contains(text, "within 1s") || strings.Contains(text, "could not be reached") {
+		t.Errorf("a server slow to answer: %q", text)
+	}
+}

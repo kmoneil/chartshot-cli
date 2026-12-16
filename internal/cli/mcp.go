@@ -41,8 +41,10 @@ var mcpCommand = Command{
 		"answered when it is drawn. A call the host cancels is not answered:\n" +
 		"dropped if it has not started, its request cancelled if it has.\n" +
 		"\n" +
-		"Each call is answered within --within (9s), as a host that cuts a call\n" +
-		"at 10 seconds needs: a request gives up at what is left of it (or at\n" +
+		"Each call is answered within --within (9s) of when it came, its wait\n" +
+		"for a turn counted, as a host that cuts a call at 10 seconds needs:\n" +
+		"one that waited too long to be drawn in what is left is answered at\n" +
+		"once, unsent, and a request gives up at what is left (or at\n" +
 		"--timeout, 30s, where that is sooner), and a wait the server asks for\n" +
 		"is waited out, twice at most, only where it and 2 seconds to draw\n" +
 		"fit in what is left. Else the answer is the server's refusal, with how\n" +
@@ -70,7 +72,7 @@ var mcpCommand = Command{
 	Bind: func(fs *flag.FlagSet) Run {
 		net := bindNet(fs)
 		within := orNone(defaultWithin)
-		fs.Var(&within, "within", "answer each call within this `time` in all, its requests and the waits the server asks for together: seconds, or 9s (9s when not given), or 0 for no such limit")
+		fs.Var(&within, "within", "answer each call within this `time` of when it came, its wait for a turn, its requests and the waits the server asks for together: seconds, or 9s (9s when not given), or 0 for no such limit")
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			if len(inv.Args) > 0 {
 				return inv.usagef("takes no arguments, and was given: %s", strings.Join(inv.Args, " "))
@@ -112,7 +114,11 @@ var mcpCommand = Command{
 const defaultWithin = 9 * time.Second
 
 // withinEach is tools, each call given d in all by c's clock (no limit
-// for 0).
+// for 0), from when it came: a call that waits its turn (mcp.MaxCalls)
+// has that much less. Counted from when it started, five calls at once
+// were answered at 9 s, then 9 s after that, then at 14.6 s, where help
+// mcp says each is answered within 9 s (t355). A call left too little
+// to draw (api.RoomToDraw) is answered at once, unsent.
 func withinEach(tools []mcp.Tool, c *api.Client, d time.Duration) []mcp.Tool {
 	if d <= 0 {
 		return tools
@@ -120,12 +126,28 @@ func withinEach(tools []mcp.Tool, c *api.Client, d time.Duration) []mcp.Tool {
 	for i := range tools {
 		call := tools[i].Call
 		tools[i].Call = func(ctx context.Context, args json.RawMessage) mcp.Result {
-			ctx, cancel := c.Within(ctx, d)
+			var waited time.Duration
+			if at, ok := mcp.Arrived(ctx); ok {
+				waited = max(time.Since(at), 0)
+			}
+			// Under RoomToDraw only from a time that had it: --within 1s
+			// is a host's own tight limit, and its calls are sent.
+			if left := d - waited; left <= 0 || left < api.RoomToDraw && d >= api.RoomToDraw {
+				return mcp.Failed(queuedOut(waited, d))
+			}
+			ctx, cancel := c.WithinAfter(ctx, d, waited)
 			defer cancel()
 			return call(ctx, args)
 		}
 	}
 	return tools
+}
+
+// queuedOut is the answer to a call that waited its turn until too
+// little of d was left to draw it, and so was not sent.
+func queuedOut(waited, d time.Duration) string {
+	return fmt.Sprintf("not sent: this call waited %.1f s for its turn, %d calls being drawn at once, and too little of the %s it is answered within was left to draw it; "+
+		"call again, or make fewer calls at once\n", waited.Seconds(), mcp.MaxCalls, d)
 }
 
 // orNone is a time as --timeout takes it, or 0 for none.
