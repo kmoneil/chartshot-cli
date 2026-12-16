@@ -189,9 +189,11 @@ var csvCommand = Command{
 		"Periods and rolling means (--every, --low-high, --rolling):\n" +
 		"--every week (or day, month, quarter, year) sums each column over each\n" +
 		"period of the dates along x, leaving out a part period at either end;\n" +
-		"--mean averages instead, and --low-high draws each period's lowest\n" +
-		"and highest row about its mean: a faint band about a line in its\n" +
-		"colour, whiskers on bars (a day's coldest and warmest about its average).\n" +
+		"--mean averages instead, keeping a part period, and --low-high draws\n" +
+		"each period's lowest and highest row about its mean: a faint band\n" +
+		"about a line in its colour, whiskers on bars (a day's coldest and\n" +
+		"warmest about its average); against --limit or --target, a period\n" +
+		"with any row past it is past it.\n" +
 		"--rolling 7 draws each series as a line of the mean of each row and\n" +
 		"the 6 before it, named for it, visits (7-day mean), and the numbers\n" +
 		"themselves thin and faint behind it in its colour; the first 6 have\n" +

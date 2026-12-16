@@ -99,10 +99,16 @@ func drawnTable(o obj, x string, loc *time.Location) printedTable {
 	b.heads = panelHeads(o, all)
 	for n, s := range all {
 		s := objOf(s)
+		b.seen = map[string]int{}
+		// Before drawnFor: a band's foot is like its width where each
+		// low is the width over it.
+		if of, ok := bandOf(s); ok {
+			b.band(o, all, of, n)
+			continue
+		}
 		if drawnFor(s, all, n) {
 			continue
 		}
-		b.seen = map[string]int{}
 		switch kind, _ := keyOf(s, "type").(string); kind {
 		case "sankey":
 			b.flows(s)
@@ -112,6 +118,7 @@ func drawnTable(o obj, x string, loc *time.Location) printedTable {
 			b.cells(o, s)
 		default:
 			b.series(o, s, n)
+			b.whiskers(o, s, all, n)
 		}
 	}
 	t := b.t
@@ -193,6 +200,101 @@ func (b *tableBuilder) held(label string, nth, col int) string {
 		return b.t.rows[i].cells[col]
 	}
 	return ""
+}
+
+// A series' lows and highs (--low-high's, --low and --high's) print as
+// two columns of their own after it, named for it: temp low, temp high.
+// The band about a line is two series stacked, the low and the width
+// over it, and printed as they are they were series 2 and series 3, a
+// width where the high was; whiskers on bars were not printed (t359).
+
+// bandOf is the place of the series whose band s is half of (lowhigh.go's
+// band), and false for any other series.
+func bandOf(s obj) (int, bool) {
+	stack, _ := keyOf(s, "stack").(string)
+	n, err := strconv.Atoi(strings.TrimPrefix(stack, "low-high "))
+	return n, err == nil && strings.HasPrefix(stack, "low-high ")
+}
+
+// band is the nth series, half of the band about another: its foot, the
+// lows, or the width over them, printed as the highs.
+func (b *tableBuilder) band(o obj, all []any, of, n int) {
+	s := objOf(all[n])
+	data := anyList(keyOf(s, "data"))
+	end := " low"
+	if index(s, "areaStyle") >= 0 && n > 0 {
+		end = " high"
+		feet := anyList(keyOf(objOf(all[n-1]), "data"))
+		highs := make([]any, len(data))
+		for k, span := range data {
+			if k < len(feet) {
+				highs[k] = shifted(feet[k], span)
+			}
+		}
+		data = highs
+	}
+	b.series(o, obj{{"name", b.extremeName(all, of) + end}, {"type", "line"}, {"data", data}}, n)
+}
+
+// shifted is a band's high where its foot is low and its width span,
+// each a number or a pair of x and number; nil where either is none.
+func shifted(low, span any) any {
+	lp, sp := anyList(low), anyList(span)
+	if len(lp) == 2 && len(sp) == 2 {
+		if v := shifted(lp[1], sp[1]); v != nil {
+			return []any{lp[0], v}
+		}
+		return nil
+	}
+	l, errL := strconv.ParseFloat(cellText(low), 64)
+	w, errW := strconv.ParseFloat(cellText(span), 64)
+	if errL != nil || errW != nil {
+		return nil
+	}
+	return tidy(l + w)
+}
+
+// whiskers is the nth series' error bars, a low and a high at each
+// point, as two columns after its own; nothing for a series with none.
+func (b *tableBuilder) whiskers(o, s obj, all []any, n int) {
+	ends := anyList(keyOf(objOf(keyOf(s, "errorBar")), "data"))
+	if len(ends) == 0 {
+		return
+	}
+	data := anyList(keyOf(s, "data"))
+	for end, word := range []string{" low", " high"} {
+		col := make([]any, len(data))
+		for k, item := range data {
+			if k >= len(ends) {
+				break
+			}
+			pair := anyList(valueOf(ends[k]))
+			if len(pair) != 2 {
+				continue
+			}
+			col[k] = pair[end]
+			if at := anyList(valueOf(item)); len(at) == 2 {
+				col[k] = []any{at[0], pair[end]}
+			}
+		}
+		b.seen = map[string]int{}
+		line := obj{{"name", b.extremeName(all, n) + word}, {"type", "line"}, {"data", col}}
+		for _, k := range []string{"xAxisIndex", "yAxisIndex"} {
+			if v := keyOf(s, k); v != nil {
+				line = append(line, kv{k, v})
+			}
+		}
+		b.series(o, line, n)
+	}
+}
+
+// extremeName is what the nth series' lows and highs are named after:
+// its column's head.
+func (b *tableBuilder) extremeName(all []any, n int) string {
+	if n < len(b.heads) && b.heads[n] != "" {
+		return b.heads[n]
+	}
+	return columnName(objOf(all[n]), n, nil)
 }
 
 // flows is a sankey's: a row for each flow, from a name to a name.

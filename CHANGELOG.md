@@ -31,6 +31,22 @@ notes, and will not publish a version without one (RELEASING.md).
   a blank chart was; one series of several that draws nothing is still
   drawn. `render` and `validate` end its warnings with `the chart draws
   nothing` in place of `the chart draws`.
+- `chartshot csv --low-high` against `--limit` or `--target` judged
+  each period by its mean alone: a cold room's day of 7.5 on average
+  that reached 11 was said to be within 2 to 8, and the axis, set from
+  the means and the limit, ended at 10, cutting the whisker to 11. A
+  period with any row past the limit is now past it, drawn in red and
+  named (`1 of 3 has a row outside 2 to 8`), and the axis reaches each
+  period's lowest and highest row. Under `--type line` the band was
+  dropped; it is drawn, and a note names the periods where it crosses
+  the limit.
+- `chartshot csv --low-high --print` wrote the band about a line as
+  `series 2` and `series 3`, the second the band's width where its high
+  was, with a sum's last digits (`2.6000000000000005`), and on bars
+  wrote no lows or highs at all. Each series' lows and highs are now
+  two columns after it, named for it: `temp low`, `temp high`.
+- `chartshot help csv` says that `--every` with `--mean` keeps a part
+  period at either end, which a sum leaves out.
 
 ## [0.4.5] - 2026-12-15
 

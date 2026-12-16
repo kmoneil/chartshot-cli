@@ -201,11 +201,11 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 		if g.ranged {
 			low = min(low, g.low)
 		}
-		if missing, at := p.misses(row, v, aim); missing {
+		if missing, at, off := p.misses(row, v, aim); missing {
 			aim = at
 			missed = append(missed, names[r])
 			miss := obj{{"value", v}, {"itemStyle", obj{{"color", missedColour}}}}
-			switch by := missText(v, aim, places, t.mark(vi), unit); {
+			switch by := missText(off, aim, places, t.mark(vi), unit); {
 			case p.everyPoint:
 				miss = append(miss, label(p.written(vi, v, places, p.everyPlace(vi), unit)+" ("+by+")"))
 			case p.labels:
@@ -354,19 +354,25 @@ func asPoints(o, values obj, valueAxis string) obj {
 	return values
 }
 
-// missNote says which of the rows miss the target, up to six by name.
+// missNote says which of the rows miss the target, up to six by name:
+// with --low-high, which have a row of their period past it, their
+// lowest or highest (misses).
 func (p csvPlot) missNote(missed []string) string {
 	t := p.t
 	how, what := p.target.missWords(t.header[p.ys[len(p.ys)-1]])
 	n := len(missed)
+	one, many := "is", "are"
+	if p.lowHigh != "" && t.lowHigh != nil {
+		one, many = "has a row", "have a row"
+	}
 	if n == 0 {
-		return fmt.Sprintf("none of the %d is %s %s", len(t.rows), how, what)
+		return fmt.Sprintf("none of the %d %s %s %s", len(t.rows), one, how, what)
 	}
 	more := ""
 	if n > 6 {
 		more = fmt.Sprintf(" and %d more", n-6)
 	}
-	return fmt.Sprintf("%d of %d %s %s %s, drawn in red: %s%s", n, len(t.rows), plural(n, "is", "are"), how, what, strings.Join(missed[:min(n, 6)], ", "), more)
+	return fmt.Sprintf("%d of %d %s %s %s, drawn in red: %s%s", n, len(t.rows), plural(n, one, many), how, what, strings.Join(missed[:min(n, 6)], ", "), more)
 }
 
 // missWords is how a miss stands to the target, and what the target is
@@ -659,7 +665,7 @@ func (p csvPlot) targetAxis(o obj, valueAxis string, fromZero bool) (targetAxis,
 	s := targetAxis{least: math.Inf(1), most: math.Inf(-1), low: g.level}
 	for _, row := range p.t.rows {
 		if v, gap, ok := p.t.cell(p.ys[0], row[p.ys[0]]); ok && !gap {
-			s.least, s.most = min(s.least, v), max(s.most, v)
+			s.least, s.most = p.reach(row, v, s.least, s.most)
 		}
 	}
 	if math.IsInf(s.least, 0) {

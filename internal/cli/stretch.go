@@ -87,7 +87,7 @@ func (p csvPlot) targetLine() (obj, []string) {
 		}
 		values = setKey(values, "data", compact(data))
 		o[len(o)-1].v = append([]any{values}, out...)
-		return o, []string{p.missNote(missed)}
+		return p.withLowHigh(o), []string{p.missNote(missed)}
 	}
 	runs := p.stretches()
 	if bands := p.bands(runs); len(bands) > 0 {
@@ -102,7 +102,31 @@ func (p csvPlot) targetLine() (obj, []string) {
 	if len(runs) > 0 && !g.column {
 		o = append(o[:len(o)-1:len(o)-1], kv{"visualMap", g.pastColours(p.colours[0])}, o[len(o)-1])
 	}
-	return o, []string{p.stretchNote(runs)}
+	// With --low-high, its band about the line, which the line's own
+	// colours, its means', leave unjudged: a day of 7.5 that reached 11
+	// crosses a limit of 8. The band was not drawn here (t359).
+	return p.withLowHigh(o), nonEmpty([]string{p.stretchNote(runs), p.bandPastNote()})
+}
+
+// bandPastNote names the rows whose band crosses the target, up to six,
+// where --low-high draws one about a line: its lowest or highest row
+// past it, though the line, their mean, may not be. "" for none, or
+// without --low-high.
+func (p csvPlot) bandPastNote() string {
+	if p.lowHigh == "" || p.t.lowHigh == nil {
+		return ""
+	}
+	_, missed, _, _, _ := p.held()
+	if len(missed) == 0 {
+		return ""
+	}
+	how, what := p.target.missWords(p.t.header[p.ys[len(p.ys)-1]])
+	n, more := len(missed), ""
+	if n > 6 {
+		more = fmt.Sprintf(" and %d more", n-6)
+	}
+	return fmt.Sprintf("%d of %d %s %s %s at its lowest or highest, where the band crosses the line: %s%s",
+		n, len(p.t.rows), plural(n, "has a row", "have a row"), how, what, strings.Join(missed[:min(n, 6)], ", "), more)
 }
 
 // pastColours is the visualMap that draws a line red where it is past

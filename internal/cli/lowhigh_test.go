@@ -106,3 +106,61 @@ func TestCSVDrawsRepeatedRowsAsAMedianAndTheirRange(t *testing.T) {
 		t.Errorf("--median --sum: %+v", r)
 	}
 }
+
+// Against a limit, a period is past it where any of its rows is (t359):
+// a cold room's day of 7.5 on average that reached 11 was said to be
+// within 2 to 8, its axis ended at 10, from the means and the limit, and
+// its whisker ran off the top. Under --type line, its band was dropped.
+func TestCSVLowHighAgainstALimitJudgesEachPeriodsRows(t *testing.T) {
+	const room = "time,temp\n2026-10-27T00:00:00Z,4\n2026-10-27T12:00:00Z,5\n2026-10-28T00:00:00Z,4\n" +
+		"2026-10-28T12:00:00Z,11\n2026-10-29T00:00:00Z,4\n2026-10-29T12:00:00Z,5\n"
+	r := csvIn(room, "-y", "temp", "--every", "day", "--mean", "--low-high", "--limit", "2,8")
+	o := optionOf(t, r)
+	if !strings.Contains(r.stderr, "chartshot csv: 1 of 3 has a row outside 2 to 8, drawn in red: 2026-10-28\n") {
+		t.Errorf("the note: %s", r.stderr)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "data", 1)); !strings.Contains(got, `"value":7.5`) || !strings.Contains(got, missedColour) {
+		t.Errorf("the day that reached 11 is red: %s", got)
+	}
+	if y := path(t, o, "yAxis").(map[string]any); y["max"] != nil {
+		t.Errorf("the axis is left to reach the whisker, 4 to 11: %s", jsonOf(y))
+	}
+	if r := csvIn(room, "-y", "temp", "--every", "day", "--mean", "--low-high", "--limit", "2,12"); !strings.Contains(r.stderr, "none of the 3 has a row outside 2 to 12\n") {
+		t.Errorf("none past: %s", r.stderr)
+	}
+
+	// A line of thirty days: the band, and the days it crosses the limit.
+	var b strings.Builder
+	b.WriteString("time,temp\n")
+	for d := 1; d <= 30; d++ {
+		high := 6
+		if d == 12 {
+			high = 11
+		}
+		fmt.Fprintf(&b, "2026-11-%02dT00:00:00Z,4\n2026-11-%02dT12:00:00Z,%d\n", d, d, high)
+	}
+	r = csvIn(b.String(), "-y", "temp", "--every", "day", "--mean", "--low-high", "--limit", "2,8", "--type", "line")
+	o = optionOf(t, r)
+	if s := path(t, o, "series", 2).(map[string]any); s["stack"] != "low-high 0" {
+		t.Errorf("the band about the line: %s", jsonOf(s))
+	}
+	if !strings.Contains(r.stderr, "none of the 30 is outside 2 to 8\n") ||
+		!strings.Contains(r.stderr, "1 of 30 has a row outside 2 to 8 at its lowest or highest, where the band crosses the line: 2026-11-12\n") {
+		t.Errorf("the line's note and the band's: %s", r.stderr)
+	}
+}
+
+// --print writes a series' lows and highs as two columns after it, named
+// for it (t359): the band's two halves printed as series 2 and series 3,
+// the width where the high was, with a sum's last digits; whiskers on
+// bars were not printed.
+func TestCSVPrintWritesTheLowsAndHighsByName(t *testing.T) {
+	const day = "time,temp\n2026-11-01T00:00:00Z,4\n2026-11-01T12:00:00Z,6.6\n2026-11-02T00:00:00Z,4\n2026-11-02T12:00:00Z,11\n"
+	want := "time        temp  temp low  temp high\n2026-11-01   5.3         4        6.6\n2026-11-02   7.5         4         11\n\n"
+	for _, more := range [][]string{nil, {"--type", "bar"}, {"--limit", "2,8"}} {
+		r := csvIn(day, append([]string{"-y", "temp", "--every", "day", "--mean", "--low-high", "--print"}, more...)...)
+		if r.code != 0 || !strings.HasPrefix(r.stdout, want) || !strings.Contains(r.stdout, "\ntemp high  2  6.6  2026-11-01   11  2026-11-02") {
+			t.Errorf("%q: exit %d\n%s%s\nwant\n%s", more, r.code, r.stdout, r.stderr, want)
+		}
+	}
+}

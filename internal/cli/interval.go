@@ -147,25 +147,53 @@ func (p csvPlot) intervalNotes() []string {
 	return notes
 }
 
-// misses is whether row's v misses aim, and the aim it misses: by v
-// alone, or with --low and --high by all of its interval, on one side.
-func (p csvPlot) misses(row []string, v, aim float64) (bool, float64) {
+// misses is whether row's v misses aim, the aim it misses, and the
+// number that misses it: v alone; with --low and --high all of its
+// interval, on one side (a forest plot's); with --low-high any of the
+// rows put into its period, its lowest or its highest, as a cold room's
+// day of 7.5 on average that reached 11 was over its limit of 8, and
+// was said to be within it (t359).
+func (p csvPlot) misses(row []string, v, aim float64) (missing bool, at, by float64) {
 	g := *p.target
-	lh, ok := p.t.interval[strings.TrimSpace(row[p.xi])]
-	if !ok {
-		return g.past(v, aim)
+	if lh, ok := p.t.interval[strings.TrimSpace(row[p.xi])]; ok {
+		low, atLow := g.past(lh[0], aim)
+		high, atHigh := g.past(lh[1], aim)
+		return low && high && atLow == atHigh, atLow, v
 	}
-	low, atLow := g.past(lh[0], aim)
-	high, atHigh := g.past(lh[1], aim)
-	return low && high && atLow == atHigh, atLow
+	if missing, at := g.past(v, aim); missing {
+		return true, at, v
+	}
+	if lh, ok := p.extremes(row); ok {
+		for _, e := range lh {
+			if missing, at := g.past(e, aim); missing {
+				return true, at, e
+			}
+		}
+	}
+	return false, aim, v
+}
+
+// extremes is the lowest and the highest of the rows --low-high put into
+// row's period, of the column drawn against a target; false without.
+func (p csvPlot) extremes(row []string) ([2]float64, bool) {
+	if p.lowHigh == "" || len(p.ys) == 0 {
+		return [2]float64{}, false
+	}
+	lh, ok := p.t.lowHigh[p.t.header[p.ys[0]]][strings.TrimSpace(row[p.xi])]
+	return lh, ok
 }
 
 // reach is low and high widened to v, and to row's interval with --low
-// and --high, so that the axis reaches its ends.
+// and --high, or its period's lowest and highest with --low-high, so
+// that the axis reaches its ends: set from the means and the limit, the
+// axis ended at 10 and a day's whisker to 11 ran off its top (t359).
 func (p csvPlot) reach(row []string, v, low, high float64) (float64, float64) {
 	low, high = min(low, v), max(high, v)
 	if lh, ok := p.t.interval[strings.TrimSpace(row[p.xi])]; ok {
 		low, high = min(low, lh[0], lh[1]), max(high, lh[0], lh[1])
+	}
+	if lh, ok := p.extremes(row); ok {
+		low, high = min(low, lh[0]), max(high, lh[1])
 	}
 	return low, high
 }

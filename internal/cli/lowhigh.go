@@ -91,9 +91,13 @@ func band(n int, s obj, data []any, lows, highs []*float64) []any {
 	for k, item := range data {
 		low, span := any(nil), any(nil)
 		if lows[k] != nil {
-			low, span = *lows[k], *highs[k]-*lows[k]
+			// tidy: 6.6 less 4 is 2.6000000000000005, which --print
+			// wrote as it is (t359).
+			low, span = *lows[k], tidy(*highs[k]-*lows[k])
 		}
-		if pair := dataList(item); len(pair) == 2 {
+		// A point drawn red past a target is an object, its pair its
+		// value: its band's were written bare, off the time axis (t359).
+		if pair := dataList(valueOf(item)); len(pair) == 2 {
 			low, span = compact{pair[0], low}, compact{pair[0], span}
 		}
 		under[k], over[k] = low, span
