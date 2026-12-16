@@ -46,6 +46,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- A request that reached no server says whether it went through a
+  proxy, by its host alone, or that `HTTPS_PROXY` is not set, and
+  `chartshot help mcp` says a host passes the proxy in `env`: a host
+  that gave `chartshot mcp` only `PATH` and `HOME` failed each call
+  with "no such host" and no word of why.
 - The description `chartshot csv` writes of a heatmap says its highest
   and lowest cell and where (`true dog, predicted dog` where its corner
   names its sides), a scatter's the range of x and of each series, and

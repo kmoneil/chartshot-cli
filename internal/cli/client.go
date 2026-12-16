@@ -6,6 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -167,7 +169,49 @@ func failure(err error, base string) report.Report {
 	if base != api.DefaultBaseURL {
 		e.Hint = api.EnvBaseURL + " is set, and points chartshot at " + base
 	}
+	if e.Code == report.CodeNetwork && e.Hint == "" {
+		e.Hint = proxyHint(base)
+	}
 	return report.Report{Exit: exitcode.Unavailable, Error: e}
+}
+
+// proxyOf is the proxy a request to the server goes through, as the
+// client's transport finds it; a test gives its own, as Go reads the
+// environment for it once a run.
+var proxyOf = http.ProxyFromEnvironment
+
+// proxyHint is what a request that reached no server says of a proxy
+// (t357): the one it went through, by host alone, a password never; or
+// that none was set. A host that passed chartshot mcp its PATH and HOME
+// alone left out the HTTPS_PROXY its network was reached through, and
+// every call said only "no such host".
+func proxyHint(base string) string {
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	names := map[string][]string{"https": {"HTTPS_PROXY", "https_proxy"}, "http": {"HTTP_PROXY", "http_proxy"}}[u.Scheme]
+	if len(names) == 0 {
+		return ""
+	}
+	set := ""
+	for _, n := range names {
+		if os.Getenv(n) != "" {
+			set = n
+			break
+		}
+	}
+	proxy, err := proxyOf(&http.Request{URL: u})
+	switch {
+	case err != nil:
+		// Its error has the value in it, and a value may hold a password.
+		return set + " is set, and is not a proxy's URL"
+	case proxy != nil:
+		return "it was sent through the proxy at " + proxy.Host + ", from " + set + ": see that it is up and lets " + u.Host + " through"
+	case set != "":
+		return set + " is set, and NO_PROXY leaves " + u.Host + " out of it"
+	}
+	return "no proxy was used, as " + names[0] + " is not set: where the network is reached through one, set it (in the env an MCP host gives chartshot mcp, too)"
 }
 
 // inOwnWords is e in chartshot's words where the status is all that said

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -61,8 +62,11 @@ func TestFailureExitsAsTheTableSays(t *testing.T) {
 			continue
 		}
 		wantHint := ""
-		if c.exit == exitcode.Auth {
+		switch {
+		case c.exit == exitcode.Auth:
 			wantHint = "no key was sent; give one in CHARTSHOT_KEY"
+		case c.code == report.CodeNetwork:
+			wantHint = proxyHint(api.DefaultBaseURL)
 		}
 		if rep.Error.Title == "" || rep.Error.Hint != wantHint {
 			t.Errorf("%v: title %q, hint %q", c.err, rep.Error.Title, rep.Error.Hint)
@@ -316,5 +320,47 @@ func TestAnEdgeRateLimitIsSaidAsOne(t *testing.T) {
 	r, _ = askWith(t, []func(http.ResponseWriter){edge("10")}, "--no-retry")
 	if r.code != exitcode.Limit.Int() || !strings.Contains(r.stderr, "(rate_limited)\ntry again in 10 s\nsend fewer at once\nsee http://") || !strings.HasSuffix(r.stderr, "/docs/errors#rate_limited\n") {
 		t.Errorf("a wait: %+v", r)
+	}
+}
+
+// A request that reached no server says whether it went through a
+// proxy, by its host alone, or that none was set: a host that passed
+// chartshot mcp its PATH and HOME alone left its HTTPS_PROXY out, and
+// each call said only "no such host" (t357).
+func TestANetworkFailureSaysItsProxy(t *testing.T) {
+	was := proxyOf
+	t.Cleanup(func() { proxyOf = was })
+	through := func(raw string) func(*http.Request) (*url.URL, error) {
+		return func(*http.Request) (*url.URL, error) {
+			if raw == "" {
+				return nil, nil
+			}
+			return url.Parse(raw)
+		}
+	}
+	for _, c := range []struct{ env, proxy, want string }{
+		{"", "", "no proxy was used, as HTTPS_PROXY is not set: where the network is reached through one, set it (in the env an MCP host gives chartshot mcp, too)"},
+		{"http://user:secret@proxy.internal:3128", "http://user:secret@proxy.internal:3128", "it was sent through the proxy at proxy.internal:3128, from HTTPS_PROXY: see that it is up and lets charts.littleguy.dev through"},
+		{"http://proxy.internal:3128", "", "HTTPS_PROXY is set, and NO_PROXY leaves charts.littleguy.dev out of it"},
+	} {
+		t.Setenv("HTTPS_PROXY", c.env)
+		t.Setenv("https_proxy", "")
+		proxyOf = through(c.proxy)
+		rep := failure(&api.TransportError{Detail: "lookup charts.littleguy.dev: no such host"}, api.DefaultBaseURL)
+		if rep.Error == nil || rep.Error.Hint != c.want || strings.Contains(rep.Error.Hint, "secret") {
+			t.Errorf("HTTPS_PROXY %q: %+v", c.env, rep.Error)
+		}
+	}
+	// One that cannot be read is not repeated: it may hold a password.
+	t.Setenv("HTTPS_PROXY", "http://user:secret@bad host")
+	proxyOf = func(*http.Request) (*url.URL, error) {
+		return nil, errors.New("invalid proxy address \"http://user:secret@bad host\"")
+	}
+	if rep := failure(errors.New("dial tcp: no route"), api.DefaultBaseURL); rep.Error.Hint != "HTTPS_PROXY is set, and is not a proxy's URL" {
+		t.Errorf("unreadable: %+v", rep.Error)
+	}
+	// A server chartshot is pointed at says that, as before.
+	if rep := failure(errors.New("refused"), "http://127.0.0.1:9"); !strings.HasPrefix(rep.Error.Hint, "CHARTSHOT_URL is set") {
+		t.Errorf("CHARTSHOT_URL: %+v", rep.Error)
 	}
 }

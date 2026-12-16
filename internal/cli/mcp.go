@@ -63,7 +63,10 @@ var mcpCommand = Command{
 		"\n" +
 		"A key goes in the server's environment as CHARTSHOT_KEY:\n" +
 		"`claude mcp add chartshot -e CHARTSHOT_KEY=... -- chartshot mcp`, or\n" +
-		"\"env\": {\"CHARTSHOT_KEY\": \"...\"} beside \"args\".\n" +
+		"\"env\": {\"CHARTSHOT_KEY\": \"...\"} beside \"args\". A host may pass the server\n" +
+		"no more of its own environment than PATH and HOME: where the network is\n" +
+		"reached through a proxy, HTTPS_PROXY goes in \"env\" too, or every call\n" +
+		"fails as the server not reached.\n" +
 		"\n" +
 		"With nothing installed, the server serves the same tools itself, over\n" +
 		"HTTP:\n" +
