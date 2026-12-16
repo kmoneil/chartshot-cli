@@ -106,6 +106,13 @@ notes, and will not publish a version without one (RELEASING.md).
   gap: the line breaks there, and stderr says how many rows are
   missing and after which line. Weekdays alone (a market's, an
   office's) are drawn across weekends and holidays as before.
+- `chartshot csv --type candlestick --name close=ACME` refused the
+  chart, its close not found by the name `--name` gave it, and
+  `--name volume=Shares` drew no volume and told `-y` to draw it as the
+  close. A candle's columns are found by the file's headers or by
+  their new names, and the `-y` advice names the file's. The volume's
+  caption is placed from the bottom, with its panel: at `render -h 450`
+  it was left in the candles' panel.
 
 ## [0.4.5] - 2026-12-15
 

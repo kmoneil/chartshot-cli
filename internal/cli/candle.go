@@ -73,14 +73,22 @@ func (p csvPlot) candleColumns() []int {
 	return found
 }
 
-// headed is the column of p.ys headed word, in any case, or -1.
+// headed is the column of p.ys headed word, in any case, or -1: as the
+// file heads it, or as --name renamed it. Renamed, --name close=ACME,
+// the close was not found, and the chart refused (t352).
 func (p csvPlot) headed(word string) int {
 	for _, i := range p.ys {
-		if strings.EqualFold(strings.TrimSpace(p.t.header[i]), word) {
+		if p.isHeaded(i, word) {
 			return i
 		}
 	}
 	return -1
+}
+
+// isHeaded is whether column i is headed word, in any case, as the file
+// heads it or as it is drawn.
+func (p csvPlot) isHeaded(i int, word string) bool {
+	return strings.EqualFold(strings.TrimSpace(p.t.fileHeader(i)), word) || strings.EqualFold(strings.TrimSpace(p.t.header[i]), word)
 }
 
 // candlesFound is whether p.ys are a candle's columns, found by their
@@ -94,7 +102,7 @@ func (p csvPlot) candlesFound() bool {
 		return true
 	}
 	for k, i := range p.ys[:4] {
-		if !slices.ContainsFunc(candleWords[k], func(w string) bool { return strings.EqualFold(strings.TrimSpace(p.t.header[i]), w) }) {
+		if !slices.ContainsFunc(candleWords[k], func(w string) bool { return p.isHeaded(i, w) }) {
 			return false
 		}
 	}
@@ -214,7 +222,14 @@ func (p csvPlot) candlesLeftOut() []string {
 	if len(out) == 0 {
 		return nil
 	}
-	asked := slices.Concat(p.names()[:3], out[:1], p.names()[4:])
+	// -y takes the file's headers, not --name's.
+	var asked []string
+	for k, i := range p.ys {
+		if k == 3 {
+			i = slices.Index(p.t.header, out[0])
+		}
+		asked = append(asked, p.t.fileHeader(i))
+	}
 	return []string{fmt.Sprintf("%s %s not drawn: -y %q draws %s as the close", listed(out), plural(len(out), "is", "are"), strings.Join(asked, ","), out[0])}
 }
 
@@ -286,7 +301,9 @@ func (p csvPlot) withVolume(o, dates, price obj, series []any, ups []bool) obj {
 	}
 	o = setKey(o, "grid", grids)
 	o = append(o,
-		kv{"graphic", []any{obj{{"type", "text"}, {"right", 24}, {"top", p.canvasHeight() - 44 - panel - 18},
+		// Over the volume's panel, from the bottom as the panel is: from
+		// the top, render -h 450 left it in the candles' (t352).
+		kv{"graphic", []any{obj{{"type", "text"}, {"right", 24}, {"bottom", 44 + panel + 5},
 			{"style", obj{{"text", said}, {"fontSize", 11}, {"fill", "#6b7480"}}}}}},
 		kv{"xAxis", []any{append(slices.Clone(dates), kv{"axisLabel", obj{{"show", false}}}, kv{"axisTick", obj{{"show", false}}}),
 			append(slices.Clone(dates), kv{"gridIndex", 1})}},

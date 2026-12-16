@@ -813,7 +813,10 @@ type csvTable struct {
 	interval     map[string][2]float64
 	intervalEnds [2]string
 	header       []string
-	rows         [][]string
+	// asRead is the header as the file has it, where --name renamed a
+	// column drawn; nil where none was (fileHeader).
+	asRead []string
+	rows   [][]string
 	// lines is the line each row starts on, for an error to point at.
 	lines []int
 	// numbers is what each column's cells show of how its numbers are

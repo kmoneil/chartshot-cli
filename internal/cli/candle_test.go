@@ -91,3 +91,39 @@ func TestCSVDrawsABrokersPricesAsCandles(t *testing.T) {
 		t.Errorf("no columns headed open, high, low and close: %+v", r)
 	}
 }
+
+// --name renames a candle's column and keeps it one (t352): the columns
+// were found by the headers --name had changed, so --name Close=ACME
+// refused the chart, and --name Volume=Shares drew no volume and told
+// -y to draw it as the close. -y's advice names the file's headers,
+// which it takes. The volume's caption is placed from the bottom, as its
+// panel is, so that render -h 450 keeps it over the panel, not in the
+// candles'.
+func TestCSVCandlesKeepTheirColumnsRenamed(t *testing.T) {
+	for name, want := range map[string][2]string{
+		"Close=ACME":    {"ACME", "Volume"},
+		"Volume=Shares": {"Close", "Shares"},
+		"Open=Auf":      {"Close", "Volume"},
+	} {
+		r := csvIn(brokerExport, "--type", "candlestick", "--name", name)
+		o := optionOf(t, r)
+		if got := jsonOf(path(t, o, "series", 0, "data", 0)); r.code != 0 || got != "[99,100,98,100.5]" {
+			t.Errorf("--name %s: %s\n%s", name, got, r.stderr)
+			continue
+		}
+		if s0, s1 := path(t, o, "series", 0, "name"), path(t, o, "series", 1, "name"); s0 != want[0] || s1 != want[1] {
+			t.Errorf("--name %s: series %v and %v, want %v", name, s0, s1, want)
+		}
+		if strings.Contains(r.stderr, "Shares is not drawn") {
+			t.Errorf("--name %s: %s", name, r.stderr)
+		}
+	}
+	r := csvIn(brokerExport, "--type", "candlestick", "--name", "Open=Auf")
+	if !strings.Contains(r.stderr, `Adj Close is not drawn: -y "Open,High,Low,Adj Close,Volume" draws Adj Close as the close`) {
+		t.Errorf("the advice: %s", r.stderr)
+	}
+	caption := path(t, optionOf(t, csvIn(brokerExport, "--type", "candlestick")), "graphic", 0).(map[string]any)
+	if caption["top"] != nil || caption["bottom"] == nil {
+		t.Errorf("the caption: %s", jsonOf(caption))
+	}
+}

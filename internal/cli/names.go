@@ -19,6 +19,9 @@ func (t *csvTable) renamed(x int, ys []int, pairs string) (*csvTable, *report.Re
 	}
 	out := *t
 	out.header = slices.Clone(t.header)
+	if out.asRead == nil {
+		out.asRead = slices.Clone(t.header)
+	}
 	var drawn []string
 	for _, i := range ys {
 		drawn = append(drawn, t.header[i])
@@ -58,6 +61,15 @@ func (t *csvTable) renamed(x int, ys []int, pairs string) (*csvTable, *report.Re
 		out.header[ys[at]] = name
 	}
 	return &out, nil
+}
+
+// fileHeader is column i's header as the file has it, before --name:
+// what a column is found by, a candle's close by "close" (t352).
+func (t *csvTable) fileHeader(i int) string {
+	if i < len(t.asRead) {
+		return t.asRead[i]
+	}
+	return t.header[i]
 }
 
 // subtitleRoom is the pixels a line under the title takes.
