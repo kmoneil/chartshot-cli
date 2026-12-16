@@ -175,7 +175,8 @@ var csvCommand = Command{
 		"about a line (benchmark runs of a commit, as a median with their\n" +
 		"range). With --by, a name repeated beside one x is put into one so.\n" +
 		"With --every, --count is how many rows each period has, and a period\n" +
-		"between the first and the last with none is 0.\n" +
+		"between the first and the last with none is 0. A file of the one\n" +
+		"column --count counts will do: a list of dates or names.\n" +
 		"Names that are numbers go in number order, and rows with no name are\n" +
 		"left out. Names along x are in the file's order: --order Low,Medium,High\n" +
 		"puts them in another, and the answers of a scale csv knows (Strongly\n" +
@@ -605,7 +606,7 @@ var csvCommand = Command{
 			if tz == "" && over != nil {
 				tz = over.set.timeZone
 			}
-			table, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps})
+			table, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps, counted: *count})
 			if bad != nil {
 				return *bad
 			}
@@ -843,6 +844,9 @@ type csvReading struct {
 	dates, tz string
 	decimal   rune
 	gaps      bool
+	// counted is --count's: the one column it counts is a table, a list
+	// of dates or names cut from an export (t343).
+	counted bool
 }
 
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
@@ -934,7 +938,7 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 	switch {
 	case t.header == nil:
 		return nil, invalidCSV(shown+" is empty", "")
-	case len(t.header) < 2:
+	case len(t.header) < 2 && !how.counted:
 		return nil, invalidCSV(shown+" has one column, "+t.header[0]+": a chart needs a column of labels or dates and one of numbers", "")
 	case len(t.rows) == 0:
 		return nil, invalidCSV(shown+" has no rows under its header", "")
@@ -1116,9 +1120,12 @@ func (t *csvTable) footer(xi int) *report.Report {
 		}
 		return firstFilled(row), totalWord.MatchString(firstFilled(row))
 	}
+	// A row of data fills two cells, or in a file of one column, --count's
+	// list of names or dates, its one (t343): there every name was a note.
+	whole := min(2, len(t.header))
 	end := len(t.rows)
 	for end > 1 {
-		if _, total := totalIn(t.rows[end-1]); !total && filled(t.rows[end-1]) > 1 {
+		if _, total := totalIn(t.rows[end-1]); !total && filled(t.rows[end-1]) >= whole {
 			break
 		}
 		end--

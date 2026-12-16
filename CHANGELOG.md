@@ -94,6 +94,11 @@ notes, and will not publish a version without one (RELEASING.md).
   `pt_BR`), and `de-DE` is told to give `de`. On a sankey or a treemap,
   whose labels csv writes as the file writes its numbers, `--locale`
   changes nothing drawn, and csv now says so.
+- `chartshot csv --count` refused a file of the one column it counts, a
+  list of dates or names cut from an export, as having "one column".
+  It now draws it (`--count --every month` of a column of dates, or
+  `--count` of a column of names), each row of it data and a total
+  under it left out. Without `--count` such a file is refused as before.
 
 ## [0.4.5] - 2026-12-15
 

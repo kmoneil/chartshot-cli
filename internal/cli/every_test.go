@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 )
 
 func TestPeriodsStartWhereTheCalendarSays(t *testing.T) {
@@ -437,5 +439,30 @@ func TestCSVRowsPutIntoOneKeepTheirUnit(t *testing.T) {
 	o := optionOf(t, csvIn("score;n\n1,5;3\n1,5;4\n10,5;2\n2,5;1\n", "--sum"))
 	if x := jsonOf(path(t, o, "xAxis", "data")); x != `["1,5","2,5","10,5"]` {
 		t.Errorf("decimal commas along x: %s", x)
+	}
+}
+
+// --count needs only the column it counts, and a file of that one column,
+// a list of dates or names cut from an export, was refused before --count
+// was read (t343): it "has one column". Each row of it is data, a total
+// under it left out; without --count it is refused as before, and --by
+// still asks for a second column.
+func TestCSVCountsAFileOfOneColumn(t *testing.T) {
+	r := csvIn("created\n2026-08-03\n2026-08-20\n2026-09-02\n", "--count", "--every", "month")
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 0, "data")); got != fmt.Sprintf("[[%d,2],[%d,1]]", msOf("2026-08-01"), msOf("2026-09-01")) {
+		t.Errorf("dates by month: %s\n%s", got, r.stderr)
+	}
+	for _, names := range []string{"team\nred\nblue\nred\n", "team\nred\nblue\nred\n\nTotal\n"} {
+		r := csvIn(names, "--count")
+		o := chartOf(optionOf(t, r))
+		if x, data := jsonOf(path(t, o, "xAxis", "data")), jsonOf(path(t, o, "series", 0, "data")); x != `["red","blue"]` || data != "[2,1]" || strings.Contains(r.stderr, "line 4") {
+			t.Errorf("%q: %s %s\n%s", names, x, data, r.stderr)
+		}
+	}
+	if r := csvIn("team\nred\nblue\n"); r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, "stdin has one column, team") {
+		t.Errorf("without --count: %+v", r)
+	}
+	if r := csvIn("team\nred\nblue\n", "--count", "--by", "team"); r.code != exitUsage || !strings.Contains(r.stderr, "with --count it is a second column") {
+		t.Errorf("--by: %+v", r)
 	}
 }
