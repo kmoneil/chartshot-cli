@@ -268,10 +268,12 @@ $ chartshot render option.json -o - > copy.png
   at `--dpr 2`. `chartshot capabilities` has each plan's limit.
 - For print, give the size on paper and the dpi: `-w 174mm --dpi 300`
   lays it out at 96 px an inch, so 12 px text prints at 9 pt, and
-  draws it at the ratio 300/96. Or draw an SVG, sharp at any size.
-  Either carries the mark. `--grey` writes `NAME-grey.png` beside a
-  PNG, its greys made here: a black-and-white proof that no colour
-  carries a meaning alone.
+  draws it at the ratio 300/96. Or draw an SVG, sharp at any size: a
+  chart's draws in a slide or print importer, Preview and `sips` as in
+  a browser, but for `--theme auto`'s (one SVG that follows a page's
+  dark mode), whose text a browser alone places. Either carries the mark.
+  `--grey` writes `NAME-grey.png` beside a PNG, its greys made here: a
+  black-and-white proof that no colour carries a meaning alone.
 - In Markdown an image is shown at its width in pixels (or the page's,
   if that is less), so a PNG drawn at `--dpr 2` shows twice as large.
   An HTML `<img>` with a width and height shows it at its size:
@@ -830,8 +832,8 @@ only on hover, click or drag (tooltips, emphasis, brushing); a formatter that is
 function (a template string such as `"{b}: {c}"` works, and in a label
 `{@column}` prints a dataset column by its name); maps; and in a
 PNG, characters its fonts lack (emoji, Arabic; CJK in a diagram): boxes, and a
-warning (an SVG draws them in its viewer's fonts; `validate --svg` checks
-as for one).
+warning (an SVG draws them in its viewer's fonts, a chart's alike in a
+browser, Preview or a slide; `validate --svg` checks as for one).
 
 An option written as JavaScript for the reference: make it JSON
 (`JSON.stringify(option)`: quoted keys, no comments, trailing commas or

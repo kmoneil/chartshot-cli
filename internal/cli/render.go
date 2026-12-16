@@ -139,7 +139,11 @@ var renderCommand = Command{
 		"true size, and a plan's pixels stop a large figure first (-w 89mm at\n" +
 		"600 is 2100 pixels wide). An SVG drawn at a length carries it as its\n" +
 		"width and height, and prints sharp at any size. csv and panels take\n" +
-		"them too, their files carrying the pixels.\n" +
+		"them too, their files carrying the pixels. A chart's SVG puts each line\n" +
+		"of its text on its own baseline, so a slide or print importer, Preview\n" +
+		"and sips draw it as a browser does; with --theme auto (one SVG that\n" +
+		"follows a page's dark mode) a browser alone places its text, and a\n" +
+		"diagram's two-line labels and arrowheads draw in a browser alone.\n" +
 		"\n" +
 		"An SVG for a page:\n" +
 		"An SVG's ids begin with its file's name (spending-c0 in spending.svg),\n" +

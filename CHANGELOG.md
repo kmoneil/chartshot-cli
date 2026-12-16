@@ -39,6 +39,12 @@ notes, and will not publish a version without one (RELEASING.md).
   draws them. The guide, the README and `chartshot mcp`'s
   `render_diagram` name it beside sequence and flowchart; an ER diagram
   is still refused as text.
+- A chart's SVG now draws in Preview, Quick Look, `sips` and a slide or
+  print importer as in a browser: the server puts each line of its text
+  on its own baseline, where those dropped a two-line title into one
+  line and painted labels over with their halo. `chartshot help render`
+  and the guide say so, and that `--theme auto`'s SVG and a diagram's
+  two-line labels and arrowheads still draw right in a browser alone.
 - `chartshot csv` draws a column's name with its underscores as spaces:
   `p50_ms` is `p50 ms` in the legend, `tenure_years` is `tenure
   years` on an axis, and so in the title csv makes and the
