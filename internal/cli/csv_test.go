@@ -2957,8 +2957,8 @@ func TestCSVNamesSeriesAndPutsALineUnderTheTitle(t *testing.T) {
 }
 
 // A list option given again adds to its list, as --mark does (t172): a
-// second --name put the first out unsaid, and a survey run lost four of
-// five names with exit 0. One column named twice is refused.
+// second --name put the first out unsaid, and a run with five lost four
+// of the names with exit 0. One column named twice is refused.
 func TestCSVListOptionsGivenAgainAddUp(t *testing.T) {
 	const latency = "day,p50_ms,p95_ms,p99_ms\nMon,12,40,90\nTue,14,55,99\nWed,13,50,95\n"
 	names := func(o map[string]any) string {
