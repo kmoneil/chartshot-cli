@@ -47,6 +47,10 @@ notes, and will not publish a version without one (RELEASING.md).
   two columns after it, named for it: `temp low`, `temp high`.
 - `chartshot help csv` says that `--every` with `--mean` keeps a part
   period at either end, which a sum leaves out.
+- `chartshot csv` drew a line of more than 24 rows with no symbols, so
+  a number with a gap on either side, which has no line to draw, was
+  not drawn at all: a column with a number every fifth row was in the
+  legend and nowhere on the plot. Each such number is now a point.
 
 ## [0.4.5] - 2026-12-15
 

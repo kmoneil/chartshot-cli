@@ -3172,7 +3172,7 @@ func (p csvPlot) axisOption() obj {
 		data := p.dataOf(i)
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
 		s, data = p.labelled(s, data, i, unit)
-		data = p.litBars(data)
+		data = lonePoints(kind, len(t.rows), p.litBars(data))
 		series = append(series, append(p.litSeries(s), kv{"data", data}))
 	}
 	return append(o, kv{"series", append(series, p.rawSeries()...)})
@@ -3187,6 +3187,50 @@ func (t *csvTable) labels(xi int) compact {
 	return labels
 }
 
+// lonePoints is a line's data with each number that has none beside it,
+// a gap or the end on either side, given a symbol of its own, where the
+// line is long enough to have none (style): such a point is drawn only
+// as its symbol, and a column with a number every fifth row of 30 was in
+// the legend and nowhere on the plot (t361). Filled, and larger than a
+// short line's rings, as it stands alone.
+func lonePoints(kind string, rows int, data compact) compact {
+	if kind != "line" || rows <= shortLine {
+		return data
+	}
+	none := func(k int) bool { return k < 0 || k >= len(data) || isGap(data[k]) }
+	out, cloned := data, false
+	for k, item := range data {
+		if none(k) || !none(k-1) || !none(k+1) {
+			continue
+		}
+		if !cloned {
+			out, cloned = slices.Clone(data), true
+		}
+		point := obj{{"symbol", "circle"}, {"symbolSize", 6}}
+		if o, ok := item.(obj); ok {
+			out[k] = append(slices.Clone(o).without("symbol").without("symbolSize"), point...)
+			continue
+		}
+		out[k] = append(obj{{"value", item}}, point...)
+	}
+	return out
+}
+
+// isGap is whether a point of a series' data has no number: null, or a
+// pair or an item whose number is null.
+func isGap(item any) bool {
+	if o, ok := item.(obj); ok {
+		item = keyOf(o, "value")
+	}
+	if pair := dataList(item); len(pair) == 2 {
+		item = pair[1]
+	}
+	return item == nil
+}
+
+// shortLine is the most rows of a line that shows each point's symbol.
+const shortLine = 24
+
 // style is the keys a series is drawn with after its name: those of the
 // example of its type. n is its place among count series.
 func style(kind string, rows, n, count int) obj {
@@ -3199,7 +3243,7 @@ func style(kind string, rows, n, count int) obj {
 		if rows > 60 {
 			width = 2
 		}
-		return obj{{"type", "line"}, lineSymbols(rows <= 24), {"lineStyle", obj{{"width", width}}}}
+		return obj{{"type", "line"}, lineSymbols(rows <= shortLine), {"lineStyle", obj{{"width", width}}}}
 	case "line-stacked":
 		return obj{{"type", "line"}, {"stack", "all"}, lineSymbols(false),
 			{"areaStyle", obj{{"opacity", 0.85}}}, {"lineStyle", obj{{"width", 0}}}}
@@ -3291,7 +3335,7 @@ func (p csvPlot) splitOption() (obj, panels) {
 		unit, _ := t.axisUnit(p.inPanel(n)...)
 		s := append(obj{{"name", p.seriesName(c)}}, style(p.kind, len(t.rows), 0, 1)...)
 		s, data := p.labelled(s, t.seriesData(xi, i, p.timeAxis()), i, unit)
-		s = append(p.litSeries(s), kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", p.litBars(data)})
+		s = append(p.litSeries(s), kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", lonePoints(p.kind, len(t.rows), p.litBars(data))})
 		series = append(series, s)
 	}
 	o = append(o, kv{"grid", grids}, kv{"xAxis", p.panelAxes(layout)}, kv{"yAxis", yAxes}, kv{"series", series})

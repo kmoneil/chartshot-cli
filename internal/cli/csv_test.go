@@ -241,6 +241,46 @@ func TestCSVDrawsEveryColumnOfNumbersAlongTheFirst(t *testing.T) {
 	}
 }
 
+// A long line's number with none beside it, a gap or the end either side,
+// has a symbol of its own, since it is drawn only as its symbol: a column
+// with a number every fifth row of 30 was in the legend and nowhere on
+// the plot (t361). A number beside another is on the line, and has none;
+// so is each of a short line's, which shows them all.
+func TestCSVLongLineDrawsANumberBetweenGapsAsAPoint(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("step,train,val\n")
+	for s := range 30 {
+		val := ""
+		if s%5 == 0 || s == 28 || s == 29 {
+			val = fmt.Sprint(9 - float64(s)/10)
+		}
+		fmt.Fprintf(&b, "%d,%d,%s\n", s, 10+s%3, val)
+	}
+	for _, args := range [][]string{{"--type", "line"}, {"--type", "line", "-x", "step", "--split"}} {
+		o := chartOf(optionOf(t, csvIn(b.String(), args...)))
+		val := path(t, o, "series", 1, "data").([]any)
+		lone := 0
+		for k, item := range val {
+			p, ok := item.(map[string]any)
+			if ok && (p["symbol"] != "circle" || p["symbolSize"] != 6.0) {
+				t.Errorf("%q: point %d: %s", args, k, jsonOf(p))
+			}
+			if ok != (k%5 == 0 && k < 28) {
+				t.Errorf("%q: point %d drawn alone is %v: %s", args, k, ok, jsonOf(item))
+			}
+			if ok {
+				lone++
+			}
+		}
+		if s := path(t, o, "series", 1).(map[string]any); lone != 6 || s["symbol"] != "none" {
+			t.Errorf("%q: %d points alone; the series' symbol %v", args, lone, s["symbol"])
+		}
+		if train := jsonOf(path(t, o, "series", 0, "data")); strings.Contains(train, "symbol") {
+			t.Errorf("%q: a line with no gaps: %s", args, train)
+		}
+	}
+}
+
 // A line drawn without its points' symbols has symbol "none", which the
 // legend draws as a plain line: showSymbol false left a ring on each
 // swatch (t176). A line labelled at every point keeps them, since its
