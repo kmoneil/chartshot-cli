@@ -286,6 +286,8 @@ var csvCommand = Command{
 		"words (uptime < goal). --limit is\n" +
 		"the same for what it should stay under, a plan or a budget, with those\n" +
 		"over it marked; --limit 2,8 is a range to stay within, drawn as a band.\n" +
+		"A number's line is labelled \"target 99.9\"; --target 99.9=SLO names it,\n" +
+		"and --target 99.9= leaves it unlabelled.\n" +
 		"Numbers that lie close together far from 0 (uptime of 99.2 to 99.99)\n" +
 		"are drawn as points on a scale about them, where bars from 0 would all\n" +
 		"look alike. Along more than 31 dates (a log of readings), the numbers\n" +
@@ -298,7 +300,9 @@ var csvCommand = Command{
 		"its number, a confidence interval's ends: whiskers on bars, a faint\n" +
 		"band about a line. Against --target each row is a point with its\n" +
 		"whisker, red only where all of the interval lies past the line: a\n" +
-		"forest plot, with --type bar-horizontal --target 0 (1 for a ratio).\n" +
+		"forest plot, with --type bar-horizontal --target 0 (1 for a ratio),\n" +
+		"its line labelled as its number (--target \"0=no effect\" names it) and\n" +
+		"--labels writing each point's number beside it.\n" +
 		"One column of numbers and a row for each place along x; stderr names\n" +
 		"a row with no interval, and a number outside its own.\n" +
 		"\n" +

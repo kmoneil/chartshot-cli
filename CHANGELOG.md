@@ -6,6 +6,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot csv --target 99.9=SLO` (and `--limit`, a range's too)
+  names the target's line in place of `target 99.9`, as `--mark` names
+  its marks; `--target 99.9=` draws it with no label.
+
 ### Fixed
 
 - `chartshot csv --type heatmap --print` of a file that is the grid (a
@@ -51,6 +57,13 @@ notes, and will not publish a version without one (RELEASING.md).
   a number with a gap on either side, which has no line to draw, was
   not drawn at all: a column with a number every fifth row was in the
   legend and nowhere on the plot. Each such number is now a point.
+- `chartshot csv`'s forest plot (`--low`, `--high` and `--target`) set
+  its axis from the points and the target, not the intervals' ends, so
+  an interval reaching past them was cut short with no cap and nothing
+  said; the axis now holds each interval. `--labels` drew no numbers
+  there: it writes each point's number beside it, clear of its
+  whisker. The line, read against and not aimed at, is labelled with
+  its number (`0`), where it read `target 0`.
 
 ## [0.4.5] - 2026-12-15
 

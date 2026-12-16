@@ -23,6 +23,29 @@ type target struct {
 	// and level, a cold room's 2 to 8 C (t229).
 	ranged bool
 	low    float64
+	// name is what --target NUMBER=NAME calls its line, named whether one
+	// was given, "" for none: 0=no effect, or 0= for no label (t351).
+	name  string
+	named bool
+	// reference is whether the line is what a forest plot's intervals are
+	// read against, written as its number and not as a target.
+	reference bool
+}
+
+// lineText is what the line at level is labelled: its name, with its
+// number on each end of a range; "target 80", or "limit 8"; on a forest
+// plot the number alone, as "target 0" read as an aim where the line is
+// no effect (t351). "" for no label.
+func (g target) lineText(level float64) string {
+	switch {
+	case g.named && g.name != "" && g.ranged:
+		return g.name + " " + formatNumber(level)
+	case g.named:
+		return g.name
+	case g.reference:
+		return formatNumber(level)
+	}
+	return g.word() + " " + formatNumber(level)
 }
 
 // maxTargetBars is the most dates drawn as bars against a target: a
@@ -78,6 +101,14 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 		return nil, "", nil
 	}
 	if !slices.Contains(t.header, given) {
+		// NUMBER=NAME names the line, as --mark names its marks.
+		if number, name, named := strings.Cut(given, "="); named {
+			if _, ok := finiteNumber(number); ok {
+				given, plan.name, plan.named = number, strings.TrimSpace(name), true
+			} else if _, _, ok := numberRange(number); ok {
+				given, plan.name, plan.named = number, strings.TrimSpace(name), true
+			}
+		}
 		if level, ok := finiteNumber(given); ok {
 			plan.level = level
 			return plan, "", nil
@@ -164,11 +195,20 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 	if !g.column {
 		places = max(places, placesOf(g.level))
 	}
+	// A forest plot's --labels writes each point's number, its estimate,
+	// beside it and clear of its whisker: the points were written with no
+	// label, and --labels drew nothing and said nothing (t351). How far a
+	// miss lies from the line says nothing of its interval.
+	forest := p.t.interval != nil && p.labels
+	position := p.labelPosition()
+	if forest {
+		position = map[bool]string{false: "right", true: "top"}[p.kind == "bar-horizontal"]
+	}
 	label := func(text string) kv {
-		return kv{"label", obj{{"show", true}, {"position", p.labelPosition()}, {"formatter", text}}}
+		return kv{"label", obj{{"show", true}, {"position", position}, {"formatter", text}}}
 	}
 	plain := func(v float64) any {
-		if !p.everyPoint {
+		if !p.everyPoint && !forest {
 			return v
 		}
 		return obj{{"value", v}, label(p.written(vi, v, places, p.everyPlace(vi), unit))}
@@ -206,6 +246,8 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 			missed = append(missed, names[r])
 			miss := obj{{"value", v}, {"itemStyle", obj{{"color", missedColour}}}}
 			switch by := missText(off, aim, places, t.mark(vi), unit); {
+			case forest:
+				miss = append(miss, label(p.written(vi, v, places, p.everyPlace(vi), unit)))
 			case p.everyPoint:
 				miss = append(miss, label(p.written(vi, v, places, p.everyPlace(vi), unit)+" ("+by+")"))
 			case p.labels:
@@ -404,6 +446,7 @@ func (g target) word() string {
 // from 0 would all look alike. A note names those that miss.
 func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	g := *p.target
+	g.reference = p.t.interval != nil
 	want := 1
 	if g.column {
 		want = 2
@@ -583,7 +626,11 @@ func (g target) marks(valueAxis string, sideways, lowUnder bool) obj {
 		case lowUnder && g.ranged && level == g.low:
 			position = "insideEndBottom"
 		}
-		return obj{{"formatter", g.word() + " " + formatNumber(level)}, {"position", position}}
+		text := g.lineText(level)
+		if text == "" {
+			return obj{{"show", false}}
+		}
+		return obj{{"formatter", text}, {"position", position}}
 	}
 	if !g.ranged {
 		return obj{{"markLine", obj{{"silent", true}, {"symbol", "none"}, {"lineStyle", line}, {"label", label(g.level)},

@@ -74,3 +74,48 @@ func TestCSVDrawsEachRowsIntervalAndAForestPlot(t *testing.T) {
 		t.Errorf("x twice: %+v", r)
 	}
 }
+
+// A forest plot's axis holds every interval, --labels writes each point's
+// number, and its line is named as a reference (t351): the axis, set from
+// the points and the target, ended at -0.2 and cut C's whisker to -0.5;
+// --labels drew nothing; and the line read "target 0".
+func TestCSVForestPlotHoldsItsIntervalsLabelsItsPointsAndNamesItsLine(t *testing.T) {
+	const arms = "arm,effect,lo,hi\nA,0.5,0.1,0.9\nB,1.2,0.8,1.6\nC,0.3,-0.5,1.1\n"
+	for _, c := range []struct {
+		kind, valueAxis, position string
+	}{{"bar", "yAxis", "right"}, {"bar-horizontal", "xAxis", "top"}} {
+		o := optionOf(t, csvIn(arms, "-y", "effect", "--low", "lo", "--high", "hi", "--target", "0", "--labels", "--type", c.kind))
+		if axis := path(t, o, c.valueAxis).(map[string]any); axis["min"] != nil && axis["min"].(float64) > -0.5 {
+			t.Errorf("%s: the axis cuts C's interval: %s", c.kind, jsonOf(axis))
+		}
+		want := `[{"label":{"formatter":"0.5","position":"` + c.position + `","show":true},"value":0.5},` +
+			`{"label":{"formatter":"1.2","position":"` + c.position + `","show":true},"value":1.2},` +
+			`{"label":{"formatter":"0.3","position":"` + c.position + `","show":true},"value":0.3}]`
+		if got := jsonOf(path(t, o, "series", 0, "data")); got != want {
+			t.Errorf("%s: each point's number, clear of its whisker: %s\nwant %s", c.kind, got, want)
+		}
+		if got := jsonOf(path(t, o, "series", 0, "markLine", "label")); !strings.Contains(got, `"formatter":"0"`) {
+			t.Errorf("%s: the line is its number: %s", c.kind, got)
+		}
+	}
+	for target, want := range map[string]string{
+		"0=no effect": `"formatter":"no effect"`,
+		"0=":          `{"show":false}`,
+	} {
+		o := optionOf(t, csvIn(arms, "-y", "effect", "--low", "lo", "--high", "hi", "--target", target))
+		if got := jsonOf(path(t, o, "series", 0, "markLine", "label")); !strings.Contains(got, want) {
+			t.Errorf("--target %s: %s, want %s", target, got, want)
+		}
+	}
+	// Against a target that is one, its name as given; a range's on each end.
+	const uptime = "month,up\nJan,99.2\nFeb,99.95\n"
+	if got := jsonOf(path(t, optionOf(t, csvIn(uptime, "--target", "99.9=SLO")), "series", 0, "markLine", "label")); !strings.Contains(got, `"formatter":"SLO"`) {
+		t.Errorf("--target 99.9=SLO: %s", got)
+	}
+	if got := jsonOf(path(t, optionOf(t, csvIn(uptime, "--target", "99.9")), "series", 0, "markLine", "label")); !strings.Contains(got, `"formatter":"target 99.9"`) {
+		t.Errorf("--target 99.9: %s", got)
+	}
+	if got := jsonOf(path(t, optionOf(t, csvIn(uptime, "--limit", "99,99.99=safe")), "series", 0, "markLine", "data")); !strings.Contains(got, `"formatter":"safe 99"`) || !strings.Contains(got, `"formatter":"safe 99.99"`) {
+		t.Errorf("--limit 99,99.99=safe: %s", got)
+	}
+}
