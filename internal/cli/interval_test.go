@@ -119,3 +119,40 @@ func TestCSVForestPlotHoldsItsIntervalsLabelsItsPointsAndNamesItsLine(t *testing
 		t.Errorf("--limit 99,99.99=safe: %s", got)
 	}
 }
+
+// --labels writes each bar's number past the end of its whisker, where
+// it stood at the bar's end and the whisker, from the row's low to its
+// high, struck it through (t383): over a bar past the high, under a bar
+// below 0 past the low, as many pixels out as the whisker runs past the
+// bar. The axis is a step longer where the farthest has no room under
+// the title. Without --labels the bars are as they were.
+func TestCSVLabelsStandClearOfTheirWhiskers(t *testing.T) {
+	const bench = "commit,median,fastest,slowest\na1b2c3d,90.75,84.34,92.42\n9f8e7d6,89.08,87.01,93.55\n" +
+		"4c5d6e7,87.96,83.93,89.9\n0a9b8c7,88.16,83.14,93.86\n"
+	for _, kind := range []string{"bar", "bar-horizontal"} {
+		o := optionOf(t, csvIn(bench, "-y", "median", "--low", "fastest", "--high", "slowest", "--labels", "--type", kind))
+		var distances []float64
+		for k := range 4 {
+			d, _ := path(t, o, "series", 0, "data", k, "label", "distance").(float64)
+			distances = append(distances, d)
+		}
+		// 1.67, 4.47, 1.94 and 5.7 past the bar: the farther, the more.
+		if !(distances[0] > 5 && distances[0] < distances[2] && distances[2] < distances[1] && distances[1] < distances[3]) {
+			t.Errorf("%s: distances %v", kind, distances)
+		}
+		axis := map[string]string{"bar": "yAxis", "bar-horizontal": "xAxis"}[kind]
+		if got := path(t, o, axis, "max"); got != 120.0 {
+			t.Errorf("%s: the axis runs to %v, where 93.86's number has no room under 100", kind, got)
+		}
+	}
+	o := optionOf(t, csvIn(bench, "-y", "median", "--low", "fastest", "--high", "slowest"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != "[90.75,89.08,87.96,88.16]" || path(t, o, "yAxis", "max") != nil {
+		t.Errorf("no --labels: %s %s", got, jsonOf(path(t, o, "yAxis")))
+	}
+	const ab = "variant,lift,low,high\nRed button,2.1,0.5,3.7\nNew copy,-2.6,-4.1,-1.1\n"
+	o = optionOf(t, csvIn(ab, "-y", "lift", "--low", "low", "--high", "high", "--labels"))
+	under := path(t, o, "series", 0, "data", 1, "label").(map[string]any)
+	if under["position"] != "bottom" || under["distance"].(float64) <= 5 {
+		t.Errorf("under a bar below 0, past the low: %s", jsonOf(under))
+	}
+}

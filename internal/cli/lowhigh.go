@@ -64,7 +64,139 @@ func (p csvPlot) withLowHigh(o obj) obj {
 	if len(bands) > 0 {
 		o = p.bandFoot(o, least)
 	}
-	return o
+	return p.whiskerClear(o)
+}
+
+// whiskerClear is o with each bar's number, where --labels writes it at
+// the bar's end, past the end of the bar's whisker: the whisker runs
+// from the row's low to its high through the bar's end, and struck the
+// number through (t383). A number over its bar goes past the high, one
+// under a bar below 0 past the low. Each is moved the pixels from the
+// one to the other on the axis as the server lays it out (valuePixels),
+// and the axis is a step longer at an end where the farthest number has
+// no room past its whisker: past the top, it ran into the title.
+func (p csvPlot) whiskerClear(o obj) obj {
+	series, _ := keyOf(o, "series").([]any)
+	moves, values := whiskerMoves(series)
+	low, high, ok := p.valueEnds(o, values)
+	if len(moves) == 0 || !ok || p.logs("y") {
+		return o
+	}
+	room := 5 + 16*p.textScale()
+	if p.kind == "bar-horizontal" {
+		room = 5 + 60*p.textScale()
+	}
+	px := p.pixelsBetween(o, low, high)
+	// The farthest whisker's end each way that a number goes past.
+	upTo, downTo := math.Inf(-1), math.Inf(1)
+	for _, m := range moves {
+		if m.to > m.from {
+			upTo = max(upTo, m.to)
+		} else {
+			downTo = min(downTo, m.to)
+		}
+	}
+	step := niceInterval((high - low) / 5)
+	key := map[bool]string{true: "xAxis", false: "yAxis"}[p.kind == "bar-horizontal"]
+	if axis, isObj := keyOf(o, key).(obj); isObj {
+		if p.bounds.top == nil && !math.IsInf(upTo, -1) && px(high)-px(upTo) < room {
+			high += step
+			axis = setKey(axis, "max", high)
+		}
+		if p.bounds.bottom == nil && !math.IsInf(downTo, 1) && px(downTo)-px(low) < room {
+			low -= step
+			axis = setKey(axis, "min", low)
+		}
+		o = setKey(o, key, axis)
+	}
+	px = p.pixelsBetween(o, low, high)
+	series = slices.Clone(series)
+	for _, m := range moves {
+		s := series[m.n].(obj)
+		data := slices.Clone(dataList(keyOf(s, "data")))
+		data[m.k] = withItemLabel(data[m.k], int(math.Ceil(math.Abs(px(m.to)-px(m.from))))+5)
+		series[m.n] = setKey(s, "data", data)
+	}
+	return setKey(o, "series", series)
+}
+
+// whiskerMove is a bar's number moved past its whisker's end: series n's
+// item k, from the bar's end to the whisker's.
+type whiskerMove struct {
+	n, k     int
+	from, to float64
+}
+
+// whiskerMoves is each labelled bar's number that its whisker runs
+// through (whiskerClear), and every number the bars and their whiskers
+// reach, which the axis spans.
+func whiskerMoves(series []any) ([]whiskerMove, []float64) {
+	var moves []whiskerMove
+	var values []float64
+	for n, s := range series {
+		s, _ := s.(obj)
+		if keyOf(s, "type") != "bar" {
+			continue
+		}
+		shown := keyOf(objOf(keyOf(s, "label")), "show") == true
+		ends := anyList(keyOf(objOf(keyOf(s, "errorBar")), "data"))
+		for k, item := range dataList(keyOf(s, "data")) {
+			v, ok := itemNumber(item)
+			if !ok {
+				continue
+			}
+			values = append(values, v)
+			end, _ := listAt(ends, k).([]any)
+			if len(end) != 2 {
+				continue
+			}
+			lo, _ := end[0].(float64)
+			hi, _ := end[1].(float64)
+			values = append(values, lo, hi)
+			side, _ := item.(obj)
+			below := slices.Contains([]any{"bottom", "left"}, keyOf(objOf(keyOf(side, "label")), "position"))
+			switch {
+			case !shown:
+			case below && lo < v:
+				moves = append(moves, whiskerMove{n, k, v, lo})
+			case !below && hi > v:
+				moves = append(moves, whiskerMove{n, k, v, hi})
+			}
+		}
+	}
+	return moves, values
+}
+
+// listAt is list's item k, or nil past its end.
+func listAt(list []any, k int) any {
+	if k < len(list) {
+		return list[k]
+	}
+	return nil
+}
+
+// itemNumber is a series item's number: the item, or its value.
+func itemNumber(item any) (float64, bool) {
+	switch v := item.(type) {
+	case float64:
+		return v, true
+	case obj:
+		f, ok := keyOf(v, "value").(float64)
+		return f, ok
+	}
+	return 0, false
+}
+
+// withItemLabel is item, a number or an object with its value, with its
+// label distance pixels from the bar's end.
+func withItemLabel(item any, distance int) any {
+	switch v := item.(type) {
+	case float64:
+		return obj{{"value", v}, {"label", obj{{"distance", distance}}}}
+	case obj:
+		return setKey(v, "label", setKey(objOf(keyOf(v, "label")), "distance", distance))
+	}
+	return item
 }
 
 // whiskers is an error bar's data, a low and a high at each place, null

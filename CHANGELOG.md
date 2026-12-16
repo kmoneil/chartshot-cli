@@ -130,6 +130,11 @@ notes, and will not publish a version without one (RELEASING.md).
   `--same-scale`'s one scale (and small multiples') runs from one power
   of ten to another, where `--set 'yAxis[].type=log'` left each panel's
   floor its own.
+- `chartshot csv --low --high --labels` (and `--low-high --labels`)
+  wrote each bar's number at the bar's end, where its whisker struck
+  it through. The number stands past the whisker's end, over the high
+  (under the low for a bar below 0), and the axis is a step longer
+  where the farthest has no room.
 
 ## [0.4.5] - 2026-12-15
 
