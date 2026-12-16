@@ -88,7 +88,9 @@ var renderCommand = Command{
 		"now (the option or source, size, theme, format), by a record it keeps\n" +
 		"beside the images, .chartshot-drawn.json: commit it with them, and a fresh\n" +
 		"checkout or a CI build redraws only what changed. With no record of an\n" +
-		"image, it skips one newer than its input, and records it. --sheet also writes\n" +
+		"image, it skips one newer than its input, and records it. A skipped image's\n" +
+		"--html tag has its size, read off the file, and its alt text, as drawn.\n" +
+		"--sheet also writes\n" +
 		"index.html in -d's directory, its path stdout's last line: every image on\n" +
 		"one page, with its input and its warnings, to look at them as a set (a\n" +
 		"transparent one on a light and a dark ground, and --dark's light and dark\n" +

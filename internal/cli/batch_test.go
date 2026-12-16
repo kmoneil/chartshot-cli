@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -982,5 +983,71 @@ func TestADarkTwinsWarningsSayTheyAreTheDarkOnes(t *testing.T) {
 	light, _, _ := strings.Cut(r.stderr, darkSaid)
 	if !strings.Contains(light, "warning sales.json") {
 		t.Errorf("the light one's warnings come first, as they are: %q", r.stderr)
+	}
+}
+
+// An image --changed does not draw again keeps its width and height in
+// its tag, and its alt text, as when it was drawn (t353): the record kept
+// a hash alone, and a second run's tags had no size, so a page showed a
+// --dpr 2 PNG at twice its size, and each alt was the title, or Chart.
+// Its tags are the first run's, <picture> and all.
+func TestChangedTagsKeepTheSizeOfWhatIsNotDrawn(t *testing.T) {
+	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars})
+	aCacheOfItsOwn(t)
+	srv := serveLimited(t)
+	for _, more := range [][]string{{"--html"}, {"--html", "--dark"}, {"--html", "--table"}} {
+		args := append([]string{"render", "a.json", "b.json", "-d", "out", "--changed"}, more...)
+		first := srv.chartshot(args...)
+		again := srv.chartshot(args...)
+		if first.code != 0 || !strings.Contains(first.stdout, ` width="`) || again.stdout != first.stdout || !strings.Contains(again.stderr, "unchanged") {
+			t.Errorf("%s:\nfirst %+v\nagain %+v", strings.Join(more, " "), first, again)
+		}
+		if err := os.RemoveAll("out"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// An image's size is read off its file as a tag gives it: a PNG's or a
+// GIF's pixels over the ratio they were drawn at, an SVG's own.
+func TestSizeOnDiskIsTheSizeAnImageShowsAt(t *testing.T) {
+	dir := t.TempDir()
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR")
+	png = binary.BigEndian.AppendUint32(png, 400)
+	png = binary.BigEndian.AppendUint32(png, 120)
+	gif := binary.LittleEndian.AppendUint16([]byte("GIF89a"), 600)
+	gif = binary.LittleEndian.AppendUint16(gif, 400)
+	for name, c := range map[string]struct {
+		data   string
+		ratio  float64
+		w, h   int
+		reason string
+	}{
+		"a.png":    {string(png), 2, 200, 120 / 2, "--dpr 2"},
+		"b.png":    {string(png), 1, 400, 120, "the server's 1"},
+		"c.gif":    {string(gif), 1, 600, 400, "a GIF"},
+		"d.svg":    {`<svg xmlns="http://www.w3.org/2000/svg" stroke-width="3" width="600" height="400" viewBox="0 0 600 400"><rect width="9" height="9"/></svg>`, 2, 600, 400, "an SVG, whatever the ratio"},
+		"e.svg":    {`<?xml version="1.0"?><svg height="300px" width="500px">`, 1, 500, 300, "px"},
+		"f.txt":    {"a chart as text", 1, 0, 0, "no image"},
+		"none.png": {"", 1, 0, 0, "no file"},
+	} {
+		path := filepath.Join(dir, name)
+		if name != "none.png" {
+			if err := os.WriteFile(path, []byte(c.data), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if w, h := sizeOnDisk(path, c.ratio); w != c.w || h != c.h {
+			t.Errorf("%s (%s): %d by %d, want %d by %d", name, c.reason, w, h, c.w, c.h)
+		}
+	}
+	for body, want := range map[string]float64{
+		`{"option":{},"pixelRatio":2}`: 2,
+		`{"source":"graph LR"}`:        1,
+		`{"option":{},"pixelRatio":0}`: 1,
+	} {
+		if got := ratioSent([]byte(body)); got != want {
+			t.Errorf("%s: %v, want %v", body, got, want)
+		}
 	}
 }

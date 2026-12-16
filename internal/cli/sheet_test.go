@@ -183,7 +183,8 @@ func TestAnUnwritableSheetIsSaid(t *testing.T) {
 }
 
 // With --changed, the sheet still shows each input, the ones drawn again
-// marked, and says the others' warnings were not asked for.
+// marked, and says the others' warnings were not asked for; each image
+// at its size, read off the file where it was not drawn (t353).
 func TestSheetMarksWhatChangedDrewAgain(t *testing.T) {
 	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars})
 	aCacheOfItsOwn(t)
@@ -201,7 +202,7 @@ func TestSheetMarksWhatChangedDrewAgain(t *testing.T) {
 	a, b, _ := strings.Cut(figures, "<figure>")
 	if !strings.Contains(a, `<span class="mark redrawn">redrawn</span>`) ||
 		!strings.Contains(b, `<span class="mark unchanged">unchanged</span>`) ||
-		!strings.Contains(b, `<img src="./b.png" alt="the chart drawn from b.json">`) ||
+		!strings.Contains(b, `<img src="./b.png" alt="the chart drawn from b.json" width="160" height="100">`) ||
 		!strings.Contains(b, "its warnings are not known here") {
 		t.Errorf("%s", page)
 	}

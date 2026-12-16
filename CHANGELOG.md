@@ -80,6 +80,13 @@ notes, and will not publish a version without one (RELEASING.md).
   (W1202): they go at the top, the foot or the middle, wherever the
   panel's lines leave room, and a comment with room at none is left
   off, its line named on stderr with `--footnote` to carry it.
+- `chartshot render --changed --html` (and `--sheet`) wrote an image
+  it skipped as unchanged with no `width` and `height`, so a page
+  showed a `--dpr 2` PNG at twice its size, and with its alt text
+  fallen back to the chart's title, or `Chart`. The size is read off
+  the image file, and `.chartshot-drawn.json` keeps the server's
+  description of each image (under `descriptions`, which a chartshot
+  of before reads past), so the tag is the one it was when drawn.
 
 ## [0.4.5] - 2026-12-15
 

@@ -423,7 +423,8 @@ func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report
 		return report.Input{}, report.Report{}, false
 	}
 	if why != "" {
-		return report.Input{Input: j.input, Result: report.ResultUnchanged, Output: j.dest.path, Why: why, Warnings: []report.Warning{}}, report.Report{}, true
+		// Its report is its size alone, for its tag.
+		return report.Input{Input: j.input, Result: report.ResultUnchanged, Output: j.dest.path, Why: why, Warnings: []report.Warning{}}, rep, true
 	}
 	row := report.Input{Input: j.input, Exit: rep.Exit, Warnings: []report.Warning{}}
 	for _, w := range rep.Warnings {
@@ -434,7 +435,11 @@ func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report
 	if rep.Exit == exitcode.OK || rep.Exit == exitcode.Warnings {
 		row.Result, row.Output = report.ResultDrawn, j.dest.path
 		if r.b.changed {
-			r.record.keep(j.dest.path, hash)
+			var described string
+			if len(rep.Outputs) > 0 {
+				described = rep.Outputs[0].Description
+			}
+			r.record.keep(j.dest.path, hash, described)
 		}
 	} else {
 		row.Result, row.Error = report.ResultFailed, rep.Error
@@ -476,9 +481,11 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 	}
 	chart := r.chart.with(set)
 	if r.b.changed {
-		hash = sentHash(r.b.sent(chart, j, data))
-		if why = r.record.unchanged(j.dest.path, j.input, hash); why != "" {
-			return report.Report{}, true, hash, why
+		kind, body := r.b.sent(chart, j, data)
+		hash = sentHash(kind, body)
+		var described string
+		if why, described = r.record.unchanged(j.dest.path, j.input, hash); why != "" {
+			return skippedLook(j.dest.path, body, described), true, hash, why
 		}
 	}
 	if err := r.pace().wait(r.ctx); err != nil {
