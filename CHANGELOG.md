@@ -6,6 +6,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- `chartshot csv --type heatmap --print` of a file that is the grid (a
+  confusion matrix, a cohort table) printed it turned over: the file's
+  rows as columns under the file's own first header, so the row `cat,
+  9, 1` read `cat 9 4`, and the sums under it were of the file's rows,
+  not the columns shown. The table is the file's now, rows as rows, as
+  the heatmap draws it and the same file's bars print it. A heatmap
+  from a long table (`-x` and `--by`) prints as before.
+
 ## [0.4.5] - 2026-12-15
 
 ### Added

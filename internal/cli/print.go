@@ -227,24 +227,38 @@ func (b *tableBuilder) boxes(s obj) {
 }
 
 // cells is a heatmap's: a row for each label along x, a column for each
-// along y. A row's cells come one a column, so its coming is its label's
-// place along x, not a count of the cells.
+// along y; or, with its x axis along the top, as csv draws a file that
+// is the grid, a row for each label up the side and a column for each
+// along the top, so that the table reads as the chart and the file do.
+// Rows along x put the file's rows in its columns: the row cat 9,1
+// printed as cat 9 4 under the file's own head, and the sums under it
+// were of the file's rows (t362). A row's cells come one a column, so
+// its coming is its label's place along its axis, not a count of the
+// cells.
 func (b *tableBuilder) cells(o, s obj) {
 	xs, ys := axisLabels(o, "xAxis", 0), axisLabels(o, "yAxis", 0)
-	nth, come := make([]int, len(xs)), map[string]int{}
-	for i, x := range xs {
-		nth[i] = come[x]
-		come[x]++
+	rows, cols, byRow := xs, ys, keyOf(axisAt(o, "xAxis", 0), "position") == "top"
+	if byRow {
+		rows, cols = ys, xs
+	}
+	nth, come := make([]int, len(rows)), map[string]int{}
+	for i, r := range rows {
+		nth[i] = come[r]
+		come[r]++
 	}
 	first := len(b.t.cols)
-	b.t.cols = append(b.t.cols, ys...)
+	b.t.cols = append(b.t.cols, cols...)
 	for _, e := range anyList(keyOf(s, "data")) {
 		v := anyList(valueOf(e))
 		if len(v) < 3 {
 			continue
 		}
-		if xi, yi := placeIn(v[0], xs), placeIn(v[1], ys); xi >= 0 && yi >= 0 {
-			b.put(xs[xi], nth[xi], 0, first+yi, cellText(v[2]))
+		r, c := placeIn(v[0], xs), placeIn(v[1], ys)
+		if byRow {
+			r, c = c, r
+		}
+		if r >= 0 && c >= 0 {
+			b.put(rows[r], nth[r], 0, first+c, cellText(v[2]))
 		}
 	}
 }
@@ -478,9 +492,9 @@ func (b *tableBuilder) banded(s obj, labels []string, sideways bool, col int) {
 	}
 }
 
-// axisLabels is the labels of the nth axis of a kind, xAxis or yAxis:
-// its data, or nil where it has none.
-func axisLabels(o obj, kind string, n int) []string {
+// axisAt is the nth axis of a kind, xAxis or yAxis, an option's one
+// axis or a place in its list; nil where there is none.
+func axisAt(o obj, kind string, n int) obj {
 	axis := keyOf(o, kind)
 	if list := anyList(axis); list != nil {
 		if n >= len(list) {
@@ -488,8 +502,14 @@ func axisLabels(o obj, kind string, n int) []string {
 		}
 		axis = list[n]
 	}
+	return objOf(axis)
+}
+
+// axisLabels is the labels of the nth axis of a kind, xAxis or yAxis:
+// its data, or nil where it has none.
+func axisLabels(o obj, kind string, n int) []string {
 	var labels []string
-	for _, l := range anyList(keyOf(objOf(axis), "data")) {
+	for _, l := range anyList(keyOf(axisAt(o, kind, n), "data")) {
 		switch l := valueOf(l).(type) {
 		case string:
 			labels = append(labels, l)

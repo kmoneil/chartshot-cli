@@ -171,6 +171,25 @@ func TestAHeatmapsTableHasARowForEachPlaceAlongX(t *testing.T) {
 	}
 }
 
+// A file that is the grid prints as it is: its rows as rows, its header
+// along the top, and the sums under it of the columns shown. Its rows
+// printed as columns: the row cat 9,1 read cat 9 4 under the file's own
+// head (t362).
+func TestCSVPrintOfAHeatmapFileKeepsItsRows(t *testing.T) {
+	const matrix = "true \\ predicted,cat,dog\ncat,9,1\ndog,4,6\n"
+	r := csvIn(matrix, "--type", "heatmap", "--print")
+	want := "true \\ predicted  cat  dog\ncat                 9    1\ndog                 4    6\n\n"
+	if r.code != 0 || !strings.HasPrefix(r.stdout, want) ||
+		!strings.Contains(r.stdout, "\ncat  2    4  dog    9  cat   13   6.5      9     4\n") {
+		t.Errorf("exit %d\n%s%s\nwant\n%s", r.code, r.stdout, r.stderr, want)
+	}
+	// As the bars of the same file print it.
+	bars := csvIn(matrix, "--print")
+	if got, _, _ := strings.Cut(bars.stdout, "\n\n"); !strings.HasPrefix(r.stdout, got+"\n\n") {
+		t.Errorf("the heatmap's table is not the bars':\n%s\n%s", r.stdout, bars.stdout)
+	}
+}
+
 // Past 200 rows the text leaves out the middle and says how many; the
 // summary and --json are of every row.
 func TestCSVPrintOfALongTable(t *testing.T) {
