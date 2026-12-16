@@ -69,6 +69,14 @@ notes, and will not publish a version without one (RELEASING.md).
   mean or median, for one column. Replicates of a dose were put into a
   mean, a standard deviation and their points by a script first.
   Against `--limit` or `--target` the mean alone is held to it.
+- `chartshot url FILE -o seen.png` writes what the link draws beside
+  the link printed, opened as a reader's browser opens it: with no key,
+  so a link the key's plan draws and a reader's would not (past 4
+  million pixels) writes the image of the refusal they would see, says
+  so, and exits 4. `--svg`, `--gif` and `--txt` links are written as
+  they come, a diagram's too. Opening it counts as a draw, and fills
+  the cache. What a wiki's reader would see was asked for, from the
+  link itself.
 
 ### Changed
 

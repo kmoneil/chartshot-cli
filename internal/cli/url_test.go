@@ -267,7 +267,6 @@ func TestURLUsageMistakes(t *testing.T) {
 		"url option.json --markdown --html":   "--markdown and --html are two forms of the link: give one",
 		"url option.json --alt Sales":         "--alt is the text of --markdown's or --html's image",
 		"url option.json --strict --no-check": "--strict exits 5 on a warning, and --no-check asks for none: give one",
-		"url option.json -o chart.png":        "unknown option `-o`",
 		"url option.json --markdwon":          "did you mean `--markdown`?",
 	} {
 		r := srv.chartshot(strings.Fields(argv)...)

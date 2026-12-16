@@ -398,7 +398,7 @@ it both.
 ## Print a link: chartshot url
 
 ```
-chartshot url FILE [--markdown | --html [--dark [--dark-bg COLOUR]]] [--alt TEXT] [--svg | --gif | --apng | --txt | --ansi]
+chartshot url FILE [--markdown | --html [--dark [--dark-bg COLOUR]]] [--alt TEXT] [--svg | --gif | --apng | --txt | --ansi] [-o FILE]
                    [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
                    [--strict] [--no-check]
 ```
@@ -434,7 +434,8 @@ $ chartshot url option.json --markdown --alt "Sales by quarter"
   instead.
 - A link is drawn when first opened, counted against the opener's
   address; then a cache serves it, counting nothing, so a chart in a
-  busy README costs one. Past a limit, its image says so.
+  busy README costs one. Past a limit, its image says so. `-o FILE`
+  writes what it draws, opened with no key as a reader opens it.
 
 For a README, a file or a link? A file (`chartshot render`, committed
 beside it) shows whether or not charts.littleguy.dev is up, and can be

@@ -32,6 +32,11 @@ var urlCommand = Command{
 		"animated PNG; --plays 1 stops it on the finished chart after one play.\n" +
 		"--txt links to the chart as text (--cols, --rows, --ascii), and --ansi\n" +
 		"in colour, for a terminal's curl and not for an image.\n" +
+		"-o FILE writes what the link draws as well, opened as a reader's\n" +
+		"browser opens it: with no key, so a link a key's plan draws and a\n" +
+		"reader's would not (past 4 million pixels) shows the refusal they\n" +
+		"would see, and exits 4. Opening it counts as a draw, and fills the\n" +
+		"cache.\n" +
 		"\n" +
 		"The option is checked with the server first, as validate does, so a link\n" +
 		"printed is one that draws: warnings are lines on stderr and exit 4, an\n" +
@@ -50,7 +55,8 @@ var urlCommand = Command{
 		"A link is drawn the first time it is opened, a chart against the limits\n" +
 		"of the address that opened it; then Cloudflare's cache serves it, for up\n" +
 		"to 30 days, and it counts nothing. Opened past a limit, its image says\n" +
-		"so, and no cache keeps that: it draws once the limit allows.\n" +
+		"so, and no cache keeps that: it draws once the limit allows. url -o\n" +
+		"opens it so, the first draw; the reader's then comes from the cache.\n" +
 		"\n" +
 		"A diagram in Mermaid (--mermaid, --wrap, --shape, --page, --legend, --txt):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
@@ -88,6 +94,7 @@ func bindURL(fs *flag.FlagSet) Run {
 	ask.accept = &accepts{}
 	bindAccept(fs, ask.accept)
 	fs.BoolVar(&ask.noCheck, "no-check", false, "print the link without asking the server about the option first")
+	fs.StringVar(&ask.out, "o", "", "write what the link draws to `FILE` as well, opened as a reader's browser opens it, with no key: it counts as a draw, and fills the cache")
 	chart := bindChart(fs)
 	chart.bindPlays(fs)
 	chart.bindText(fs)
@@ -108,6 +115,8 @@ type urlAsk struct {
 	svg, gif, apng  bool
 	txt, ansi       bool
 	strict, noCheck bool
+	// out is -o's file, what the link draws written to it (opened).
+	out string
 	// accept is --accept's, weighed with the server's warnings (t298).
 	accept *accepts
 	// dark pairs the link with the dark theme's, in a <picture>, and
@@ -171,6 +180,8 @@ func (a urlAsk) mistake(args []string, chart *chartOptions) string {
 		return "--dark prints a <picture> of two links, which is HTML: give --html with it"
 	case a.darkBg != "" && !a.dark:
 		return "--dark-bg is the background of --dark's link: give --dark with it"
+	case a.outMistake(args[0]) != "":
+		return a.outMistake(args[0])
 	}
 	var plays string
 	if a.isDiagram(args[0]) || a.format() != "" {
@@ -199,6 +210,9 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	}
 	format := cmp.Or(ask.format(), "png")
 	if ask.isDiagram(input) {
+		if bad := ask.outFormatMistake(format, true); bad != "" {
+			return inv.usagef("%s", bad)
+		}
 		return diagramURL(ctx, inv, c, chart, ask, format)
 	}
 	style, said, rep := readStyle(ctx, inv, chart.style, inv.Args)
@@ -218,14 +232,24 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	if ask.format() == "" && f.set.format != "" {
 		format = f.set.format
 	}
-	if bad := chart.animationMistake(format, false, input, "give --gif or --apng"); bad != "" {
+	if bad := cmp.Or(chart.animationMistake(format, false, input, "give --gif or --apng"), ask.outFormatMistake(format, false)); bad != "" {
 		return inv.usagef("%s", bad)
 	}
 	// A link has no reader of its warnings: a body's checkColors is
 	// render's and validate's.
 	chart = chart.with(f.set)
 	chart.checkColors = false
-	return noted(chartURL(ctx, c, chart.request(f.option, format), ask, input), inv.Command.Name, append(said, kept...))
+	r := chart.request(f.option, format)
+	linked := ask.opened(ctx, c, chartURL(ctx, c, r, ask, input), format, ratioOf(r.PixelRatio))
+	return noted(linked, inv.Command.Name, append(said, kept...))
+}
+
+// ratioOf is a request's pixel ratio, the server's 1 where it asks none.
+func ratioOf(ratio *float64) float64 {
+	if ratio == nil || *ratio <= 0 {
+		return 1
+	}
+	return *ratio
 }
 
 // chartURL is url's work for a chart as it is sent, r: checked with the
@@ -391,7 +415,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 		out.DarkURL = dark
 		out.Text = out.HTML + "\n"
 	}
-	return out
+	return ask.opened(ctx, c, out, format, ratioOf(r.PixelRatio))
 }
 
 // asOpened is the diagram drawn as its link draws when opened: with no

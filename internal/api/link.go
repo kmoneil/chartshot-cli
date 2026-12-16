@@ -1,7 +1,11 @@
 package api
 
 import (
+	"context"
 	"encoding/base64"
+	"fmt"
+	"io"
+	"net/http"
 	"strconv"
 	"strings"
 )
@@ -144,4 +148,46 @@ func QueryEscape(text string) string {
 		}
 	}
 	return b.String()
+}
+
+// Opened is what a link's GET answered: its status, what it says the
+// body is, and the body, an image, text or the error a reader's browser
+// is shown.
+type Opened struct {
+	Status      int
+	ContentType string
+	Body        []byte
+}
+
+// Open GETs link as a reader's browser opens it: with no key and no
+// retry, whatever the client's Authorize and Retries, so an option past
+// the keyless limit answers as the reader would see it. Any answer is
+// what came, a refusal's too; an error is one where nothing came.
+// Opening a link counts as a draw where no cache has it, and fills the
+// cache.
+func (c *Client) Open(ctx context.Context, link string) (*Opened, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	if err != nil {
+		return nil, &TransportError{Detail: fmt.Sprintf("the link could not be opened: %v", err), Err: err}
+	}
+	req.Header.Set("Accept", "image/*, text/plain, */*")
+	req.Header.Set("User-Agent", c.UserAgent)
+	res, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, unreached(ctx, req, err, c.Timeout.String())
+	}
+	defer res.Body.Close()
+	if limits := RateLimits(res.Header); len(limits) > 0 && c.OnRateLimits != nil {
+		c.OnRateLimits(limits)
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
+	switch {
+	case err != nil:
+		return nil, unreached(ctx, req, err, c.Timeout.String())
+	case len(data) > maxAnswer:
+		return nil, &TransportError{Status: res.StatusCode, Detail: fmt.Sprintf("the link's answer is larger than %d MB, more than any chart is", maxAnswer>>20)}
+	}
+	return &Opened{Status: res.StatusCode, ContentType: res.Header.Get("Content-Type"), Body: data}, nil
 }
