@@ -3644,15 +3644,16 @@ func TestCSVLabelsWriteTheNumbersAsTheFileDoes(t *testing.T) {
 		t.Errorf("a pie: %v", got)
 	}
 
-	// Against a limit, each miss says how far over it is, in its unit
-	// and as the file writes its numbers; the rest say nothing.
+	// Against a limit, each miss says its number and how far over it is,
+	// in its unit and as the file writes its numbers; the rest say
+	// nothing. A miss said how far alone, and not where it was (t384).
 	const spend = "Monat;Ausgaben;Plan\n2026-01;48.200 €;55.000 €\n2026-02;57.300 €;55.000 €\n"
 	o = optionOf(t, csvIn(spend, "--limit", "Plan", "--labels"))
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[48200,{"itemStyle":{"color":"#d8312e"},"label":{"formatter":"+2.300 €","position":"top","show":true},"value":57300}]` {
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[48200,{"itemStyle":{"color":"#d8312e"},"label":{"formatter":"57.300 € (+2.300 €)","position":"top","show":true},"value":57300}]` {
 		t.Errorf("over a limit: %s", got)
 	}
 	o = optionOf(t, csvIn("service,uptime\ngateway,99.99\ncheckout,99.21\n", "--target", "99.9", "--labels", "--type", "bar-horizontal"))
-	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"formatter":"-0.69","position":"right","show":true}` {
+	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"formatter":"99.21 (-0.69)","position":"right","show":true}` {
 		t.Errorf("under a target: %s", got)
 	}
 
@@ -4373,7 +4374,7 @@ func TestCSVLabelsAnAverageToAPlaceMoreThanItsCells(t *testing.T) {
 		t.Errorf("a sum of decimals: %s", got)
 	}
 	o = optionOf(t, csvIn(scores, "-x", "role", "-y", "score", "--mean", "--limit", "5.75", "--labels"))
-	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label", "formatter")); got != `"+0.028"` {
+	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label", "formatter")); got != `"5.778 (+0.028)"` {
 		t.Errorf("a miss: %s", jsonOf(path(t, o, "series", 0, "data")))
 	}
 }

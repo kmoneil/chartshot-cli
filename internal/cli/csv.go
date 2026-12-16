@@ -370,8 +370,9 @@ var csvCommand = Command{
 		"so that chartshot panels keeps one name in one colour. In panels it\n" +
 		"names a series, or a bar in each panel. --labels writes each bar's number past its end, under a bar\n" +
 		"below 0, and a line's last at its end, grouped as the file writes\n" +
-		"them (48,200); with --target or --limit, how far each miss is past it\n" +
-		"(+2,300; between percents, in points: -0.28 pts). --labels all writes\n" +
+		"them (48,200); with --target or --limit, each miss's number and how far\n" +
+		"it is past it (57,300 (+2,300); between percents, in points: 99.62\n" +
+		"(-0.28 pts)), and those that hold none. --labels all writes\n" +
 		"every point's number, a line's and those that hold a target too, up\n" +
 		"to 24 points along a line. Bars' numbers too many for the size csv\n" +
 		"lays them out for are written where they fit, and those of parts of\n" +
@@ -551,7 +552,7 @@ var csvCommand = Command{
 		fs.Var(&marked, "mark", "a line at a place along x and a name by it, `WHEN=LABEL`: a date as the file writes one, or a name; START/END=LABEL is a band; more after commas, or --mark again")
 		markFrom := fs.String("mark-from", "", "a mark at each row whose cell in `COLUMN` has words, the words by it: a column of comments, which is not drawn")
 		var labels labelsFlag
-		fs.Var(&labels, "labels", "write each bar's number on it, and a line's last number at its end; with --target or --limit, how far each miss is past it; --labels all, every point's number too, up to 24 along a line")
+		fs.Var(&labels, "labels", "write each bar's number on it, and a line's last number at its end; with --target or --limit, each miss's number and how far it is past it; --labels all, every point's number too, up to 24 along a line")
 		var unit listFlag
 		fs.Var(&unit, "unit", "the `UNIT` of the numbers, on the axis, the labels and the alt text: ms after each, % right after, $, £ or ¥ before (from the file's numbers, or % from a name such as uptime_pct, when not given); COLUMN=UNIT gives one column its own, as panels in other units want, more after commas or --unit again")
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450, or taller for panels)")
@@ -2527,12 +2528,12 @@ func (p csvPlot) shapeProblem() *report.Report {
 		return csvUsage("--split draws up to %d panels, and %d series are to be drawn (%s): give -y up to %d of them",
 			maxPanels, len(names), strings.Join(p.asWrittenNames(names), ", "), maxPanels)
 	case p.labels && !p.everyPoint && p.target != nil && lineKind(p.kind) && len(p.t.rows) > maxLabelled:
-		return csvUsage("--labels writes how far each miss is, and a line of %d rows marks each stretch past its %s in red, named on stderr: leave out --labels",
+		return csvUsage("--labels writes each miss's number and how far it is, and a line of %d rows marks each stretch past its %s in red, named on stderr: leave out --labels",
 			len(p.t.rows), p.target.word())
 	case p.everyPoint && (lineKind(p.kind) || p.target != nil) && len(p.t.rows) > maxLabelled:
 		alone := "each line's last"
 		if p.target != nil {
-			alone = "how far each miss is"
+			alone = "each miss's number and how far it is"
 		}
 		return csvUsage("--labels all writes a number at every point, and there are %d along x, past the %d that have room: --labels alone writes %s", len(p.t.rows), maxLabelled, alone)
 	case p.kind == "pie" && len(names) > 1:

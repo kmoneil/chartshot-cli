@@ -247,3 +247,43 @@ func TestCSVALimitThatReachesZeroSaysNoMoreItIsOff(t *testing.T) {
 		t.Errorf("--limit 45,80: %q", r.stderr)
 	}
 }
+
+// --labels against a target writes a miss's number and how far it
+// misses by (t384), wider than how far alone was. Over a year's months
+// of bars it is in two lines, the number over how far, where in one it
+// ran past the plot's right edge; up a bar, one line. Points at 400
+// wide whose labels run into each other have the server write one of
+// each two, and stderr says the width that has room; the first is
+// written from its point rightward, where it ran into the axis's
+// numbers.
+func TestCSVMissLabelsKeepTheirRoom(t *testing.T) {
+	var bills strings.Builder
+	bills.WriteString("Monat;Strom;Budget\n")
+	for m, v := range []string{"8.230,17", "9.460,34", "9.690,51", "10.920,68", "8.150,85", "9.380,02", "9.610,19", "10.840,36", "8.070,53", "9.300,70", "9.530,87", "10.760,04"} {
+		fmt.Fprintf(&bills, "2026-%02d;%s €;10.000,00 €\n", m+1, v)
+	}
+	o := optionOf(t, csvIn(bills.String(), "-y", "Strom", "--limit", "Budget", "--labels"))
+	if got := path(t, o, "series", 0, "data", 11, "label", "formatter"); got != "10.760,04 €\n(+760,04 €)" {
+		t.Errorf("two lines: %q", got)
+	}
+	// Wide bars keep one line.
+	o = optionOf(t, csvIn("pkg,n\na,94\nb,40\n", "--target", "80", "--labels"))
+	if got := path(t, o, "series", 0, "data", 1, "label", "formatter"); got != "40 (-40)" {
+		t.Errorf("one line: %q", got)
+	}
+	const uptime = "day,uptime_pct\n2026-11-01,99.98\n2026-11-02,99.99\n2026-11-03,99.91\n2026-11-04,100\n2026-11-05,99.97\n2026-11-06,99.96\n2026-11-07,99.99\n" +
+		"2026-11-08,99.94\n2026-11-09,100\n2026-11-10,99.98\n2026-11-11,99.93\n2026-11-12,99.99\n2026-11-13,100\n2026-11-14,99.97\n"
+	r := csvIn(uptime, "--limit", "99.97", "--labels", "-w", "400", "-h", "300")
+	o = chartOf(optionOf(t, r))
+	if got := jsonOf(path(t, o, "series", 0, "labelLayout")); got != `{"hideOverlap":true}` ||
+		!strings.Contains(r.stderr, "--labels' numbers run into each other at 400 wide, and the server writes one of each two that would (labelLayout.hideOverlap): -w 550 gives each room") {
+		t.Errorf("at 400: %s\n%s", got, r.stderr)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "data", 0, "label")); got != `{"align":"left","formatter":"99.98% (+0.01 pts)","position":"top","show":true}` {
+		t.Errorf("the first: %s", got)
+	}
+	r = csvIn(uptime, "--limit", "99.97", "--labels")
+	if path(t, chartOf(optionOf(t, r)), "series", 0, "labelLayout") != nil || strings.Contains(r.stderr, "run into each other") {
+		t.Errorf("at 600: %s", r.stderr)
+	}
+}

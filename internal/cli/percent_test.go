@@ -52,7 +52,7 @@ func TestCSVDrawsAColumnNamedForPercentsInPercent(t *testing.T) {
 func TestCSVWritesAMissBetweenPercentsInPoints(t *testing.T) {
 	const ops = "day,uptime\nMon,99.62%\nTue,99.95%\nWed,99.91%\n"
 	data := jsonOf(path(t, optionOf(t, csvIn(ops, "--target", "99.9", "--labels")), "series", 0, "data"))
-	if !strings.Contains(data, `"formatter":"-0.28 pts"`) {
+	if !strings.Contains(data, `"formatter":"99.62% (-0.28 pts)"`) || strings.Contains(data, `"formatter":"99.95%"`) {
 		t.Errorf("--labels: %s", data)
 	}
 	data = jsonOf(path(t, optionOf(t, csvIn(ops, "--target", "99.9", "--labels", "all")), "series", 0, "data"))
@@ -61,7 +61,7 @@ func TestCSVWritesAMissBetweenPercentsInPoints(t *testing.T) {
 	}
 	// Other units' misses are in the unit.
 	data = jsonOf(path(t, optionOf(t, csvIn("m,cost\nJan,$2600\nFeb,$1900\n", "--limit", "2000", "--labels")), "series", 0, "data"))
-	if !strings.Contains(data, `"formatter":"+$600"`) {
+	if !strings.Contains(data, `"formatter":"$2,600 (+$600)"`) {
 		t.Errorf("dollars: %s", data)
 	}
 }

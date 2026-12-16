@@ -410,14 +410,16 @@ func TestCSVMarksOneSeriesGapOnThatSeries(t *testing.T) {
 func TestCSVTargetWritesANearMissInsideItsBar(t *testing.T) {
 	cov := "pkg,coverage\nstore,94.6\nrender,82.3\ncodec,77.1\ncli,36.9\n"
 	o := optionOf(t, csvIn(cov, "--target", "80", "--labels", "--unit", "%"))
-	if got := jsonOf(path(t, o, "series", 0, "data", 2, "label")); got != `{"align":"right","formatter":"-2.9 pts","position":"insideTop","rotate":90,"show":true,"verticalAlign":"middle"}` {
+	if got := jsonOf(path(t, o, "series", 0, "data", 2, "label")); got != `{"align":"right","formatter":"77.1% (-2.9 pts)","position":"insideTop","rotate":90,"show":true,"verticalAlign":"middle"}` {
 		t.Errorf("up the bar: %s", got)
 	}
 	if got := path(t, o, "series", 0, "data", 3, "label", "position"); got != "top" {
 		t.Errorf("far short: %v", got)
 	}
-	o = optionOf(t, csvIn("pkg,n\na,94\nb,77\n", "--target", "80", "--labels"))
-	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"formatter":"-3","position":"insideTop","show":true}` {
+	// A number alone fits across: one that holds a limit, under --labels
+	// all. A miss's, its number and how far, is wider than a bar.
+	o = optionOf(t, csvIn("pkg,n\na,94\nb,77\n", "--limit", "80", "--labels", "all"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"formatter":"77","position":"insideTop","show":true}` {
 		t.Errorf("across: %s", got)
 	}
 	o = optionOf(t, csvIn(cov, "--target", "80", "--labels", "--unit", "%", "--type", "bar-horizontal"))

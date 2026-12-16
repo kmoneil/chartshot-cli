@@ -23,7 +23,7 @@ import (
 const fadedColour = "rgba(96,104,118,0.72)"
 
 // labelsFlag is --labels: alone, the numbers csv picks (each bar's, a
-// line's last, how far a miss is), and --labels all, every point's
+// line's last, a miss's and how far), and --labels all, every point's
 // number too, a line's and those that hold a target (t150).
 type labelsFlag struct{ on, all bool }
 

@@ -187,9 +187,11 @@ type labelledEnd struct {
 func (p csvPlot) held() (data []any, missed []string, low, high float64, labelled []labelledEnd) {
 	t, g, vi := p.t, *p.target, p.ys[0]
 	low, high = math.Inf(1), math.Inf(-1)
-	// With --labels, each miss says how far it misses by, to as many
-	// decimals as the numbers and the targets have; with --labels all,
-	// every point says its number, and a miss how far after it (t150).
+	// With --labels, each miss says its number and how far it misses by
+	// after it, to as many decimals as the numbers and the targets have;
+	// with --labels all, every point says its number too (t150). A miss
+	// said how far alone, and a chart of coverage no longer said
+	// codec/frame was at 77.1%, its point, where it said -2.9 pts (t384).
 	unit, _ := t.axisUnit(p.ys...)
 	places := slices.Max(t.places(p.ys))
 	if !g.column {
@@ -243,10 +245,8 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 			switch by := missText(off, aim, places, t.mark(vi), unit); {
 			case forest:
 				miss = append(miss, label(p.written(vi, v, places, p.everyPlace(vi), unit)))
-			case p.everyPoint:
+			case p.everyPoint || p.labels:
 				miss = append(miss, label(p.written(vi, v, places, p.everyPlace(vi), unit)+" ("+by+")"))
-			case p.labels:
-				miss = append(miss, label(by))
 			}
 			ends = append(ends, end{len(data), v, aim, p.everyPoint || p.labels || p.selfLabelled()})
 			data = append(data, miss)
@@ -379,6 +379,9 @@ func (p csvPlot) inside(data []any, short []int, top float64) []any {
 			if !ok {
 				text = formatNumber(v)
 			}
+			// Up the bar, a miss's two lines (twoLines) are one again:
+			// its length is the bar's, and two lines its width.
+			one := strings.ReplaceAll(text, "\n", " ")
 			w, length := textWidth(text, size)+8, v/(top*1.2)
 			switch {
 			case p.kind == "bar-horizontal" && w <= length*plotW:
@@ -386,7 +389,10 @@ func (p csvPlot) inside(data []any, short []int, top float64) []any {
 			case p.kind == "bar-horizontal":
 			case w <= barW:
 				label = setKey(label, "position", "insideTop")
-			case w <= length*plotH:
+			case textWidth(one, size)+8 <= length*plotH:
+				if one != text {
+					label = setKey(label, "formatter", one)
+				}
 				label = append(setKey(label, "position", "insideTop"), kv{"rotate", 90}, kv{"align", "right"}, kv{"verticalAlign", "middle"})
 			}
 			item[i].v = label
@@ -394,6 +400,143 @@ func (p csvPlot) inside(data []any, short []int, top float64) []any {
 		data[at] = item
 	}
 	return data
+}
+
+// twoLines is data with each miss's label, its number and how far it
+// misses by, written in two lines, the number over how far, where in one
+// it is wider than a standing bar's band (t384): a month's 10.760,04 €
+// (+760,04 €) ran past the plot's right edge, and two side by side ran
+// into each other. A bar lying along x has its label's width along the
+// numbers, and keeps one line.
+func (p csvPlot) twoLines(data []any) []any {
+	if p.kind == "bar-horizontal" {
+		return data
+	}
+	band := float64(p.plotWidth(16, 24)-40) / float64(max(len(data), 1))
+	size := 12 * p.textScale()
+	out := slices.Clone(data)
+	for at, d := range out {
+		item, ok := d.(obj)
+		label, _ := keyOf(item, "label").(obj)
+		text, _ := keyOf(label, "formatter").(string)
+		cut := strings.LastIndex(text, " (")
+		if !ok || keyOf(item, "itemStyle") == nil || cut < 0 || textWidth(text, size) <= band {
+			continue
+		}
+		out[at] = setKey(slices.Clone(item), "label", setKey(slices.Clone(label), "formatter", text[:cut]+"\n"+text[cut+1:]))
+	}
+	return out
+}
+
+// labelsApart is data, points on a scale about low to high (asPoints),
+// with the label of each point near the plot's left or right edge written
+// from it inward, and a note where two labels still run into each other
+// at the size csv lays the chart out for, which the server then writes
+// one of (labelLayout.hideOverlap), with the width that gives each room,
+// or "". A miss's label, its number and how far it misses by, is wider
+// than how far alone (t384): at 400 wide, eight misses of fourteen days
+// ran together, and the first ran into the axis's numbers.
+func (p csvPlot) labelsApart(data []any, low, high float64, grid obj) ([]any, string) {
+	boxes := p.labelBoxes(data, low, high, grid)
+	if len(boxes) == 0 {
+		return data, ""
+	}
+	margin := float64(p.canvasWidth() - p.plotWidth(16, 24) + 40)
+	meet := func(w float64) bool {
+		middles, _ := labelPlaces(boxes, len(data), w-margin)
+		return labelsMeet(boxes, middles, p.textScale())
+	}
+	width := float64(p.canvasWidth())
+	_, aligned := labelPlaces(boxes, len(data), width-margin)
+	out := slices.Clone(data)
+	for at, side := range aligned {
+		item := slices.Clone(out[at].(obj))
+		out[at] = setKey(item, "label", append(slices.Clone(keyOf(item, "label").(obj)), kv{"align", side}))
+	}
+	if !meet(width) {
+		return out, ""
+	}
+	room := ""
+	for more := 50.0; more <= 2000; more += 50 {
+		if !meet(width + more) {
+			room = fmt.Sprintf(": -w %d gives each room", int(width+more)/50*50)
+			break
+		}
+	}
+	return out, fmt.Sprintf("--labels' numbers run into each other at %d wide, and the server writes one of each two that would (labelLayout.hideOverlap)%s", int(width), room)
+}
+
+// labelBox is a point's label: the point's place in its data, the
+// label's middle up the plot from its bottom, and its width, in pixels.
+type labelBox struct {
+	at          int
+	level, wide float64
+}
+
+// labelBoxes is the labels of data, points on a scale about low to high,
+// on the height of grid's plot at the size csv lays the chart out for:
+// over each point, or under it where underLines put it.
+func (p csvPlot) labelBoxes(data []any, low, high float64, grid obj) []labelBox {
+	step := niceInterval((high - low) / 5)
+	from, to := math.Floor(low/step)*step, math.Ceil(high/step)*step
+	if to <= from {
+		return nil
+	}
+	scale := p.textScale()
+	height := float64(p.canvasHeight())
+	length := height - edgePixels(keyOf(grid, "top"), height) - edgePixels(keyOf(grid, "bottom"), height) - 20*scale
+	// The point's half, the label's distance and half its line of text.
+	off := 14*scale/2 + 5 + 6*scale
+	var boxes []labelBox
+	for at, d := range data {
+		item, _ := d.(obj)
+		label, _ := keyOf(item, "label").(obj)
+		text, ok := keyOf(label, "formatter").(string)
+		v, _ := keyOf(item, "value").(float64)
+		if !ok || keyOf(label, "show") != true {
+			continue
+		}
+		level := (v-from)/(to-from)*length + off
+		if keyOf(label, "position") == "bottom" {
+			level -= 2 * off
+		}
+		boxes = append(boxes, labelBox{at, level, textWidth(text, 12*scale)})
+	}
+	return boxes
+}
+
+// labelPlaces is the middle along x of each of boxes, labels of n points
+// in bands across a plot so wide, and those that would run past its left
+// edge, into the axis's numbers, or its right, written from their point
+// inward: left or right, by the place of the point in its data.
+func labelPlaces(boxes []labelBox, n int, plot float64) (middles []float64, aligned map[int]string) {
+	band := plot / float64(n)
+	aligned = map[int]string{}
+	for _, b := range boxes {
+		x := (float64(b.at) + 0.5) * band
+		switch {
+		case x-b.wide/2 < 0:
+			x, aligned[b.at] = x+b.wide/2, "left"
+		case x+b.wide/2 > plot+24:
+			x, aligned[b.at] = x-b.wide/2, "right"
+		}
+		middles = append(middles, x)
+	}
+	return middles, aligned
+}
+
+// labelsMeet is whether two of boxes, at middles along x, run into each
+// other: nearer along x than half their widths and a little, and up the
+// plot than a line of text.
+func labelsMeet(boxes []labelBox, middles []float64, scale float64) bool {
+	for i := range boxes {
+		for j := i + 1; j < len(boxes); j++ {
+			if math.Abs(middles[i]-middles[j]) < (boxes[i].wide+boxes[j].wide)/2+4 && math.Abs(boxes[i].level-boxes[j].level) < textRoom*scale {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // selfLabelled is whether each bar writes its number past its end with
@@ -499,11 +642,16 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 		notes = append(notes, p.intervalNote(true))
 	case points:
 		grid, _ := keyOf(o, "grid").(obj)
-		values = setKey(asPoints(o, values, valueAxis), "data", compact(p.underLines(data, labelled, low, high, grid)))
+		apart, crowd := p.labelsApart(p.underLines(data, labelled, low, high, grid), low, high, grid)
+		values = setKey(asPoints(o, values, valueAxis), "data", compact(apart))
 		notes = append(notes, fmt.Sprintf("the numbers lie close together, %s to %s, so they are drawn as points on a scale about them: bars from 0 would all look alike",
 			strconv.FormatFloat(low, 'f', -1, 64), strconv.FormatFloat(high, 'f', -1, 64)))
+		if crowd != "" {
+			values = setKey(values, "labelLayout", obj{{"hideOverlap", true}})
+			notes = append(notes, crowd)
+		}
 	default:
-		values[len(values)-1].v = compact(p.inside(data, shortOf(labelled, high), high))
+		values[len(values)-1].v = compact(p.inside(p.twoLines(data), shortOf(labelled, high), high))
 	}
 	// The target's line crosses the bars, and a grey one is lost on
 	// them: it is dashed over targetUnder, which shows on a bar of any

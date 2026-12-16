@@ -626,7 +626,7 @@ render does; the option is then not kept.
   ms`, the unit where the cells have none (`COLUMN=UNIT,...`, each its own).
 - `--highlight NAME` draws a series, or one series' bar, in colour and
   the rest grey, in each panel too; `--labels` writes numbers on bars and at a line's end
-  (a miss, by how much), `--labels all` at every
+  (a miss's and how far), `--labels all` at every
   point; `--slide`, larger text for `-w 800 -h 450` (taller for
   panels), the size the file carries.
 - `--mark 2026-03-02=v1.0` draws a line at a date or name along x,

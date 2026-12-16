@@ -60,6 +60,14 @@ notes, and will not publish a version without one (RELEASING.md).
 - A heatmap or a calendar whose numbers all lie under 0 is drawn from
   red at the farthest to light at 0, as the side under 0 of a scale of
   gains and losses is; the farthest was light, and the nearest 0 blue.
+- `chartshot csv --target 80 --labels` (and `--limit`) writes a miss's
+  number and how far it misses by, `77.1% (-2.9 pts)`, as `--labels
+  all` does: it wrote `-2.9 pts` alone, and a coverage chart no longer
+  said where the package stood. The bars that hold are still
+  unlabelled under `--labels`. Over bars too narrow for it, the label
+  is in two lines, the number over how far; on points whose labels
+  would run into each other at the size drawn, the server writes one
+  of each two, and stderr says the width that has room for each.
 
 - A state diagram (`stateDiagram-v2`) draws as text: `chartshot render
   states.mmd --txt` prints its states as rounded boxes, `[*]` as ● and
