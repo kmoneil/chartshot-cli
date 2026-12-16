@@ -46,6 +46,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- The description `chartshot csv` writes of a heatmap says its highest
+  and lowest cell and where (`true dog, predicted dog` where its corner
+  names its sides), a scatter's the range of x and of each series, and
+  `--split`'s panels each series' numbers as one chart's. Each said
+  only its size, where the guide says a description says its numbers.
 - A chart whose every warning is of its colours, text under contrast or
   series that look alike, is followed by a line that says it is drawn as
   asked, where it said "not as asked".

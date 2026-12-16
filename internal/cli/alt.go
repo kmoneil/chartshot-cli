@@ -47,11 +47,11 @@ var kindNames = map[string]string{
 
 // describe is what p's chart shows, its series named names as drawn:
 // the type, what by what and the ends of x, then each series' first and
-// last number, and its low or high where that is neither; for names
-// along x in no order (bars by region), how many and the highest and
-// lowest; for a pie, its largest slice and its share; and for a chart
-// with no plain sentence (a heatmap, a scatter, panels), the type, what
-// by what and the count. "" where there is nothing to say.
+// last number, and its low or high where that is neither, in panels too;
+// for names along x in no order (bars by region), how many and the
+// highest and lowest; for a pie, its largest slice and its share; for a
+// heatmap its highest and lowest cell and where; and for a scatter the
+// range of x and of each series. "" where there is nothing to say.
 func (p csvPlot) describe(names []string) string {
 	t, xi := p.t, p.xi
 	kind := kindNames[p.kind]
@@ -62,13 +62,14 @@ func (p csvPlot) describe(names []string) string {
 	missed := p.missSaid()
 	switch {
 	case p.split:
-		return altFitted(lead+fmt.Sprintf(" in %d panels, %s.", p.panelCount(), p.endsSaid()), nil)
+		// Each panel's series said as one chart's (t385).
+		lead += fmt.Sprintf(" in %d panels", p.panelCount())
 	case p.kind == "pie":
 		return altFitted(lead+p.pieSaid(), nil)
 	case p.kind == "heatmap":
-		return altFitted(lead+fmt.Sprintf(", %d by %d cells.", len(t.rows), len(p.ys)), nil)
+		return p.heatmapSaid(lead + fmt.Sprintf(", %d by %d cells", len(t.rows), len(p.ys)))
 	case p.kind == "scatter":
-		return altFitted(lead+fmt.Sprintf(", %d %s.", len(t.rows), plural(len(t.rows), "point", "points")), nil)
+		return p.scatterSaid(lead, names)
 	case p.kind == "waterfall":
 		return altFitted(lead+p.waterfallSaid(), nil)
 	case p.kind == "candlestick":
@@ -310,6 +311,111 @@ func (p csvPlot) extremesSaid(i int) altPart {
 	}
 	highest := fmt.Sprintf("highest %s %s", p.xAt(hi), p.numberSaid(i, vs[hi]))
 	return altPart{highest + fmt.Sprintf(", lowest %s %s", p.xAt(lo), p.numberSaid(i, vs[lo])), highest}
+}
+
+// heatmapSaid is a heatmap's description after lead: its highest cell
+// and its lowest, each with its row and column, named by the corner's
+// halves where it names them (true cat, predicted dog). A heatmap said
+// only its size, where the guide promised its numbers (t385).
+func (p csvPlot) heatmapSaid(lead string) string {
+	t := p.t.wholeRun(p.xi, map[bool]string{true: "0"}[p.counts])
+	type cell struct {
+		r, c int
+		v    float64
+	}
+	var lo, hi *cell
+	for r, row := range t.rows {
+		for c, i := range p.ys {
+			v, gap, ok := t.cell(i, row[i])
+			if !ok || gap {
+				continue
+			}
+			if lo == nil || v < lo.v {
+				lo = &cell{r, c, v}
+			}
+			if hi == nil || v > hi.v {
+				hi = &cell{r, c, v}
+			}
+		}
+	}
+	if hi == nil {
+		return altFitted(lead+".", nil)
+	}
+	side, top, named := cornerNames(t.header[p.xi])
+	where := func(at *cell) string {
+		row, column := strings.TrimSpace(t.rows[at.r][p.xi]), spaced(t.header[p.ys[at.c]])
+		if named {
+			return fmt.Sprintf("%s %s, %s %s", side, row, top, column)
+		}
+		return row + ", " + column
+	}
+	said := func(word string, at *cell) string {
+		return fmt.Sprintf("%s %s (%s)", word, p.numberSaid(p.ys[at.c], at.v), where(at))
+	}
+	if lo.v == hi.v {
+		return altFitted(lead+": each "+p.numberSaid(p.ys[hi.c], hi.v)+".", nil)
+	}
+	for _, s := range []string{said("highest", hi) + ", " + said("lowest", lo), said("highest", hi)} {
+		if one := lead + ": " + s + "."; utf8.RuneCountInString(one) <= altMost {
+			return one
+		}
+	}
+	return altFitted(lead+".", nil)
+}
+
+// scatterSaid is a scatter's description after lead: how many points,
+// the range of x, and each series' range up the side. A scatter said
+// only its count of points (t385).
+func (p csvPlot) scatterSaid(lead string, names []string) string {
+	t := p.t
+	lead += fmt.Sprintf(", %d %s", len(t.rows), plural(len(t.rows), "point", "points"))
+	if len(p.ys) > 1 {
+		lead += " each"
+	}
+	// A scatter's x is numbers: csv refuses one of names or dates.
+	along := p.rangeSaid(p.xi)
+	if along != "" {
+		lead += ": " + t.header[p.xi] + " " + along
+	}
+	var parts []altPart
+	for c, i := range p.ys {
+		up := p.rangeSaid(i)
+		if up == "" {
+			continue
+		}
+		name := t.header[i]
+		if c < len(names) {
+			name = names[c]
+		}
+		if len(p.ys) == 1 {
+			joint := map[bool]string{true: ", ", false: ": "}[along != ""]
+			if one := lead + joint + name + " " + up + "."; utf8.RuneCountInString(one) <= altMost {
+				return one
+			}
+			break
+		}
+		parts = append(parts, altPart{" " + name + ": " + up + ".", " " + name + ": " + up + "."})
+	}
+	return altFitted(lead+".", parts)
+}
+
+// rangeSaid is column i's least number to its largest, 2 to 40, or the
+// one where all are alike; "" where it holds none.
+func (p csvPlot) rangeSaid(i int) string {
+	var vs []float64
+	for _, row := range p.t.rows {
+		if v, gap, ok := p.t.cell(i, row[i]); ok && !gap {
+			vs = append(vs, v)
+		}
+	}
+	if len(vs) == 0 {
+		return ""
+	}
+	lo, hi := slices.Min(vs), slices.Max(vs)
+	if lo == hi {
+		return p.numberSaid(i, lo)
+	}
+	return p.numberSaid(i, lo) + " to " + p.numberSaid(i, hi)
 }
 
 // missSaid is a sentence of the places along x that miss a chart's

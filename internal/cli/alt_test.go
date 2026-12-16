@@ -58,9 +58,14 @@ func TestCSVDescribesWhatItsChartShows(t *testing.T) {
 		// No plain sentence: the type, what by what, and how many; a
 		// sankey, how much leaves where the flows start, and its largest
 		// flows (t350).
-		{months, []string{"--split"}, "Line chart of revenue and costs by month in 2 panels, 2026-01 to 2026-05."},
-		{months, []string{"--type", "scatter", "-x", "revenue", "-y", "costs"}, "Scatter chart of costs by revenue, 5 points."},
-		{"day,9,10,11\nMon,1,2,3\nTue,4,5,6\n", []string{"--type", "heatmap"}, "Heatmap of 9, 10 and 11 by day, 2 by 3 cells."},
+		// Panels, a heatmap and a scatter say their numbers too, as the
+		// guide says each description does (t385).
+		{months, []string{"--split"}, "Line chart of revenue and costs by month in 2 panels, 2026-01 to 2026-05. revenue: 10 to 16, low 3 in 2026-03, high 20 in 2026-04. costs: 8 to 12, low 7 in 2026-03."},
+		{months, []string{"--type", "scatter", "-x", "revenue", "-y", "costs"}, "Scatter chart of costs by revenue, 5 points: revenue 3 to 20, costs 7 to 12."},
+		{"dose,a,b\n1,3,7\n2,5,9\n4,4,12\n", []string{"--type", "scatter"}, "Scatter chart of a and b by dose, 3 points each: dose 1 to 4. a: 3 to 5. b: 7 to 12."},
+		{"day,9,10,11\nMon,1,2,3\nTue,4,5,6\n", []string{"--type", "heatmap"}, "Heatmap of 9, 10 and 11 by day, 2 by 3 cells: highest 6 (Tue, 11), lowest 1 (Mon, 9)."},
+		{"true \\ predicted,cat,dog\ncat,40,3\ndog,7,50\n", []string{"--type", "heatmap"}, "Heatmap of cat and dog by true \\ predicted, 2 by 2 cells: highest 50 (true dog, predicted dog), lowest 3 (true cat, predicted dog)."},
+		{"day,9,10\nMon,2,2\nTue,2,2\n", []string{"--type", "heatmap"}, "Heatmap of 9 and 10 by day, 2 by 2 cells: each 2."},
 		{flows, []string{"--type", "sankey"}, "Sankey chart of amount by from and to, 4 flows between 5 names: 70 from Budget. Largest: Budget to People 50; People to Engineering 30; People to Sales 20."},
 		{answers, []string{"--type", "likert"}, "Likert chart of 2 questions (Easy to use and Fast): each a bar of the shares of its answers, Disagree to Strongly agree, of 4 rows."},
 	} {
