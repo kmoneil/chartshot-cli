@@ -343,8 +343,10 @@ func TestANetworkFailureSaysItsProxy(t *testing.T) {
 		{"http://user:secret@proxy.internal:3128", "http://user:secret@proxy.internal:3128", "it was sent through the proxy at proxy.internal:3128, from HTTPS_PROXY: see that it is up and lets charts.littleguy.dev through"},
 		{"http://proxy.internal:3128", "", "HTTPS_PROXY is set, and NO_PROXY leaves charts.littleguy.dev out of it"},
 	} {
-		t.Setenv("HTTPS_PROXY", c.env)
+		// The lower case first: Windows's names are one whatever their
+		// case, and https_proxy set after cleared HTTPS_PROXY.
 		t.Setenv("https_proxy", "")
+		t.Setenv("HTTPS_PROXY", c.env)
 		proxyOf = through(c.proxy)
 		rep := failure(&api.TransportError{Detail: "lookup charts.littleguy.dev: no such host"}, api.DefaultBaseURL)
 		if rep.Error == nil || rep.Error.Hint != c.want || strings.Contains(rep.Error.Hint, "secret") {

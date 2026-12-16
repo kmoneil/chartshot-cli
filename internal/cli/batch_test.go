@@ -973,12 +973,14 @@ func TestRenderHTMLLeavesOutAPairWhoseTwinFailed(t *testing.T) {
 		!strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="img/costs-dark.png"><img src="img/costs.png"`) {
 		t.Errorf("the pair with its twin refused is left out, the other kept: %+v", r)
 	}
+	// stderr names a file by the system's path, img\sales.png on Windows;
+	// the page's tags by the web's.
 	for _, want := range []string{
 		"chartshot render sales.json (img/sales-dark.png): A parameter is wrong: ",
 		"chartshot render: drew 3 of 4; 1 failed: sales.json (img/sales-dark.png)\n",
 		"chartshot render: no tag for img/sales.png: img/sales-dark.png was not drawn, and a pair is tagged whole or not at all\n",
 	} {
-		if !strings.Contains(r.stderr, want) {
+		if want = filepath.FromSlash(want); !strings.Contains(r.stderr, want) {
 			t.Errorf("stderr names the dark image that failed, and the tag left out: %q\nwant %q", r.stderr, want)
 		}
 	}
@@ -988,7 +990,7 @@ func TestRenderHTMLLeavesOutAPairWhoseTwinFailed(t *testing.T) {
 		Error  report.Error
 		Inputs []map[string]any
 	}
-	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil || !strings.HasPrefix(o.Error.Detail, "sales.json (img/sales-dark.png): ") ||
+	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil || !strings.HasPrefix(o.Error.Detail, filepath.FromSlash("sales.json (img/sales-dark.png): ")) ||
 		len(o.Inputs) != 4 || o.Inputs[1]["input"] != "sales.json" || o.Inputs[1]["twin"] != nil {
 		t.Errorf("--json: %v: %s", err, r.stdout)
 	}
