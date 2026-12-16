@@ -108,8 +108,10 @@ func newBucket(start time.Time, line, n int) *bucket {
 // dip, and notes say so.
 // problem is set, and nothing else, when the dates are already a period
 // or more apart and no period holds two rows. With counted, the columns
-// are --count's ones, and a period no row fell in is 0 (withZeros).
-func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs, counted bool) (out *csvTable, notes []string, problem string) {
+// are --count's ones, and a period no row fell in is 0 (withZeros). With
+// whole, each period is kept, part ones too: a calendar's days are each
+// what fell in them, and its last left out was a day missing (t370).
+func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs, counted, whole bool) (out *csvTable, notes []string, problem string) {
 	stamps := t.stamps(xi)
 	step := spacing(stamps)
 	buckets := t.bucketize(stamps, ys, period)
@@ -120,7 +122,7 @@ func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs, 
 	}
 	// A date written no finer than the period (2026-03 for a month) is a
 	// whole one, never part of one.
-	if how == "" && step > 0 && t.dateStep(xi) < shortest[period] {
+	if how == "" && !whole && step > 0 && t.dateStep(xi) < shortest[period] {
 		buckets, notes = partPeriods(buckets, stamps, step, period)
 	}
 	if counted {

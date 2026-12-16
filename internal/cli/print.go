@@ -115,6 +115,10 @@ func drawnTable(o obj, x string, loc *time.Location) printedTable {
 		case "treemap":
 			b.boxes(s)
 		case "heatmap":
+			if keyOf(s, "coordinateSystem") == "calendar" {
+				b.days(s)
+				continue
+			}
 			b.cells(o, s)
 		default:
 			b.series(o, s, n)
@@ -326,6 +330,22 @@ func (b *tableBuilder) boxes(s obj) {
 		}
 	}
 	walk(anyList(keyOf(s, "data")), "")
+}
+
+// days is a calendar's: a row for each day drawn with its number, in
+// the order of its days, its years one after the next (t370).
+func (b *tableBuilder) days(s obj) {
+	col := slices.Index(b.t.cols, fmt.Sprint(keyOf(s, "name")))
+	if col < 0 {
+		b.t.cols = append(b.t.cols, cmp.Or(fmt.Sprint(cmp.Or(keyOf(s, "name"), any(""))), "value"))
+		col = len(b.t.cols) - 1
+	}
+	for _, e := range anyList(keyOf(s, "data")) {
+		if v := anyList(valueOf(e)); len(v) == 2 {
+			day := fmt.Sprint(v[0])
+			b.put(day, b.next(day), 0, col, cellText(v[1]))
+		}
+	}
 }
 
 // cells is a heatmap's: a row for each label along x, a column for each

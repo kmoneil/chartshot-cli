@@ -38,6 +38,7 @@ var kindNames = map[string]string{
 	"scatter":        "Scatter chart",
 	"pie":            "Pie chart",
 	"heatmap":        "Heatmap",
+	"calendar":       "Calendar",
 	"waterfall":      "Waterfall chart",
 	"candlestick":    "Candlestick chart",
 	"sankey":         "Sankey chart",
@@ -70,6 +71,8 @@ func (p csvPlot) describe(names []string) string {
 		return p.heatmapSaid(lead + fmt.Sprintf(", %d by %d cells", len(t.rows), len(p.ys)))
 	case p.kind == "scatter":
 		return p.scatterSaid(lead, names)
+	case p.kind == "calendar":
+		return p.calendarSaid(lead)
 	case p.kind == "waterfall":
 		return altFitted(lead+p.waterfallSaid(), nil)
 	case p.kind == "candlestick":

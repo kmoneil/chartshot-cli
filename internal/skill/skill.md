@@ -638,6 +638,7 @@ render does; the option is then not kept.
   as boxes in boxes; a row others are under is their total.
 - `--type heatmap` colours a grid's cells (a matrix as the file lays it
   out, or `--count -x hour --by weekday`); `--labels`, `--share` a row's.
+  `--type calendar --count` a year of times a day (commits).
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` stay under (`2,8` within): misses in red; a log of
   dates is a line, stretches named.
@@ -721,7 +722,7 @@ example to start from.
 | how two measures go together | a scatter; bubbles for a third | `scatter`, `scatter-groups`, `scatter-bubbles` |
 | how values spread | a histogram for one set; boxplots or violins to compare sets; a beeswarm to show every point | `bar-histogram`, `boxplot`, `violin`, `scatter-beeswarm` |
 | a value and the range around it | bars with error bars; a forest plot | `bar-error`, csv's --low |
-| a value for each cell of a grid, or each day | a heatmap with its scale, or a calendar | `heatmap-scale`, `calendar` |
+| a value for each cell of a grid, or each day | a heatmap with its scale, or a calendar (`csv --type calendar`) | `heatmap-scale`, `calendar` |
 | a value for each state, with no map | a tile map, a square a state | `heatmap-tiles` |
 | routes between places | lines | `lines` |
 | stages that narrow | a funnel | `funnel` |

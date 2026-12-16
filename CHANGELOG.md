@@ -26,6 +26,10 @@ notes, and will not publish a version without one (RELEASING.md).
   a key of the narrow drawing's option alone, as `--set` does each: a
   phone's shorter title or fewer labels from the same file, where a
   second file was written by a script.
+- `chartshot csv --type calendar` lays a number a day out as the weeks
+  of each year, a cell a day: `--count` counts a column of times a day,
+  a year of commits, with each day no row fell in a 0, and a file of a
+  number a day is drawn as it is. `--print` lists the days.
 
 ### Changed
 

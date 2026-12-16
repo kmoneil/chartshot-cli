@@ -47,7 +47,7 @@ var csvTasks = []Task{
 	{"names", "a series named, a title and a subtitle, the alt text", "--name, --title, --subtitle, --footnote"},
 	{"ratio", "one column as a percent of another, an order", "--ratio, --sort"},
 	{"top", "the largest kept, the rest added into Other", "--top"},
-	{"heatmap", "a grid of cells coloured by their numbers", "--type heatmap"},
+	{"heatmap", "a grid of cells coloured by their numbers, a calendar of days", "--type heatmap, --type calendar"},
 	{"likert", "a survey's answers as shares", "--type likert, --totals"},
 	{"waterfall", "steps up and down from a start to a total", "--type waterfall"},
 	{"candles", "a broker's prices as candles, volume under them", "--type candlestick"},
@@ -250,7 +250,7 @@ var csvCommand = Command{
 		"--highlight Other names it in any language. One left over is drawn\n" +
 		"as itself. Not with --mean or --ratio, whose numbers do not add up.\n" +
 		"\n" +
-		"Heatmaps (--type heatmap):\n" +
+		"Heatmaps and calendars (--type heatmap, --type calendar):\n" +
 		"--type heatmap colours a cell for each number, on a scale whose key is\n" +
 		"under it: from 0, or about 0 in red and blue where the numbers lie both\n" +
 		"sides of it (gains and losses); --max and --min set its ends. A file\n" +
@@ -265,6 +265,12 @@ var csvCommand = Command{
 		"day, 0 to 23. A blank cell is none. --labels writes each cell's\n" +
 		"number, dark or light by its colour; --share draws each row's as\n" +
 		"percents of it, on a scale to 100%.\n" +
+		"--type calendar lays a number a day out as the weeks of each year, a\n" +
+		"cell a day on the same scale: x the dates, and -y one column, or\n" +
+		"--count how many rows each day has, a commit log's times counted a day.\n" +
+		"Rows of times, or a day on two rows, are put into days (--every day),\n" +
+		"the first and the last kept whole; a day with no row is an empty cell,\n" +
+		"or 0 counted. --print lists the days.\n" +
 		"\n" +
 		"A survey (--type likert):\n" +
 		"Each row is one person's answers and each column a question. Every\n" +
@@ -689,7 +695,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.lowHighMistake()); bad != "" {
+			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.lowHighMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep, setBad := setInReport(fromCSV(table, ask), sets)
@@ -766,7 +772,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "sankey", "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "calendar", "sankey", "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
@@ -1713,6 +1719,8 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	readNotes = append(readNotes, scaled...)
+	// A calendar's rows put into days where they are more than one a day.
+	ask = ask.calendarDays(t, xi)
 	switch ask.kind {
 	case "sankey":
 		return t.sankey(xi, ask, around, append(readNotes, unlocalised(ask)...))
@@ -2242,7 +2250,7 @@ func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		return nil, nil, invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
 			"-x names a column of dates (2026-01-05)")
 	}
-	out, notes, problem := t.every(xi, ys, ask.every, ask.averaging(), ask.namesMonths(), ask.count)
+	out, notes, problem := t.every(xi, ys, ask.every, ask.averaging(), ask.namesMonths(), ask.count, ask.kind == "calendar")
 	if problem != "" {
 		return nil, nil, csvUsage("%s", problem)
 	}
@@ -2359,6 +2367,9 @@ type csvPlot struct {
 // tall is the height panels ask for (layPanels), or 0 where the chart
 // is not in panels.
 func (p csvPlot) tall() int {
+	if p.kind == "calendar" {
+		return p.calendarHeight()
+	}
 	if !p.split {
 		return 0
 	}
@@ -2539,6 +2550,8 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		return p.pieOption()
 	case "heatmap":
 		return p.heatmapOption()
+	case "calendar":
+		return p.calendarOption()
 	case "waterfall":
 		return p.waterfallOption()
 	case "candlestick":
@@ -2654,6 +2667,8 @@ func (p csvPlot) along() string {
 		return "numbers"
 	case "candlestick":
 		return "a candle a row"
+	case "calendar":
+		return "days, a cell each"
 	}
 	axis := "labels"
 	if p.valueX() {
@@ -3192,7 +3207,7 @@ func (p csvPlot) legendRows(names []string) int {
 
 // axesNote says the axes are named, and why, where they are (axisNames).
 func (p csvPlot) axesNote(ask csvAsk, titled []string) []string {
-	if p.yName == "" {
+	if p.yName == "" || p.kind == "calendar" {
 		return nil
 	}
 	given := "--title"
