@@ -124,6 +124,12 @@ notes, and will not publish a version without one (RELEASING.md).
   and never broke a name over two lines. A long name is broken at its
   spaces where that fits, stderr names each box left unnamed, and gives
   the `-w` and `-h`, up to twice the size, that name them all.
+- `chartshot csv --log y` refused `--split`'s panels, and a long
+  table's panel for each name, and asked for `--type line`, which
+  changed nothing. Each panel's y axis is drawn on a log scale, and
+  `--same-scale`'s one scale (and small multiples') runs from one power
+  of ten to another, where `--set 'yAxis[].type=log'` left each panel's
+  floor its own.
 
 ## [0.4.5] - 2026-12-15
 

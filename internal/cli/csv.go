@@ -136,9 +136,11 @@ var csvCommand = Command{
 		"would end at the largest. Under bars --min is 0 or under, as a bar's\n" +
 		"length is its number from 0; stderr names a number past either.\n" +
 		"--log y draws a line's or a scatter's y axis on a log scale, for\n" +
-		"numbers that span powers of ten (a loss of 2.3 to 0.01); --log x or xy\n" +
-		"its x, where that holds numbers. A line along a column of numbers (a\n" +
-		"step, a size) draws each at its place on an axis of numbers.\n" +
+		"numbers that span powers of ten (a loss of 2.3 to 0.01), each panel's\n" +
+		"under --split, --same-scale's from one power of ten to another; --log\n" +
+		"x or xy its x, where that holds numbers. A line along a column of\n" +
+		"numbers (a step, a size) draws each at its place on an axis of\n" +
+		"numbers.\n" +
 		"--scale requests_per_min=5 multiplies a column as it is read: a rate\n" +
 		"a minute in rows 5 minutes apart, added up, is then the requests.\n" +
 		"stderr says where a column named for a rate (per_min, /s, rps) or in\n" +
@@ -3326,6 +3328,7 @@ func (p csvPlot) splitOption() (obj, panels) {
 	if layout.compact {
 		low, high = p.compactScale()
 	}
+	logLow, logHigh := t.logScale(ys)
 	var grids, yAxes, series []any
 	for n := range layout.count {
 		in := p.inPanel(n)
@@ -3337,6 +3340,13 @@ func (p csvPlot) splitOption() (obj, panels) {
 		// down the page.
 		y := obj{{"type", "value"}, {"gridIndex", n}, {"name", p.panelName(n)}, {"nameTextStyle", obj{{"align", "left"}}}}
 		switch {
+		case p.logs("y"):
+			// One scale on a log axis is its ends, each a power of 10: its
+			// max alone left each panel's floor its own, 1 beside 0.01
+			// (t363).
+			if layout.compact || p.sameScale {
+				y = append(y, kv{"min", logLow}, kv{"max", logHigh})
+			}
 		case layout.compact:
 			y = append(y, kv{"min", low}, kv{"max", high})
 			if low >= 0 || high <= 0 {

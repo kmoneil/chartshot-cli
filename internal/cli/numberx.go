@@ -135,8 +135,8 @@ func (p csvPlot) logProblem() *report.Report {
 	}
 	t := p.t
 	switch {
-	case p.bars() || p.split:
-		return csvUsage("--log draws a line's or a scatter's axes on a log scale, and these are drawn as %s: --type line", map[bool]string{true: "--split's panels", false: "bars, whose lengths are their numbers from 0, which a log axis has not"}[p.split])
+	case p.bars():
+		return csvUsage("--log draws a line's or a scatter's axes on a log scale, and these are drawn as bars, whose lengths are their numbers from 0, which a log axis has not: --type line")
 	case p.logs("x") && !p.valueX() && p.kind != "scatter":
 		return csvUsage("--log x draws numbers along x on a log scale, and %s's %s holds %s: --log y", t.shown, t.header[p.xi], map[string]string{"dates": "dates", "time": "months, years or quarters", "labels": "names", "numbers": "numbers drawn as names"}[p.xKind])
 	}
@@ -156,6 +156,30 @@ func (p csvPlot) logProblem() *report.Report {
 		}
 	}
 	return nil
+}
+
+// logScale is the ends of one log axis for columns ys: the powers of 10
+// at or under their least number and at or over their most, 0.01 to 10
+// for 0.03 to 8. --split's panels share it under --same-scale, and when
+// laid out small, as one linear scale is shared; and --log is refused
+// for a number at 0 or under, so each is over 0 (logProblem).
+func (t *csvTable) logScale(ys []int) (low, high float64) {
+	least, most := math.Inf(1), math.Inf(-1)
+	for _, i := range ys {
+		for _, row := range t.rows {
+			if v, gap, ok := t.cell(i, row[i]); ok && !gap && v > 0 {
+				least, most = min(least, v), max(most, v)
+			}
+		}
+	}
+	if math.IsInf(least, 0) {
+		return 1, 10
+	}
+	low, high = math.Pow(10, math.Floor(math.Log10(least))), math.Pow(10, math.Ceil(math.Log10(most)))
+	if high <= low {
+		high = low * 10
+	}
+	return low, high
 }
 
 // logged is o with the axes --log names on a log scale: each axis of

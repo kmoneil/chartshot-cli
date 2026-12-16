@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -76,5 +77,45 @@ func TestCSVLogAxes(t *testing.T) {
 		if r := csvIn(c.csv, c.args...); r.code != exitUsage || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)
 		}
+	}
+}
+
+// --log draws each of --split's panels' y axes on a log scale, where it
+// refused panels and asked for --type line, which they were (t363); and
+// --same-scale's one scale on a log axis is its two ends, each a power
+// of 10, where its max alone left each panel's floor its own, 1 beside
+// 0.01.
+func TestCSVLogAxesOnPanels(t *testing.T) {
+	const runs = "step,run,train,val\n0,a,8,9\n10,a,4,5\n20,a,1,2\n0,b,9,9.5\n10,b,0.5,1\n20,b,0.03,0.2\n"
+	axes := func(args ...string) string {
+		r := csvIn(runs, append([]string{"-x", "step", "-y", "train,val", "--by", "run", "--type", "line", "--log", "y"}, args...)...)
+		o := optionOf(t, r)
+		if v, sized := o["option"]; sized {
+			o = v.(map[string]any)
+		}
+		var got []string
+		for _, y := range path(t, o, "yAxis").([]any) {
+			got = append(got, fmt.Sprint(path(t, y, "type"), " ", path(t, y, "min"), " ", path(t, y, "max")))
+		}
+		return strings.Join(got, ", ")
+	}
+	if got := axes(); got != "log <nil> <nil>, log <nil> <nil>" {
+		t.Errorf("each panel's own: %s", got)
+	}
+	if got := axes("--same-scale"); got != "log 0.01 10, log 0.01 10" {
+		t.Errorf("--same-scale: %s", got)
+	}
+	if got := axes("--same-scale", "-w", "900", "-h", "600"); got != "log 0.01 10, log 0.01 10" {
+		t.Errorf("--same-scale side by side: %s", got)
+	}
+	// Small multiples have one scale whether --same-scale is given or not.
+	six := "step,run,train\n"
+	for _, run := range strings.Fields("a b c d e f") {
+		six += "0," + run + ",8\n10," + run + ",1\n20," + run + ",0.05\n"
+	}
+	// Laid out at a size of its own, carried beside the option.
+	o := optionOf(t, csvIn(six, "-x", "step", "-y", "train", "--by", "run", "--split", "--type", "line", "--log", "y"))
+	if y := path(t, o, "option", "yAxis", 5); path(t, y, "type") != "log" || path(t, y, "min") != 0.01 || path(t, y, "max") != 10.0 || path(t, y, "interval") != nil {
+		t.Errorf("small multiples: %s", jsonOf(y))
 	}
 }
