@@ -24,9 +24,20 @@ notes, and will not publish a version without one (RELEASING.md).
   description. A name `--name` gives is drawn as given. stderr still
   names each column as the file writes it, `-d` names each file so
   (`p50_ms.json`), and `-y`, `-x` and `--highlight` take either form.
+- stderr says warnings alike but for an index in their paths in one
+  line: an unknown key on each of twelve axes is `warning
+  xAxis[0-11].axisLabel.showMinLabel: unknown key ignored, 12 times
+  (W1001)`, where it was twelve lines. A diagram's are said up to three
+  of one code in a file, and the rest counted in one line. A render of
+  several diagrams says their smallest text in one line, the least and
+  where. render `--html --table` says the order `order.txt` gives in
+  `--json`'s notes only. `--json` keeps every warning and note.
 
 ### Fixed
 
+- A chart whose every warning is of its colours, text under contrast or
+  series that look alike, is followed by a line that says it is drawn as
+  asked, where it said "not as asked".
 - The description `chartshot csv` writes of a chart, its alt text,
   says what the chart is drawn for. A sankey's says how much leaves the
   names its flows start at and its largest flows, each in amount, where

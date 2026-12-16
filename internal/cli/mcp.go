@@ -758,11 +758,12 @@ func kindOf(goType string) string {
 	return goType
 }
 
-// warningLines is each warning, a line each, as stderr has them.
+// warningLines is the warnings as stderr has them: a line each, those
+// alike but for an index in their paths one line (t364).
 func warningLines(ws []report.Warning) string {
 	var b strings.Builder
-	for _, w := range ws {
-		b.WriteString(report.WarningLine(w) + "\n")
+	for _, line := range report.WarningLines(ws) {
+		b.WriteString(line + "\n")
 	}
 	return b.String()
 }

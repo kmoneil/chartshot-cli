@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -219,6 +220,15 @@ const (
 	nothingHint = "the chart draws nothing; fix the option where each warning points\n"
 )
 
+// colourHint stands for warningsHint where each warning is of colours,
+// text under contrast or series that look alike (W1212, W1211): the
+// chart is drawn as asked, and "not as asked" read as wrong under every
+// render that checked its colours (t364).
+const colourHint = "the chart draws as asked; each warning is of colours hard to read or to tell apart: change them where it points\n"
+
+// colourCodes are the codes of the warnings of colours.
+var colourCodes = []string{"W1211", "W1212"}
+
 // chartHint is the line that follows the warnings of option, a chart.
 func chartHint(ws []report.Warning, option []byte) string {
 	switch errs, _ := tally(ws); {
@@ -226,6 +236,40 @@ func chartHint(ws []report.Warning, option []byte) string {
 		return errorsHint
 	case drawsNothing(ws, seriesIn(option)):
 		return nothingHint
+	case allColours(ws):
+		return colourHint
+	}
+	return warningsHint
+}
+
+// allColours is whether each warning not accepted is of colours, and
+// there is one.
+func allColours(ws []report.Warning) bool {
+	some := false
+	for _, w := range ws {
+		switch {
+		case w.Accepted:
+		case !slices.Contains(colourCodes, w.Code):
+			return false
+		default:
+			some = true
+		}
+	}
+	return some
+}
+
+// batchHint is the line that follows the warnings of a render of
+// several: a diagram's where each is in a diagram, colourHint where each
+// is of colours, an error's where one is; else warningsHint.
+func batchHint(ws []report.Warning) string {
+	errs, _ := tally(ws)
+	switch {
+	case len(ws) > 0 && !slices.ContainsFunc(ws, func(w report.Warning) bool { return w.Line == 0 && w.File == "" }):
+		return diagramHintFor(ws)
+	case errs > 0:
+		return errorsHint
+	case allColours(ws):
+		return colourHint
 	}
 	return warningsHint
 }

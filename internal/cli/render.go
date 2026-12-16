@@ -37,7 +37,9 @@ var renderCommand = Command{
 		"a meaning alone.\n" +
 		"\n" +
 		"Each warning the server finds is a line on stderr,\n" +
-		"`severity path: message (code)`, and the image is still written: exit 4.\n" +
+		"`severity path: message (code)`, those alike but for an index one line\n" +
+		"(xAxis[0-11]..., 12 times; --json has each), and the image is still\n" +
+		"written: exit 4.\n" +
 		"With --strict a warning writes nothing: exit 5. --accept CODE, or\n" +
 		"CODE@PATH, lets a known one be: printed as accepted, and not counted.\n" +
 		"The file is written whole or not at all, so a failure never leaves half\n" +

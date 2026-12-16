@@ -808,8 +808,13 @@ func TestCSVsTilesSayTheirNumbersAndTheirOrder(t *testing.T) {
 	}
 	r := srv.chartshot("render", "t/auth.json", "t/auth-number.json", "t/gateway.json", "t/gateway-number.json", "t/zeta.json", "t/zeta-number.json", "-d", "t", "--html", "--table")
 	lines := strings.Split(r.stdout, "\n")
-	if r.code != 0 || len(lines) < 5 || !strings.Contains(r.stderr, "chartshot render: the rows are in the order t/order.txt gives, as csv -d wrote it, not as given: edit it for another\n") {
+	// The order csv -d wrote is said in --json's notes, and not on
+	// stderr, where every run of the documented command said it (t364).
+	if r.code != 0 || len(lines) < 5 || strings.Contains(r.stderr, "the rows are in the order") {
 		t.Fatalf("%+v", r)
+	}
+	if j := srv.chartshot("render", "t/auth.json", "t/auth-number.json", "t/gateway.json", "t/gateway-number.json", "t/zeta.json", "t/zeta-number.json", "-d", "t", "--html", "--table", "--json"); !strings.Contains(j.stdout, `"the rows are in the order t/order.txt gives, as csv -d wrote it, not as given: edit it for another"`) {
+		t.Errorf("--json's notes: %s", j.stdout)
 	}
 	if lines[1] != `<thead><tr><th scope="col">Name</th><th scope="col">Trend</th><th scope="col">Sum</th></tr></thead>` {
 		t.Errorf("headings: %s", lines[1])
@@ -1049,5 +1054,55 @@ func TestSizeOnDiskIsTheSizeAnImageShowsAt(t *testing.T) {
 		if got := ratioSent([]byte(body)); got != want {
 			t.Errorf("%s: %v, want %v", body, got, want)
 		}
+	}
+}
+
+// A chart whose every warning is of its colours is drawn as asked, and
+// the line after them says so, where "not as asked" was read as wrong on
+// every render that checked its colours (t364); one warning of another
+// kind brings the old line back. A render of several says the same of
+// its own warnings.
+func TestWarningsOfColoursAloneSayTheChartDrawsAsAsked(t *testing.T) {
+	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars})
+	colours := `"warnings":[{"severity":"warning","path":"title[0].text","message":"'Hi' in #dddddd on #ffffff contrasts 1.36:1, under 4.5:1","code":"W1212"},` +
+		`{"severity":"warning","path":"series[1]","message":"#2ca02c looks like series[0]'s #d62728 under deuteranopia (green-blind)","code":"W1211"}]`
+	warned := apitest.Load(t, "render_warnings")
+	coloured := warned
+	coloured.Body = bytes.Replace(warned.Body, []byte(`"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour","code":"W1003"},{"severity":"warning","path":"bogus","message":"unknown key ignored","code":"W1001"}]`), []byte(colours), 1)
+	if bytes.Equal(coloured.Body, warned.Body) {
+		t.Fatal("the recording's warnings were not replaced")
+	}
+	if r := serveAnswers(t, coloured).chartshot("render", "a.json", "--check-colors"); r.code != 4 || !strings.HasSuffix(r.stderr, colourHint) {
+		t.Errorf("colours: %+v", r)
+	}
+	if r := serveAnswers(t, coloured, warned).chartshot("render", "a.json", "b.json"); r.code != 4 || !strings.Contains(r.stderr, warningsHint) {
+		t.Errorf("colours and another: %+v", r)
+	}
+	if r := serveAnswers(t, coloured).chartshot("render", "a.json", "b.json", "--check-colors"); r.code != 4 || !strings.Contains(r.stderr, colourHint) {
+		t.Errorf("several, colours: %+v", r)
+	}
+}
+
+// A render of several diagrams says their smallest text in one line, the
+// least and where, in place of one for each image and each theme; one
+// diagram's drawings say each their own (t329), and --json's notes keep
+// each (t364).
+func TestSeveralDiagramsSayTheirSmallestTextInOneLine(t *testing.T) {
+	inTempDir(t, map[string]string{"a.mmd": helloDiagram, "b.mmd": helloDiagram})
+	big := apitest.Load(t, "diagram_png")
+	small := big
+	small.Body = bytes.Replace(big.Body, []byte(`"smallestText":16`), []byte(`"smallestText":9.5`), 1)
+	// The run asks the server's capabilities first, then draws each input
+	// and its dark twin.
+	r := serveAnswers(t, big, big, big, big, small).chartshot("render", "a.mmd", "b.mmd", "--dark")
+	if r.code != 0 || r.stderr != "chartshot render: the smallest text of the 4 images shows at 9.5 to 16 CSS pixels, the least in b.mmd under the dark theme; --json says each\n" {
+		t.Errorf("--dark: %+v", r)
+	}
+	if r := serveAnswers(t, big).chartshot("render", "a.mmd", "b.mmd"); r.stderr != "chartshot render: the smallest text of each of the 2 images shows at 16 CSS pixels\n" {
+		t.Errorf("alike: %+v", r)
+	}
+	j := serveAnswers(t, big).chartshot("render", "a.mmd", "b.mmd", "--json")
+	if strings.Count(j.stdout, "its smallest text shows at 16 CSS pixels") != 2 {
+		t.Errorf("--json: %s", j.stdout)
 	}
 }

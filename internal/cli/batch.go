@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -309,10 +312,11 @@ func (b batch) asTags(rep report.Report, jobs []job, rows []report.Input, drawn 
 	if b.table {
 		var said []string
 		rep.HTML, said = imageTable(jobs, rows, drawn, b)
-		for _, n := range said {
-			rep.Notes = append(rep.Notes, n)
-			rep.Aside += fmt.Sprintf("chartshot %s: %s\n", command, n)
-		}
+		// Kept in --json, and not said on stderr: the rows are in the
+		// order csv -d wrote, as help render says they are, and a line of
+		// it on every run of the command the help gives was read as
+		// something to fix (t364).
+		rep.Notes = append(rep.Notes, said...)
 	}
 	for _, n := range untwinnedNotes(jobs, rows) {
 		rep.Notes = append(rep.Notes, n)
@@ -610,9 +614,62 @@ func batchReport(rows []report.Input, drawn []report.Report) report.Report {
 		}
 	}
 	if rep.Exit == exitcode.Warnings {
-		rep.Aside = warningsHint
+		rep.Aside = batchHint(rep.Warnings)
 	}
+	rep.Ahead = smallestFolded(rep.Ahead)
 	return rep
+}
+
+// smallestLine is a line of stderr that says how small a diagram's text
+// shows: its command, its input, a twin's words and the size.
+var smallestLine = regexp.MustCompile(`^chartshot (\S+): (.+?): (.*?)its smallest text shows at ([0-9.]+) CSS pixels\n$`)
+
+// smallestFolded is ahead, what a render of several says before its
+// warnings, with its diagrams' smallest text said in one line where more
+// than one image says it, the least and where (t364): a line for each
+// image and each theme, sixteen for eight diagrams with --dark, left a
+// warning among them easy to miss. --json's notes keep each. One
+// input's drawings say theirs each, as --narrow's is what it is drawn
+// for (t329).
+func smallestFolded(ahead string) string {
+	lines := strings.SplitAfter(ahead, "\n")
+	inputs := map[string]bool{}
+	var sizes []float64
+	at, least := -1, ""
+	var kept []string
+	for _, line := range lines {
+		m := smallestLine.FindStringSubmatch(line)
+		if m == nil {
+			kept = append(kept, line)
+			continue
+		}
+		px, err := strconv.ParseFloat(m[4], 64)
+		if err != nil {
+			kept = append(kept, line)
+			continue
+		}
+		if at < 0 {
+			at = len(kept)
+			kept = append(kept, "")
+		}
+		if len(sizes) == 0 || px < slices.Min(sizes) {
+			least = m[2] + map[bool]string{true: "", false: " " + strings.TrimSuffix(m[3], ": ")}[m[3] == ""]
+		}
+		sizes = append(sizes, px)
+		inputs[m[2]] = true
+		kept[at] = "chartshot " + m[1] + ": "
+	}
+	if len(inputs) < 2 {
+		return ahead
+	}
+	low, high := slices.Min(sizes), slices.Max(sizes)
+	if low == high {
+		kept[at] += fmt.Sprintf("the smallest text of each of the %d images shows at %s\n", len(sizes), smallestSaid(low))
+	} else {
+		kept[at] += fmt.Sprintf("the smallest text of the %d images shows at %s to %s, the least in %s; --json says each\n",
+			len(sizes), strconv.FormatFloat(low, 'f', -1, 64), smallestSaid(high), least)
+	}
+	return strings.Join(kept, "")
 }
 
 // heedTheServer has the run's pace hear what each answer says of the

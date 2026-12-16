@@ -464,8 +464,8 @@ func writeText(stdout, stderr io.Writer, r Report) {
 		_, _ = io.WriteString(stdout, r.Text)
 	}
 	_, _ = io.WriteString(stderr, eachLine(r.Ahead))
-	for _, w := range r.Warnings {
-		fmt.Fprintln(stderr, WarningLine(w))
+	for _, line := range WarningLines(r.Warnings) {
+		fmt.Fprintln(stderr, line)
 	}
 	switch {
 	case len(r.Inputs) > 0:
