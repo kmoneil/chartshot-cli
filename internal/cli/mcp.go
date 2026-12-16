@@ -283,7 +283,7 @@ var referenceSchema = json.RawMessage(`{
 // text form.
 const (
 	diagramSourceArg = `"source": {"type": "string", "description": "The diagram, in Mermaid: its first word names its type, as sequenceDiagram or flowchart."}`
-	diagramFormatArg = `"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence and flowchart diagrams are drawn so far."}`
+	diagramFormatArg = `"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence, flowchart and state diagrams are drawn so far."}`
 	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given. The answer says the size its smallest text shows at, in CSS pixels, and a warning says text shown under 8 px (W0135); wrap lays a long chain out to the width in place of scaling it."},
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 8: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base"], "description": "The theme: default, neutral, dark, forest or base; default when not given."},

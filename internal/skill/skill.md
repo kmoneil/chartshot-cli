@@ -535,8 +535,8 @@ chartshot render: start.mmd: its smallest text shows at 16 CSS pixels
   Its last line is the mark, `charts.littleguy.dev`: keep it with the
   picture. `--cols` is the width to fit, 20 to 200 (80), and
   `--ascii` keeps to `+-|<>`. `--comment //` (`#`, `' *'`) begins each
-  line with it, to paste into source code. Sequence and flowchart draw as text so
-  far: another type is refused (`bad_parameter`, exit 6).
+  line with it, to paste into source code. Sequence, flowchart and state
+  draw as text so far: another type is refused (`bad_parameter`, exit 6).
 - Mermaid's own syntax and config carry: a `%%{init: {...}}%%` line or
   front matter's `config:`, a gantt's `excludes`, `todayMarker`, `crit`
   and `milestone`. A warning names a config key with no effect, and

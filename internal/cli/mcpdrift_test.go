@@ -24,8 +24,14 @@ func TestTheMCPToolsMatchTheServers(t *testing.T) {
 	// server's /mcp took the draw tools' strict (chartshot/t167, t333).
 	ahead := map[string]string{}
 	// Where the server's words lead the CLI's, and the card here that
-	// follows them: none since t331 took the diagram tools' wrap.
-	behind := map[string]string{}
+	// follows them.
+	behind := map[string]string{
+		"render_chart.description": "t387: render_chart's apng",
+		"render_chart.format":      "t387: render_chart's apng",
+		"validate_chart.format":    "t387: validate_chart's apng",
+		"render_diagram.theme":     "t390: redux-color and redux-dark-color",
+		"validate_diagram.theme":   "t390: redux-color and redux-dark-color",
+	}
 	type property struct{ Type, Description string }
 	type tool struct {
 		Name, Title, Description string

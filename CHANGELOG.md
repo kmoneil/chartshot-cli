@@ -33,6 +33,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- A state diagram (`stateDiagram-v2`) draws as text: `chartshot render
+  states.mmd --txt` prints its states as rounded boxes, `[*]` as ● and
+  ◉, and its forks, choices, composites and notes, as the server now
+  draws them. The guide, the README and `chartshot mcp`'s
+  `render_diagram` name it beside sequence and flowchart; an ER diagram
+  is still refused as text.
 - `chartshot csv` draws a column's name with its underscores as spaces:
   `p50_ms` is `p50 ms` in the legend, `tenure_years` is `tenure
   years` on an axis, and so in the title csv makes and the

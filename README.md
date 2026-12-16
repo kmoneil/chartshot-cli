@@ -192,8 +192,8 @@ drawn: `-w` scales it, so a diagram drawn narrower than its own width
 says how far its words shrink.
 
 The text form is for where no image shows (a terminal, a commit
-message, a code block), and draws sequence and flowchart diagrams so
-far. A diagram with an error in it is not drawn: `validate` and
+message, a code block), and draws sequence, flowchart and state
+diagrams so far. A diagram with an error in it is not drawn: `validate` and
 `render` say where, a line each as a compiler writes one
 (`flow.mmd:2:13: error: expected a participant after the arrow
 (E0100)`), and exit 3. `--mermaid` reads any file, or stdin, as a
