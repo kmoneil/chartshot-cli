@@ -216,11 +216,12 @@ func (p csvPlot) rawSeries() []any {
 	}
 	q := p
 	q.t = raw
+	holes, _ := q.holes()
 	var series []any
 	for _, i := range p.ys {
 		series = append(series, obj{
 			{"name", p.t.header[i]}, {"type", "line"}, {"showSymbol", false},
-			{"lineStyle", obj{{"width", 1}, {"opacity", rawOpacity}}}, {"z", 1}, {"data", q.dataOf(i)},
+			{"lineStyle", obj{{"width", 1}, {"opacity", rawOpacity}}}, {"z", 1}, {"data", broken(q.dataOf(i), holes)},
 		})
 	}
 	return series

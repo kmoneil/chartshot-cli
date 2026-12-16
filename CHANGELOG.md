@@ -99,6 +99,13 @@ notes, and will not publish a version without one (RELEASING.md).
   It now draws it (`--count --every month` of a column of dates, or
   `--count` of a column of names), each row of it data and a total
   under it left out. Without `--count` such a file is refused as before.
+- `chartshot csv` drew a line along a time axis straight across rows
+  that were not there, a sensor's reading a minute with 46 missing
+  read as a slope, and said nothing. Where the rows come at one step
+  (a minute, a day, a month), a stretch past one and a half steps is a
+  gap: the line breaks there, and stderr says how many rows are
+  missing and after which line. Weekdays alone (a market's, an
+  office's) are drawn across weekends and holidays as before.
 
 ## [0.4.5] - 2026-12-15
 

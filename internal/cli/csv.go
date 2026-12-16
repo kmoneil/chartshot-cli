@@ -153,6 +153,10 @@ var csvCommand = Command{
 		"-999,85.0 reads each cell of those numbers as a gap, in every column\n" +
 		"but x: the values a logger writes for a fault, which are numbers and\n" +
 		"would be drawn as readings; stderr counts them in each column.\n" +
+		"Rows missing from a line along a time axis whose rows come at one step\n" +
+		"(a reading a minute, a row a day or a month) are a gap too: the line\n" +
+		"breaks there, and stderr says where. Weekdays alone, a market's or an\n" +
+		"office's, are drawn across their weekends and holidays.\n" +
 		"\n" +
 		"A long table (--by):\n" +
 		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
@@ -3186,11 +3190,12 @@ func (p csvPlot) axisOption() obj {
 	}
 
 	var series []any
+	holes, _ := p.holes()
 	for n, i := range ys {
 		data := p.dataOf(i)
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
 		s, data = p.labelled(s, data, i, unit)
-		data = lonePoints(kind, len(t.rows), p.litBars(data))
+		data = lonePoints(kind, len(t.rows), broken(p.litBars(data), holes))
 		series = append(series, append(p.litSeries(s), kv{"data", data}))
 	}
 	return append(o, kv{"series", append(series, p.rawSeries()...)})
@@ -3348,12 +3353,13 @@ func (p csvPlot) splitOption() (obj, panels) {
 		}
 		yAxes = append(yAxes, y)
 	}
+	holes, _ := p.holes()
 	for c, i := range ys {
 		n := p.panelOf(c)
 		unit, _ := t.axisUnit(p.inPanel(n)...)
 		s := append(obj{{"name", p.seriesName(c)}}, style(p.kind, len(t.rows), 0, 1)...)
 		s, data := p.labelled(s, t.seriesData(xi, i, p.timeAxis()), i, unit)
-		s = append(p.litSeries(s), kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", lonePoints(p.kind, len(t.rows), p.litBars(data))})
+		s = append(p.litSeries(s), kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", lonePoints(p.kind, len(t.rows), broken(p.litBars(data), holes))})
 		series = append(series, s)
 	}
 	o = append(o, kv{"grid", grids}, kv{"xAxis", p.panelAxes(layout)}, kv{"yAxis", yAxes}, kv{"series", series})

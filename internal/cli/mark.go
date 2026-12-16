@@ -337,6 +337,9 @@ func (p csvPlot) draw() (obj, []string, *report.Report) {
 		return nil, nil, bad
 	}
 	notes = labelledSign(o, notes)
+	if holes, step := p.holes(); len(holes) > 0 {
+		notes = append(notes, p.holesNote(holes, step))
+	}
 	o, past, bad := p.bounded(o)
 	o = p.logged(o)
 	if notes = append(notes, past...); bad != nil || len(p.marks) == 0 {
