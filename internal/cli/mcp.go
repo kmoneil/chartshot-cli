@@ -353,7 +353,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				errs, others := tally(warnings)
 				text := verdict(v.OK, errs, others, 0) + "\n"
 				if len(warnings) > 0 {
-					text += chartHint(warnings) + warningLines(warnings)
+					text += chartHint(warnings, r.Option) + warningLines(warnings)
 				}
 				return mcp.Result{Content: []mcp.Content{mcp.Text(text)}}
 			},
@@ -564,7 +564,7 @@ func renderChartTool(ctx context.Context, c *api.Client, args json.RawMessage) m
 	}
 	warnings := warningsOf(a.Warnings)
 	errs, others := tally(warnings)
-	if notDrawn(warnings) {
+	if notDrawn(warnings, r.Option) {
 		// The server draws it, blank or without what the error names; a
 		// host would show the picture, and hand back to the model only a
 		// result that is an error (t218).

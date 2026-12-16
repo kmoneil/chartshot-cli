@@ -191,3 +191,29 @@ func TestValidateHelpSaysHowToAskForIt(t *testing.T) {
 		t.Errorf("validate --help differs from help validate")
 	}
 }
+
+// A chart draws nothing where the server says so of it (W1206), or of
+// each of its series, by code (t356): a list's or a series given alone,
+// at the series or a path in it.
+func TestDrawsNothingIsTheChartOrEachSeries(t *testing.T) {
+	w := func(code, path string) report.Warning { return report.Warning{Code: code, Path: path} }
+	for _, c := range []struct {
+		name   string
+		ws     []report.Warning
+		option string
+		want   bool
+	}{
+		{"the chart", []report.Warning{w("W1206", "option")}, `{"series":[{}]}`, true},
+		{"its one series, an object", []report.Warning{w("W1128", "series[0]")}, `{"series":{"type":"bar"}}`, true},
+		{"each of two", []report.Warning{w("W1128", "series[0]"), w("W1112", "series[1].encode")}, `{"series":[{},{}]}`, true},
+		{"one of two", []report.Warning{w("W1128", "series[1]")}, `{"series":[{},{}]}`, false},
+		{"one of two, twice", []report.Warning{w("W1128", "series[0]"), w("W1128", "series[0]")}, `{"series":[{},{}]}`, false},
+		{"no series", nil, `{"series":[]}`, false},
+		{"another warning", []report.Warning{w("W1003", "series[0].itemStyle.color")}, `{"series":[{}]}`, false},
+		{"a path like a series'", []report.Warning{w("W1128", "series[x]")}, `{"series":[{}]}`, false},
+	} {
+		if got := drawsNothing(c.ws, seriesIn([]byte(c.option))); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

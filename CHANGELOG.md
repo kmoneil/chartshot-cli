@@ -23,6 +23,14 @@ notes, and will not publish a version without one (RELEASING.md).
   `--narrow`'s) now has no tag, and a line on stderr says which and
   why. The lines that name a failed drawing, and the count at the end,
   name its image too: `sales.json (img/sales-dark.png)`.
+- `chartshot mcp`'s `render_chart` answered a chart whose every series
+  draws nothing (bars of text, a line of nulls) as a success, with a
+  picture of a bare axis: the server says so of each series (`W1128`,
+  `W1112`) and not of the chart (`W1206`), which was all it looked
+  for. Such a chart is now an error result, its warnings the text, as
+  a blank chart was; one series of several that draws nothing is still
+  drawn. `render` and `validate` end its warnings with `the chart draws
+  nothing` in place of `the chart draws`.
 
 ## [0.4.5] - 2026-12-15
 

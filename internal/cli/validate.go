@@ -1,11 +1,12 @@
 package cli
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -197,7 +198,7 @@ func validate(ctx context.Context, c *api.Client, r api.Request, j judging) repo
 		}
 	case errs+others > 0:
 		rep.Exit = exitcode.Warnings
-		rep.Aside = chartHint(warnings)
+		rep.Aside = chartHint(warnings, r.Option)
 	}
 	return rep
 }
@@ -218,33 +219,89 @@ const (
 	nothingHint = "the chart draws nothing; fix the option where each warning points\n"
 )
 
-// chartHint is the line that follows a chart's warnings.
-func chartHint(ws []report.Warning) string {
+// chartHint is the line that follows the warnings of option, a chart.
+func chartHint(ws []report.Warning, option []byte) string {
 	switch errs, _ := tally(ws); {
 	case errs > 0:
 		return errorsHint
-	case drawsNothing(ws):
+	case drawsNothing(ws, seriesIn(option)):
 		return nothingHint
 	}
 	return warningsHint
 }
 
-// drawsNothing is whether the server says the option draws nothing: its
-// warning at the option itself, "draws nothing: no series, graphic or
-// title; ...", "draws nothing: its only series has an error" or "draws
-// nothing: none of its series draws a shape, ...". The engine words them
-// so and gives no code; a chart's warnings have none.
-func drawsNothing(ws []report.Warning) bool {
-	return slices.ContainsFunc(ws, func(w report.Warning) bool {
-		return w.Path == "option" && strings.HasPrefix(w.Message, "draws nothing")
-	})
+// The codes of the server's warnings that something draws nothing: the
+// chart, at the option ("draws nothing: no series, graphic or title"),
+// and a series, at its path (none of its rows has a number where its
+// axes read one; the numeric columns it reads are not there).
+const (
+	codeNothingDrawn       = "W1206"
+	codeSeriesDrawsNothing = "W1128"
+	codeSeriesColumns      = "W1112"
+)
+
+// drawsNothing is whether the server's warnings say a chart of series
+// series draws nothing: W1206, or one of a series' own for each series.
+// The server says W1206 of a chart whose only series has an error, not
+// of one whose every series has no number to draw: that was answered by
+// render_chart as a picture of a bare axis (t356).
+func drawsNothing(ws []report.Warning, series int) bool {
+	blank := map[int]bool{}
+	for _, w := range ws {
+		switch w.Code {
+		case codeNothingDrawn:
+			return true
+		case codeSeriesDrawsNothing, codeSeriesColumns:
+			if n, ok := seriesAt(w.Path); ok {
+				blank[n] = true
+			}
+		}
+	}
+	for n := range series {
+		if !blank[n] {
+			return false
+		}
+	}
+	return series > 0
 }
 
-// notDrawn is whether a chart drawn with ws is no chart to hand on: one
+// seriesAt is the place of the series a warning's path is in,
+// series[3] or series[3].data[2]; false for a path in no series.
+func seriesAt(path string) (int, bool) {
+	rest, ok := strings.CutPrefix(path, "series[")
+	if !ok {
+		return 0, false
+	}
+	digits, _, ok := strings.Cut(rest, "]")
+	n, err := strconv.Atoi(digits)
+	return n, ok && err == nil && n >= 0
+}
+
+// seriesIn is how many series option, a chart's JSON, holds: its series
+// list's length, or one for a series given as an object; 0 for none, or
+// for what is not an option.
+func seriesIn(option []byte) int {
+	var o struct {
+		Series json.RawMessage `json:"series"`
+	}
+	if json.Unmarshal(option, &o) != nil {
+		return 0
+	}
+	var list []json.RawMessage
+	switch {
+	case json.Unmarshal(o.Series, &list) == nil:
+		return len(list)
+	case bytes.HasPrefix(bytes.TrimSpace(o.Series), []byte("{")):
+		return 1
+	}
+	return 0
+}
+
+// notDrawn is whether option, drawn with ws, is no chart to hand on: one
 // with an error in it, or one that draws nothing.
-func notDrawn(ws []report.Warning) bool {
+func notDrawn(ws []report.Warning, option []byte) bool {
 	errs, _ := tally(ws)
-	return errs > 0 || drawsNothing(ws)
+	return errs > 0 || drawsNothing(ws, seriesIn(option))
 }
 
 // verdict is validate's one line on stdout: "ok", "ok, 2 warnings" or

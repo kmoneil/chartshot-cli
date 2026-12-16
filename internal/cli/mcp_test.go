@@ -296,6 +296,39 @@ func TestRenderChartRefusesAChartWithAnErrorOrNothingDrawn(t *testing.T) {
 	}
 }
 
+// A chart whose every series draws nothing is a bare axis, and the server
+// says so of each series (W1128, W1112), not of the chart (W1206):
+// render_chart answered it as a success with the blank picture (t356).
+// One series of two that draws nothing is still a chart.
+func TestRenderChartRefusesAChartWhoseEverySeriesDrawsNothing(t *testing.T) {
+	blank := func(warned ...string) apitest.Recording {
+		rec := apitest.Load(t, "render_warnings")
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		ws := []any{}
+		for i, path := range warned {
+			ws = append(ws, map[string]any{"severity": "warning", "path": path, "code": []string{"W1128", "W1112"}[i%2],
+				"message": "draws nothing: none of its rows has a number where its axes read one"})
+		}
+		body["warnings"] = ws
+		rec.Body, _ = json.Marshal(body)
+		return rec
+	}
+	const two = `{"xAxis":{"type":"category"},"yAxis":{},"series":[{"type":"bar","data":["a lot","more"]},{"type":"line","data":[null]}]}`
+	srv := serveAnswers(t, blank("series[0]", "series[1].encode"), blank("series[0]"))
+	c := startMCP(t, srv.url)
+	content, isError := c.call("render_chart", `{"option":`+two+`}`)
+	if text, _ := content[0]["text"].(string); !isError || len(content) != 1 ||
+		!strings.HasPrefix(text, "not drawn: the server found 2 warnings in the option; fix each where it points, then call render_chart again\nwarning series[0]: draws nothing") {
+		t.Errorf("every series blank: isError %v, %v", isError, content)
+	}
+	if content, isError := c.call("render_chart", `{"option":`+two+`}`); isError || len(content) != 2 || content[0]["type"] != "image" {
+		t.Errorf("one series of two blank: isError %v, %v", isError, content)
+	}
+}
+
 // A refusal is a tool error: the server's detail, the wait, and what to
 // change, in the tool's words (t238), with no command line's prefix, -w
 // or link.

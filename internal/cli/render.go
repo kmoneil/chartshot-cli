@@ -593,7 +593,7 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 		warnings:    warningsOf(a.Warnings),
 		renderMs:    a.RenderMs,
 		noun:        "option",
-		hint:        chartHint(warningsOf(a.Warnings)),
+		hint:        chartHint(warningsOf(a.Warnings), r.Option),
 		description: a.Description,
 	}
 	if api.IsText(dest.format) {
