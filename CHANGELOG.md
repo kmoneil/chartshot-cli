@@ -54,8 +54,26 @@ notes, and will not publish a version without one (RELEASING.md).
   sums are the window's. A window was drawn by zooming the axis by hand,
   its percents worked out from the rows. `--from` says it is
   `--since`, and `--to` with a date outside a sankey says `--until`.
+- `chartshot csv --split --limit 2,8` (and `--target`, a number) draws
+  the line in every panel, and each panel's misses red: bars and a
+  short line's points, a long line red past it with each stretch in a
+  red band; stderr names each panel's. It was refused, and the lines
+  were added to the option by hand. A column of targets is still one
+  column's, drawn without `--split`.
 
 ### Changed
+
+- `chartshot csv -o chart.png` (or `.svg`, `--txt`) cuts lines past the
+  64 KB the server takes without an account to fit, each run's highest
+  and lowest kept, so every peak and dip is drawn, and stderr says how
+  many points went; with a key or without, one file draws one image. A
+  fortnight of minutes was refused for its size, and drawn in three
+  steps: csv's option, `chartshot thin`, render. `-o chart.json` is
+  written whole, as before, and the note on its size names the drawing.
+- `chartshot thin` with no `-n` fills 62 KB, 2 KB under the 64 KB, so an
+  edit after it, a title or a label, still fits: it filled to within a
+  few bytes, and the next edit was refused. Where no cut fits 62 KB it
+  fills the 64 KB, and says so.
 
 - `chartshot csv --type heatmap` and `--type calendar` end the scale
   short of a number that lies far past the rest: where the farthest

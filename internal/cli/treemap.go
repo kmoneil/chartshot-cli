@@ -560,7 +560,7 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 	summary := fmt.Sprintf("treemap of %s by %s, split at /: %d %s in %d %s, %s in all, %d %s",
 		t.header[vi], t.header[xi], l.drawn, plural(l.drawn, "box", "boxes"), l.deepest, plural(l.deepest, "level", "levels"), amount(all),
 		len(t.rows), plural(len(t.rows), "row", "rows"))
-	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, nonEmpty([]string{unitNote}), sizeNote(text, "boxes", "", false, 1))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, nonEmpty([]string{unitNote}), ask.sizeNote(text, "boxes", false, 1))
 	notes, aside := csvAside(notes, 1)
 	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside, Warnings: leftOut, Notes: notes}
 	if len(leftOut) > 0 {

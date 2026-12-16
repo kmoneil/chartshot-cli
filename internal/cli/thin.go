@@ -21,6 +21,12 @@ import (
 // run's highest and lowest between them.
 const minThin = 4
 
+// thinHeadroom is what thin with no -n leaves under the 64 KB the server
+// takes without an account, room for an edit after it: filled to within
+// 33 bytes, a label added by hand took an option past it, and it was
+// thinned again with an -n guessed (t375).
+const thinHeadroom = 2 << 10
+
 var thinCommand = Command{
 	Name:    "thin",
 	Summary: "an option with its long lines cut to fewer points, to fit the size limit",
@@ -40,8 +46,10 @@ var thinCommand = Command{
 		"add up. Bars, scatter and other series are left as they are: fewer bars\n" +
 		"would be other bars, so sum them into fewer (for a CSV, csv --every).\n" +
 		"\n" +
-		"With no -n, each line keeps the most points that fit 64 KB; an option\n" +
-		"that fits already is printed as it is. The size is the option's written\n" +
+		"With no -n, each line keeps the most points that fit 62 KB, so an edit\n" +
+		"after (a title, a label) still fits the 64 KB; an option that fits\n" +
+		"already is printed as it is. csv cuts a line itself where it draws an\n" +
+		"image, and writes its option whole. The size is the option's written\n" +
 		"compact, with no space between its parts, as render, validate and url\n" +
 		"send it. The output is the option with each top-level key on a line and\n" +
 		"its value written compact. -o writes it to a file, whole or not at all,\n" +
@@ -51,7 +59,7 @@ var thinCommand = Command{
 }
 
 func bindThin(fs *flag.FlagSet) Run {
-	n := fs.Int("n", 0, "about how many `points` each long line keeps: the most that fit 64 KB when not given")
+	n := fs.Int("n", 0, "about how many `points` each long line keeps: the most that fit 62 KB, 2 KB under the 64 KB, when not given")
 	out := fs.String("o", "", "write the option to `file`, not stdout; not the file it reads")
 	return func(ctx context.Context, inv *Invocation) report.Report {
 		switch len(inv.Args) {
@@ -124,6 +132,18 @@ func thinReport(option []byte, n int) report.Report {
 	}
 	rep.Aside = aside.String()
 	return rep
+}
+
+// points is how many of data are points drawn, a break (a gap) not
+// among them.
+func points(data []json.RawMessage) int {
+	n := 0
+	for _, d := range data {
+		if _, _, ok := pointValue(d); ok {
+			n++
+		}
+	}
+	return n
 }
 
 // thinSeries is one series of the option, as thin reads it.
@@ -302,21 +322,28 @@ func readAxis(fields []field) *thinAxis {
 	return a
 }
 
-// thin is the option with each long line cut to about n points (the most
-// that fit 64 KB, for 0), and a note on each thing done or not done.
+// thin is the option with each long line cut to about n points (for 0,
+// the most that fit 62 KB, or 64 KB where none fits that), and a note on
+// each thing done or not done.
 func (o *thinOption) thin(option []byte, n int) (string, []string) {
 	groups, left := o.groups()
 	most := 0
 	for _, g := range groups {
 		most = max(most, g.rows)
 	}
-	asked := n != 0
+	asked, chose := n != 0, ""
 	if !asked {
 		if size := sentSize(string(option)); size <= freeOption {
 			return string(option), append(left, fmt.Sprintf("the option is %d bytes, within the 64 KB the server takes without an account: nothing cut", size))
 		}
 		var fits bool
-		if n, fits = o.fit(groups, most); !fits {
+		n, fits = o.fit(groups, most, freeOption-thinHeadroom)
+		chose = fmt.Sprintf("-n %d, about the most that fit 62 KB, 2 KB under the 64 KB left for an edit", n)
+		if !fits {
+			n, fits = o.fit(groups, most, freeOption)
+			chose = fmt.Sprintf("-n %d, about the most that fit 64 KB: with each line at %d points it is past 62 KB, and an edit after may take it past", n, minThin)
+		}
+		if !fits {
 			why := "no line here can be cut"
 			if slices.ContainsFunc(groups, func(g *thinGroup) bool { return g.rows > minThin }) {
 				why = fmt.Sprintf("with each line at %d points it is still past it", minThin)
@@ -332,7 +359,7 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 	text, notes := o.text(c), c.notes(groups)
 	notes = append(notes, left...)
 	if !asked {
-		notes = append(notes, fmt.Sprintf("-n %d, about the most that fit 64 KB", n))
+		notes = append(notes, chose)
 	}
 	return text, append(notes, sizeOf(sentSize(text)))
 }
@@ -345,10 +372,54 @@ func sizeOf(size int) string {
 	return fmt.Sprintf("the option is %d bytes, past the 64 KB the server takes without an account: -n fewer points, or leave -n out for the most that fit", size)
 }
 
-// fit is about the most points a line may keep for the option to fit
-// 64 KB, and whether any number does.
-func (o *thinOption) fit(groups []*thinGroup, most int) (int, bool) {
-	return o.fitBy(groups, most, func(text string) bool { return sentSize(text) <= freeOption })
+// fit is about the most points a line may keep for the option to be
+// size bytes or fewer, and whether any number does.
+func (o *thinOption) fit(groups []*thinGroup, most, size int) (int, bool) {
+	return o.fitBy(groups, most, func(text string) bool { return sentSize(text) <= size })
+}
+
+// thinnedToDraw is option with its lines cut to the most points that fit
+// the 64 KB the server takes without an account, each run's highest and
+// lowest kept, and a note of how many went; option as it is where it
+// fits, or where no cut fits (sizeNote says so). csv draws an image of
+// it so (t375): a fortnight of minutes was refused for its size, and was
+// drawn in three steps, csv's option, thin, render. The size is the one
+// with a key or without, so one file draws one image everywhere.
+func thinnedToDraw(option string) (string, []string) {
+	if sentSize(option) <= freeOption {
+		return option, nil
+	}
+	o, err := parseThin([]byte(option))
+	if err != nil {
+		return option, nil
+	}
+	groups, _ := o.groups()
+	most := 0
+	for _, g := range groups {
+		most = max(most, g.rows)
+	}
+	n, fits := o.fit(groups, most, freeOption)
+	if !fits {
+		return option, nil
+	}
+	c := o.cut(groups, n)
+	whole, kept, lines := 0, 0, 0
+	for _, g := range groups {
+		if _, ok := c.kept[g]; !ok {
+			continue
+		}
+		for _, s := range g.lines {
+			whole += points(s.data)
+			kept += points(c.data[s])
+			lines++
+		}
+	}
+	what := "the line is drawn at %d of its %d points"
+	if lines > 1 {
+		what = "the lines are drawn at %d of their %d points"
+	}
+	return o.text(c), []string{fmt.Sprintf(what+", the most that fit the 64 KB the server takes without an account, "+
+		"each run's highest and lowest kept, so every peak and dip is drawn: -o FILE.json writes them all", kept, whole)}
 }
 
 // fitBy is about the most points, up to most, a line may keep for the

@@ -134,7 +134,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	summary := fmt.Sprintf("sankey of %s, each row a flow from its %s to its %s: %d %s between %d names, %d %s",
 		t.header[vi], t.header[xi], t.header[ti], len(flows), plural(len(flows), "flow", "flows"), len(names),
 		len(t.rows), plural(len(t.rows), "row", "rows"))
-	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, nonEmpty([]string{unitNote}), sizeNote(text, "labels", "", false, 1))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, notes, nonEmpty([]string{unitNote}), ask.sizeNote(text, "labels", false, 1))
 	notes, aside := csvAside(notes, 1)
 	rep := report.Report{Option: json.RawMessage(text), Text: text, Aside: aside, Warnings: leftOut, Notes: notes}
 	if len(leftOut) > 0 {

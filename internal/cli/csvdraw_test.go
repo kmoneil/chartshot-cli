@@ -2,9 +2,12 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -182,5 +185,46 @@ func TestCSVDrawingJSONReportsTheImageAndTheNotes(t *testing.T) {
 	}
 	if out.Path != "chart.png" || out.Format != "png" || !strings.Contains(r.stdout, `"notes":["line of free, pro, team by month`) || r.stderr != "" {
 		t.Errorf("%s", r.stdout)
+	}
+}
+
+// Drawn, lines past the 64 KB the server takes without an account are
+// cut to fit, each run's highest and lowest kept, and stderr says how
+// many points went (t375): a fortnight of minutes was refused, and drawn
+// in three steps, csv's option, thin, render. -o FILE.json writes them
+// all, as before; and the size is the one with a key or without.
+func TestCSVThinsLongLinesWhereItDraws(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("minute,temp\n")
+	start := time.Date(2026, 10, 19, 0, 0, 0, 0, time.UTC)
+	for i := range 20000 {
+		fmt.Fprintf(&b, "%s,%d.%d\n", start.Add(time.Duration(i)*time.Minute).Format(time.RFC3339), 4+i%3, i%10)
+	}
+	// The one spike, past every other reading: kept.
+	csv := strings.Replace(b.String(), "2026-10-25T12:00:00Z,4.0", "2026-10-25T12:00:00Z,85.5", 1)
+	inTempDir(t, map[string]string{"room.csv": csv})
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshot("csv", "room.csv", "-o", "room.png")
+	if r.code != 0 || strings.Contains(r.stderr, "would be refused") {
+		t.Fatalf("%+v", r)
+	}
+	want := regexp.MustCompile(`chartshot csv: the line is drawn at (\d+) of its 20000 points, the most that fit the 64 KB the server takes without an account, each run's highest and lowest kept, so every peak and dip is drawn: -o FILE.json writes them all\n`)
+	if m := want.FindStringSubmatch(r.stderr); m == nil || m[1] == "20000" {
+		t.Errorf("stderr:\n%s", r.stderr)
+	}
+	var body struct {
+		Option json.RawMessage `json:"option"`
+	}
+	sent := srv.requests()
+	if len(sent) != 1 || json.Unmarshal([]byte(sent[0].body), &body) != nil {
+		t.Fatalf("sent %+v", sent)
+	}
+	if size := sentSize(string(body.Option)); size > freeOption || size < freeOption*9/10 || !strings.Contains(string(body.Option), ",85.5]") {
+		t.Errorf("sent %d bytes, the spike kept: %v", size, strings.Contains(string(body.Option), ",85.5]"))
+	}
+	// Written, whole.
+	r = chartshot("csv", "room.csv", "-o", "room.json")
+	if r.code != exitcode.Warnings.Int() || strings.Contains(r.stderr, "drawn at") || !strings.Contains(r.stderr, "draw it with csv -o FILE.png, which cuts its lines to fit") {
+		t.Errorf("-o room.json: %+v", r)
 	}
 }

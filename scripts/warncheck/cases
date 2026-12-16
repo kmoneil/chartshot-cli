@@ -22,6 +22,8 @@ four|hourly-line|hourly.csv
 four|hourly-split|hourly.csv --split
 four|hourly-limit|hourly.csv -y p99_ms --limit 200
 four|hourly-range|hourly.csv -y p99_ms --limit 100,200
+four|hourly-split-limit|hourly.csv --split --limit 200
+four|daily-split-limit|daily.csv -y jobs,cron --split --type bar --every week --limit 20000
 four|hourly-day|hourly.csv --every day --mean --type bar --labels
 four|daily-line|daily.csv
 four|daily-split|daily.csv --split --same-scale

@@ -333,6 +333,8 @@ var csvCommand = Command{
 		"are a line on its time axis, each stretch past the limit a red band\n" +
 		"and, against a number or a range, the line itself red there; stderr\n" +
 		"names each with when it began and ended and how long it lasted.\n" +
+		"With --split, a number's line is drawn in every panel, each panel's\n" +
+		"misses red; a column of targets is one column's, drawn without it.\n" +
 		"\n" +
 		"Intervals (--low, --high):\n" +
 		"--low lo95 --high hi95 names the columns of each row's interval about\n" +
@@ -519,9 +521,11 @@ var csvCommand = Command{
 		"--dpr and --locale are the size and the language it is drawn in, and\n" +
 		"--theme dark and --bg its theme and ground. The server's warnings\n" +
 		"follow csv's notes on stderr, and the exit is render's: 4 with a\n" +
-		"warning, 5 and nothing written under --strict. The option is not kept:\n" +
-		"-o chart.json writes it, for render, url, an edit of one's own or\n" +
-		"--over.",
+		"warning, 5 and nothing written under --strict. Lines past the 64 KB\n" +
+		"the server takes without an account are cut to fit, each run's\n" +
+		"highest and lowest kept (chartshot thin), and stderr says how many\n" +
+		"points went. The option is not kept: -o chart.json writes it whole,\n" +
+		"for render, url, an edit of one's own or --over.",
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
 		var y, name, ratio, highlight, order, ranges listFlag
@@ -666,7 +670,7 @@ var csvCommand = Command{
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.first(), averages: rolling, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, low: *low, high: *high,
-				window: window{*since, *until}}
+				window: window{*since, *until}, drawn: drawn}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
 			}
@@ -1708,6 +1712,9 @@ type csvAsk struct {
 	sides []string
 	// window is --since's and --until's dates, the rows drawn (windowed).
 	window window
+	// drawn is whether csv draws an image, where it cuts long lines to
+	// fit (thinnedToDraw), or writes the option, whole.
+	drawn bool
 }
 
 // colours is the palette csv names a colour from (paletteColours).
@@ -1866,10 +1873,10 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	notes = slices.Concat(notes, more, ask.slideNotes(p.tall()))
-	text := format(option)
+	text, thinned := ask.thinnedToDraw(format(option), lineKind(kind))
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
 		kind, strings.Join(p.asWrittenNames(names), ", "), t.asWritten(xi), p.along(), ask.counted(len(t.rows), rows))
-	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split, ask), sizeNote(text, xKind, ask.every, lineKind(kind), len(ys)))
+	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split, ask), thinned, ask.sizeNote(text, xKind, lineKind(kind), len(ys)))
 	notes, aside := csvAside(notes, 1)
 	// A column of the file left out is a warning, as render's are, and
 	// exits 4: a chart short of a series, said only in a note, was taken
@@ -2606,11 +2613,11 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	notes = append(notes, p.offZeroNotes()...)
 	notes = append(notes, nonEmpty([]string{p.unevenNote()})...)
 	notes = append(notes, p.intervalNotes()...)
-	if p.target != nil && lineKind(p.kind) {
+	if p.target != nil && !p.split && lineKind(p.kind) {
 		option, more := p.targetLine()
 		return option, append(fromZeroAfterAll(option, notes), more...), nil
 	}
-	if p.target != nil {
+	if p.target != nil && !p.split {
 		option, more, bad := p.targetOption()
 		if bad == nil {
 			more = append(more, nonEmpty([]string{p.turnNote(option)})...)
@@ -2624,6 +2631,11 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	}
 	option, layout := p.splitOption()
 	option = p.ends(p.recoloured(option))
+	if p.target != nil {
+		var more []string
+		option, more = p.targetPanels(option, layout)
+		notes = append(notes, more...)
+	}
 	notes = append(notes, nonEmpty([]string{p.turnNote(option), layout.gridNote()})...)
 	if note := tallNote(fmt.Sprintf("%d panels", layout.count), "in each", layout.own, layout.need, p.given == 0, p.given); note != "" && layout.cols == 1 {
 		if layout.panel <= 0 {
@@ -2848,19 +2860,34 @@ func listed(items []string) string {
 	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
+// thinnedToDraw is text with its lines cut to fit, where csv draws an
+// image of lines, and the note of how many points went; text whole
+// where it writes the option.
+func (a csvAsk) thinnedToDraw(text string, lines bool) (string, []string) {
+	if !a.drawn || !lines {
+		return text, nil
+	}
+	return thinnedToDraw(text)
+}
+
 // sizeNote says when the option is past what the server takes without an
 // account, and what would make it smaller.
-func sizeNote(text, xKind, every string, lines bool, columns int) []string {
+func (a csvAsk) sizeNote(text, xKind string, lines bool, columns int) []string {
 	size := sentSize(text)
 	if size <= freeOption {
 		return nil
 	}
 	var ways []string
-	if lines {
+	switch {
+	case lines && a.drawn:
+		// Drawn, its lines were cut as far as they go (thinnedToDraw).
+	case lines:
 		// thin fits a line of many points, its peaks kept; it leaves bars
-		// as they are (t237: the note never named it).
-		ways = append(ways, "cut its lines to fit with `chartshot thin`, which keeps their peaks")
+		// as they are (t237: the note never named it). Drawn, csv cuts
+		// them itself (t375).
+		ways = append(ways, "draw it with csv -o FILE.png, which cuts its lines to fit, their peaks kept, or cut them with `chartshot thin`")
 	}
+	every := a.every
 	if columns > 1 {
 		ways = append(ways, "draw fewer columns with -y")
 	}

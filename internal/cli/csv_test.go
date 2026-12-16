@@ -2334,7 +2334,7 @@ func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
 	}
 	r := csvIn(three.String())
 	if !strings.Contains(r.stderr, fmt.Sprintf("chartshot csv: the option is %d bytes, past the 64 KB the server takes without an account, "+
-		"and would be refused: cut its lines to fit with `chartshot thin`, which keeps their peaks; draw fewer columns with -y; "+
+		"and would be refused: draw it with csv -o FILE.png, which cuts its lines to fit, their peaks kept, or cut them with `chartshot thin`; draw fewer columns with -y; "+
 		"or sum the rows with --every week or month (--mean for readings)\n", sentSize(r.stdout))) || r.code != exitcode.Warnings.Int() {
 		t.Errorf("three series: %d bytes, exit %d, stderr %q", len(r.stdout), r.code, r.stderr)
 	}
@@ -2349,8 +2349,8 @@ func TestCSVSaysWhenTheOptionIsTooLargeToDraw(t *testing.T) {
 // bytes as render sends them, the newline after it not counted (t80).
 func TestTheSizeNotesStopAtTheServersLimit(t *testing.T) {
 	at, past := strings.Repeat("x", freeOption)+"\n", strings.Repeat("x", freeOption+1)
-	if sizeNote(at, "", "", true, 1) != nil || sizeNote(past, "", "", true, 1) == nil {
-		t.Errorf("csv: %q at, %q past", sizeNote(at, "", "", true, 1), sizeNote(past, "", "", true, 1))
+	if (csvAsk{}).sizeNote(at, "", true, 1) != nil || (csvAsk{}).sizeNote(past, "", true, 1) == nil {
+		t.Errorf("csv: %q at, %q past", (csvAsk{}).sizeNote(at, "", true, 1), (csvAsk{}).sizeNote(past, "", true, 1))
 	}
 	if !strings.Contains(sizeOf(sentSize(at)), "within") || !strings.Contains(sizeOf(sentSize(past)), "past") {
 		t.Errorf("thin: %q at, %q past", sizeOf(sentSize(at)), sizeOf(sentSize(past)))
@@ -3266,7 +3266,8 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 		"a pie":               {spend, []string{"--target", "plan", "--type", "pie"}, "--type bar, bar-horizontal or line, or none"},
 		"a target's range":    {spend, []string{"--target", "2,8", "-y", "spend"}, "--target 2,8 is a range, which the numbers are to stay within: --limit 2,8"},
 		"a range upside down": {spend, []string{"--limit", "8,2", "-y", "spend"}, "--limit 8,2 is LOW,HIGH, the range the numbers are to stay within, and 8 is not under 2"},
-		"with --split":        {spend, []string{"--target", "plan", "--split"}, "leave out --ratio, --split, --by and --count"},
+		"with --split":        {spend, []string{"--target", "plan", "--split"}, "--target plan with --split: a column of targets holds one column against it, and --split draws a panel each; a NUMBER is drawn in every panel: --target 8, or draw plan without --split"},
+		"with --by":           {spend, []string{"--target", "80", "--by", "month"}, "leave out --ratio, --by and --count"},
 	} {
 		if r := csvIn(c.csv, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)

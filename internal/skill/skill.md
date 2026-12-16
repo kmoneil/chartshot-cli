@@ -176,7 +176,8 @@ them in a burst) and 100 a day, from an option of up to 64 KB, at up to
 a corner clear of its text. A diagram counts as a chart, and may be
 50,000 bytes of Mermaid. An option past 64 KB:
 `chartshot thin FILE -o small.json` cuts its lines to fit, and says
-what it cut. A chart refused or failed counts nothing; a validate
+what it cut; `csv` cuts them itself to draw. A chart refused or
+failed counts nothing; a validate
 counts toward the minute only. When a limit is reached the
 error says how long to wait (exit 7); a wait of up to 10 seconds
 chartshot sits through itself, twice at most.
@@ -646,7 +647,7 @@ render does; the option is then not kept.
   of times a day (commits).
 - `--target COLUMN|NUMBER` holds one column against what it should
   reach, `--limit` stay under (`2,8` within): misses in red; a log of
-  dates is a line, stretches named.
+  dates is a line, stretches named; a NUMBER's in each `--split` panel.
 - `--low lo95 --high hi95`: each row's interval, whiskers on bars or a
   band about a line; with `--type bar-horizontal --target 0` (1 for a
   ratio), an A/B result's forest plot, red where all of one misses.

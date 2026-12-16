@@ -129,6 +129,11 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 		bad.Error.Detail += ", and it is no number"
 		return nil, "", bad
 	}
+	if ask.split {
+		// Each panel's would need its own column (t375).
+		return nil, "", csvUsage("%s %s with --split: a column of targets holds one column against it, and --split draws a panel each; a NUMBER is drawn in every panel: %s 8, or draw %s without --split",
+			plan.flag(), given, plan.flag(), given)
+	}
 	plan.column = true
 	if ask.y != "" {
 		return plan, ask.y + "," + keepCommas(given), nil
