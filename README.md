@@ -96,7 +96,7 @@ typed out: `chartshot csv sales.csv -o sales.png` draws it in one call,
 a series for each column of numbers (`--txt` prints it as text), and
 `-o option.json` writes the option instead, from which the loop goes on
 at `validate`. One key of the option needs no edit of the file:
-`--set series[].smooth=true`, on `csv`, `render`, `validate` and `url`. `chartshot csv sales.csv --print`
+`--set 'series[].smooth=true'` (quoted: zsh reads `[ ]` as a pattern), on `csv`, `render`, `validate` and `url`. `chartshot csv sales.csv --print`
 prints the numbers a chart would draw as a table, with each column's
 least, largest, sum and mean, to see what the data says before drawing
 it. A table of a row a thing, a survey's answers or a log of
@@ -119,12 +119,14 @@ tiles` writes a sparkline of each column of numbers into `tiles/`,
 `--last`'s, its newest) beside it, and `render` draws them all and
 prints an HTML `<table>`, a row a column, its sparkline and its number,
 in the CSV's order (`tiles/order.txt`), under headings, each image's
-alt text its numbers in full:
+alt text its numbers in full (`--unit req/min` names their unit).
+`--dpr 2` draws each with twice the pixels, sharp on a high-density
+screen, at the same size on the page:
 
 ```sh
 chartshot csv requests.csv --type sparkline -d tiles
 chartshot csv requests.csv --type number -d tiles
-chartshot render tiles/*.json -d tiles --html --table > tiles.html
+chartshot render tiles/*.json -d tiles --dpr 2 --html --table > tiles.html
 ```
 
 `chartshot examples` lists an example for each type of chart, and for
@@ -137,7 +139,7 @@ title[0].subtext ...; increase grid[0].top`), and the chart still draws.
 
 | Command | What it does |
 |---|---|
-| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout), or the chart's entry played as a GIF (`--gif`) or an animated PNG (`--apng`), or `--txt` text for a terminal or a code block (`--ansi` in colour); several with `-d DIR`, paced to the limit; a diagram from a `.mmd` file |
+| `chartshot render` | an option in, a PNG or SVG file out (`-o -` for stdout), or the chart's entry played as a GIF (`--gif`) or an animated PNG (`--apng`), or `--txt` text for a terminal or a code block (`--ansi` in colour); `--grey` beside it, a black-and-white proof; several with `-d DIR`, paced to the limit; a diagram from a `.mmd` file |
 | `chartshot validate` | what the server would warn about, nothing drawn; a diagram's errors by line and column |
 | `chartshot url` | the link that draws the chart or the diagram wherever it is opened; `--markdown`, `--html`, and `--dark` for a light and dark pair; `--gif` for one that plays |
 | `chartshot examples` | a working option for each type of chart, and a diagram of each type, to start from |

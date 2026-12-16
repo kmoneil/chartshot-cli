@@ -131,6 +131,8 @@ func TestSkillMistakes(t *testing.T) {
 		want string
 	}{
 		{[]string{"skill", "rendr"}, "chartshot skill: no topic `rendr`; did you mean `render`?\nthe topics are render, validate, url,"},
+		// A command with no topic is in its help (t366).
+		{[]string{"skill", "mcp"}, "chartshot skill: no topic `mcp`\nmcp is told of in `chartshot help mcp`; the topics are render,"},
 		{[]string{"skill", "--all", "url"}, "--all prints every topic: give it, or the topics, not both"},
 		{[]string{"skill", "--install", "x", "url"}, "--install writes the skill, and prints no part of the guide"},
 		{[]string{"skill", "--instal", "x"}, "unknown option `--instal`; did you mean `--install`?"},

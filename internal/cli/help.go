@@ -21,8 +21,9 @@ var helpCommand = Command{
 		"its options, which is also what `chartshot <command> --help` prints.\n" +
 		"A long help (csv's, render's) is in parts: it opens with what a first\n" +
 		"read needs and an index of the parts, `chartshot help csv dates` prints\n" +
-		"one, `options` its options and `all` the whole. With --json the same\n" +
-		"comes as data, each command with all its options.",
+		"one (`help csv scale` the one with --scale), `options` its options and\n" +
+		"`all` the whole. With --json the same comes as data, each command with\n" +
+		"all its options.",
 	Bind: func(*flag.FlagSet) Run { return runHelp },
 }
 
@@ -50,6 +51,9 @@ func runHelp(_ context.Context, inv *Invocation) report.Report {
 			return inv.usagef("the help of %s is one part, and was given %s", cmd.Name, part)
 		}
 		if !cmd.hasPart(part) {
+			if p := partOfOption(cmd, part); p != "" {
+				return commandHelp(cmd, p)
+			}
 			names := append(slices.Clone(cmd.Parts), optionsPart, allParts)
 			rep := inv.usagef("no part `%s` in the help of %s%s", part, cmd.Name, didYouMean(nearest(part, names)))
 			rep.Error.Hint = "the parts are " + strings.Join(names[:len(names)-1], ", ") + ", and " + allParts
@@ -105,6 +109,21 @@ const (
 // of its Parts, or its options or the whole, which every help has.
 func (cmd *Command) hasPart(part string) bool {
 	return part == optionsPart || part == allParts || slices.Contains(cmd.Parts, part)
+}
+
+// partOfOption is the part of cmd's help whose task lists the option
+// named, scale for --scale, or "" where none does: `help csv scale` was
+// asked for where the parts table lists --scale under numbers (t366).
+func partOfOption(cmd *Command, name string) string {
+	option := "--" + strings.TrimLeft(name, "-")
+	for _, t := range cmd.Tasks {
+		for o := range strings.SplitSeq(t.Options, ",") {
+			if f, _, _ := strings.Cut(strings.TrimSpace(o), " "); f == option {
+				return t.Part
+			}
+		}
+	}
+	return ""
 }
 
 // partIndex is what a help in parts gives after its lead: a row for

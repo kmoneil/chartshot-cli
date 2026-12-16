@@ -29,7 +29,7 @@ func (l *setFlag) Set(v string) error {
 }
 
 // setHelp is --set's line in the help of each command that takes it.
-const setHelp = "set one key of the option before it is written or sent, `PATH=VALUE`: title.text=Sales, series.0.smooth=true, grid[].top=118 for each of a list, series[pro].lineStyle.width=3 for the entry of that name; VALUE is JSON where it reads as JSON (a number, true, a list, an object) and else the text as it stands; --set again for more"
+const setHelp = "set one key of the option before it is written or sent, `PATH=VALUE`: title.text=Sales, series.0.smooth=true, 'grid[].top=118' for each of a list, 'series[pro].lineStyle.width=3' for the entry of that name, quoted, as zsh reads [ ] as a pattern; VALUE is JSON where it reads as JSON (a number, true, a list, an object) and else the text as it stands; --set again for more"
 
 // setting is one --set: the steps of its path into the option, and the
 // value put there.

@@ -67,6 +67,12 @@ func TestHelpCSVComesAPartAtATime(t *testing.T) {
 		!strings.Contains(r.stderr, ", draw, options, and all") {
 		t.Errorf("help csv option: %+v", r)
 	}
+	// An option's name is the part whose task lists it, as the parts
+	// table says: --scale is under numbers (t366).
+	numbers := chartshot("help", "csv", "numbers")
+	if r := chartshot("help", "csv", "scale"); r.code != 0 || r.stdout != numbers.stdout {
+		t.Errorf("help csv scale: %+v", r)
+	}
 }
 
 // A command's first read, `chartshot help NAME`, fits what a host shows

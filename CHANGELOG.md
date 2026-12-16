@@ -15,6 +15,10 @@ notes, and will not publish a version without one (RELEASING.md).
   its rows and columns are, `true \ predicted` as a confusion matrix
   has it, names its axes so: the side `true`, the top `predicted`.
   Nothing in the image said which side was the truth.
+- `chartshot help csv scale` prints the part of csv's help whose task
+  lists `--scale`, as the parts table names it, and so for any option
+  there. `chartshot skill mcp`, a command with no topic of its own,
+  says that `chartshot help mcp` tells of it.
 
 ### Changed
 
@@ -32,6 +36,13 @@ notes, and will not publish a version without one (RELEASING.md).
   several diagrams says their smallest text in one line, the least and
   where. render `--html --table` says the order `order.txt` gives in
   `--json`'s notes only. `--json` keeps every warning and note.
+- The guide and help quote each `--set` example that has brackets,
+  which zsh reads as a pattern and refuses. The guide names `--grey`,
+  `--comment` for a diagram drawn as text, a series' keys for a fill,
+  a stack and its highest point marked, a window of the x axis
+  (`dataZoom`'s `start` and `end`), and that csv's `-w` and `-h` make
+  its file the server's body, the series at `.option.series`. The
+  status page's three commands draw at `--dpr 2`.
 
 ### Fixed
 

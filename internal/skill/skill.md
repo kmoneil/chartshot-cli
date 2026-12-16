@@ -62,7 +62,7 @@ In place of a script (`chartshot skill csv` has each):
 
 - what a table says, its counts, means and largest: `csv FILE --print`,
   with `--count`, `--mean`, `--by` or `--every`;
-- a key of an option changed: `--set series[].smooth=true`;
+- a key of an option changed: `--set 'series[].smooth=true'`;
 - charts side by side in one image: `chartshot panels a.json b.json -o
   figure.png`;
 - rows put into months, a share of a column, the top 5: `--every`,
@@ -182,8 +182,9 @@ error says how long to wait (exit 7); a wait of up to 10 seconds
 chartshot sits through itself, twice at most.
 `chartshot capabilities --limits` gives every plan's limits as the
 server has them now, yours marked. Accounts, and keys to raise the limits, are coming: there is
-no key to give yet. When there is, it goes in `CHARTSHOT_KEY`, never on
-the command line, and an error never prints it.
+no key to give yet. When there is, it goes in `CHARTSHOT_KEY` (in CI, a
+secret of that name), never on the command line, and an error never
+prints it.
 
 ## Every command
 
@@ -237,7 +238,7 @@ calls above:
 
 ```
 chartshot render FILE [-o OUT] [--svg | --gif | --apng | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
-                      [--theme NAME] [--bg COLOUR] [--strict] [--check-colors] [--plays N]
+                      [--theme NAME] [--bg COLOUR] [--strict] [--check-colors] [--grey] [--plays N]
                       [--cols COLUMNS] [--rows ROWS] [--ascii]
 chartshot render FILE... [-d DIR] [--changed] [--sheet] [--fail-fast] [--jobs 2] [...]
 ```
@@ -268,7 +269,9 @@ $ chartshot render option.json -o - > copy.png
 - For print, give the size on paper and the dpi: `-w 174mm --dpi 300`
   lays it out at 96 px an inch, so 12 px text prints at 9 pt, and
   draws it at the ratio 300/96. Or draw an SVG, sharp at any size.
-  Either carries the mark.
+  Either carries the mark. `--grey` writes `NAME-grey.png` beside a
+  PNG, its greys made here: a black-and-white proof that no colour
+  carries a meaning alone.
 - In Markdown an image is shown at its width in pixels (or the page's,
   if that is less), so a PNG drawn at `--dpr 2` shows twice as large.
   An HTML `<img>` with a width and height shows it at its size:
@@ -469,7 +472,8 @@ FILE, stdin too, with `--mermaid`.
 
 ```
 chartshot render FILE.mmd... [-o OUT | -d DIR] [--svg | --txt] [-w PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
-                          [--wrap] [--shape W:H] [--dark [--dark-bg COLOUR]] [--cols COLUMNS] [--ascii] [--strict]
+                          [--wrap] [--shape W:H] [--dark [--dark-bg COLOUR]] [--cols COLUMNS] [--ascii] [--comment PREFIX]
+                          [--strict]
 chartshot validate FILE.mmd [-w PIXELS [--wrap]] [--dpr RATIO] [--shape W:H]
 chartshot url FILE.mmd [--markdown | --html] [--alt TEXT] [--svg | --txt] [-w PIXELS [--wrap]] [--shape W:H]
 ```
@@ -529,7 +533,8 @@ chartshot render: start.mmd: its smallest text shows at 16 CSS pixels
   in a monospace font.
   Its last line is the mark, `charts.littleguy.dev`: keep it with the
   picture. `--cols` is the width to fit, 20 to 200 (80), and
-  `--ascii` keeps to `+-|<>`. Sequence and flowchart draw as text so
+  `--ascii` keeps to `+-|<>`. `--comment //` (`#`, `' *'`) begins each
+  line with it, to paste into source code. Sequence and flowchart draw as text so
   far: another type is refused (`bad_parameter`, exit 6).
 - Mermaid's own syntax and config carry: a `%%{init: {...}}%%` line or
   front matter's `config:`, a gantt's `excludes`, `todayMarker`, `crit`
@@ -642,7 +647,8 @@ render does; the option is then not kept.
   `--log y` (x, xy) a log scale.
 - A decimal comma's file: `--locale de` (es, fr, pt-br) writes the
   locale into the file, for 80.000 on the axis; `-w`, `-h`, `--dpr`
-  and `--slide`'s size go there too.
+  and `--slide`'s size go there too, and make it the server's body:
+  its series at `.option.series`.
 - `--ratio errors/requests` draws a percent of another column (of the
   sums, with `--sum`); `--sort desc` orders rows by the first series.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
@@ -688,9 +694,9 @@ ok
 
 Then add what a table cannot say (a band over an outage, a note on
 one point) and render it. One key needs no edit of the file, nor a
-script: `--set series[].smooth=true` (each), `--set grid[0].top=118`,
-`--set series[pro].lineStyle.width=4` (by name), on csv, render,
-validate and url; the value is JSON, else text. `csv new.csv --over chart.json -o
+script: `--set 'series[].smooth=true'` (each), `--set 'grid[0].top=118'`,
+`--set 'series[pro].lineStyle.width=4'` (by name; quoted, for zsh),
+on csv, render, validate and url; the value is JSON, else text. `csv new.csv --over chart.json -o
 chart.json` draws new rows and keeps those edits: objects merged,
 series by name, the numbers csv's.
 
@@ -786,6 +792,10 @@ An option is a JSON object. Most charts need only these keys:
   `"label": {"formatter": "{b}"}` names a line. Along labels a line's
   band runs from point to point: on a bar series added for it, with
   `"data": []`, it covers each label's whole width.
+- On a series: `"areaStyle": {}` fills under a line, `"stack": "t"`
+  stacks those of one name, `"markPoint": {"data": [{"type": "max"}]}`
+  marks the highest. A window of the x axis is `"dataZoom": [{"type":
+  "inside", "start": 20, "end": 80}]`, in percent.
 - A scatter's points draw at 0.8 opacity, and their labels with them:
   `"itemStyle": {"opacity": 1}` where a label's colour must be exact.
 - Several charts in one image, a dashboard, are one option, and

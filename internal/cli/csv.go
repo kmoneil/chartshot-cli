@@ -370,9 +370,10 @@ var csvCommand = Command{
 		"\n" +
 		"Edits of one's own (--set, --over):\n" +
 		"--set PATH=VALUE puts one key into the option csv made, with no file\n" +
-		"and no script: --set series[].smooth=true, each of a list; --set\n" +
-		"grid[0].top=118, one by its place from 0; --set\n" +
-		"series[pro].lineStyle.width=4, the entry of that name. A key that is\n" +
+		"and no script: --set 'series[].smooth=true', each of a list; --set\n" +
+		"'grid[0].top=118', one by its place from 0; --set\n" +
+		"'series[pro].lineStyle.width=4', the entry of that name. Quote each\n" +
+		"with [ ]: zsh refuses one as a pattern that names no file. A key that is\n" +
 		"not there is added, and a list entry that is not there is a mistake,\n" +
 		"said with what the list has. VALUE is JSON where it reads as JSON (26,\n" +
 		"true, [\"#111\",\"#e33\"]) and else text as it stands; a text of digits\n" +
@@ -420,8 +421,9 @@ var csvCommand = Command{
 		"so render needs neither, and room is kept at its foot for the mark.\n" +
 		"-d DIR writes one for each column into DIR, each named as its column\n" +
 		"(gateway.json), and stdout is their paths: chartshot render\n" +
-		"DIR/*.json -d DIR then draws the row of them. DIR/order.txt holds\n" +
-		"the columns' order, which render --table's rows keep; and each file\n" +
+		"DIR/*.json -d DIR --dpr 2 then draws the row of them, sharp on a\n" +
+		"high-density screen. DIR/order.txt holds the columns' order, which\n" +
+		"render --table's rows keep; and each file\n" +
 		"says what it shows, its numbers in full, for render --html's alt,\n" +
 		"in --unit's unit where the file's cells name none (--unit req/min).\n" +
 		"--type number is a tile of one number of a column: its sum, --mean's,\n" +
@@ -557,7 +559,7 @@ var csvCommand = Command{
 		fs.Var(&ranges, "ranges", "put the numbers along x into ranges that start at `NUMBERS`, comma-separated (3,6,11: 0–2, 3–5, 6–10 and 11+), or --ranges again, before --count, --sum or --mean")
 		share := fs.Bool("share", false, "draw --count's counts as percents of the rows: with --by, of each series' rows, and stacked, of each bar's")
 		var set settings
-		sizeFlags(fs, &set.width, &set.height, ", which the file carries in pixels beside the option (the server's body), so render and url need no -w", ", which the file carries likewise")
+		sizeFlags(fs, &set.width, &set.height, ", which the file carries in pixels beside the option, {\"option\": {...}, \"width\": 800}, the server's body (a script finds the series at .option.series), so render and url need no -w", ", which the file carries likewise")
 		fs.Var(&set.dpr, "dpr", "the pixel `ratio` it is drawn at, 1 to 8, which the file carries likewise: 2 for a PNG sharp on a high-density screen")
 		fs.Var(localeFlag{&set.locale}, "locale", "the `language` of its axis numbers and month names, and where a currency's sign goes, which the file carries likewise: de for 80.000 € (€80,000 unless told), fr, es, pt-br, ja, zh")
 		bindSecondNames(fs)

@@ -61,6 +61,12 @@ var skillCommand = Command{
 				if !ok {
 					rep := inv.usagef("no topic `%s`%s", name, didYouMean(nearest(name, skill.Topics())))
 					rep.Error.Hint = "the topics are " + strings.Join(skill.Topics(), ", ")
+					// A command with no topic of its own is told of in
+					// its help: `skill mcp` was the first place looked
+					// for how to set up its server (t366).
+					if cmd := find(inv.Table, name); cmd != nil {
+						rep.Error.Hint = cmd.Name + " is told of in `chartshot help " + cmd.Name + "`; " + rep.Error.Hint
+					}
 					return rep
 				}
 				if b.Len() > 0 && !strings.HasSuffix(b.String(), "\n\n") {
