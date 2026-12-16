@@ -110,6 +110,14 @@ notes, and will not publish a version without one (RELEASING.md).
   a blank chart was; one series of several that draws nothing is still
   drawn. `render` and `validate` end its warnings with `the chart draws
   nothing` in place of `the chart draws`.
+- A chart whose grid has no room left for its series, its sides taking
+  all of a short or narrow chart (`W1214`, which the server now says),
+  was answered as one that draws: `chartshot mcp`'s `render_chart`
+  handed back a picture of a bare axis, and `render` and `validate`
+  ended its warnings with `the chart draws`. Where each series is on
+  such a grid it is now not drawn, as a blank chart is, and the line
+  says to make it taller or wider, or its grid's sides smaller, not to
+  fix the option. Bars beside a pie still draw the pie.
 - `chartshot csv --low-high` against `--limit` or `--target` judged
   each period by its mean alone: a cold room's day of 7.5 on average
   that reached 11 was said to be within 2 to 8, and the axis, set from

@@ -212,8 +212,58 @@ func TestDrawsNothingIsTheChartOrEachSeries(t *testing.T) {
 		{"another warning", []report.Warning{w("W1003", "series[0].itemStyle.color")}, `{"series":[{}]}`, false},
 		{"a path like a series'", []report.Warning{w("W1128", "series[x]")}, `{"series":[{}]}`, false},
 	} {
-		if got := drawsNothing(c.ws, seriesIn([]byte(c.option))); got != c.want {
+		if got := drawsNothing(c.ws, []byte(c.option)); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// A grid with no room (W1214) draws none of the series on it (t345): a
+// chart draws nothing where that is each series' grid, found by its x
+// axis's gridIndex, and only where it is sure a series is on that grid.
+func TestDrawsNothingWhereEachSeriesGridHasNoRoom(t *testing.T) {
+	room := func(path string) report.Warning { return report.Warning{Code: "W1214", Path: path} }
+	const one = `{"xAxis":{},"yAxis":{},"series":[{"type":"bar"},{"type":"line"}]}`
+	const two = `{"grid":[{},{}],"xAxis":[{},{"gridIndex":1}],"yAxis":[{},{"gridIndex":1}],` +
+		`"series":[{"type":"bar"},{"type":"line","xAxisIndex":1}]}`
+	for _, c := range []struct {
+		name   string
+		ws     []report.Warning
+		option string
+		want   bool
+	}{
+		{"the one grid", []report.Warning{room("grid[0]")}, one, true},
+		{"a series given alone", []report.Warning{room("grid[0]")}, `{"xAxis":[{}],"series":{"type":"scatter"}}`, true},
+		{"each of two grids", []report.Warning{room("grid[0]"), room("grid[1]")}, two, true},
+		{"one of two grids", []report.Warning{room("grid[1]")}, two, false},
+		{"one grid's, the other's series blank", []report.Warning{room("grid[1]"), {Code: "W1128", Path: "series[0]"}}, two, true},
+		{"another grid", []report.Warning{room("grid[1]")}, one, false},
+		{"a pie beside the bars", []report.Warning{room("grid[0]")}, `{"xAxis":{},"series":[{"type":"bar"},{"type":"pie"}]}`, false},
+		{"a line on polar axes", []report.Warning{room("grid[0]")}, `{"xAxis":{},"series":[{"type":"line","coordinateSystem":"polar"}]}`, false},
+		{"a graph placed on the grid", []report.Warning{room("grid[0]")}, `{"xAxis":{},"series":[{"type":"graph","coordinateSystem":"cartesian2d"}]}`, true},
+		{"an x axis not there", []report.Warning{room("grid[0]")}, `{"xAxis":{},"series":[{"type":"bar","xAxisIndex":1}]}`, false},
+		{"no x axis", []report.Warning{room("grid[0]")}, `{"series":[{"type":"bar"}]}`, false},
+		{"a path like a grid's", []report.Warning{room("grids[0]")}, one, false},
+	} {
+		if got := drawsNothing(c.ws, []byte(c.option)); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// A chart that draws nothing for want of room says to give it room, not
+// to fix the option (t345); one whose series are blank says as before.
+func TestChartHintSaysRoomWhereThatIsWhyNothingDraws(t *testing.T) {
+	const option = `{"xAxis":{},"yAxis":{},"series":[{"type":"bar"}]}`
+	room := []report.Warning{{Severity: "warning", Code: "W1214", Path: "grid[0]"}}
+	if got := chartHint(room, []byte(option)); got != roomHint {
+		t.Errorf("no room: %q", got)
+	}
+	blank := []report.Warning{{Severity: "warning", Code: "W1128", Path: "series[0]"}}
+	if got := chartHint(blank, []byte(option)); got != nothingHint {
+		t.Errorf("a blank series: %q", got)
+	}
+	if got := chartHint(room, []byte(`{"xAxis":{},"series":[{"type":"bar"},{"type":"pie"}]}`)); got != warningsHint {
+		t.Errorf("a pie still drawn: %q", got)
 	}
 }

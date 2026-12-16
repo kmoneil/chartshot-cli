@@ -220,6 +220,12 @@ const (
 	nothingHint = "the chart draws nothing; fix the option where each warning points\n"
 )
 
+// roomHint stands for nothingHint where a grid with no room is why
+// (W1214): a chart drawn as text in a few rows has its default grid's
+// sides take them all, and the nearer fix is a taller chart, not an edit
+// to the option (t345).
+const roomHint = "the chart draws none of its series, as it leaves them no room: make it taller or wider, or its grid's sides smaller, where each warning points\n"
+
 // colourHint stands for warningsHint where each warning is of colours,
 // text under contrast or series that look alike (W1212, W1211): the
 // chart is drawn as asked, and "not as asked" read as wrong under every
@@ -234,7 +240,10 @@ func chartHint(ws []report.Warning, option []byte) string {
 	switch errs, _ := tally(ws); {
 	case errs > 0:
 		return errorsHint
-	case drawsNothing(ws, seriesIn(option)):
+	case drawsNothing(ws, option):
+		if slices.ContainsFunc(ws, func(w report.Warning) bool { return w.Code == codeNoRoom }) {
+			return roomHint
+		}
 		return nothingHint
 	case allColours(ws):
 		return colourHint
@@ -275,44 +284,54 @@ func batchHint(ws []report.Warning) string {
 }
 
 // The codes of the server's warnings that something draws nothing: the
-// chart, at the option ("draws nothing: no series, graphic or title"),
-// and a series, at its path (none of its rows has a number where its
-// axes read one; the numeric columns it reads are not there).
+// chart, at the option ("draws nothing: no series, graphic or title"); a
+// series, at its path (none of its rows has a number where its axes read
+// one; the numeric columns it reads are not there); and a grid, at its
+// path, whose sides take all of the chart's height or width, so the
+// series on it draw nothing.
 const (
 	codeNothingDrawn       = "W1206"
 	codeSeriesDrawsNothing = "W1128"
 	codeSeriesColumns      = "W1112"
+	codeNoRoom             = "W1214"
 )
 
-// drawsNothing is whether the server's warnings say a chart of series
-// series draws nothing: W1206, or one of a series' own for each series.
-// The server says W1206 of a chart whose only series has an error, not
-// of one whose every series has no number to draw: that was answered by
-// render_chart as a picture of a bare axis (t356).
-func drawsNothing(ws []report.Warning, series int) bool {
-	blank := map[int]bool{}
+// drawsNothing is whether the server's warnings say option, a chart's
+// JSON, draws nothing: W1206, or for each series one of its own or W1214
+// of the grid it is drawn on. The server says W1206 of a chart whose only
+// series has an error, not of one whose every series has no number to
+// draw, or no room: each was answered by render_chart as a picture of a
+// bare axis (t356, t345).
+func drawsNothing(ws []report.Warning, option []byte) bool {
+	blank, cramped := map[int]bool{}, map[int]bool{}
 	for _, w := range ws {
 		switch w.Code {
 		case codeNothingDrawn:
 			return true
 		case codeSeriesDrawsNothing, codeSeriesColumns:
-			if n, ok := seriesAt(w.Path); ok {
+			if n, ok := indexAt(w.Path, "series"); ok {
 				blank[n] = true
+			}
+		case codeNoRoom:
+			if n, ok := indexAt(w.Path, "grid"); ok {
+				cramped[n] = true
 			}
 		}
 	}
-	for n := range series {
-		if !blank[n] {
+	grids := seriesGrids(option)
+	for n, g := range grids {
+		if !blank[n] && (g < 0 || !cramped[g]) {
 			return false
 		}
 	}
-	return series > 0
+	return len(grids) > 0
 }
 
-// seriesAt is the place of the series a warning's path is in,
-// series[3] or series[3].data[2]; false for a path in no series.
-func seriesAt(path string) (int, bool) {
-	rest, ok := strings.CutPrefix(path, "series[")
+// indexAt is the place in key's list that a warning's path is in, 3 for
+// series[3] or series[3].data[2] under key series; false for a path in
+// no such list.
+func indexAt(path, key string) (int, bool) {
+	rest, ok := strings.CutPrefix(path, key+"[")
 	if !ok {
 		return 0, false
 	}
@@ -321,31 +340,78 @@ func seriesAt(path string) (int, bool) {
 	return n, ok && err == nil && n >= 0
 }
 
-// seriesIn is how many series option, a chart's JSON, holds: its series
-// list's length, or one for a series given as an object; 0 for none, or
-// for what is not an option.
-func seriesIn(option []byte) int {
+// gridTypes are the series drawn on a grid where no coordinateSystem
+// names another. A type not here is on one only where its
+// coordinateSystem says cartesian2d: a series is placed on a grid only
+// where that is sure, so a W1214 never makes a chart that draws
+// something read as one that draws nothing.
+var gridTypes = []string{"line", "bar", "scatter", "effectScatter", "pictorialBar", "candlestick", "boxplot", "heatmap"}
+
+// seriesGrids is, for each series option holds (a list's, or one given
+// as an object), the grid it is drawn on: its x axis's gridIndex, -1
+// where it is on none or that is not sure. None for what is not an
+// option.
+func seriesGrids(option []byte) []int {
 	var o struct {
 		Series json.RawMessage `json:"series"`
+		XAxis  json.RawMessage `json:"xAxis"`
 	}
 	if json.Unmarshal(option, &o) != nil {
-		return 0
+		return nil
 	}
+	series, axes := rawItems(o.Series), rawItems(o.XAxis)
+	grids := make([]int, len(series))
+	for n, s := range series {
+		grids[n] = gridOf(s, axes)
+	}
+	return grids
+}
+
+// gridOf is the grid a series is drawn on, from axes, the option's x
+// axes: -1 where it is on none, or where that is not sure.
+func gridOf(series json.RawMessage, axes []json.RawMessage) int {
+	var s struct {
+		Type             string  `json:"type"`
+		CoordinateSystem *string `json:"coordinateSystem"`
+		XAxisIndex       int     `json:"xAxisIndex"`
+	}
+	if json.Unmarshal(series, &s) != nil {
+		return -1
+	}
+	onGrid := slices.Contains(gridTypes, s.Type)
+	if s.CoordinateSystem != nil {
+		onGrid = *s.CoordinateSystem == "cartesian2d"
+	}
+	if !onGrid || s.XAxisIndex < 0 || s.XAxisIndex >= len(axes) {
+		return -1
+	}
+	var a struct {
+		GridIndex int `json:"gridIndex"`
+	}
+	if json.Unmarshal(axes[s.XAxisIndex], &a) != nil || a.GridIndex < 0 {
+		return -1
+	}
+	return a.GridIndex
+}
+
+// rawItems is a key's value as a list, each item in its place: a list's
+// items, or an object as a list of one; none for anything else.
+func rawItems(v json.RawMessage) []json.RawMessage {
 	var list []json.RawMessage
 	switch {
-	case json.Unmarshal(o.Series, &list) == nil:
-		return len(list)
-	case bytes.HasPrefix(bytes.TrimSpace(o.Series), []byte("{")):
-		return 1
+	case json.Unmarshal(v, &list) == nil:
+		return list
+	case bytes.HasPrefix(bytes.TrimSpace(v), []byte("{")):
+		return []json.RawMessage{v}
 	}
-	return 0
+	return nil
 }
 
 // notDrawn is whether option, drawn with ws, is no chart to hand on: one
 // with an error in it, or one that draws nothing.
 func notDrawn(ws []report.Warning, option []byte) bool {
 	errs, _ := tally(ws)
-	return errs > 0 || drawsNothing(ws, seriesIn(option))
+	return errs > 0 || drawsNothing(ws, option)
 }
 
 // verdict is validate's one line on stdout: "ok", "ok, 2 warnings" or
