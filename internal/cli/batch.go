@@ -86,6 +86,15 @@ type job struct {
 	dark, narrow bool
 }
 
+// twin is the image file of --dark's or --narrow's drawing, which its
+// row names beside the input on stderr; "" for the input's first.
+func (j job) twin() string {
+	if j.dark || j.narrow {
+		return j.dest.path
+	}
+	return ""
+}
+
 // planJobs is where each input's image goes, or what is wrong with how
 // they were asked for. Nothing is read or sent before it says yes, so
 // two inputs that would be drawn to one file cost nothing.
@@ -305,6 +314,10 @@ func (b batch) asTags(rep report.Report, jobs []job, rows []report.Input, drawn 
 			rep.Aside += fmt.Sprintf("chartshot %s: %s\n", command, n)
 		}
 	}
+	for _, n := range untwinnedNotes(jobs, rows) {
+		rep.Notes = append(rep.Notes, n)
+		rep.Aside += fmt.Sprintf("chartshot %s: %s\n", command, n)
+	}
 	rep.Text = rep.HTML
 	// stdout is the tags, so the sheet's path, its last line elsewhere,
 	// is said with the notes: under --html it was said nowhere (t173).
@@ -350,9 +363,10 @@ func (r *batchRun) draw(i int) {
 	if !asked {
 		return
 	}
+	row.Twin = r.jobs[i].twin()
 	r.rows[i], r.drawn[i] = row, rep
 	if row.Result == report.ResultFailed && (r.b.failFast || stopsTheRun(row)) {
-		r.stop.set(i, &r.rows[i], r.jobs[i].input)
+		r.stop.set(i, &r.rows[i], r.rows[i].Named())
 	}
 }
 
@@ -364,6 +378,7 @@ func (r *batchRun) skipped(i int) bool {
 		return false
 	}
 	r.rows[i] = r.b.notAsked(r.jobs[i].input, stop, at)
+	r.rows[i].Twin = r.jobs[i].twin()
 	return true
 }
 
@@ -582,7 +597,7 @@ func batchReport(rows []report.Input, drawn []report.Report) report.Report {
 	for _, row := range rows {
 		if row.Error != nil && row.Exit == rep.Exit {
 			e := *row.Error
-			e.Detail = row.Input + ": " + e.Detail
+			e.Detail = row.Named() + ": " + e.Detail
 			rep.Error = &e
 			break
 		}

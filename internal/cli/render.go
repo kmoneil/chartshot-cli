@@ -104,7 +104,8 @@ var renderCommand = Command{
 		"with --dark NAME-narrow-dark too; its warnings say the width, as an\n" +
 		"option laid out at 720 may crowd at 360. --html\n" +
 		"prints each image's <img> with its width and height, a <picture> of the\n" +
-		"two with --dark: what a README shown in two themes takes. With\n" +
+		"two with --dark: what a README shown in two themes takes. An image\n" +
+		"one of whose drawings failed has no tag, and stderr says so. With\n" +
 		"--narrow, the <picture> gives a screen 480 pixels wide or less the\n" +
 		"narrow one, at its own width and height. --classes\n" +
 		"light-only,dark-only writes the two <img>s each with its class in its\n" +

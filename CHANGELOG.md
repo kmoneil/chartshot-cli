@@ -15,6 +15,14 @@ notes, and will not publish a version without one (RELEASING.md).
   not the columns shown. The table is the file's now, rows as rows, as
   the heatmap draws it and the same file's bars print it. A heatmap
   from a long table (`-x` and `--by`) prints as before.
+- `chartshot render --dark --html` with the dark image refused (a
+  wrong `--dark-bg`, the limit reached) still printed the light one's
+  `<img>`, so a page pasted from stdout showed a light chart to a
+  reader in the dark, and stderr named the input alone, never the dark
+  image. An image one of whose drawings failed (`--dark`'s or
+  `--narrow`'s) now has no tag, and a line on stderr says which and
+  why. The lines that name a failed drawing, and the count at the end,
+  name its image too: `sales.json (img/sales-dark.png)`.
 
 ## [0.4.5] - 2026-12-15
 

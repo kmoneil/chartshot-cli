@@ -245,6 +245,20 @@ type Input struct {
 	Warnings []Warning `json:"warnings"`
 	// Error is why it was not drawn, null when it was.
 	Error *Error `json:"error"`
+	// Twin is the image file of a drawing of the input after its first,
+	// --dark's or --narrow's, "" for the first. Its lines on stderr name
+	// it beside the input, which the first's name too: a dark image
+	// refused read as the input failing (t354).
+	Twin string `json:"-"`
+}
+
+// Named is the input as stderr names it: its file, and the image of a
+// drawing after the first, "sales.json (img/sales-dark.png)".
+func (in Input) Named() string {
+	if in.Twin == "" {
+		return in.Input
+	}
+	return in.Input + " (" + in.Twin + ")"
 }
 
 // The results of an Input.
@@ -462,7 +476,7 @@ func writeText(stdout, stderr io.Writer, r Report) {
 		said := false
 		for _, in := range r.Inputs {
 			if in.Error != nil {
-				_, _ = io.WriteString(stderr, errorLines(r.Command+" "+in.Input, in.Error))
+				_, _ = io.WriteString(stderr, errorLines(r.Command+" "+in.Named(), in.Error))
 				said = true
 			}
 		}
@@ -574,7 +588,7 @@ func Tally(command string, inputs []Input) string {
 				warned++
 			}
 		case ResultUnchanged:
-			unchanged = append(unchanged, in.Input)
+			unchanged = append(unchanged, in.Named())
 			switch in.Why {
 			case UnchangedSent:
 				sent++
@@ -582,9 +596,9 @@ func Tally(command string, inputs []Input) string {
 				byTime++
 			}
 		case ResultFailed:
-			failed = append(failed, in.Input)
+			failed = append(failed, in.Named())
 		default:
-			notAsked = append(notAsked, in.Input)
+			notAsked = append(notAsked, in.Named())
 		}
 	}
 	if warned == 0 && len(unchanged)+len(failed)+len(notAsked) == 0 {

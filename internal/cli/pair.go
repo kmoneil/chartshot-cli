@@ -64,20 +64,17 @@ func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt strin
 
 // tagsOf is the HTML tag of each job's image, by its index: an <img>
 // with the size it is shown at, and where --dark or --narrow drew more of
-// it, a <picture> of them (pictured). Those drawings, and an image that
-// was not drawn, have "". An image is named as it was written, or as src
-// names it.
+// it, a <picture> of them (pictured). Those drawings, an image that was
+// not drawn, and one with a drawing of them not written (untwinned) have
+// "". An image is named as it was written, or as src names it.
 func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag, classes []string) []string {
 	tags := make([]string, len(jobs))
 	for i, j := range jobs {
-		if j.dark || j.narrow || rows[i].Output == "" {
+		if j.dark || j.narrow || rows[i].Output == "" || untwinned(jobs, rows, i) != "" {
 			continue
 		}
 		look := twinLook{alt: htmlText(altOf(j, alt, drawn[i])), size: sizeAttrs(drawn[i]), classes: classes}
 		for k := i + 1; k < len(jobs) && (jobs[k].dark || jobs[k].narrow); k++ {
-			if rows[k].Output == "" {
-				continue
-			}
 			at := src.of(rows[k].Output)
 			switch {
 			case jobs[k].narrow && jobs[k].dark:
@@ -91,6 +88,35 @@ func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string, 
 		tags[i] = look.pictured(src.of(rows[i].Output))
 	}
 	return tags
+}
+
+// untwinned is the file of a drawing of job i's input after its first,
+// --dark's or --narrow's, that was not written (failed, or not asked
+// for), "" where each was. Such an image gets no tag: a pair is tagged
+// whole or not at all, since the light one's <img> alone, with the dark
+// one refused, put a light chart on a page read in the dark (t354).
+func untwinned(jobs []job, rows []report.Input, i int) string {
+	for k := i + 1; k < len(jobs) && (jobs[k].dark || jobs[k].narrow); k++ {
+		if rows[k].Output == "" {
+			return jobs[k].dest.path
+		}
+	}
+	return ""
+}
+
+// untwinnedNotes says of each image drawn whose tag untwinned leaves
+// out which of its drawings was not written: stdout has no line for it.
+func untwinnedNotes(jobs []job, rows []report.Input) []string {
+	var notes []string
+	for i, j := range jobs {
+		if j.dark || j.narrow || rows[i].Output == "" {
+			continue
+		}
+		if twin := untwinned(jobs, rows, i); twin != "" {
+			notes = append(notes, fmt.Sprintf("no tag for %s: %s was not drawn, and a pair is tagged whole or not at all", rows[i].Output, twin))
+		}
+	}
+	return notes
 }
 
 // sizeAttrs is an image's width and height as a tag's attributes, each

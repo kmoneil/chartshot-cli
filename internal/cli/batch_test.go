@@ -925,6 +925,51 @@ func TestRenderDrawsANarrowTwinForAPhone(t *testing.T) {
 	}
 }
 
+// A pair is tagged whole or not at all (t354). With its dark image
+// refused, --html printed the light one's <img> alone, so a page made of
+// stdout showed a light chart to a reader in the dark; and the error
+// named the input alone, never the dark image that failed.
+func TestRenderHTMLLeavesOutAPairWhoseTwinFailed(t *testing.T) {
+	inTempDir(t, map[string]string{"sales.json": bars, "costs.json": `{"title":{"text":"Costs"},` + bars[1:]})
+	clean, refused := apitest.Load(t, "render_clean"), apitest.Load(t, "bad_parameter")
+	srv := &recorded{}
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(body), `"theme":"dark"`) && !strings.Contains(string(body), "Costs") {
+			refused.Write(w)
+			return
+		}
+		clean.Write(w)
+	}))
+	t.Cleanup(fake.Close)
+	srv.url = fake.URL
+
+	r := srv.chartshot("render", "sales.json", "costs.json", "-d", "img", "--dark", "--html")
+	if r.code != exitcode.Refused.Int() || strings.Contains(r.stdout, "img/sales") ||
+		!strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="img/costs-dark.png"><img src="img/costs.png"`) {
+		t.Errorf("the pair with its twin refused is left out, the other kept: %+v", r)
+	}
+	for _, want := range []string{
+		"chartshot render sales.json (img/sales-dark.png): A parameter is wrong: ",
+		"chartshot render: drew 3 of 4; 1 failed: sales.json (img/sales-dark.png)\n",
+		"chartshot render: no tag for img/sales.png: img/sales-dark.png was not drawn, and a pair is tagged whole or not at all\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr names the dark image that failed, and the tag left out: %q\nwant %q", r.stderr, want)
+		}
+	}
+	// --json's top error names it too; its inputs are as they were.
+	r = srv.chartshot("render", "sales.json", "costs.json", "-d", "img", "--dark", "--html", "--json")
+	var o struct {
+		Error  report.Error
+		Inputs []map[string]any
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil || !strings.HasPrefix(o.Error.Detail, "sales.json (img/sales-dark.png): ") ||
+		len(o.Inputs) != 4 || o.Inputs[1]["input"] != "sales.json" || o.Inputs[1]["twin"] != nil {
+		t.Errorf("--json: %v: %s", err, r.stdout)
+	}
+}
+
 // A warning of --dark's second drawing says that it is the dark one's:
 // the same words twice read as one warning said twice.
 func TestADarkTwinsWarningsSayTheyAreTheDarkOnes(t *testing.T) {
