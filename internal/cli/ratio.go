@@ -237,9 +237,9 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 	if bad == nil && ask.rolling > 0 && ask.kind != "candlestick" {
 		// Its first rows, before --since, are taken in and not drawn.
 		t.lead = t.leading(xi, ask)
-		var rolling string
+		var rolling []string
 		t, rolling, bad = t.rolled(xi, ys, xKind, ask.rolling, group != nil)
-		notes = append(notes, rolling)
+		notes = append(notes, rolling...)
 	}
 	if bad == nil && ask.drawdown {
 		var down string

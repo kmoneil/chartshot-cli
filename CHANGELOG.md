@@ -201,6 +201,10 @@ notes, and will not publish a version without one (RELEASING.md).
   hours are filled in counts the places drawn and says how many no row
   is at (`24 names counted from 300 rows, 6 of them at no row`), where
   it said 18 of a chart of 24.
+- `chartshot csv --rolling N` says of a column with a number on fewer
+  than half its rows that each mean of it is of only a few of them, and
+  lags in steps, and how to draw it as logged: a loss logged every tenth
+  step drew a 15-point mean of one or two numbers, unsaid.
 - `chartshot csv --tz own` reads each time written with its zone on its
   own clock, as written, its zone left off: a commit log's times carry
   their authors' offsets, and each commit's day and hour are its

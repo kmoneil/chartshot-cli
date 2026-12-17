@@ -79,12 +79,12 @@ func (a csvAsk) rollingMistake() string {
 // gap is left out of the mean, and a window of gaps is one. A noisy
 // series was otherwise smoothed in a script first: daily actives with
 // the week's rhythm, a loss by step, a stock's price.
-func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*csvTable, string, *report.Report) {
+func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*csvTable, []string, *report.Report) {
 	if split {
-		return nil, "", csvUsage("--rolling draws the means on one chart, and a long table's measures are drawn in a panel for each name: give -y one column")
+		return nil, nil, csvUsage("--rolling draws the means on one chart, and a long table's measures are drawn in a panel for each name: give -y one column")
 	}
 	if n > len(t.rows) {
-		return nil, "", csvUsage("--rolling %d is a mean of %d rows, and %s has %d", n, n, t.shown, len(t.rows))
+		return nil, nil, csvUsage("--rolling %d is a mean of %d rows, and %s has %d", n, n, t.shown, len(t.rows))
 	}
 	out := *t
 	out.unrolled = t
@@ -137,7 +137,50 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*c
 	if unit == "point" && xKind == "dates" {
 		note += "; the dates are not evenly apart, so each mean's " + strconv.Itoa(n) + " rows are no one length of time"
 	}
-	return &out, note, nil
+	return &out, append([]string{note}, t.sparseNotes(ys, n)...), nil
+}
+
+// sparseNotes say of each of the columns ys that holds a number on fewer
+// than half its rows, from its first to its last, that each n-row mean
+// of it is of only a few, and lags in steps (t431): a loss logged every
+// tenth step, smoothed beside one logged at each, drew a '15-point mean'
+// of one or two numbers, a staircase behind the curve, and nothing said
+// so.
+func (t *csvTable) sparseNotes(ys []int, n int) []string {
+	var notes []string
+	for _, i := range ys {
+		first, last := t.numbered(i)
+		rows := last - first + 1
+		has := 0
+		for r := first; r <= last && r >= 0; r++ {
+			if _, gap, ok := t.cell(i, t.rows[r][i]); ok && !gap {
+				has++
+			}
+		}
+		if n < 2 || rows < n || has*2 >= rows {
+			continue
+		}
+		least, most := n, 0
+		for r := max(first+n-1, n-1); r <= last; r++ {
+			count := 0
+			for k := r - n + 1; k <= r; k++ {
+				if _, gap, ok := t.cell(i, t.rows[k][i]); ok && !gap {
+					count++
+				}
+			}
+			least, most = min(least, count), max(most, count)
+		}
+		of := fmt.Sprintf("%d to %d of them", least, most)
+		switch {
+		case least == most:
+			of = fmt.Sprintf("%d of them", least)
+		case most == least+1:
+			of = fmt.Sprintf("%d or %d of them", least, most)
+		}
+		notes = append(notes, doubt(fmt.Sprintf("%s holds a number on %d of its %d rows, so each %d-row mean of it is of %s, and lags in steps: drawn alone without --rolling (-y %s) it is as logged",
+			t.header[i], has, rows, n, of, t.asWritten(i))))
+	}
+	return notes
 }
 
 // numbered is the first and last rows of column i that hold a number,

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -73,5 +74,29 @@ func TestCSVRollingMeans(t *testing.T) {
 		if r := csvIn(two, c.args...); r.code != exitUsage || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%v: exit %d\n%s", c.args, r.code, r.stderr)
 		}
+	}
+}
+
+// A column with a number on fewer than half its rows is said, under
+// --rolling, to be averaged from a few of them, lagging in steps (t431):
+// a loss logged every tenth step drew a '15-point mean' of one or two
+// numbers, a staircase behind its curve, and nothing said so. A column
+// logged at each row is not said.
+func TestCSVRollingSaysASparseColumnsMeansAreOfFew(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("step,train_loss,val_loss\n")
+	for s := 1; s <= 60; s++ {
+		v := ""
+		if s%10 == 0 {
+			v = fmt.Sprint(3 - float64(s)/30)
+		}
+		fmt.Fprintf(&b, "%d,%g,%s\n", s, 2-float64(s)/60, v)
+	}
+	r := csvIn(b.String(), "--rolling", "15")
+	if want := "val loss holds a number on 6 of its 51 rows, so each 15-row mean of it is of 1 or 2 of them, and lags in steps: drawn alone without --rolling (-y val_loss) it is as logged"; r.code != 0 || !strings.Contains(r.stderr, want) {
+		t.Errorf("exit %d: %s", r.code, r.stderr)
+	}
+	if strings.Contains(r.stderr, "train loss holds") {
+		t.Errorf("a full column said: %s", r.stderr)
 	}
 }
