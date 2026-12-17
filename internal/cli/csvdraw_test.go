@@ -18,7 +18,7 @@ import (
 func TestCSVDrawsWhereOutputNamesAnImage(t *testing.T) {
 	inTempDir(t, map[string]string{"signups.csv": signupsCSV})
 	srv := serveRecorded(t, "render_clean")
-	r := srv.chartshot("csv", "signups.csv", "--title", "Signups", "-w", "640", "--dpr", "2", "--theme", "dark", "-o", "signups.png")
+	r := srv.chartshot("csv", "signups.csv", "--title", "Signups", "-w", "640", "--dpr", "2", "--theme", "dark", "--check-colors", "-o", "signups.png")
 	if r.code != 0 || r.stdout != "signups.png\n" {
 		t.Fatalf("%+v", r)
 	}
@@ -41,11 +41,12 @@ func TestCSVDrawsWhereOutputNamesAnImage(t *testing.T) {
 		PixelRatio float64                    `json:"pixelRatio"`
 		Format     string                     `json:"format"`
 		Theme      string                     `json:"theme"`
+		Check      bool                       `json:"checkColors"`
 	}
 	if err := json.Unmarshal([]byte(sent[0].body), &body); err != nil {
 		t.Fatalf("%v: %s", err, sent[0].body)
 	}
-	if body.Width != 640 || body.PixelRatio != 2 || body.Format != "png" || body.Theme != "dark" || !strings.Contains(string(body.Option["title"]), "Signups") {
+	if body.Width != 640 || body.PixelRatio != 2 || body.Format != "png" || body.Theme != "dark" || !body.Check || !strings.Contains(string(body.Option["title"]), "Signups") {
 		t.Errorf("sent %s", sent[0].body)
 	}
 }

@@ -65,7 +65,7 @@ var csvTasks = []Task{
 	{"curves", "how well scores tell two labels apart", "--type roc, --type pr, --positive"},
 	{"parallel", "each row a line across many columns, a sweep", "--type parallel, --log"},
 	{"treemap", "paths and their sizes, as boxes in boxes (du)", "--type treemap"},
-	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg, --plays"},
+	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg, --check-colors, --plays"},
 }
 
 var csvCommand = Command{
@@ -551,13 +551,14 @@ var csvCommand = Command{
 		"with no -o (stdout), its drawing as text, --ansi in colour, with\n" +
 		"--cols, --rows, --ascii and --comment as render takes them. -w, -h,\n" +
 		"--dpr and --locale are the size and the language it is drawn in, and\n" +
-		"--theme dark and --bg its theme and ground. The server's warnings\n" +
-		"follow csv's notes on stderr, and the exit is render's: 4 with a\n" +
-		"warning, 5 and nothing written under --strict. Lines past the 64 KB\n" +
-		"the server takes without an account are cut to fit, each run's\n" +
-		"highest and lowest kept (chartshot thin), and stderr says how many\n" +
-		"points went. The option is not kept: -o chart.json writes it whole,\n" +
-		"for render, url, an edit of one's own or --over.",
+		"--theme dark and --bg its theme and ground; --check-colors warns also\n" +
+		"of text under 4.5:1 and of colours alike, as render's does. The\n" +
+		"server's warnings follow csv's notes on stderr, and the exit is\n" +
+		"render's: 4 with a warning, 5 and nothing written under --strict.\n" +
+		"Lines past the 64 KB the server takes without an account are cut to\n" +
+		"fit, each run's highest and lowest kept (chartshot thin), and stderr\n" +
+		"says how many points went. The option is not kept: -o chart.json\n" +
+		"writes it whole, for render, url, an edit of one's own or --over.",
 	Bind: func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
 		var y, name, ratio, highlight, order, ranges listFlag

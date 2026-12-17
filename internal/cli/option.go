@@ -44,8 +44,9 @@ type chartOptions struct {
 	// timeZone is the clock a time axis puts its ticks on and labels in,
 	// and reads a date written with no zone on: --tz (t323).
 	timeZone string
-	// checkColors is render's and validate's alone (bindCheckColors): a
-	// link has no reader of its warnings.
+	// checkColors is render's and validate's (bindCheckColors), and csv's
+	// and panels' where they draw (bindCSVDraw): a link has no reader of
+	// its warnings.
 	checkColors bool
 	// cols, rows and ascii are a drawing's as text (bindText): its width
 	// in columns, a chart's height in rows, and plain ASCII alone.
@@ -140,7 +141,9 @@ func (o *chartOptions) bindStyle(fs *flag.FlagSet) {
 const checkColorsHelp = "warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader; without it only text under 3:1 is warned of"
 
 // bindCheckColors declares --check-colors, for the commands whose
-// warnings someone reads: render and validate.
+// warnings someone reads: render and validate. csv and panels declare
+// it with their drawing's options, and refuse it where they write the
+// option alone.
 func (o *chartOptions) bindCheckColors(fs *flag.FlagSet) {
 	fs.BoolVar(&o.checkColors, "check-colors", false, checkColorsHelp)
 }

@@ -485,6 +485,7 @@ func TestPanelsRefuseWhatTheyCannotLayOut(t *testing.T) {
 		{[]string{"a.json", "b.json", "--across", "1", "-h", "200"}, exitcode.Usage, "each panel would be 600 by 100"},
 		{[]string{"a.json", "b.json", "--gap", "8000"}, exitcode.Usage, "the figure would be 9200 by 400, and the server draws up to 8192 a side"},
 		{[]string{"a.json", "b.json", "--theme", "dark"}, exitcode.Usage, "--theme is of a drawing, and panels writes the option here"},
+		{[]string{"a.json", "b.json", "--check-colors"}, exitcode.Usage, "--check-colors is of a drawing, and panels writes the option here"},
 		{[]string{"a.json", "b.json", "--set", "nope"}, exitcode.Usage, "--set"},
 		{[]string{"a.json", "b.json", "--set", "title.text=x"}, exitcode.Usage, "title"},
 		{[]string{"a.json", "missing.json"}, exitcode.File, "missing.json"},
@@ -545,7 +546,7 @@ func TestPanelsWriteTheFigureOrDrawIt(t *testing.T) {
 	}
 
 	srv := serveRecorded(t, "render_clean")
-	r = srv.chartshot("panels", "a.json", "b.json", "--theme", "dark", "-o", "figure.png")
+	r = srv.chartshot("panels", "a.json", "b.json", "--theme", "dark", "--check-colors", "-o", "figure.png")
 	if r.code != 0 || r.stdout != "figure.png\n" || !strings.HasPrefix(r.stderr, "chartshot panels: 2 panels, in a row") {
 		t.Fatalf("%+v", r)
 	}
@@ -557,8 +558,9 @@ func TestPanelsWriteTheFigureOrDrawIt(t *testing.T) {
 		Width  int                        `json:"width"`
 		Height int                        `json:"height"`
 		Theme  string                     `json:"theme"`
+		Check  bool                       `json:"checkColors"`
 	}
-	if err := json.Unmarshal([]byte(srv.requests()[0].body), &sent); err != nil || sent.Width != 1200 || sent.Height != 400 || sent.Theme != "dark" || sent.Option["series"] == nil {
+	if err := json.Unmarshal([]byte(srv.requests()[0].body), &sent); err != nil || sent.Width != 1200 || sent.Height != 400 || sent.Theme != "dark" || !sent.Check || sent.Option["series"] == nil {
 		t.Errorf("sent %s (%v)", srv.requests()[0].body, err)
 	}
 }

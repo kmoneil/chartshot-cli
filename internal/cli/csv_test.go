@@ -1994,6 +1994,7 @@ func TestCSVOutputMistakes(t *testing.T) {
 		// A drawing's options, where the option is what is written (t255).
 		{[]string{"--theme", "dark"}, exitUsage, "--theme is of a drawing, and csv writes the option here: name -o's file .png, .svg or .gif, or give --txt"},
 		{[]string{"-o", "chart.json", "--strict", "--cols", "40"}, exitUsage, "--cols, --strict are of a drawing"},
+		{[]string{"--check-colors"}, exitUsage, "--check-colors is of a drawing, and csv writes the option here"},
 		{[]string{"-o", "chart.png", "--txt"}, exitUsage, "--txt asks for text, and `-o chart.png` names a PNG"},
 		{[]string{"-o", "chart.png", "--cols", "40"}, exitUsage, "--cols, --rows and --ascii are of a drawing as text"},
 		{[]string{"--type", "sparkline", "-d", "tiles", "-o", "chart.png"}, exitUsage, "-d writes an option for each column, and one call draws one chart"},

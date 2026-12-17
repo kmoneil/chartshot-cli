@@ -34,6 +34,7 @@ func bindCSVDraw(fs *flag.FlagSet) *csvDraw {
 	fs.StringVar(&d.comment, "comment", "", commentFlag)
 	fs.StringVar(&d.chart.theme, "theme", "", "drawing, the `name` of a theme, such as dark; the server's default when not given")
 	fs.StringVar(&d.chart.bg, "bg", "", "drawing, the background `colour`: a CSS colour, or transparent; it wins over a theme's ground")
+	fs.BoolVar(&d.chart.checkColors, "check-colors", false, "drawing, "+checkColorsHelp)
 	d.chart.bindText(fs)
 	d.chart.bindDPI(fs)
 	d.chart.bindPlays(fs)
@@ -66,7 +67,7 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 	var given []string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "strict", "accept", "theme", "bg", "cols", "rows", "ascii", "comment", "timeout", "no-retry", "dpi", "plays":
+		case "strict", "accept", "theme", "bg", "check-colors", "cols", "rows", "ascii", "comment", "timeout", "no-retry", "dpi", "plays":
 			given = append(given, "--"+f.Name)
 		}
 	})

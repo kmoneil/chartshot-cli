@@ -98,10 +98,10 @@ func TestValidateSendsTheChartOptionsAndReadsStdin(t *testing.T) {
 	}
 }
 
-// --check-colors is render's and validate's: a link has no reader of
-// its warnings.
+// --check-colors is render's and validate's, and csv's and panels' where
+// they draw (t399): a link has no reader of its warnings.
 func TestCheckColorsIsForTheCommandsWhoseWarningsAreRead(t *testing.T) {
-	for name, has := range map[string]bool{"render": true, "validate": true, "url": false} {
+	for name, has := range map[string]bool{"render": true, "validate": true, "csv": true, "panels": true, "url": false} {
 		if got := strings.Contains(chartshot("help", name, "options").stdout, "--check-colors "); got != has {
 			t.Errorf("help %s lists --check-colors: %t", name, got)
 		}
