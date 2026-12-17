@@ -290,12 +290,24 @@ func (t *csvTable) asShares(ys []int, kind string, ask csvAsk) (*csvTable, []str
 	places := min(max(1, -magnitude(least)), 6)
 	out := *t
 	out.header = slices.Clone(t.header)
+	out.numbers = slices.Clone(t.numbers)
 	out.rows = make([][]string, len(t.rows))
 	for r, row := range t.rows {
 		out.rows[r] = slices.Clone(row)
 	}
+	// A heatmap's cells are each at its own share, rounded to its nearest
+	// (t432): moved so each row added to 100, as a stack's parts must for
+	// its axis to end at 100%, a confusion matrix's 88.947% read 89%,
+	// unsaid. Written to every place, 89.0 beside 88.2 (fixed).
+	nearest := kind == "heatmap"
 	for w, whole := range wholes {
-		for n, v := range toHundred(shares[w], places) {
+		parts := toHundred(shares[w], places)
+		if nearest {
+			for n, v := range shares[w] {
+				parts[n] = roundTo(v, places)
+			}
+		}
+		for n, v := range parts {
 			r, i := whole[n][0], ys[whole[n][1]]
 			// A gap stays one: a heatmap's blank cell is no cell.
 			if _, gap, _ := t.cell(i, t.rows[r][i]); !gap {
@@ -307,13 +319,16 @@ func (t *csvTable) asShares(ys []int, kind string, ask csvAsk) (*csvTable, []str
 		if out.header[i] == countName {
 			out.header[i] = shareName
 		}
+		if nearest && i < len(out.numbers) {
+			out.numbers[i].fixed = true
+		}
 	}
 	what := "all the rows counted"
 	switch {
 	case kind == "heatmap" && stacked:
-		what = "its row, so that each row is a whole"
+		what = "its row, each at its nearest, so a row may add to a little over or under 100"
 	case kind == "heatmap":
-		what = "the cells of its row, so that each row is a whole"
+		what = "the cells of its row, each at its nearest, so a row may add to a little over or under 100"
 	case stacked:
 		what = "the rows of its bar, so that each bar is a whole"
 	case len(ys) > 1:

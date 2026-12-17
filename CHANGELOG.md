@@ -201,6 +201,12 @@ notes, and will not publish a version without one (RELEASING.md).
   hours are filled in counts the places drawn and says how many no row
   is at (`24 names counted from 300 rows, 6 of them at no row`), where
   it said 18 of a chart of 24.
+- `chartshot csv --type heatmap --share` draws each cell at its own
+  share, rounded to its nearest, and its labels to the same places
+  (`89.0%` beside `88.2%`), where cells were moved so each row added to
+  100: a 3 by 3 of ones read 33.4, 33.3, 33.3, and 88.947% read 89%. A
+  stack's parts still add to 100, for its axis to end there; help and
+  stderr say which.
 - `chartshot csv --type calendar` draws days that span 53 weeks or less
   as one strip, across New Year or not, named by its years: a rolling
   year from 15 December was two calendars, a fortnight and the rest.

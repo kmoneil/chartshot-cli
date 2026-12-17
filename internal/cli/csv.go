@@ -293,7 +293,9 @@ var csvCommand = Command{
 		"those with no row kept; one headed as hours (hour, Stunde) the whole\n" +
 		"day, 0 to 23. A blank cell is none. --labels writes each cell's\n" +
 		"number, dark or light by its colour; --share draws each row's as\n" +
-		"percents of it, on a scale to 100%.\n" +
+		"percents of it, each at its nearest, on a scale to 100%: a row may\n" +
+		"add to a little over or under 100, where a stack's parts are made\n" +
+		"to add to 100 for its axis to end there.\n" +
 		"--type calendar lays a number a day out as weeks, a strip of 53 at\n" +
 		"most across New Year or not (a rolling year), past that a calendar a\n" +
 		"year, a cell a day on the same scale: x the dates, and -y one column, or\n" +

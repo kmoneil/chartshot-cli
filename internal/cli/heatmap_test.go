@@ -42,12 +42,22 @@ func TestCSVHeatmap(t *testing.T) {
 	if got := jsonOf(path(t, o, "yAxis", "data")); got != `["Mon","Tue","Wed","Sun"]` {
 		t.Errorf("the days: %s", got)
 	}
-	// --share: each row of the grid a whole, on a scale to 100%.
+	// --share: each row of the grid a whole, on a scale to 100%, each
+	// cell at its own share, to its nearest (t432): a 3 by 3 of ones read
+	// 33.4, 33.3, 33.3, moved so each row added to 100.
 	r = csvIn("actual,cat,dog\ncat,3,1\ndog,1,1\n", "--type", "heatmap", "--share", "--labels")
 	o = optionOf(t, r)
 	if got := jsonOf(path(t, o, "series", 0, "data", 1)); got != `{"label":{"formatter":"25%"},"value":[1,0,25]}` || path(t, o, "visualMap", "max") != 100.0 ||
-		!strings.Contains(r.stderr, "a percent of its row, so that each row is a whole") {
+		!strings.Contains(r.stderr, "a percent of its row, each at its nearest, so a row may add to a little over or under 100") {
 		t.Errorf("shares: %s %s\n%s", got, jsonOf(path(t, o, "visualMap")), r.stderr)
+	}
+	o = optionOf(t, csvIn("a,x,y,z\np,1,1,1\nq,8,1,0\n", "--type", "heatmap", "--share", "--labels"))
+	var cells []string
+	for _, d := range path(t, o, "series", 0, "data").([]any) {
+		cells = append(cells, jsonOf(d.(map[string]any)["label"].(map[string]any)["formatter"]))
+	}
+	if got := strings.Join(cells, " "); got != `"33.3%" "33.3%" "33.3%" "88.9%" "11.1%" "0%"` {
+		t.Errorf("each at its nearest, every place: %s", got)
 	}
 	for _, c := range []struct {
 		args []string
