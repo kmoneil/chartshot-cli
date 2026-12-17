@@ -201,6 +201,10 @@ notes, and will not publish a version without one (RELEASING.md).
   hours are filled in counts the places drawn and says how many no row
   is at (`24 names counted from 300 rows, 6 of them at no row`), where
   it said 18 of a chart of 24.
+- `chartshot csv --type calendar` draws days that span 53 weeks or less
+  as one strip, across New Year or not, named by its years: a rolling
+  year from 15 December was two calendars, a fortnight and the rest.
+  Longer spans keep a calendar a year.
 - `chartshot csv --low-high`, `--spread` and `--points` draw in panels:
   a long table's `--by` panels drew no band and said nothing, and
   `--split` was refused. Each panel's band is on its axes, in its

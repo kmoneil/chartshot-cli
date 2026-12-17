@@ -294,8 +294,9 @@ var csvCommand = Command{
 		"day, 0 to 23. A blank cell is none. --labels writes each cell's\n" +
 		"number, dark or light by its colour; --share draws each row's as\n" +
 		"percents of it, on a scale to 100%.\n" +
-		"--type calendar lays a number a day out as the weeks of each year, a\n" +
-		"cell a day on the same scale: x the dates, and -y one column, or\n" +
+		"--type calendar lays a number a day out as weeks, a strip of 53 at\n" +
+		"most across New Year or not (a rolling year), past that a calendar a\n" +
+		"year, a cell a day on the same scale: x the dates, and -y one column, or\n" +
 		"--count how many rows each day has, a commit log's times counted a day.\n" +
 		"Rows of times, or a day on two rows, are put into days (--every day),\n" +
 		"the first and the last kept whole; a day with no row is an empty cell,\n" +

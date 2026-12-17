@@ -48,11 +48,18 @@ func TestCSVDrawsACalendarOfDays(t *testing.T) {
 		t.Errorf("a day each: %s", got)
 	}
 
-	// Two years are two calendars, each named by its year.
+	// Days across New Year within 53 weeks are one calendar, a rolling
+	// year's strip, named by its years (t427); past 53 weeks, a calendar
+	// a year, each named by its year.
 	c = chartOf(optionOf(t, csvIn("day,n\n2025-12-30,1\n2025-12-31,2\n2026-01-01,3\n", "--type", "calendar")))
-	if got := jsonOf(path(t, c, "series", 1)); !strings.Contains(got, `"calendarIndex":1`) || !strings.Contains(got, `["2026-01-01",3]`) ||
+	if got := jsonOf(path(t, c, "calendar", 0, "range")); got != `["2025-12-30","2026-01-01"]` || len(path(t, c, "calendar").([]any)) != 1 ||
+		path(t, c, "calendar", 0, "yearLabel", "show") != true {
+		t.Errorf("a strip across New Year: %s", jsonOf(c))
+	}
+	c = chartOf(optionOf(t, csvIn("day,n\n2025-01-02,1\n2025-12-31,2\n2026-02-01,3\n", "--type", "calendar")))
+	if got := jsonOf(path(t, c, "series", 1)); !strings.Contains(got, `"calendarIndex":1`) || !strings.Contains(got, `["2026-02-01",3]`) ||
 		path(t, c, "calendar", 1, "yearLabel", "show") != true {
-		t.Errorf("two years: %s", jsonOf(c))
+		t.Errorf("past 53 weeks, two years: %s", jsonOf(c))
 	}
 
 	for _, c := range []struct {

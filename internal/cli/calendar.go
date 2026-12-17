@@ -95,8 +95,14 @@ func (p csvPlot) days() []calendarDay {
 }
 
 // calendarYears is days put into their years, each its own calendar,
-// in order.
+// in order; or all of them one calendar where they span no more than a
+// year's 53 weeks, across New Year or not (t427): a rolling year from 15
+// December was drawn as two calendars, a fortnight of December and the
+// rest.
 func calendarYears(days []calendarDay) [][]calendarDay {
+	if len(days) > 0 && weeksSpanned(days[0].at, days[len(days)-1].at) <= 53 {
+		return [][]calendarDay{days}
+	}
 	var years [][]calendarDay
 	for _, d := range days {
 		if n := len(years); n == 0 || years[n-1][0].at.Year() != d.at.Year() {
@@ -196,9 +202,10 @@ func (p csvPlot) calendarOption() (obj, []string, *report.Report) {
 			{"itemStyle", obj{{"color", "rgba(0, 0, 0, 0)"}, {"borderColor", "rgba(128, 128, 128, 0.2)"}, {"borderWidth", 1}}},
 			{"splitLine", obj{{"lineStyle", obj{{"color", "rgba(128, 128, 128, 0.5)"}, {"width", 1}}}}},
 			{"dayLabel", append(obj{{"nameMap", []any{"", "Mon", "", "Wed", "", "Fri", ""}}}, text...)}, {"monthLabel", text}}
-		// A year is named where there are two or more; one is in the
-		// description and the title's to say.
-		if len(years) > 1 {
+		// A year is named where there are two or more calendars, or one
+		// runs across New Year; one year is in the description and the
+		// title's to say.
+		if len(years) > 1 || first.Year() != last.Year() {
 			c = append(c, kv{"yearLabel", obj{{"show", true}, {"position", "right"}, {"fontSize", int(12 * scale)}}})
 		} else {
 			c = append(c, kv{"yearLabel", obj{{"show", false}}})
