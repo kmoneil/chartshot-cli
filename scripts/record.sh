@@ -161,6 +161,10 @@ record render_error      /v1/chart    '{"option":{"series":[{"type":"bar","data"
 record render_nothing    /v1/chart    '{"option":{},"width":160,"height":100}'
 # What the server draws and each plan's limits; counts toward no limit.
 get capabilities /v1/capabilities
+# The keys an object of an option reads (t440): a series' mark line's,
+# and a path with a key misspelt, refused with the near miss.
+get capabilities_keys '/v1/capabilities/keys?path=series%5Btype%3Dline%5D.markLine'
+get capabilities_keys_bad '/v1/capabilities/keys?path=xAxis.axisLable'
 # The server's own MCP tools, which chartshot mcp's are kept beside
 # (t213): their names, schemas and words.
 record mcp_tools /mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'

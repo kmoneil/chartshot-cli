@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -32,20 +33,38 @@ var capabilitiesCommand = Command{
 		"marks the plan that holds for this caller when chartshot knows it: with\n" +
 		"no key set, the anonymous one. With --json, it is those two as they came.\n" +
 		"\n" +
+		"--keys PATH prints the keys the object at PATH reads, and which of them\n" +
+		"are objects with keys of their own, the paths to ask next: --keys\n" +
+		"title.textStyle, --keys 'series[type=bar].label' (quoted, as a shell\n" +
+		"reads brackets as a pattern), --keys xAxis.axisLabel; no PATH, the\n" +
+		"option's top. A series is named by its type, and an index is left\n" +
+		"out (xAxis[0] is xAxis). A key misspelt on the way is refused with\n" +
+		"the one meant. A data item's keys are not listed. validate says it\n" +
+		"after a key the server reads none of (W1001).\n" +
+		"\n" +
 		"The server says how long the answer may be kept (an hour), and it is kept\n" +
 		"that long in the user's cache directory, so asking again costs nothing.\n" +
 		"--fresh asks the server even so.",
 	Bind: func(fs *flag.FlagSet) Run {
 		fresh := fs.Bool("fresh", false, "ask the server, even when a copy it said may be kept is still current")
 		limits := fs.Bool("limits", false, "print each plan's limits alone, for a chart and for a diagram, the caller's plan marked")
+		keys := fs.Bool("keys", false, "print the keys an object of an option reads, at the PATH given after it (title.textStyle, series[type=bar].label; none for the top), and which are objects")
 		net := bindNet(fs)
 		return func(ctx context.Context, inv *Invocation) report.Report {
-			if len(inv.Args) > 0 {
-				return inv.usagef("takes no arguments, and was given: %s", strings.Join(inv.Args, " "))
+			switch {
+			case *keys && *limits:
+				return inv.usagef("--keys and --limits each print one part: give one")
+			case *keys && len(inv.Args) > 1:
+				return inv.usagef("--keys takes one PATH, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
+			case !*keys && len(inv.Args) > 0:
+				return inv.usagef("takes no arguments, and was given: %s%s", strings.Join(inv.Args, " "), inv.looseSaid(inv.Args))
 			}
 			c, rep := net.client(inv)
 			if rep != nil {
 				return *rep
+			}
+			if *keys {
+				return keysOf(ctx, c, strings.Join(inv.Args, ""))
 			}
 			raw, _, err := capabilitiesOf(ctx, c, *fresh, inv.now)
 			if err != nil {
@@ -63,6 +82,83 @@ var capabilitiesCommand = Command{
 			return report.Report{Capabilities: raw, Text: text}
 		}
 	},
+}
+
+// keysOf is capabilities --keys PATH (t440): the keys the object at path
+// reads, as the server lists them, its indices left out as the server
+// names an object (xAxis[0].axisLabel is xAxis.axisLabel; a series is
+// named by its type, which the server says). Without it, what a nested
+// object reads, after an unknown key there (W1001), was found by trial.
+func keysOf(ctx context.Context, c *api.Client, path string) report.Report {
+	raw, err := c.Keys(ctx, keysPath(path))
+	if err != nil {
+		return failure(err, c.BaseURL)
+	}
+	text, err := keysText(raw)
+	if err != nil {
+		return failure(&api.TransportError{Status: 200, Detail: "the server's keys could not be read: " + err.Error()}, c.BaseURL)
+	}
+	return report.Report{Keys: raw, Text: text}
+}
+
+// indexed is a list's index in a path, [0] of xAxis[0].
+var indexed = regexp.MustCompile(`\[\d+\]`)
+
+// keysPath is path as the server names an object: its indices left out
+// but a series', which names no type, the server's to refuse with how.
+func keysPath(path string) string {
+	path = strings.TrimSpace(path)
+	if strings.HasPrefix(path, "series[") && !strings.HasPrefix(path, "series[type=") {
+		return path
+	}
+	return indexed.ReplaceAllString(path, "")
+}
+
+// keysText is the server's keys of an object as a reader takes them: the
+// object and how many keys it reads, the keys wrapped, and which of them
+// are objects, each a path to ask next.
+func keysText(raw json.RawMessage) (string, error) {
+	var k struct {
+		Path    string   `json:"path"`
+		Keys    []string `json:"keys"`
+		Objects []string `json:"objects"`
+		SameAs  string   `json:"sameAs"`
+	}
+	if err := json.Unmarshal(raw, &k); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	what := "an option's top"
+	if k.Path != "" {
+		what = k.Path
+	}
+	fmt.Fprintf(&b, "%s reads %d %s", what, len(k.Keys), plural(len(k.Keys), "key", "keys"))
+	if k.SameAs != "" {
+		fmt.Fprintf(&b, ", %s's", k.SameAs)
+	}
+	b.WriteString(":\n")
+	writeWrapped(&b, strings.Join(k.Keys, ", "))
+	if len(k.Objects) > 0 {
+		fmt.Fprintf(&b, "%s with keys of %s own, each a PATH for --keys:\n", plural(len(k.Objects), "an object", "objects"), plural(len(k.Objects), "its", "their"))
+		writeWrapped(&b, strings.Join(k.Objects, " "))
+	}
+	return b.String(), nil
+}
+
+// writeWrapped writes s indented two spaces, in lines of 76 at most,
+// broken at its spaces.
+func writeWrapped(b *strings.Builder, s string) {
+	line := ""
+	for _, word := range strings.Fields(s) {
+		if line != "" && len(line)+1+len(word) > 74 {
+			b.WriteString("  " + line + "\n")
+			line = ""
+		}
+		line = strings.TrimSpace(line + " " + word)
+	}
+	if line != "" {
+		b.WriteString("  " + line + "\n")
+	}
 }
 
 // limitsOf is the plans' limits out of the server's capabilities, for

@@ -8,6 +8,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot capabilities --keys PATH` lists the keys the object at
+  `PATH` reads, as the server reads them, and which of them are
+  objects with keys of their own: `--keys title.textStyle`, `--keys
+  'series[type=bar].label'`, none for the option's top; an index is
+  left out (`xAxis[0]` is `xAxis`), and a key misspelt on the way is
+  refused with the one meant. `validate` and `render` name it after a
+  key the server reads none of, on an object inside the option, where
+  the server names no near miss. With `--json`, the server's answer as
+  it came, under `keys`.
 - `chartshot validate a.json b.json diagram.mmd` checks each file, where
   it took one a call: a line each on stdout (`a.json: ok, 1 warning`),
   each warning naming its file, a line on stderr counting them, and the

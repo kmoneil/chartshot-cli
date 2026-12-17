@@ -1,0 +1,5 @@
+HTTP 200
+cache-control: public, max-age=3600
+content-type: application/json
+
+{"path":"series[type=line].markLine","keys":["symbol","symbolSize","precision","silent","z","label","lineStyle","data"],"objects":["series[type=line].markLine.label","series[type=line].markLine.lineStyle"],"sameAs":null}

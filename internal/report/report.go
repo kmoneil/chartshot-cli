@@ -77,6 +77,9 @@ type Report struct {
 	// Capabilities is the server's answer to GET /v1/capabilities, as it
 	// came.
 	Capabilities json.RawMessage `json:"capabilities,omitempty"`
+	// Keys is capabilities --keys': the server's answer to GET
+	// /v1/capabilities/keys, the keys one object reads, as it came.
+	Keys json.RawMessage `json:"keys,omitempty"`
 	// Guide is the part of the guide `skill` printed, and Installed the
 	// path `skill --install` wrote.
 	Guide     string `json:"guide,omitempty"`

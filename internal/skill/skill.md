@@ -868,7 +868,8 @@ examples set their own, but for `themes`, which is one chart to draw
 with each `--theme`.
 
 `chartshot capabilities` lists the keys the server reads at the top of
-an option (not those inside a series), its themes, and what does not
+an option (`--keys PATH` those of any object in it, `--keys
+'series[type=bar].label'`), its themes, and what does not
 draw here, which is current. Among them: what shows
 only on hover, click or drag (tooltips, emphasis, brushing); a formatter that is a
 function (a template string such as `"{b}: {c}"` works, and in a label

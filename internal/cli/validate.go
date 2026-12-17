@@ -313,9 +313,66 @@ func validate(ctx context.Context, c *api.Client, r api.Request, j judging) repo
 		}
 	case errs+others > 0:
 		rep.Exit = exitcode.Warnings
-		rep.Aside = chartHint(warnings, r.Option)
+		rep.Aside = chartHint(warnings, r.Option) + keysHint(warnings, r.Option)
 	}
 	return rep
+}
+
+// codeUnknownKey is the server's warning of a key it reads none of.
+const codeUnknownKey = "W1001"
+
+// keysHint is the line, after a chart's warnings, that names the command
+// listing the keys of the object where the first unknown key stands
+// (W1001), as the server names that object: its indices left out, a
+// series by its type (t440). An unknown key on a nested object was
+// mended by trial. "" where there is none, or the object is a data
+// item's, whose keys the server does not list; at the option's top,
+// whose keys are the reference's best known; and where the server named
+// the key meant (did you mean). Quoted where it holds brackets, which a
+// shell would read as a pattern.
+func keysHint(ws []report.Warning, option []byte) string {
+	at := slices.IndexFunc(ws, func(w report.Warning) bool {
+		return w.Code == codeUnknownKey && !w.Accepted && strings.Contains(w.Path, ".") && !strings.Contains(w.Message, "did you mean")
+	})
+	if at < 0 {
+		return ""
+	}
+	parent := ws[at].Path[:strings.LastIndex(ws[at].Path, ".")]
+	if n, ok := indexAt(parent, "series"); ok {
+		kind := seriesType(option, n)
+		if kind == "" {
+			return ""
+		}
+		_, rest, _ := strings.Cut(parent, "]")
+		parent = "series[type=" + kind + "]" + rest
+	}
+	parent = keysPath(parent)
+	if slices.Contains(strings.Split(parent, "."), "data") {
+		return ""
+	}
+	shown := parent
+	if strings.ContainsAny(shown, "[]") {
+		shown = "'" + shown + "'"
+	}
+	return fmt.Sprintf("chartshot capabilities --keys %s lists the keys %s reads\n", shown, parent)
+}
+
+// seriesType is the type of option's nth series, "" where it has none or
+// there is no such series.
+func seriesType(option []byte, n int) string {
+	var o struct {
+		Series json.RawMessage `json:"series"`
+	}
+	if json.Unmarshal(option, &o) != nil {
+		return ""
+	}
+	var list []struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(o.Series, &list) != nil || n >= len(list) {
+		return ""
+	}
+	return list[n].Type
 }
 
 // warningsHint follows the warnings of a chart that was checked or drawn

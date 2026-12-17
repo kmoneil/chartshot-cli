@@ -439,6 +439,27 @@ func (c *Client) Capabilities(ctx context.Context) (json.RawMessage, time.Durati
 	return raw, maxAge(header.Get("Cache-Control")), nil
 }
 
+// Keys is the keys the object of an option at path reads, GET
+// /v1/capabilities/keys, as it came: {path, keys, objects, sameAs}, the
+// objects among the keys each a path to ask next, and sameAs the path
+// whose keys these are where the object is one of them again
+// (graphic.children, graphic's). "" is the option's top. A path to no
+// object is refused (bad_parameter), with the near miss (t440).
+func (c *Client) Keys(ctx context.Context, path string) (json.RawMessage, error) {
+	where := "/v1/capabilities/keys"
+	if path != "" {
+		where += "?path=" + url.QueryEscape(path)
+	}
+	var raw json.RawMessage
+	if _, err := c.call(ctx, http.MethodGet, where, nil, &raw); err != nil {
+		return nil, err
+	}
+	if len(raw) == 0 || raw[0] != '{' {
+		return nil, &TransportError{Status: http.StatusOK, Detail: "the server's keys are not a JSON object: " + excerpt(raw)}
+	}
+	return raw, nil
+}
+
 // Examples is the server's list of example charts, GET /v1/examples, as
 // it came, with how long it may be kept. It is a JSON array of objects,
 // each an example's slug, name, type and size; the caller reads them.

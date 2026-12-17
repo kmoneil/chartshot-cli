@@ -17,6 +17,7 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
 	"github.com/kmoneil/chartshot-cli/internal/cred"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
 // aCacheOfItsOwn points the user's cache directory, on every system, at a
@@ -361,5 +362,77 @@ func TestMaxAgeIsKeptByTheClient(t *testing.T) {
 	_, age, err := api.New(srv.url, "test").Capabilities(t.Context())
 	if err != nil || age != time.Hour {
 		t.Errorf("age %s, %v", age, err)
+	}
+}
+
+// capabilities --keys PATH lists the keys the object at PATH reads, and
+// those of them that are objects, the paths to ask next (t440): a nested
+// object's keys were found by trial. Its indices are left out, as the
+// server names an object; a key misspelt is the server's refusal.
+func TestCapabilitiesKeysListsAnObjectsKeys(t *testing.T) {
+	var queries []string
+	answers := []apitest.Recording{apitest.Load(t, "capabilities_keys"), apitest.Load(t, "capabilities_keys_bad"), apitest.Load(t, "capabilities_keys")}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		queries = append(queries, r.URL.Path+"?"+r.URL.RawQuery)
+		answers[min(len(queries), len(answers))-1].Write(w)
+	}))
+	t.Cleanup(srv.Close)
+	s := &recorded{url: srv.URL}
+	r := s.chartshot("capabilities", "--keys", "series[type=line].markLine")
+	want := "series[type=line].markLine reads 8 keys:\n  symbol, symbolSize, precision, silent, z, label, lineStyle, data\n" +
+		"objects with keys of their own, each a PATH for --keys:\n  series[type=line].markLine.label series[type=line].markLine.lineStyle\n"
+	if r.code != 0 || r.stdout != want {
+		t.Errorf("exit %d:\n%s%s\nwant\n%s", r.code, r.stdout, r.stderr, want)
+	}
+	if len(queries) != 1 || queries[0] != "/v1/capabilities/keys?path=series%5Btype%3Dline%5D.markLine" {
+		t.Errorf("asked %q", queries)
+	}
+	r = s.chartshot("capabilities", "--keys", "xAxis[0].axisLable")
+	if r.code != int(exitcode.Refused) || !strings.Contains(r.stderr, "xAxis reads no key axisLable; did you mean axisLabel?") || queries[1] != "/v1/capabilities/keys?path=xAxis.axisLable" {
+		t.Errorf("misspelt: exit %d, %s, asked %q", r.code, r.stderr, queries)
+	}
+	if r := s.chartshot("capabilities", "--keys", "--json", "series[type=line].markLine"); !strings.Contains(r.stdout, `"keys":{"path":"series[type=line].markLine"`) {
+		t.Errorf("--json: %s", r.stdout)
+	}
+	for args, want := range map[string]string{
+		"--keys a b":      "--keys takes one PATH, and was given 2: a b",
+		"--keys --limits": "--keys and --limits each print one part: give one",
+		"title":           "takes no arguments, and was given: title",
+	} {
+		if r := s.chartshot(append([]string{"capabilities"}, strings.Fields(args)...)...); r.code != int(exitcode.Usage) || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: exit %d, %s", args, r.code, r.stderr)
+		}
+	}
+}
+
+// After a key the server reads none of (W1001), validate names the
+// command that lists what its object reads, a series by its type and
+// quoted for a shell; none for a data item's, which it does not list
+// (t440).
+func TestKeysHintFollowsAnUnknownKey(t *testing.T) {
+	option := []byte(`{"series":[{"type":"line","markLine":{}},{"type":"bar"}]}`)
+	for path, want := range map[string]string{
+		"xAxis[0].axisLabel.rotat":                "chartshot capabilities --keys xAxis.axisLabel lists the keys xAxis.axisLabel reads\n",
+		"series[1].label.positon":                 "chartshot capabilities --keys 'series[type=bar].label' lists the keys series[type=bar].label reads\n",
+		"bogus":                                   "",
+		"series[0].markLine.data[1].label.offset": "",
+		"series[4].label.x":                       "",
+	} {
+		ws := []report.Warning{{Path: "title.text", Code: "W1002"}, {Path: path, Code: "W1001"}}
+		if got := keysHint(ws, option); got != want {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
+	}
+	if got := keysHint([]report.Warning{{Path: "bogus", Code: "W1001", Accepted: true}}, option); got != "" {
+		t.Errorf("accepted: %q", got)
+	}
+}
+
+// Where the server names the key meant, its words are the fix, and no
+// command follows them.
+func TestKeysHintLeavesANearMissToTheServer(t *testing.T) {
+	ws := []report.Warning{{Path: "xAxis.axisLabel.rotat", Code: "W1001", Message: "unknown key ignored; did you mean rotate?"}}
+	if got := keysHint(ws, nil); got != "" {
+		t.Errorf("%q", got)
 	}
 }
