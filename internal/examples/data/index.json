@@ -9,7 +9,11 @@
     "of": "bar",
     "variant": "With a line",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison",
+      "time"
+    ]
   },
   {
     "slug": "line",
@@ -21,7 +25,10 @@
     "of": "",
     "variant": "Areas",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "bar",
@@ -33,7 +40,10 @@
     "of": "",
     "variant": "Grouped",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "stacked-bars",
@@ -45,7 +55,11 @@
     "of": "bar",
     "variant": "Stacked",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison",
+      "whole"
+    ]
   },
   {
     "slug": "scatter",
@@ -57,7 +71,10 @@
     "of": "",
     "variant": "One group",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship"
+    ]
   },
   {
     "slug": "effect-scatter",
@@ -69,7 +86,10 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship"
+    ]
   },
   {
     "slug": "pictorial-bar",
@@ -81,7 +101,10 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "candlestick",
@@ -93,7 +116,11 @@
     "of": "",
     "variant": "Candles",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time",
+      "distribution"
+    ]
   },
   {
     "slug": "boxplot",
@@ -105,7 +132,11 @@
     "of": "",
     "variant": "Upright",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution",
+      "comparison"
+    ]
   },
   {
     "slug": "violin",
@@ -117,7 +148,10 @@
     "of": "",
     "variant": "Upright",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution"
+    ]
   },
   {
     "slug": "ridgeline",
@@ -129,7 +163,11 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution",
+      "time"
+    ]
   },
   {
     "slug": "heatmap",
@@ -141,7 +179,11 @@
     "of": "",
     "variant": "Plain",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time",
+      "comparison"
+    ]
   },
   {
     "slug": "pie",
@@ -153,7 +195,10 @@
     "of": "",
     "variant": "Donut",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole"
+    ]
   },
   {
     "slug": "funnel",
@@ -165,7 +210,11 @@
     "of": "",
     "variant": "Down",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "flow",
+      "comparison"
+    ]
   },
   {
     "slug": "marimekko",
@@ -177,7 +226,11 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole",
+      "comparison"
+    ]
   },
   {
     "slug": "gauge",
@@ -189,7 +242,10 @@
     "of": "",
     "variant": "Progress",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "tree",
@@ -201,7 +257,10 @@
     "of": "",
     "variant": "Across",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "structure"
+    ]
   },
   {
     "slug": "treemap",
@@ -213,7 +272,11 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole",
+      "structure"
+    ]
   },
   {
     "slug": "sunburst",
@@ -225,7 +288,11 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole",
+      "structure"
+    ]
   },
   {
     "slug": "circle-packing",
@@ -237,7 +304,11 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole",
+      "structure"
+    ]
   },
   {
     "slug": "graph",
@@ -249,7 +320,11 @@
     "of": "",
     "variant": "Circular",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship",
+      "structure"
+    ]
   },
   {
     "slug": "sankey",
@@ -261,7 +336,11 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "flow",
+      "whole"
+    ]
   },
   {
     "slug": "chord",
@@ -273,7 +352,11 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "flow",
+      "relationship"
+    ]
   },
   {
     "slug": "lines",
@@ -285,7 +368,10 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "flow"
+    ]
   },
   {
     "slug": "radar",
@@ -297,7 +383,10 @@
     "of": "",
     "variant": "Polygon",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "parallel",
@@ -309,7 +398,11 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship",
+      "comparison"
+    ]
   },
   {
     "slug": "theme-river",
@@ -321,7 +414,11 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time",
+      "whole"
+    ]
   },
   {
     "slug": "calendar",
@@ -333,7 +430,10 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "word-cloud",
@@ -345,7 +445,10 @@
     "of": "",
     "variant": "",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "map",
@@ -357,7 +460,10 @@
     "of": "",
     "variant": "Shaded",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "map-bubbles",
@@ -369,7 +475,10 @@
     "of": "map",
     "variant": "Bubbles",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "map-routes",
@@ -381,7 +490,10 @@
     "of": "map",
     "variant": "Routes",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "flow"
+    ]
   },
   {
     "slug": "line-steps",
@@ -393,7 +505,10 @@
     "of": "line",
     "variant": "Steps",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "line-stacked",
@@ -405,7 +520,11 @@
     "of": "line",
     "variant": "Stacked",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time",
+      "whole"
+    ]
   },
   {
     "slug": "line-marks",
@@ -417,7 +536,10 @@
     "of": "line",
     "variant": "Marks",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "bar-horizontal",
@@ -429,7 +551,10 @@
     "of": "bar",
     "variant": "Sideways",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "bar-diverging",
@@ -441,7 +566,10 @@
     "of": "bar",
     "variant": "Diverging",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "bar-likert",
@@ -453,7 +581,11 @@
     "of": "bar",
     "variant": "Likert",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison",
+      "whole"
+    ]
   },
   {
     "slug": "bar-polar",
@@ -465,7 +597,10 @@
     "of": "bar",
     "variant": "Polar",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "bar-windrose",
@@ -477,7 +612,11 @@
     "of": "bar",
     "variant": "Wind rose",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution",
+      "comparison"
+    ]
   },
   {
     "slug": "scatter-groups",
@@ -489,7 +628,10 @@
     "of": "scatter",
     "variant": "Two groups",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship"
+    ]
   },
   {
     "slug": "pie-rose",
@@ -501,7 +643,11 @@
     "of": "pie",
     "variant": "Rose",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole",
+      "comparison"
+    ]
   },
   {
     "slug": "pie-whole",
@@ -513,7 +659,10 @@
     "of": "pie",
     "variant": "Whole",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole"
+    ]
   },
   {
     "slug": "pie-half",
@@ -525,7 +674,10 @@
     "of": "pie",
     "variant": "Half donut",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole"
+    ]
   },
   {
     "slug": "pie-concentric",
@@ -537,7 +689,11 @@
     "of": "pie",
     "variant": "Concentric",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole",
+      "structure"
+    ]
   },
   {
     "slug": "funnel-up",
@@ -549,7 +705,10 @@
     "of": "funnel",
     "variant": "Up",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "flow"
+    ]
   },
   {
     "slug": "gauge-dial",
@@ -561,7 +720,10 @@
     "of": "gauge",
     "variant": "Dial",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "tree-radial",
@@ -573,7 +735,10 @@
     "of": "tree",
     "variant": "Radial",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "structure"
+    ]
   },
   {
     "slug": "tree-down",
@@ -585,7 +750,10 @@
     "of": "tree",
     "variant": "Down",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "structure"
+    ]
   },
   {
     "slug": "graph-force",
@@ -597,7 +765,11 @@
     "of": "graph",
     "variant": "Force",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship",
+      "structure"
+    ]
   },
   {
     "slug": "graph-cycle",
@@ -609,7 +781,10 @@
     "of": "graph",
     "variant": "Cycle",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "flow"
+    ]
   },
   {
     "slug": "graph-arc",
@@ -621,7 +796,10 @@
     "of": "graph",
     "variant": "Arc",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship"
+    ]
   },
   {
     "slug": "radar-circle",
@@ -633,7 +811,10 @@
     "of": "radar",
     "variant": "Round",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "violin-sideways",
@@ -645,7 +826,10 @@
     "of": "violin",
     "variant": "Sideways",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution"
+    ]
   },
   {
     "slug": "scatter-bubbles",
@@ -657,7 +841,11 @@
     "of": "scatter",
     "variant": "Bubbles",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship",
+      "comparison"
+    ]
   },
   {
     "slug": "boxplot-sideways",
@@ -669,7 +857,10 @@
     "of": "boxplot",
     "variant": "Sideways",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution"
+    ]
   },
   {
     "slug": "bar-histogram",
@@ -681,7 +872,10 @@
     "of": "bar",
     "variant": "Histogram",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution"
+    ]
   },
   {
     "slug": "line-density",
@@ -693,7 +887,10 @@
     "of": "line",
     "variant": "Density",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution"
+    ]
   },
   {
     "slug": "line-ranges",
@@ -705,7 +902,10 @@
     "of": "line",
     "variant": "Ranges",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "line-fan",
@@ -717,7 +917,10 @@
     "of": "line",
     "variant": "Fan",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "line-annotated",
@@ -729,7 +932,10 @@
     "of": "line",
     "variant": "Annotated",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "line-slope",
@@ -741,7 +947,11 @@
     "of": "line",
     "variant": "Slope",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison",
+      "time"
+    ]
   },
   {
     "slug": "line-bump",
@@ -753,7 +963,11 @@
     "of": "line",
     "variant": "Bump",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison",
+      "time"
+    ]
   },
   {
     "slug": "line-multiples",
@@ -765,7 +979,11 @@
     "of": "line",
     "variant": "Small multiples",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time",
+      "comparison"
+    ]
   },
   {
     "slug": "line-log",
@@ -777,7 +995,10 @@
     "of": "line",
     "variant": "Log scale",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "line-roc",
@@ -789,7 +1010,10 @@
     "of": "line",
     "variant": "ROC curve",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship"
+    ]
   },
   {
     "slug": "line-connected",
@@ -801,7 +1025,11 @@
     "of": "line",
     "variant": "Connected",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship",
+      "time"
+    ]
   },
   {
     "slug": "candlestick-volume",
@@ -813,7 +1041,10 @@
     "of": "candlestick",
     "variant": "With volume",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "scatter-dumbbell",
@@ -825,7 +1056,10 @@
     "of": "scatter",
     "variant": "Dumbbell",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "bar-patterns",
@@ -837,7 +1071,10 @@
     "of": "bar",
     "variant": "Patterns",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "bar-lollipop",
@@ -849,7 +1086,10 @@
     "of": "bar",
     "variant": "Lollipop",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "bar-waterfall",
@@ -861,7 +1101,11 @@
     "of": "bar",
     "variant": "Waterfall",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole",
+      "flow"
+    ]
   },
   {
     "slug": "bar-bullet",
@@ -873,7 +1117,10 @@
     "of": "bar",
     "variant": "Bullet",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "bar-pyramid",
@@ -885,7 +1132,11 @@
     "of": "bar",
     "variant": "Pyramid",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution",
+      "comparison"
+    ]
   },
   {
     "slug": "bar-rings",
@@ -897,7 +1148,10 @@
     "of": "bar",
     "variant": "Rings",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "bar-error",
@@ -909,7 +1163,11 @@
     "of": "bar",
     "variant": "Error bars",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison",
+      "distribution"
+    ]
   },
   {
     "slug": "bar-departments",
@@ -921,7 +1179,11 @@
     "of": "bar",
     "variant": "Two levels",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison",
+      "structure"
+    ]
   },
   {
     "slug": "bar-tape",
@@ -933,7 +1195,11 @@
     "of": "bar",
     "variant": "Tape",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole",
+      "comparison"
+    ]
   },
   {
     "slug": "heatmap-scale",
@@ -945,7 +1211,10 @@
     "of": "heatmap",
     "variant": "With a scale",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "heatmap-waffle",
@@ -957,7 +1226,10 @@
     "of": "heatmap",
     "variant": "Waffle",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "whole"
+    ]
   },
   {
     "slug": "heatmap-uptime",
@@ -969,7 +1241,10 @@
     "of": "heatmap",
     "variant": "Uptime",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "heatmap-tiles",
@@ -981,7 +1256,10 @@
     "of": "heatmap",
     "variant": "Tile map",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "heatmap-matrix",
@@ -993,7 +1271,10 @@
     "of": "heatmap",
     "variant": "Confusion matrix",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship"
+    ]
   },
   {
     "slug": "heatmap-returns",
@@ -1005,7 +1286,10 @@
     "of": "heatmap",
     "variant": "Above and below 0",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "heatmap-correlogram",
@@ -1017,7 +1301,10 @@
     "of": "heatmap",
     "variant": "Correlogram",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "relationship"
+    ]
   },
   {
     "slug": "heatmap-density",
@@ -1029,7 +1316,11 @@
     "of": "heatmap",
     "variant": "2D density",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution",
+      "relationship"
+    ]
   },
   {
     "slug": "scatter-punch-card",
@@ -1041,7 +1332,10 @@
     "of": "scatter",
     "variant": "Punch card",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "scatter-beeswarm",
@@ -1053,7 +1347,10 @@
     "of": "scatter",
     "variant": "Beeswarm",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "distribution"
+    ]
   },
   {
     "slug": "scatter-spiral",
@@ -1065,7 +1362,10 @@
     "of": "scatter",
     "variant": "Spiral",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "scatter-events",
@@ -1077,7 +1377,10 @@
     "of": "scatter",
     "variant": "Timeline",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "funnel-sideways",
@@ -1089,7 +1392,10 @@
     "of": "funnel",
     "variant": "Sideways",
     "width": 600,
-    "height": 400
+    "height": 400,
+    "shows": [
+      "flow"
+    ]
   },
   {
     "slug": "themes",
@@ -1101,7 +1407,8 @@
     "of": "",
     "variant": "",
     "width": 320,
-    "height": 200
+    "height": 200,
+    "shows": []
   },
   {
     "slug": "sparkline",
@@ -1113,7 +1420,8 @@
     "of": "",
     "variant": "",
     "width": 240,
-    "height": 60
+    "height": 60,
+    "shows": []
   },
   {
     "slug": "stat-tile",
@@ -1125,7 +1433,8 @@
     "of": "",
     "variant": "",
     "width": 320,
-    "height": 160
+    "height": 160,
+    "shows": []
   },
   {
     "slug": "number-tile",
@@ -1137,7 +1446,8 @@
     "of": "",
     "variant": "",
     "width": 200,
-    "height": 60
+    "height": 60,
+    "shows": []
   },
   {
     "slug": "benchmark",
@@ -1149,7 +1459,8 @@
     "of": "",
     "variant": "",
     "width": 520,
-    "height": 220
+    "height": 220,
+    "shows": []
   },
   {
     "slug": "dashboard",
@@ -1161,7 +1472,8 @@
     "of": "",
     "variant": "",
     "width": 800,
-    "height": 400
+    "height": 400,
+    "shows": []
   },
   {
     "slug": "pie-diagram",
@@ -1173,7 +1485,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "whole"
+    ]
   },
   {
     "slug": "sequence-diagram",
@@ -1185,7 +1500,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "flow"
+    ]
   },
   {
     "slug": "flowchart-diagram",
@@ -1197,7 +1515,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "flow"
+    ]
   },
   {
     "slug": "class-diagram",
@@ -1209,7 +1530,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "structure"
+    ]
   },
   {
     "slug": "state-diagram",
@@ -1221,7 +1545,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "flow"
+    ]
   },
   {
     "slug": "er-diagram",
@@ -1233,7 +1560,11 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "structure",
+      "relationship"
+    ]
   },
   {
     "slug": "requirement-diagram",
@@ -1245,7 +1576,11 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "structure",
+      "relationship"
+    ]
   },
   {
     "slug": "gantt-diagram",
@@ -1257,7 +1592,11 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "time",
+      "flow"
+    ]
   },
   {
     "slug": "xychart-diagram",
@@ -1269,7 +1608,11 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "comparison",
+      "time"
+    ]
   },
   {
     "slug": "quadrant-diagram",
@@ -1281,7 +1624,11 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "relationship",
+      "comparison"
+    ]
   },
   {
     "slug": "radar-diagram",
@@ -1293,7 +1640,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "comparison"
+    ]
   },
   {
     "slug": "timeline-diagram",
@@ -1305,7 +1655,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "time"
+    ]
   },
   {
     "slug": "journey-diagram",
@@ -1317,7 +1670,11 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "flow",
+      "time"
+    ]
   },
   {
     "slug": "kanban-diagram",
@@ -1329,7 +1686,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "flow"
+    ]
   },
   {
     "slug": "packet-diagram",
@@ -1341,7 +1701,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "structure"
+    ]
   },
   {
     "slug": "gitgraph-diagram",
@@ -1353,7 +1716,11 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "time",
+      "flow"
+    ]
   },
   {
     "slug": "mindmap-diagram",
@@ -1365,7 +1732,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "structure"
+    ]
   },
   {
     "slug": "treemap-diagram",
@@ -1377,7 +1747,11 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "whole",
+      "structure"
+    ]
   },
   {
     "slug": "sankey-diagram",
@@ -1389,7 +1763,11 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "flow",
+      "whole"
+    ]
   },
   {
     "slug": "block-diagram",
@@ -1401,7 +1779,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "structure"
+    ]
   },
   {
     "slug": "architecture-diagram",
@@ -1413,7 +1794,10 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "structure"
+    ]
   },
   {
     "slug": "c4-diagram",
@@ -1425,6 +1809,9 @@
     "of": "",
     "variant": "",
     "width": 0,
-    "height": 0
+    "height": 0,
+    "shows": [
+      "structure"
+    ]
   }
 ]

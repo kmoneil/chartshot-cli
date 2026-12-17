@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
@@ -37,9 +39,18 @@ var examplesCommand = Command{
 		"    chartshot examples sequence-diagram > flow.mmd\n" +
 		"    chartshot examples flowchart | chartshot render - --mermaid --txt\n" +
 		"\n" +
-		"--kind chart or --kind diagram lists the one kind.",
+		"--kind chart or --kind diagram lists the one kind.\n" +
+		"\n" +
+		"Pick by what the chart has to show: --shows time lists those that\n" +
+		"show it, charts and diagrams, as the site's gallery picks them:\n" +
+		"comparison (amounts side by side), time (change over it), whole (the\n" +
+		"parts of one), relationship (how two measures go together), flow\n" +
+		"(what moves from where to where), structure (how things are\n" +
+		"arranged) and distribution (how values spread). --json says each\n" +
+		"example's, under shows.",
 	Bind: func(fs *flag.FlagSet) Run {
 		kind := fs.String("kind", "", "list only the examples of `kind`: chart or diagram")
+		shows := fs.String("shows", "", "list only the examples that show `JOB`: comparison, time, whole, relationship, flow, structure or distribution")
 		net := bindNet(fs)
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			if len(inv.Args) > 1 {
@@ -50,6 +61,8 @@ var examplesCommand = Command{
 				return inv.usagef("--kind is chart or diagram, and was given `%s`", *kind)
 			case *kind != "" && len(inv.Args) == 1:
 				return inv.usagef("--kind is for the list: %s is one example, of the kind it is", inv.Args[0])
+			case *shows != "" && len(inv.Args) == 1:
+				return inv.usagef("--shows is for the list: %s is one example", inv.Args[0])
 			}
 			c, rep := net.client(inv)
 			if rep != nil {
@@ -57,7 +70,7 @@ var examplesCommand = Command{
 			}
 			src := &exampleSource{c: c, now: inv.now}
 			if len(inv.Args) == 0 {
-				rep = listExamples(ctx, src, *kind)
+				rep = listExamples(ctx, inv, src, *kind, strings.ToLower(strings.TrimSpace(*shows)))
 			} else {
 				rep = oneExample(ctx, inv, src, inv.Args[0])
 			}
@@ -70,11 +83,17 @@ var examplesCommand = Command{
 }
 
 // listExamples is the list, the charts and then the diagrams, or those
-// of one kind: a line each, and a row each under --json.
-func listExamples(ctx context.Context, src *exampleSource, kind string) *report.Report {
+// of one kind, or those that show job: a line each, and a row each under
+// --json.
+func listExamples(ctx context.Context, inv *Invocation, src *exampleSource, kind, job string) *report.Report {
 	x, err := src.index(ctx)
 	if err != nil {
 		rep := failure(err, src.c.BaseURL)
+		return &rep
+	}
+	if bad := jobMistake(x, job); bad != nil {
+		rep := usage(inv.Command.Name, bad.Detail)
+		rep.Error.Hint = cmp.Or(bad.Hint, rep.Error.Hint)
 		return &rep
 	}
 	rep := &report.Report{}
@@ -87,6 +106,9 @@ func listExamples(ctx context.Context, src *exampleSource, kind string) *report.
 		listed = append(listed, x.Diagrams()...)
 	}
 	for _, e := range listed {
+		if job != "" && !slices.Contains(e.Shows, job) {
+			continue
+		}
 		rep.Examples = append(rep.Examples, report.Example(e))
 		what := e.About
 		if what == "" {
@@ -94,10 +116,32 @@ func listExamples(ctx context.Context, src *exampleSource, kind string) *report.
 		}
 		rows = append(rows, []string{e.Slug, typeColumn(e), what})
 	}
+	if rows == nil && job != "" {
+		// The job is one an example shows (jobMistake): of the other kind.
+		other := map[string]string{examples.KindChart: "diagrams", examples.KindDiagram: "charts"}[kind]
+		rep.Aside = fmt.Sprintf("chartshot examples: no %s shows %s, and %s do: leave out --kind\n", kind, job, other)
+	}
 	var b strings.Builder
 	writeColumns(&b, rows)
 	rep.Text = b.String()
 	return rep
+}
+
+// jobMistake is what is wrong with --shows' job for the list x, or nil:
+// a job no example shows, its near miss named; or a list that says no
+// job, as one kept from before the server said them (its t195) does.
+func jobMistake(x examples.Index, job string) *report.Error {
+	jobs := x.Jobs()
+	switch {
+	case job == "" || slices.Contains(jobs, job):
+		return nil
+	case len(jobs) == 0:
+		return &report.Error{Detail: "--shows picks by what each example shows, and this list of examples says none: it is older than the server's word for it"}
+	}
+	return &report.Error{
+		Detail: fmt.Sprintf("no example shows `%s`%s", job, didYouMean(nearest(job, jobs))),
+		Hint:   "the jobs are " + listed(jobs),
+	}
 }
 
 // oneExample is the option of the example a name means, or the source

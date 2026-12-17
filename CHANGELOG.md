@@ -23,6 +23,11 @@ notes, and will not publish a version without one (RELEASING.md).
   connected scatter, a correlogram, a 2D density, a spiral and an event
   timeline. The guide's choose table offers a map for a value by
   country or state, where it offered a tile map for want of one.
+- `chartshot examples --shows time` lists the examples, charts and
+  diagrams, that show that job, as the site's gallery picks them:
+  comparison, time, whole, relationship, flow, structure or
+  distribution. `--json` gives each example's `shows`, and the
+  built-in examples carry them for when the server cannot be asked.
 - `chartshot csv` and `chartshot panels` take `--check-colors` where
   they draw (`-o chart.png`, `--txt`), as `render` does: the server
   warns also of text under 4.5:1 and of series colours that look alike.

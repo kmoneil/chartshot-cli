@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -353,7 +354,7 @@ func TestExamplesHaveTheDiagrams(t *testing.T) {
 		Option   json.RawMessage
 	}
 	flow, _ := examples.Find("flowchart-diagram")
-	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || len(got.Examples) != 1 || got.Examples[0] != flow ||
+	if err := json.Unmarshal([]byte(o.raw), &got); err != nil || len(got.Examples) != 1 || !reflect.DeepEqual(got.Examples[0], flow) ||
 		got.Source != string(examples.Option(flow)) || got.Option != nil {
 		t.Errorf("%s: %v", o.raw, err)
 	}

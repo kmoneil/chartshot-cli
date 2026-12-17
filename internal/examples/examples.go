@@ -49,6 +49,12 @@ type Example struct {
 	// diagram, whose size is its layout's own.
 	Width  int `json:"width"`
 	Height int `json:"height"`
+	// Shows is what it shows, the jobs the site's gallery picks by:
+	// comparison, time, whole, relationship, flow, structure,
+	// distribution. Empty for the small pictures and an example of no
+	// one job, and in a list written before the server said it (its
+	// t195, 2026-12-16).
+	Shows []string `json:"shows"`
 }
 
 // IsDiagram is whether the example is a diagram in Mermaid, and not a
@@ -84,6 +90,21 @@ func Find(name string) (Example, bool) { return all.Find(name) }
 
 // Names is every built-in slug and chart type (Index.Names).
 func Names() []string { return all.Names() }
+
+// Jobs is every job an example of x shows (Example.Shows), each once,
+// in the order of their names; none for a list that says no job.
+func (x Index) Jobs() []string {
+	var jobs []string
+	for _, e := range x {
+		for _, j := range e.Shows {
+			if !slices.Contains(jobs, j) {
+				jobs = append(jobs, j)
+			}
+		}
+	}
+	slices.Sort(jobs)
+	return jobs
+}
 
 // Diagrams is every example diagram, in the site's order. The slice is
 // the caller's own.

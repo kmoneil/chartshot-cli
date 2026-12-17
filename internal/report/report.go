@@ -397,6 +397,9 @@ type Example struct {
 	Variant string `json:"variant"`
 	Width   int    `json:"width"`
 	Height  int    `json:"height"`
+	// Shows is what it shows: comparison, time, whole, relationship,
+	// flow, structure, distribution; empty for none said.
+	Shows []string `json:"shows"`
 }
 
 // Exit is one exit status as `help --json` gives it.

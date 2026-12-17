@@ -69,7 +69,9 @@ In place of a script (`chartshot skill csv` has each):
   `--ratio`, `--top`.
 
 1. `chartshot examples` lists the examples, one a line with the type of
-   chart it draws. `chartshot examples NAME` prints one option. Start
+   chart it draws; `--shows time` those that show what yours must
+   (comparison, time, whole, relationship, flow, structure,
+   distribution). `chartshot examples NAME` prints one option. Start
    from the nearest one rather than from memory: its keys are ones the
    server reads. When the data is a CSV, `chartshot csv data.csv -o
    data.png` draws it in one call, its columns as the series (`-o
@@ -464,7 +466,8 @@ own example (`effectScatter`); or a form's (`waterfall`, `slope`). Every
 example draws with nothing to warn about. They are the server's, and
 copies built in stand in when it cannot be reached. One drawn at another
 size than 600 by 400 says so on stderr, with the `-w` and `-h` to draw
-it at. `--json` lists them with their family, variants and sizes.
+it at. `--json` lists them with their family, variants, sizes and
+`shows`. `--shows JOB` lists those that show it.
 After the charts come the diagrams, `--kind diagram` for those alone.
 
 ## A diagram from Mermaid: chartshot skill diagram

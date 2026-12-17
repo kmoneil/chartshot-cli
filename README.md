@@ -130,7 +130,9 @@ chartshot render tiles/*.json -d tiles --dpr 2 --html --table > tiles.html
 ```
 
 `chartshot examples` lists an example for each type of chart, and for
-forms built on them (waterfall, slope, sparkline). When the
+forms built on them (waterfall, slope, sparkline); `--shows time`
+those that show change over time, `--shows whole` the parts of one,
+and so on, as the site's gallery picks them. When the
 server cannot draw part of an option as it asks, it says so, a line
 each, with the path in the JSON to fix (`warning
 series[0].itemStyle.color: '#zz' is not a recognised colour`, or text

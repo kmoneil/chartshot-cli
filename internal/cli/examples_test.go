@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -127,9 +128,72 @@ func TestExamplesJSONListsThemWithTheirSizes(t *testing.T) {
 		t.Fatalf("%d examples, option %s", len(got.Examples), got.Option)
 	}
 	for i, e := range everyExample() {
-		if got.Examples[i] != e {
+		if !reflect.DeepEqual(got.Examples[i], e) {
 			t.Errorf("example %d: %+v, want %+v", i, got.Examples[i], e)
 		}
+	}
+}
+
+// --shows lists the examples, charts and diagrams, that show a job, as
+// the site's gallery picks them (t402); --json says each one's.
+func TestExamplesShowsListsThoseThatShowAJob(t *testing.T) {
+	aCacheOfItsOwn(t)
+	srv := serveExamples(t, nil)
+	var flows []string
+	for _, e := range append(examples.All(), examples.Builtin().Diagrams()...) {
+		if slices.Contains(e.Shows, "flow") {
+			flows = append(flows, e.Slug)
+		}
+	}
+	if len(flows) < 5 || !slices.Contains(flows, "sankey") || !slices.Contains(flows, "flowchart-diagram") {
+		t.Fatalf("the built-in examples that show flow: %q", flows)
+	}
+	r := srv.chartshot("examples", "--shows", "Flow")
+	var got []string
+	for _, line := range strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n") {
+		got = append(got, strings.Fields(line)[0])
+	}
+	if r.code != 0 || r.stderr != "" || !slices.Equal(got, flows) {
+		t.Errorf("--shows flow: %q, want %q\n%+v", got, flows, r)
+	}
+	o := parseObject(t, "examples --shows time --json", srv.chartshot("examples", "--shows", "time", "--kind", "chart", "--json"))
+	var listed struct{ Examples []examples.Example }
+	if err := json.Unmarshal([]byte(o.raw), &listed); err != nil || len(listed.Examples) == 0 {
+		t.Fatalf("%v: %s", err, o.raw)
+	}
+	for _, e := range listed.Examples {
+		if !slices.Contains(e.Shows, "time") || e.IsDiagram() {
+			t.Errorf("--shows time --kind chart lists %s, which shows %q", e.Slug, e.Shows)
+		}
+	}
+	// A kind none of whose examples show it is said, the list empty.
+	if r := srv.chartshot("examples", "--shows", "distribution", "--kind", "diagram"); r.code != 0 || r.stdout != "" ||
+		r.stderr != "chartshot examples: no diagram shows distribution, and charts do: leave out --kind\n" {
+		t.Errorf("no diagram: %+v", r)
+	}
+	for argv, want := range map[string]string{
+		"examples --shows tim":      "chartshot examples: no example shows `tim`; did you mean `time`?\nthe jobs are comparison, distribution, flow, relationship, structure, time and whole\n",
+		"examples bar --shows time": "chartshot examples: --shows is for the list: bar is one example\n",
+	} {
+		if r := srv.chartshot(strings.Fields(argv)...); r.code != exitUsage || r.stdout != "" || !strings.HasPrefix(r.stderr, want) {
+			t.Errorf("%s: %+v", argv, r)
+		}
+	}
+}
+
+// A list kept from before the server said what each example shows has
+// no job to pick by, and says so.
+func TestExamplesShowsOfAnOlderList(t *testing.T) {
+	var older examples.Index
+	for _, e := range examples.Builtin() {
+		e.Shows = nil
+		older = append(older, e)
+	}
+	if bad := jobMistake(older, "time"); bad == nil || !strings.Contains(bad.Detail, "this list of examples says none") {
+		t.Errorf("%+v", bad)
+	}
+	if bad := jobMistake(older, ""); bad != nil {
+		t.Errorf("no --shows: %+v", bad)
 	}
 }
 
@@ -161,7 +225,7 @@ func TestExamplesNamePrintsItsOption(t *testing.T) {
 	if err := json.Unmarshal([]byte(o.raw), &got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Examples) != 1 || got.Examples[0] != bar || !json.Valid(got.Option) || !strings.HasPrefix(string(got.Option), `{"`) {
+	if len(got.Examples) != 1 || !reflect.DeepEqual(got.Examples[0], bar) || !json.Valid(got.Option) || !strings.HasPrefix(string(got.Option), `{"`) {
 		t.Errorf("%s", o.raw)
 	}
 }
