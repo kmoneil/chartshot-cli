@@ -28,6 +28,10 @@ notes, and will not publish a version without one (RELEASING.md).
   comparison, time, whole, relationship, flow, structure or
   distribution. `--json` gives each example's `shows`, and the
   built-in examples carry them for when the server cannot be asked.
+- The guide's `chartshot skill option` says how to put the unit on the
+  top number of an axis alone: `showMaxLabel: false` leaves the axis's
+  own out and a `markLine` at the top writes it, now that the server
+  reads `showMaxLabel`, `showMinLabel` and an axis label's `margin`.
 - The guide's `chartshot skill choose` says how a chart makes its
   point, as the site's own advice does: a title that says what it
   shows, the series it is about in colour and the rest grey, series

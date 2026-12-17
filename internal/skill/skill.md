@@ -824,6 +824,12 @@ An option is a JSON object. Most charts need only these keys:
   leaves them out.
 - A label on one point: write that point's value as an object,
   `{"value": 872, "label": {"show": true}}`, among the plain numbers.
+- The unit on the top number alone: `"showMaxLabel": false` in the
+  value axis's `axisLabel` leaves its last number out (`showMinLabel`
+  the first; `margin` sets them off the line), and on a series
+  `"markLine": {"symbol": "none", "lineStyle": {"opacity": 0}, "label":
+  {"position": "start", "distance": 8, "formatter": "45%"}, "data":
+  [{"yAxis": 45}]}` writes it, where `max` 45 is a tick.
 - A release or an outage (`csv --mark`): on the series,
   `"markLine": {"data": [{"name": "v1.0", "xAxis": X}]}` a line,
   `"markArea": {"data": [[{"name": "outage", "xAxis": X1}, {"xAxis":
