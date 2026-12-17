@@ -619,7 +619,7 @@ var csvCommand = Command{
 		fs.Var(&unit, "unit", "the `UNIT` of the numbers, on the axis, the labels and the alt text: ms after each, % right after, $, £ or ¥ before (from the file's numbers, or % from a name such as uptime_pct, when not given); COLUMN=UNIT gives one column its own, as panels in other units want, more after commas or --unit again")
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450, or taller for panels)")
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
-		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow")
+		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow. Names of --by's column order what it draws, a heatmap's rows or a Likert chart's groups (--order Sun for a week from Sunday)")
 		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare, as --by's panels have unless --same-scale=false")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series), side by side where -w and -h are wide, in rows past four", maxPanels))
 		across := fs.Int("across", 0, "with --split, how many panels stand in a row, `N`: three past four when not given, two in a canvas under 480 wide; under 240 wide each, small multiples on one scale")
@@ -1758,8 +1758,9 @@ type csvAsk struct {
 	// ratio is --ratio's pairs, A/B: A drawn as a percent of B; and
 	// sort the order of the rows by the first series, desc or asc.
 	ratio, sort string
-	// order is the names along x in the order asked for.
-	order []string
+	// order is the names along x in the order asked for; byOrder those of
+	// --by's column, the series' or the groups' (byOrdered).
+	order, byOrder []string
 	// sameScale gives --split's panels one y scale; across is --across,
 	// how many stand in a row.
 	sameScale bool
@@ -1894,6 +1895,7 @@ func csvUsage(format string, a ...any) *report.Report {
 // was drawn and the notes on how it will read; or the report of why it
 // cannot be drawn. Each step returns no more than its report.
 func fromCSV(t *csvTable, ask csvAsk) report.Report {
+	ask = ask.byOrdered(t)
 	if ask.kind == "likert" {
 		return t.likert(ask)
 	}
@@ -2015,6 +2017,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count, sides: ask.sides}
 	p.markFrom, p.yGiven, p.yOrder, p.averages, p.perRow = ask.markFrom, ask.y != "", splitNames(ask.y), ask.averages, ask.across
+	p.byOrder = ask.byOrder
 	p.ys = p.drawnOrder()
 	p.lowHigh = map[bool]string{true: cmp.Or(ask.every, t.header[xi])}[ask.aboutMeans()]
 	p.spread, p.points = ask.spread, ask.points
@@ -2548,6 +2551,9 @@ type csvPlot struct {
 	yGiven   bool
 	yOrder   []string
 	averages []int
+	// byOrder is --order's names of --by's column (byOrdered): the rows'
+	// order, before a week's or a year's.
+	byOrder []string
 	// perRow is --across: how many panels stand in a row, 0 for csv's
 	// choice (gridLayout).
 	perRow int

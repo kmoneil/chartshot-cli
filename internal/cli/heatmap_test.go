@@ -253,3 +253,25 @@ func TestCSVHeatmapCountSaysThePlacesDrawn(t *testing.T) {
 		t.Errorf("exit %d: %s", r.code, r.stderr)
 	}
 }
+
+// --order's names that are --by's order what that column draws, the
+// rest after (t438): a heatmap's rows, a week's names before the rest
+// of the week, and a Likert chart's groups, which came in the order
+// first met. x's names stay x's.
+func TestCSVOrderNamesByColumnsNames(t *testing.T) {
+	const owners = "author,area\nana,web\nbo,pkg\nana,docs\nchen,web\nbo,web\nchen,pkg\n"
+	o := optionOf(t, csvIn(owners, "--type", "heatmap", "--count", "-x", "author", "--by", "area", "--order", "chen,pkg"))
+	if x, y := jsonOf(path(t, o, "xAxis", "data")), jsonOf(path(t, o, "yAxis", "data")); x != `["chen","ana","bo"]` || y != `["pkg","web","docs"]` {
+		t.Errorf("x %s, rows %s", x, y)
+	}
+	const week = "hour,day\n9,Tue\n10,Mon\n11,Sun\n12,Wed\n"
+	o = optionOf(t, csvIn(week, "--type", "heatmap", "--count", "-x", "hour", "--by", "day", "--order", "Sun"))
+	if got := jsonOf(path(t, o, "yAxis", "data")); got != `["Sun","Mon","Tue","Wed"]` {
+		t.Errorf("a week from Sunday: %s", got)
+	}
+	const survey = "id,role,q\n1,ops,Agree\n2,dev,Disagree\n3,data,Agree\n4,dev,Agree\n"
+	o = optionOf(t, csvIn(survey, "--type", "likert", "-y", "q", "--by", "role", "--order", "data,dev"))
+	if got := jsonOf(path(t, o, "yAxis", "data")); got != `["data (n=1)","dev (n=2)","ops (n=1)"]` {
+		t.Errorf("Likert groups: %s", got)
+	}
+}

@@ -201,6 +201,10 @@ notes, and will not publish a version without one (RELEASING.md).
   hours are filled in counts the places drawn and says how many no row
   is at (`24 names counted from 300 rows, 6 of them at no row`), where
   it said 18 of a chart of 24.
+- `chartshot csv --order` orders the names of `--by`'s column too: a
+  heatmap's rows (`--order Sun` for a week from Sunday), a Likert
+  chart's groups and a long table's series, the rest after; they came
+  in the order first met, and only a file sorted by hand changed it.
 - `chartshot csv --type heatmap --share` draws each cell at its own
   share, rounded to its nearest, and its labels to the same places
   (`89.0%` beside `88.2%`), where cells were moved so each row added to

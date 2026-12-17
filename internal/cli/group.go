@@ -102,7 +102,7 @@ const countName = "count"
 // ones, or with by, a column for each name in that column, a one where
 // the row has that name; the names in the order they are met. Summed by
 // name or by period, as any column is, a one a row is a count.
-func (t *csvTable) ones(xi int, by string) (*csvTable, *report.Report) {
+func (t *csvTable) ones(xi int, by string, order []string) (*csvTable, *report.Report) {
 	out := &csvTable{shown: t.shown, header: []string{t.header[xi], countName}, lines: t.lines, above: t.above, below: t.below, clock: t.clock}
 	if by == "" {
 		for _, row := range t.rows {
@@ -123,6 +123,8 @@ func (t *csvTable) ones(xi int, by string) (*csvTable, *report.Report) {
 			names = append(names, name)
 		}
 	}
+	// --order's names of this column first (byOrdered, t438).
+	names = inOrder(names, order)
 	out.header = append([]string{t.header[xi]}, names...)
 	for _, row := range t.rows {
 		cells := make([]string, 1+len(names))
@@ -147,7 +149,7 @@ func (t *csvTable) toGroup(xi int, ask csvAsk) (_ *csvTable, _ int, by string, d
 	if bad != nil || !ask.count {
 		return t, xi, ask.by, drawn, notes, bad
 	}
-	ones, bad := t.ones(xi, ask.by)
+	ones, bad := t.ones(xi, ask.by, ask.byOrder)
 	return ones, 0, "", drawn, notes, bad
 }
 

@@ -533,7 +533,18 @@ func (t *csvTable) zeroPadded(xi int) int {
 func (p csvPlot) drawnOrder() []int {
 	switch {
 	case p.kind == "heatmap" && p.across:
-		return calendarOrdered(p.t, p.ys)
+		// The week's or the year's order, and --order's names of the
+		// rows first (byOrdered, t438).
+		ys := calendarOrdered(p.t, p.ys)
+		names := make([]string, len(ys))
+		for n, i := range ys {
+			names[n] = p.t.header[i]
+		}
+		out := make([]int, 0, len(ys))
+		for _, name := range inOrder(names, p.byOrder) {
+			out = append(out, ys[slices.Index(names, name)])
+		}
+		return out
 	case p.kind == "candlestick":
 		return p.candleColumns()
 	}

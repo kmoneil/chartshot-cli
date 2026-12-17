@@ -34,6 +34,59 @@ var scales = [][]string{
 	{"not at all", "slightly", "somewhat", "moderately", "very", "extremely"},
 }
 
+// byOrdered is a with --order's names that are names in --by's column
+// taken out of order as byOrder, the order of the series, panels, rows or
+// groups that column draws, the rest after in the order met (t438, Kevin
+// 2026-12-17): a Likert chart's groups and a heatmap's rows came in the
+// order first met, and only a file sorted by hand changed it. A name of
+// x's stays x's; one that is both is x's.
+func (a csvAsk) byOrdered(t *csvTable) csvAsk {
+	if a.by == "" || len(a.order) == 0 {
+		return a
+	}
+	bi, bad := t.column("--by", a.by)
+	if bad != nil {
+		return a
+	}
+	var along, by []string
+	inBy := map[string]bool{}
+	for _, row := range t.rows {
+		inBy[strings.TrimSpace(row[bi])] = true
+	}
+	alongX := map[string]bool{}
+	if xi, bad := t.column("-x", a.x); a.x != "" && bad == nil {
+		for _, row := range t.rows {
+			alongX[strings.TrimSpace(row[xi])] = true
+		}
+	}
+	for _, name := range a.order {
+		if inBy[name] && !alongX[name] {
+			by = append(by, name)
+		} else {
+			along = append(along, name)
+		}
+	}
+	a.order, a.byOrder = along, by
+	return a
+}
+
+// inOrder is names with those of order first, in its order, and the rest
+// after in theirs.
+func inOrder(names, order []string) []string {
+	var out []string
+	for _, n := range order {
+		if slices.Contains(names, n) && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	for _, n := range names {
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // scaleOf is the scale that holds every one of names, which are two or
 // more, or nil.
 func scaleOf(names []string) []string {

@@ -78,6 +78,7 @@ func (t *csvTable) byGroups(qs []int, ask csvAsk) (*csvTable, []int, *likertGrou
 		return nil, nil, nil, invalidCSV(fmt.Sprintf("%s has no row with both a group in %s and an answer to %s", t.shown, by.by, by.question),
 			"--by names the column of groups, and -y the question")
 	}
+	groups = inOrder(groups, ask.byOrder)
 	most := 0
 	for _, g := range groups {
 		most = max(most, len(answers[g]))

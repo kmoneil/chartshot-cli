@@ -36,7 +36,7 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 	if bad != nil || len(ms) == 0 {
 		return nil, nil, nil, nil, bad
 	}
-	wide, names, nameless, bad := t.widen(xi, bi, ms, map[bool]string{true: ask.averaging()}[ask.grouped()])
+	wide, names, nameless, bad := t.widen(xi, bi, ms, map[bool]string{true: ask.averaging()}[ask.grouped()], ask.byOrder)
 	if bad != nil {
 		return nil, nil, nil, nil, bad
 	}
@@ -531,23 +531,8 @@ func (t *csvTable) measure(xi, bi int, y string) (ms []int, others []string, bad
 // in t does. A row with no name is left out, and its line is in
 // nameless; a name twice beside one x is an error: --by draws one value
 // for each.
-func (t *csvTable) widen(xi, bi int, ms []int, how string) (wide *csvTable, names []string, nameless []int, bad *report.Report) {
-	// column is each row's column in wide, found over every row before
-	// any is written, so each name has one; 0 for a row with no name.
-	column := make([]int, len(t.rows))
-	known := map[string]int{}
-	for r, row := range t.rows {
-		name := strings.TrimSpace(row[bi])
-		if name == "" {
-			nameless = append(nameless, t.lines[r])
-			continue
-		}
-		if known[name] == 0 {
-			names = append(names, name)
-			known[name] = len(names)
-		}
-		column[r] = known[name]
-	}
+func (t *csvTable) widen(xi, bi int, ms []int, how string, order []string) (wide *csvTable, names []string, nameless []int, bad *report.Report) {
+	names, column, nameless := t.wideColumns(bi, order)
 	if len(names) == 0 {
 		return nil, nil, nil, invalidCSV(fmt.Sprintf("%s's %s has no names to draw a series for", t.shown, t.header[bi]), "")
 	}
@@ -584,6 +569,31 @@ func (t *csvTable) widen(xi, bi int, ms []int, how string) (wide *csvTable, name
 	}
 	wide.averageRuns(runs, how, t.places(ms), len(ms))
 	return wide, names, nameless, nil
+}
+
+// wideColumns is the names of column bi, in the order met but those of
+// order first, in its order (byOrdered); each row's column in the table
+// widen makes, from 1, found over every row before any is written so
+// each name has one, 0 for a row with no name; and those rows' lines.
+func (t *csvTable) wideColumns(bi int, order []string) (names []string, column []int, nameless []int) {
+	column = make([]int, len(t.rows))
+	for r, row := range t.rows {
+		name := strings.TrimSpace(row[bi])
+		if name == "" {
+			nameless = append(nameless, t.lines[r])
+			continue
+		}
+		if !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	names = inOrder(names, order)
+	for r, row := range t.rows {
+		if name := strings.TrimSpace(row[bi]); name != "" {
+			column[r] = slices.Index(names, name) + 1
+		}
+	}
+	return names, column, nameless
 }
 
 // averageRuns is --mean's or --median's of a long table's names beside
