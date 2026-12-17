@@ -1,10 +1,10 @@
 {
-  "title": {"text": "Revenue by region and plan, in $ thousands", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "title": {"text": "Team plans bring half the Americas' revenue", "subtext": "Revenue by region and plan, $ thousand", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
   "color": ["#8fb8f0", "#f2c078", "#8fd4b8", "#d3d7de"],
   "series": [{
     "type": "marimekko",
     "name": "Revenue",
-    "left": 48, "right": 20, "top": 52, "bottom": 44, "gap": 3,
+    "left": 48, "right": 20, "top": 68, "bottom": 44, "gap": 3,
     "label": {"formatter": "{b} {d}%", "color": "#0d1220", "fontSize": 11},
     "columnLabel": {"formatter": "{b}  {c}"},
     "data": [

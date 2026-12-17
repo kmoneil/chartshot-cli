@@ -15,8 +15,23 @@ notes, and will not publish a version without one (RELEASING.md).
   charts spent or a key refused does, and the rest are `not_asked`. They
   are paced to the plan as `render`'s are, and `--json` has a row for
   each in `inputs`, its `result` `checked`, `failed` or `not_asked`.
+- Fourteen more built-in examples, the server's: a map shaded by value
+  (`map`), bubbles on a map (`map-bubbles`) and routes on one
+  (`map-routes`), as the server now draws a map series and the geo
+  component over the world, the US or Europe; and a wind rose, a tape
+  diagram, concentric rings, a cycle, an arc diagram, a fan chart, a
+  connected scatter, a correlogram, a 2D density, a spiral and an event
+  timeline. The guide's choose table offers a map for a value by
+  country or state, where it offered a tile map for want of one.
 
 ### Changed
+
+- `chartshot capabilities` prints a table too wide for a line as a
+  block an item, each field on a line of its own: the server's new
+  `maps`, every region of each in one cell, ran thousands of characters
+  on a line, each map's sentence padded to the longest.
+- The built-in examples' titles say what each chart shows ("Patrol
+  alone costs more than all the parks"), as the server's now do.
 
 - `chartshot csv` draws each point's symbol on a line that shows them
   (24 rows or fewer, or `--labels all`), with `showAllSymbol: true`. At

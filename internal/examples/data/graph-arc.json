@@ -1,0 +1,33 @@
+{
+  "title": {"text": "Every later chapter refers back to Options", "subtext": "References between a guide's chapters, each as thick as its count",
+            "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "series": [{
+    "type": "graph", "layout": "none", "left": 48, "right": 48, "top": 96,
+    "symbolSize": 12, "itemStyle": {"color": "#8a93a3"},
+    "label": {"show": true, "position": "bottom", "distance": 8},
+    "lineStyle": {"color": "rgba(138, 147, 163, 0.6)", "curveness": 0.8},
+    "data": [{"name": "Intro", "x": 0, "y": 0}, {"name": "Install", "x": 1, "y": 0},
+             {"name": "Options", "x": 2, "y": 0, "symbolSize": 18, "itemStyle": {"color": "#075fc9"}, "label": {"color": "#075fc9", "fontWeight": "bold"}},
+             {"name": "Axes", "x": 3, "y": 0}, {"name": "Series", "x": 4, "y": 0}, {"name": "Labels", "x": 5, "y": 0},
+             {"name": "Themes", "x": 6, "y": 0}, {"name": "Export", "x": 7, "y": 0}, {"name": "Errors", "x": 8, "y": 0},
+             {"name": "Recipes", "x": 9, "y": 0},
+             {"name": "above", "x": 4.5, "y": -4, "symbolSize": 0, "label": {"show": false}}],
+    "links": [
+      {"source": "Options", "target": "Axes", "lineStyle": {"width": 6, "color": "rgba(7, 95, 201, 0.7)"}},
+      {"source": "Options", "target": "Series", "lineStyle": {"width": 8, "color": "rgba(7, 95, 201, 0.7)"}},
+      {"source": "Options", "target": "Labels", "lineStyle": {"width": 5, "color": "rgba(7, 95, 201, 0.7)"}},
+      {"source": "Options", "target": "Themes", "lineStyle": {"width": 4, "color": "rgba(7, 95, 201, 0.7)"}},
+      {"source": "Options", "target": "Export", "lineStyle": {"width": 3, "color": "rgba(7, 95, 201, 0.7)"}},
+      {"source": "Options", "target": "Errors", "lineStyle": {"width": 5, "color": "rgba(7, 95, 201, 0.7)"}},
+      {"source": "Options", "target": "Recipes", "lineStyle": {"width": 7, "color": "rgba(7, 95, 201, 0.7)"}},
+      {"source": "Install", "target": "Export", "lineStyle": {"width": 2}},
+      {"source": "Install", "target": "Errors", "lineStyle": {"width": 3}},
+      {"source": "Axes", "target": "Series", "lineStyle": {"width": 3}},
+      {"source": "Series", "target": "Labels", "lineStyle": {"width": 4}},
+      {"source": "Labels", "target": "Themes", "lineStyle": {"width": 2}},
+      {"source": "Intro", "target": "Recipes", "lineStyle": {"width": 1.5}},
+      {"source": "Series", "target": "Recipes", "lineStyle": {"width": 3}},
+      {"source": "Export", "target": "Recipes", "lineStyle": {"width": 2}}
+    ]
+  }]
+}

@@ -1,0 +1,19 @@
+{
+  "title": {"text": "Three users in four are in North America or Europe", "subtext": "Active users by city", "left": 16, "top": 12,
+            "textStyle": {"fontSize": 16}},
+  "aria": {"label": {"description": "A world map with a bubble for each city's active users: San Francisco 320, New York 280, London 210, Berlin 150, Bangalore 140, Paris 120, Tokyo 110, Toronto 90, São Paulo 60 and Sydney 50."}},
+  "geo": {"map": "world", "left": 16, "right": 16, "top": 72, "bottom": 16},
+  "visualMap": {"show": false, "dimension": 2, "min": 50, "max": 320, "inRange": {"symbolSize": [8, 34]}},
+  "series": [
+    {"type": "scatter",
+     "coordinateSystem": "geo",
+     "itemStyle": {"color": "rgba(7, 95, 201, 0.7)", "borderColor": "#ffffff", "borderWidth": 1},
+     "data": [
+       {"name": "San Francisco", "value": [-122.42, 37.77, 320]}, {"name": "New York", "value": [-74.0, 40.71, 280]},
+       {"name": "Toronto", "value": [-79.38, 43.65, 90]}, {"name": "London", "value": [-0.13, 51.51, 210]},
+       {"name": "Berlin", "value": [13.4, 52.52, 150]}, {"name": "Paris", "value": [2.35, 48.86, 120]},
+       {"name": "Bangalore", "value": [77.59, 12.97, 140]}, {"name": "Tokyo", "value": [139.69, 35.69, 110]},
+       {"name": "São Paulo", "value": [-46.63, -23.55, 60]}, {"name": "Sydney", "value": [151.21, -33.87, 50]}
+     ]}
+  ]
+}

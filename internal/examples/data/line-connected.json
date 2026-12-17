@@ -1,0 +1,24 @@
+{
+  "title": {"text": "Each release drew faster, until 0.6 grew the binary", "subtext": "Median render time against binary size, release by release",
+            "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "grid": {"left": 56, "right": 32, "top": 72, "bottom": 52},
+  "xAxis": {"type": "value", "name": "Median render time, ms", "nameLocation": "middle", "nameGap": 30, "min": 4, "max": 13, "inverse": true},
+  "yAxis": {"type": "value", "name": "Binary, MB", "min": 7, "max": 14, "nameLocation": "middle", "nameGap": 36},
+  "series": [
+    {"type": "line",
+     "symbolSize": 8,
+     "lineStyle": {"color": "#075fc9", "width": 2},
+     "itemStyle": {"color": "#075fc9"},
+     "label": {"show": true, "formatter": "{b}", "position": "top"},
+     "data": [
+       {"name": "0.1", "value": [12.0, 8.1]},
+       {"name": "0.2", "value": [9.5, 8.4]},
+       {"name": "0.3", "value": [8.1, 8.9]},
+       {"name": "0.4", "value": [6.8, 9.2], "label": {"position": "bottom"}},
+       {"name": "0.5", "value": [6.2, 9.6], "label": {"position": "left"}},
+       {"name": "0.6", "value": [5.9, 12.8], "label": {"position": "right"}},
+       {"name": "0.7", "value": [5.1, 11.2]},
+       {"name": "0.8", "value": [4.4, 10.1], "label": {"position": "bottom"}}
+     ]}
+  ]
+}

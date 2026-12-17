@@ -1,0 +1,19 @@
+{
+  "title": {"text": "We can win $40M of a $4.2B market", "subtext": "Market size: all of it, what we can serve, what we can win",
+            "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "aria": {"label": {"description": "Three circles inside one another: the total market, $4.2B; the part we can serve, $600M; and the part we can win, $40M."}},
+  "series": [
+    {"name": "Total market", "type": "pie", "radius": 150, "center": [300, 228], "startAngle": 270,
+     "itemStyle": {"color": "rgba(7, 95, 201, 0.14)"},
+     "label": {"position": "inside", "formatter": "Total market\n$4.2B", "fontSize": 13, "lineHeight": 18},
+     "data": [{"name": "Total market", "value": 1}]},
+    {"name": "We can serve", "type": "pie", "radius": 98, "center": [300, 280], "startAngle": 270,
+     "itemStyle": {"color": "rgba(7, 95, 201, 0.32)"},
+     "label": {"position": "inside", "formatter": "We can serve\n$600M", "fontSize": 13, "lineHeight": 18},
+     "data": [{"name": "We can serve", "value": 1}]},
+    {"name": "We can win", "type": "pie", "radius": 44, "center": [300, 334],
+     "itemStyle": {"color": "#075fc9"},
+     "label": {"position": "center", "formatter": "We can win\n$40M", "fontSize": 13, "lineHeight": 18, "color": "#ffffff", "fontWeight": "bold"},
+     "data": [{"name": "We can win", "value": 1}]}
+  ]
+}

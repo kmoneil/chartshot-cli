@@ -1,0 +1,26 @@
+{
+  "title": {"text": "Signups peak every December, and higher each year", "subtext": "Signups a month, 2021 to 2026: a year a turn, from the middle out",
+            "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "aria": {"label": {"description": "Six years of a month's signups wound a year a turn: each December's dot is the largest of its year, and each turn's dots are larger than the last."}},
+  "polar": {"center": ["50%", "57%"], "radius": [0, "76%"]},
+  "angleAxis": {"type": "category", "startAngle": 90, "clockwise": true, "boundaryGap": false,
+                "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+                "axisLine": {"lineStyle": {"color": "rgba(128, 128, 128, 0.4)"}}, "axisTick": {"show": false},
+                "splitLine": {"show": true, "lineStyle": {"color": "rgba(128, 128, 128, 0.15)"}}},
+  "radiusAxis": {"type": "value", "min": 0, "max": 84, "show": false},
+  "visualMap": {"show": false, "dimension": 2, "seriesIndex": 1, "min": 25, "max": 160,
+                "inRange": {"symbolSize": [5, 26], "color": ["rgba(7, 95, 201, 0.25)", "#075fc9"]}},
+  "dataset": {"source": [
+    [12, 0, 28], [13, 1, 30], [14, 2, 36], [15, 3, 40], [16, 4, 34], [17, 5, 35], [18, 6, 37], [19, 7, 30], [20, 8, 36], [21, 9, 42], [22, 10, 49], [23, 11, 55],
+             [24, 0, 43], [25, 1, 45], [26, 2, 42], [27, 3, 47], [28, 4, 51], [29, 5, 52], [30, 6, 42], [31, 7, 46], [32, 8, 54], [33, 9, 50], [34, 10, 59], [35, 11, 80],
+             [36, 0, 59], [37, 1, 50], [38, 2, 58], [39, 3, 64], [40, 4, 58], [41, 5, 58], [42, 6, 59], [43, 7, 63], [44, 8, 61], [45, 9, 68], [46, 10, 79], [47, 11, 94],
+             [48, 0, 64], [49, 1, 65], [50, 2, 75], [51, 3, 71], [52, 4, 75], [53, 5, 75], [54, 6, 64], [55, 7, 69], [56, 8, 79], [57, 9, 86], [58, 10, 89], [59, 11, 119],
+             [60, 0, 80], [61, 1, 70], [62, 2, 81], [63, 3, 88], [64, 4, 93], [65, 5, 81], [66, 6, 81], [67, 7, 86], [68, 8, 86], [69, 9, 94], [70, 10, 109], [71, 11, 144],
+             [72, 0, 85], [73, 1, 86], [74, 2, 98], [75, 3, 94], [76, 4, 100], [77, 5, 98], [78, 6, 97], [79, 7, 92], [80, 8, 103], [81, 9, 113], [82, 10, 119], [83, 11, 158]
+  ]},
+  "series": [
+    {"type": "line", "coordinateSystem": "polar", "encode": {"radius": 0, "angle": 1}, "symbol": "none", "smooth": true,
+     "lineStyle": {"color": "rgba(128, 128, 128, 0.35)", "width": 1}},
+    {"name": "Signups", "type": "scatter", "coordinateSystem": "polar", "encode": {"radius": 0, "angle": 1}}
+  ]
+}

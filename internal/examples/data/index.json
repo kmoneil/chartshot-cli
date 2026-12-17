@@ -348,6 +348,42 @@
     "height": 400
   },
   {
+    "slug": "map",
+    "name": "Map",
+    "kind": "chart",
+    "type": "map",
+    "family": "other",
+    "about": "Regions shaded by value: where something is most, on a map of the world, the US or Europe.",
+    "of": "",
+    "variant": "Shaded",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "map-bubbles",
+    "name": "Bubble map",
+    "kind": "chart",
+    "type": "scatter",
+    "family": "",
+    "about": "",
+    "of": "map",
+    "variant": "Bubbles",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "map-routes",
+    "name": "Connection map",
+    "kind": "chart",
+    "type": "lines",
+    "family": "",
+    "about": "",
+    "of": "map",
+    "variant": "Routes",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "line-steps",
     "name": "Step line",
     "kind": "chart",
@@ -432,6 +468,18 @@
     "height": 400
   },
   {
+    "slug": "bar-windrose",
+    "name": "Wind rose",
+    "kind": "chart",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Wind rose",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "scatter-groups",
     "name": "Scatter in groups",
     "kind": "chart",
@@ -476,6 +524,18 @@
     "about": "",
     "of": "pie",
     "variant": "Half donut",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "pie-concentric",
+    "name": "Concentric",
+    "kind": "chart",
+    "type": "pie",
+    "family": "",
+    "about": "",
+    "of": "pie",
+    "variant": "Concentric",
     "width": 600,
     "height": 400
   },
@@ -536,6 +596,30 @@
     "about": "",
     "of": "graph",
     "variant": "Force",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "graph-cycle",
+    "name": "Cycle",
+    "kind": "chart",
+    "type": "graph",
+    "family": "",
+    "about": "",
+    "of": "graph",
+    "variant": "Cycle",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "graph-arc",
+    "name": "Arc diagram",
+    "kind": "chart",
+    "type": "graph",
+    "family": "",
+    "about": "",
+    "of": "graph",
+    "variant": "Arc",
     "width": 600,
     "height": 400
   },
@@ -624,6 +708,18 @@
     "height": 400
   },
   {
+    "slug": "line-fan",
+    "name": "Fan chart",
+    "kind": "chart",
+    "type": "line",
+    "family": "",
+    "about": "",
+    "of": "line",
+    "variant": "Fan",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "line-annotated",
     "name": "Annotated lines",
     "kind": "chart",
@@ -692,6 +788,18 @@
     "about": "",
     "of": "line",
     "variant": "ROC curve",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "line-connected",
+    "name": "Connected scatter",
+    "kind": "chart",
+    "type": "line",
+    "family": "",
+    "about": "",
+    "of": "line",
+    "variant": "Connected",
     "width": 600,
     "height": 400
   },
@@ -816,6 +924,18 @@
     "height": 400
   },
   {
+    "slug": "bar-tape",
+    "name": "Tape diagram",
+    "kind": "chart",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Tape",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "heatmap-scale",
     "name": "Heatmap with its scale",
     "kind": "chart",
@@ -888,6 +1008,30 @@
     "height": 400
   },
   {
+    "slug": "heatmap-correlogram",
+    "name": "Correlogram",
+    "kind": "chart",
+    "type": "heatmap",
+    "family": "",
+    "about": "",
+    "of": "heatmap",
+    "variant": "Correlogram",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "heatmap-density",
+    "name": "2D density",
+    "kind": "chart",
+    "type": "heatmap",
+    "family": "",
+    "about": "",
+    "of": "heatmap",
+    "variant": "2D density",
+    "width": 600,
+    "height": 400
+  },
+  {
     "slug": "scatter-punch-card",
     "name": "Punch card",
     "kind": "chart",
@@ -908,6 +1052,30 @@
     "about": "",
     "of": "scatter",
     "variant": "Beeswarm",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "scatter-spiral",
+    "name": "Spiral",
+    "kind": "chart",
+    "type": "line",
+    "family": "",
+    "about": "",
+    "of": "scatter",
+    "variant": "Spiral",
+    "width": 600,
+    "height": 400
+  },
+  {
+    "slug": "scatter-events",
+    "name": "Event timeline",
+    "kind": "chart",
+    "type": "scatter",
+    "family": "",
+    "about": "",
+    "of": "scatter",
+    "variant": "Timeline",
     "width": 600,
     "height": 400
   },

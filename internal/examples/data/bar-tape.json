@@ -1,0 +1,39 @@
+{
+  "aria": {"label": {"description": "Two tapes in units of 300 accounts: free is three units, 900, and paid is one, 300."}},
+  "title": {"text": "Three free accounts for every paid one", "subtext": "1,200 accounts, in units of 300", "left": 16, "top": 12,
+            "textStyle": {"fontSize": 14}},
+  "grid": {"left": 72, "right": 72, "top": 96, "bottom": 96},
+  "xAxis": {"type": "value", "show": false, "max": 900},
+  "yAxis": [
+    {"type": "category",
+     "inverse": true,
+     "data": ["Free", "Paid"],
+     "axisLine": {"show": false},
+     "axisTick": {"show": false},
+     "axisLabel": {"fontSize": 14}},
+    {"type": "category",
+     "inverse": true,
+     "data": ["900", "300"],
+     "axisLine": {"show": false},
+     "axisTick": {"show": false},
+     "axisLabel": {"fontSize": 14, "fontWeight": "bold"}}
+  ],
+  "series": [
+    {"type": "bar",
+     "stack": "tape",
+     "barWidth": 44,
+     "itemStyle": {"color": "rgba(7, 95, 201, 0.3)", "borderColor": "#075fc9", "borderWidth": 2},
+     "label": {"show": true, "formatter": "300"},
+     "data": [300, {"value": 300, "itemStyle": {"color": "#075fc9"}, "label": {"color": "#ffffff"}}]},
+    {"type": "bar",
+     "stack": "tape",
+     "itemStyle": {"color": "rgba(7, 95, 201, 0.3)", "borderColor": "#075fc9", "borderWidth": 2},
+     "label": {"show": true, "formatter": "300"},
+     "data": [300, "-"]},
+    {"type": "bar",
+     "stack": "tape",
+     "itemStyle": {"color": "rgba(7, 95, 201, 0.3)", "borderColor": "#075fc9", "borderWidth": 2},
+     "label": {"show": true, "formatter": "300"},
+     "data": [300, "-"]}
+  ]
+}

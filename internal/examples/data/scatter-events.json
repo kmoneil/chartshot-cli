@@ -1,0 +1,23 @@
+{
+  "aria": {"label": {"description": "Six releases in 2026: 0.1 in January, 0.2 in March, 0.3 in June, 0.4 in September, 0.5 in October and 0.6 in December."}},
+  "title": {"text": "Three of the year's six releases came after September", "subtext": "Releases in 2026", "left": 16, "top": 12,
+            "textStyle": {"fontSize": 14}},
+  "singleAxis": {"type": "time", "top": 250, "height": 40, "left": 40, "right": 40, "min": "2026-01-01", "max": "2026-12-31",
+                 "axisLabel": {"formatter": "{MMM}"}, "splitLine": {"show": false}},
+  "series": [
+    {"type": "scatter",
+     "coordinateSystem": "singleAxis",
+     "symbolSize": 12,
+     "itemStyle": {"color": "#075fc9"},
+     "label": {"show": true, "formatter": "{b}", "fontSize": 12, "lineHeight": 16},
+     "labelLine": {"show": true},
+     "data": [
+       {"name": "0.1\nIn public", "value": ["2026-01-20"], "label": {"position": "top", "distance": 24}},
+       {"name": "0.2\nSVG", "value": ["2026-03-11"], "label": {"position": "top", "distance": 84}},
+       {"name": "0.3\nThemes", "value": ["2026-06-02"], "label": {"position": "top", "distance": 24}},
+       {"name": "0.4\nText", "value": ["2026-09-15"], "label": {"position": "top", "distance": 84}},
+       {"name": "0.5\nMermaid", "value": ["2026-10-27"], "label": {"position": "top", "distance": 24}},
+       {"name": "0.6\nGIFs", "value": ["2026-12-08"], "label": {"position": "top", "distance": 84}}
+     ]}
+  ]
+}

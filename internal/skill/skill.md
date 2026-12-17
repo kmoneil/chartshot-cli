@@ -738,8 +738,8 @@ example to start from.
 | how values spread | a histogram for one set; boxplots or violins to compare sets; a beeswarm to show every point | `bar-histogram`, `boxplot`, `violin`, `scatter-beeswarm` |
 | a value and the range around it | bars with error bars; a forest plot | `bar-error`, csv's --low |
 | a value for each cell of a grid, or each day | a heatmap with its scale, or a calendar (`csv --type calendar`) | `heatmap-scale`, `calendar` |
-| a value for each state, with no map | a tile map, a square a state | `heatmap-tiles` |
-| routes between places | lines | `lines` |
+| a value for each country or state | a shaded map (world, USA, europe); a tile map, a square each | `map`, `heatmap-tiles` |
+| routes between places | lines, on a map or not | `map-routes`, `lines` |
 | stages that narrow | a funnel | `funnel` |
 | one number against its scale | a gauge; rings for a few goals side by side | `gauge`, `bar-rings` |
 | where an amount goes | a sankey (`csv --type sankey` from a table) | `sankey` |
@@ -846,7 +846,7 @@ an option (not those inside a series), its themes, and what does not
 draw here, which is current. Among them: what shows
 only on hover, click or drag (tooltips, emphasis, brushing); a formatter that is a
 function (a template string such as `"{b}: {c}"` works, and in a label
-`{@column}` prints a dataset column by its name); maps; and in a
+`{@column}` prints a dataset column by its name); a map not among its `maps`; and in a
 PNG, characters its fonts lack (emoji, Arabic; CJK in a diagram): boxes, and a
 warning (an SVG draws them in its viewer's fonts, a chart's alike in a
 browser, Preview or a slide; `validate --svg` checks as for one).
@@ -859,8 +859,9 @@ label or a `markPoint` takes. A formatter function becomes a template
 (`"{b}: {c}"`; an axis's `"${value}"`, a time axis's `"{d} {MMM}"`), or
 on one point its text: `{"value": 1200, "label": {"show": true,
 "formatter": "1,200"}}`. A custom series becomes `graphic` shapes
-(`rect`, `circle`, `line`, `polygon`) or a `markArea`; a map, a tile
-map (`heatmap-tiles`) or `lines`.
+(`rect`, `circle`, `line`, `polygon`) or a `markArea`; a map of its
+own outline becomes `world`, `USA` or `europe` (as `map`), or a tile
+map (`heatmap-tiles`).
 
 Without an account an option holds up to 40,000 values, more than 600
 pixels can show: sum or sample them first.

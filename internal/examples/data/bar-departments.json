@@ -1,14 +1,14 @@
 {
   "color": ["#075fc9", "#cf7e05", "#189772"],
-  "title": {"text": "City budget, by department", "left": 16, "top": 14, "textStyle": {"fontSize": 16}},
-  "grid": {"left": 56, "right": 16, "top": 72, "bottom": 64},
+  "title": {"text": "Patrol alone costs more than all the parks", "subtext": "City budget by department, $ million", "left": 16, "top": 14, "textStyle": {"fontSize": 16}},
+  "grid": {"left": 56, "right": 16, "top": 76, "bottom": 64},
   "xAxis": [
     {"type": "category", "axisTick": {"show": false}, "axisLabel": {"interval": 0},
      "data": ["Patrol", "Detectives", "Training", "Upkeep", "Programs", "Pools", "Paving", "Signals", "Snow"]},
     {"type": "category", "position": "bottom", "offset": 24, "data": ["Police", "Parks", "Streets"],
      "axisLine": {"show": false}, "axisTick": {"show": false}, "axisLabel": {"fontWeight": "bold"}}
   ],
-  "yAxis": {"type": "value", "name": "$ million"},
+  "yAxis": {"type": "value"},
   "series": [
     {"name": "Police", "type": "bar", "stack": "department", "data": [42, 18, 6, "-", "-", "-", "-", "-", "-"]},
     {"name": "Parks", "type": "bar", "stack": "department", "data": ["-", "-", "-", 12, 9, 7, "-", "-", "-"]},

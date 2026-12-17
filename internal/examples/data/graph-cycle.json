@@ -1,0 +1,14 @@
+{
+  "title": {"text": "Each release starts from what the last one taught", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "series": [{
+    "type": "graph", "layout": "none", "top": 76, "bottom": 52,
+    "symbolSize": 78, "itemStyle": {"color": "#075fc9"},
+    "label": {"show": true, "position": "inside", "color": "#ffffff", "fontSize": 14, "fontWeight": "bold"},
+    "edgeSymbol": ["none", "arrow"], "edgeSymbolSize": 11,
+    "lineStyle": {"color": "#8a93a3", "width": 2, "curveness": 0.25, "opacity": 1},
+    "data": [{"name": "Plan", "x": 0, "y": -1}, {"name": "Build", "x": 0.951, "y": -0.309}, {"name": "Ship", "x": 0.588, "y": 0.809},
+             {"name": "Measure", "x": -0.588, "y": 0.809}, {"name": "Learn", "x": -0.951, "y": -0.309}],
+    "links": [{"source": "Plan", "target": "Build"}, {"source": "Build", "target": "Ship"}, {"source": "Ship", "target": "Measure"},
+              {"source": "Measure", "target": "Learn"}, {"source": "Learn", "target": "Plan"}]
+  }]
+}

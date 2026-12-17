@@ -48,7 +48,10 @@ func TestCapabilitiesPrintsTheServersAnswer(t *testing.T) {
 		"  perMinute           30         60         300\n",
 		"  perDay              100        250        none\n",
 		"  animatedPixels      1000000    2000000    4000000\n",
-		"\nwhat does not draw here:\n  - The map series and the geo component:",
+		"\nwhat does not draw here:\n  - A map of an outline of your own:",
+		// The maps' regions are too many for a table's cell: a block a map.
+		"\n  maps\n    world\n      about    The world's countries at 1:110m,",
+		"\n    USA\n      also     us, United States\n      about    The 50 states and DC by name",
 	} {
 		if !strings.Contains(r.stdout, part) {
 			t.Errorf("stdout lacks %q:\n%s", part, r.stdout)
@@ -219,6 +222,30 @@ func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 		"    edges        500        500    500\n"
 	if text != want {
 		t.Errorf("got:\n%s\nwant:\n%s", text, want)
+	}
+}
+
+// A table with a line past wideTable is a block a row, its blank cells
+// left out; one at wideTable is still columns.
+func TestAWideTableIsABlockARow(t *testing.T) {
+	// Ö is two bytes: the width is counted in characters.
+	long := strings.Repeat("Ö", wideTable-len("  a     b  one, "))
+	at := `[{"name":"a","x":"b","regions":["one","` + long + `"]}]`
+	text, err := capabilitiesText(json.RawMessage(`{"maps":` + at + `}`))
+	if want := "\n  maps  x  regions\n  a     b  one, " + long + "\n"; err != nil || text != want {
+		t.Errorf("at the width: %v\n%s\nwant:\n%s", err, text, want)
+	}
+	past := `[{"name":"a","x":"b","regions":["one","` + long + `", "two"]},{"name":"c","regions":[]}]`
+	text, err = capabilitiesText(json.RawMessage(`{"renderer":"r","maps":` + past + `}`))
+	want := "  renderer  r\n" +
+		"\n" +
+		"  maps\n" +
+		"    a\n" +
+		"      x        b\n" +
+		"      regions  one, " + long + ", two\n" +
+		"    c\n"
+	if err != nil || text != want {
+		t.Errorf("past it: %v\n%s\nwant:\n%s", err, text, want)
 	}
 }
 

@@ -1,7 +1,7 @@
 {
-  "title": {"text": "What 250 users said of the API, by share of answers", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "title": {"text": "70% would recommend the API, but its errors puzzle a third", "subtext": "What 250 users said, by share of answers", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
   "legend": {"bottom": 10, "left": "center", "data": ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]},
-  "grid": {"left": 132, "right": 24, "top": 48, "bottom": 48},
+  "grid": {"left": 132, "right": 24, "top": 64, "bottom": 48},
   "xAxis": {"type": "value", "min": -50, "max": 95, "axisLabel": {"show": false}, "splitLine": {"show": false}},
   "yAxis": {"type": "category", "axisTick": {"show": false}, "axisLine": {"show": false}, "data": ["Would recommend", "Fast enough", "Errors make sense", "Setup was quick", "Docs are clear"]},
   "series": [

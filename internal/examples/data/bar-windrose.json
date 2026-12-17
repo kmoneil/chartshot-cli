@@ -1,0 +1,19 @@
+{
+  "title": {"text": "The wind comes most, and hardest, from the southwest", "subtext": "Hours a year from each direction, by wind speed",
+            "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "legend": {"orient": "vertical", "right": 16, "top": "middle", "data": ["Under 10 km/h", "10 to 20", "20 to 30", "Over 30"]},
+  "polar": {"center": ["42%", "57%"], "radius": [0, "72%"]},
+  "angleAxis": {"type": "category", "startAngle": 101.25, "axisTick": {"show": false},
+                "data": ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]},
+  "radiusAxis": {"type": "value", "axisLabel": {"show": false}, "axisLine": {"show": false}, "axisTick": {"show": false}},
+  "series": [
+    {"name": "Under 10 km/h", "type": "bar", "coordinateSystem": "polar", "stack": "speed", "barCategoryGap": "8%",
+     "itemStyle": {"color": "rgba(7, 95, 201, 0.22)"}, "data": [120, 90, 70, 60, 80, 70, 90, 110, 140, 170, 210, 180, 150, 120, 110, 120]},
+    {"name": "10 to 20", "type": "bar", "coordinateSystem": "polar", "stack": "speed",
+     "itemStyle": {"color": "rgba(7, 95, 201, 0.45)"}, "data": [90, 60, 40, 30, 50, 40, 60, 90, 130, 180, 260, 210, 150, 100, 80, 90]},
+    {"name": "20 to 30", "type": "bar", "coordinateSystem": "polar", "stack": "speed",
+     "itemStyle": {"color": "rgba(7, 95, 201, 0.72)"}, "data": [40, 20, 10, 10, 20, 10, 20, 40, 70, 110, 180, 130, 80, 50, 30, 40]},
+    {"name": "Over 30", "type": "bar", "coordinateSystem": "polar", "stack": "speed",
+     "itemStyle": {"color": "#075fc9"}, "data": [10, 5, 0, 0, 5, 0, 5, 10, 20, 40, 90, 60, 30, 10, 5, 10]}
+  ]
+}

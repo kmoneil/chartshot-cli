@@ -1,6 +1,6 @@
 {
-  "title": {"text": "Render time by chart type, ms", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
-  "grid": {"left": 48, "right": 24, "top": 56, "bottom": 40},
+  "title": {"text": "A sankey takes about twice as long as a pie", "subtext": "Render time by chart type, ms", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "grid": {"left": 48, "right": 24, "top": 72, "bottom": 40},
   "xAxis": {"type": "category", "data": ["Bar", "Line", "Pie", "Sankey", "Treemap"], "jitter": 70, "jitterOverlap": false},
   "yAxis": {"type": "value", "min": 0},
   "series": [{

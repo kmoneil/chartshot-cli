@@ -1,0 +1,37 @@
+{
+  "title": {"text": "More than half of Frankfurt's traffic goes to London and Paris",
+            "subtext": "Requests a second from the Frankfurt region, by city", "left": 16, "top": 12, "textStyle": {"fontSize": 16}},
+  "aria": {"label": {"description": "Lines from Frankfurt to the cities it serves in Europe, each as thick as its requests a second: London 340 and Paris 260 of 1,070, then Amsterdam 120 and five under 100."}},
+  "geo": {"map": "europe", "left": 16, "right": 16, "top": 72, "bottom": 16},
+  "series": [
+    {"type": "lines",
+     "coordinateSystem": "geo",
+     "lineStyle": {"curveness": 0.2, "opacity": 0.9},
+     "data": [
+       {"coords": [[8.68, 50.11], [-0.13, 51.51]], "lineStyle": {"width": 8.5, "color": "#075fc9"}},
+       {"coords": [[8.68, 50.11], [2.35, 48.86]], "lineStyle": {"width": 6.5, "color": "#075fc9"}},
+       {"coords": [[8.68, 50.11], [4.9, 52.37]], "lineStyle": {"width": 3.0, "color": "#9aa5b5"}},
+       {"coords": [[8.68, 50.11], [-3.7, 40.42]], "lineStyle": {"width": 2.2, "color": "#9aa5b5"}},
+       {"coords": [[8.68, 50.11], [9.19, 45.46]], "lineStyle": {"width": 2.0, "color": "#9aa5b5"}},
+       {"coords": [[8.68, 50.11], [18.07, 59.33]], "lineStyle": {"width": 1.8, "color": "#9aa5b5"}},
+       {"coords": [[8.68, 50.11], [21.01, 52.23]], "lineStyle": {"width": 1.5, "color": "#9aa5b5"}},
+       {"coords": [[8.68, 50.11], [-6.26, 53.35]], "lineStyle": {"width": 1.2, "color": "#9aa5b5"}}
+     ]},
+    {"type": "scatter",
+     "coordinateSystem": "geo",
+     "symbolSize": 6,
+     "itemStyle": {"color": "#7d8aa0"},
+     "label": {"show": true, "position": "right", "formatter": "{b}", "fontSize": 11},
+     "data": [
+       {"name": "Frankfurt", "value": [8.68, 50.11], "symbolSize": 10},
+       {"name": "London", "value": [-0.13, 51.51], "label": {"position": "left"}},
+       {"name": "Paris", "value": [2.35, 48.86], "label": {"position": "left"}},
+       {"name": "Amsterdam", "value": [4.9, 52.37], "label": {"position": "top"}},
+       {"name": "Madrid", "value": [-3.7, 40.42]},
+       {"name": "Milan", "value": [9.19, 45.46]},
+       {"name": "Stockholm", "value": [18.07, 59.33]},
+       {"name": "Warsaw", "value": [21.01, 52.23]},
+       {"name": "Dublin", "value": [-6.26, 53.35], "label": {"position": "left"}}
+     ]}
+  ]
+}

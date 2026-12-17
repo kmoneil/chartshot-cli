@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/cred"
@@ -326,7 +327,7 @@ func capabilitiesText(raw json.RawMessage) (string, error) {
 				return "", fmt.Errorf("%s: %w", f.name, err)
 			}
 			tail.WriteString("\n")
-			writeColumns(&tail, table)
+			writeTable(&tail, table)
 		case holdsTables(f.value):
 			text, err := sectionText(f.name, f.value)
 			if err != nil {
@@ -443,6 +444,54 @@ func tableOf(name string, raw json.RawMessage) ([][]string, error) {
 		name = "limits"
 	}
 	return columnsTable(name, raw)
+}
+
+// wideTable is the widest line a table is laid out in columns for. The
+// maps' regions, every country of the world in one cell, ran thousands
+// of characters on a line, each map's sentence padded to the longest.
+const wideTable = 120
+
+// writeTable prints a table in columns, or a block a row where columns
+// would run past wideTable.
+func writeTable(b *strings.Builder, table [][]string) {
+	if tooWide(table) {
+		writeBlocks(b, table)
+		return
+	}
+	writeColumns(b, table)
+}
+
+// tooWide is whether a table laid out in columns has a line past
+// wideTable.
+func tooWide(table [][]string) bool {
+	var b strings.Builder
+	writeColumns(&b, table)
+	for line := range strings.Lines(b.String()) {
+		if utf8.RuneCountInString(strings.TrimSuffix(line, "\n")) > wideTable {
+			return true
+		}
+	}
+	return false
+}
+
+// writeBlocks prints a table a row at a time, for one too wide for
+// columns: the top left cell, then each row's name, and under it each of
+// its cells after its column's name, further in. A blank cell is left out.
+func writeBlocks(b *strings.Builder, table [][]string) {
+	head := table[0]
+	width := 0
+	for _, name := range head[1:] {
+		width = max(width, len(name))
+	}
+	b.WriteString("  " + head[0] + "\n")
+	for _, row := range table[1:] {
+		b.WriteString("    " + row[0] + "\n")
+		for j, cell := range row[1:] {
+			if cell != "" {
+				fmt.Fprintf(b, "      %-*s  %s\n", width, head[j+1], cell)
+			}
+		}
+	}
 }
 
 // listTable is a list of objects, a row for each and a column for each

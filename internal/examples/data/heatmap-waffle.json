@@ -1,6 +1,6 @@
 {
-  "title": {"text": "How 100 charts were asked for", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
-  "grid": {"left": 40, "width": 320, "top": 56, "height": 320},
+  "title": {"text": "Most charts are drawn from a link", "subtext": "How 100 charts were asked for", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "grid": {"left": 40, "width": 312, "top": 64, "height": 312},
   "xAxis": {"type": "category", "show": false, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},
   "yAxis": {"type": "category", "show": false, "inverse": true, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},
   "visualMap": {"type": "piecewise", "dimension": 2, "inverse": true, "right": 32, "top": "middle", "pieces": [

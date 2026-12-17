@@ -1,0 +1,31 @@
+{
+  "title": {"text": "Revenue should pass $500k by next summer", "subtext": "Revenue a month, $ thousand: the forecast's middle, and its 50, 80 and 95% ranges",
+            "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "aria": {"label": {"description": "Revenue a month through 2026, from $310k to $430k, then a forecast to August 2027: its middle passes $500k in July, and by August its 95% range runs from $376k to $672k."}},
+  "grid": {"left": 48, "right": 48, "top": 72, "bottom": 40},
+  "xAxis": {"type": "category", "boundaryGap": false, "axisLabel": {"interval": 3},
+            "data": ["Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026", "May 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026",
+                     "Nov 2026", "Dec 2026", "Jan 2027", "Feb 2027", "Mar 2027", "Apr 2027", "May 2027", "Jun 2027", "Jul 2027", "Aug 2027"]},
+  "yAxis": {"type": "value", "min": 250},
+  "series": [
+    {"type": "line", "stack": "fan", "symbol": "none", "lineStyle": {"opacity": 0},
+     "data": ["-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", 430, 425, 420, 414, 408, 401, 393, 385, 376]},
+    {"name": "95%", "type": "line", "stack": "fan", "symbol": "none", "lineStyle": {"opacity": 0}, "areaStyle": {"color": "rgba(7, 95, 201, 0.1)"},
+     "data": ["-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", 0, 6, 11, 17, 23, 30, 37, 44, 51]},
+    {"name": "80%", "type": "line", "stack": "fan", "symbol": "none", "lineStyle": {"opacity": 0}, "areaStyle": {"color": "rgba(7, 95, 201, 0.2)"},
+     "data": ["-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", 0, 5, 10, 15, 21, 27, 33, 39, 46]},
+    {"name": "50%", "type": "line", "stack": "fan", "symbol": "none", "lineStyle": {"opacity": 0}, "areaStyle": {"color": "rgba(7, 95, 201, 0.34)"},
+     "data": ["-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", 0, 10, 22, 34, 46, 58, 72, 86, 102]},
+    {"name": "80% above", "type": "line", "stack": "fan", "symbol": "none", "lineStyle": {"opacity": 0}, "areaStyle": {"color": "rgba(7, 95, 201, 0.2)"},
+     "data": ["-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", 0, 5, 10, 15, 21, 27, 33, 39, 46]},
+    {"name": "95% above", "type": "line", "stack": "fan", "symbol": "none", "lineStyle": {"opacity": 0}, "areaStyle": {"color": "rgba(7, 95, 201, 0.1)"},
+     "data": ["-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", 0, 6, 11, 17, 23, 30, 37, 44, 51]},
+    {"name": "Forecast", "type": "line", "symbol": "none", "lineStyle": {"color": "#075fc9", "width": 2, "type": "dashed"},
+     "endLabel": {"show": true, "formatter": "{c}", "color": "#075fc9"},
+     "data": ["-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", 430, 441, 452, 463, 475, 487, 499, 511, 524]},
+    {"name": "Revenue", "type": "line", "symbol": "none", "lineStyle": {"color": "#075fc9", "width": 3},
+     "data": [310, 322, 335, 330, 348, 362, 371, 380, 395, 402, 418, 430, "-", "-", "-", "-", "-", "-", "-", "-"],
+     "markLine": {"symbol": "none", "lineStyle": {"color": "#8a93a3", "type": "dotted"},
+                  "label": {"formatter": "$500k", "position": "insideStartTop", "color": "#8a93a3"}, "data": [{"yAxis": 500}]}}
+  ]
+}

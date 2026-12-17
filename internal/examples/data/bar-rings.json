@@ -1,5 +1,5 @@
 {
-  "title": {"text": "Goals this month", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "title": {"text": "New accounts lag the month's other goals", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
   "polar": {"radius": ["30%", "84%"], "center": ["30%", "55%"]},
   "angleAxis": {"max": 100, "startAngle": 90, "show": false},
   "radiusAxis": {"type": "category", "data": ["Docs pages read", "New accounts", "Charts drawn"], "show": false},

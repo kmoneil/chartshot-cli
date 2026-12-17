@@ -1,5 +1,5 @@
 {
-  "title": {"text": "Seats on the council", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "title": {"text": "No party holds a majority on the council", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
   "graphic": [{"type": "text", "left": "center", "top": 262, "style": {"text": "49 seats", "fontSize": 22, "fontWeight": "bold", "fill": "#0d1220"}}],
   "legend": {"bottom": 16, "left": "center"},
   "series": [{
