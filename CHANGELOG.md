@@ -201,6 +201,11 @@ notes, and will not publish a version without one (RELEASING.md).
   hours are filled in counts the places drawn and says how many no row
   is at (`24 names counted from 300 rows, 6 of them at no row`), where
   it said 18 of a chart of 24.
+- `chartshot csv --by NAME --mean --points --type line` draws each
+  name's rows as dots of its colour over its line, with `--spread`'s
+  band about it: grouped means with every replicate, where `--points`
+  was refused with `--by` in words of grouped bars. Beside grouped bars
+  it is still refused, and says `--type line` draws it.
 - `--cols` beside `--comment` (`render`, `csv`) counts the prefix and
   its space in the width: `--cols 100 --comment //` writes lines of 100
   columns at most, the server asked for 97, where they were 103.

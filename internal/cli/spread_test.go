@@ -2,6 +2,7 @@ package cli
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -73,7 +74,29 @@ func TestCSVSpreadMistakes(t *testing.T) {
 			t.Errorf("%v: exit %d\n%s", c.args, r.code, r.stderr)
 		}
 	}
-	if r := csvIn("g,a,b\nx,1,2\nx,3,4\n", "--mean", "--points"); r.code != exitUsage || !strings.Contains(r.stderr, "--points draws the rows of one column as dots about its means, and 2 are to be drawn (a, b): give -y one of them") {
+	if r := csvIn("g,a,b\nx,1,2\nx,3,4\n", "--mean", "--points"); r.code != exitUsage || !strings.Contains(r.stderr, "beside 2 bars at a place a dot would need its bar's place (a, b): --type line draws a dot over each line, or -y one column") {
 		t.Errorf("two columns: %s", r.stderr)
+	}
+}
+
+// --points with --by draws each name's rows as dots of its colour over
+// its line, its mean with its spread (t433): grouped means with every
+// replicate, a lab's figure, were refused in words of grouped bars,
+// though --type line was asked.
+func TestCSVPointsOverEachNamesLine(t *testing.T) {
+	const doses = "dose,genotype,response\n1,WT,10\n1,WT,12\n1,KO,6\n1,KO,7\n10,WT,14\n10,WT,15\n10,KO,9\n10,KO,8\n"
+	r := csvIn(doses, "-x", "dose", "-y", "response", "--by", "genotype", "--mean", "--spread", "sd", "--points", "--type", "line")
+	o := optionOf(t, r)
+	var dots []string
+	for _, s := range path(t, o, "series").([]any) {
+		if m := s.(map[string]any); m["type"] == "scatter" {
+			dots = append(dots, jsonOf(m["itemStyle"].(map[string]any)["color"])+" "+jsonOf(m["data"]))
+		}
+	}
+	if want := []string{`"palette(0)" [[1,10],[1,12],[10,14],[10,15]]`, `"palette(1)" [[1,6],[1,7],[10,9],[10,8]]`}; !slices.Equal(dots, want) {
+		t.Errorf("dots: %q", dots)
+	}
+	if !strings.Contains(r.stderr, "each of the 8 rows is a dot over the line (--points)") {
+		t.Errorf("stderr: %s", r.stderr)
 	}
 }

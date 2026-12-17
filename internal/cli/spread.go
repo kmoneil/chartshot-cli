@@ -34,10 +34,21 @@ func (a csvAsk) spreadMistake() string {
 		return "--spread draws the spread of the rows put into one about their mean: give --mean, with --every PERIOD or for the rows of one name"
 	case a.points && !a.mean:
 		return "--points draws each row put into one as a dot over its mean or median: give --mean or --median, with --every PERIOD or for the rows of one name"
-	case a.points && a.by != "":
-		return "--points draws the rows of one column about its means, and --by draws a series a name: beside grouped bars a dot would need its bar's place: leave out --by"
 	}
 	return ""
+}
+
+// pointsMistake is what is wrong with --points for a chart of kind with
+// names, the series drawn, or "": over a line each series' rows are
+// dots of its colour (t433), and beside grouped bars a dot would need
+// its bar's place. A series a name from --by was refused in words of
+// bars, though --type line was asked.
+func pointsMistake(kind string, names []string, written []string) string {
+	if len(names) < 2 || lineKind(kind) {
+		return ""
+	}
+	return fmt.Sprintf("--points draws each row as a dot over its series' mean, and beside %d bars at a place a dot would need its bar's place (%s): --type line draws a dot over each line, or -y one column",
+		len(names), strings.Join(written, ", "))
 }
 
 // aboutMeans is whether something is drawn about each mean or median
@@ -150,22 +161,32 @@ func (p csvPlot) spreadNote() string {
 }
 
 // withPoints is o with each row put into one drawn as a dot over its
-// mean or median, in the series' colour ringed in white (--points); o
+// mean or median, in its series' colour ringed in white (--points); o
 // as it is without. Unringed, a dot on its bar was the bar's colour on
-// itself, and unseen. The dots are a scatter at x's places along the
-// axis as the series has them: a bar's by its place, a line on a time
-// axis by its time.
+// itself, and unseen. The dots are a scatter for each series drawn, at
+// x's places along the axis as the series has them: a bar's by its
+// place, a line on a time axis by its time; on its panel where each has
+// one. A series a name (--by) has its own (t433): means with their
+// spread and every replicate, a group each, is a lab's figure.
 func (p csvPlot) withPoints(o obj) obj {
-	if !p.points || len(p.ys) != 1 || p.t.each == nil {
+	if !p.points || p.t.each == nil {
 		return o
 	}
 	series := keyOf(o, "series").([]any)
-	if len(series) == 0 {
-		return o
+	out := slices.Clone(series)
+	for n, i := range p.ys[:min(len(p.ys), len(series))] {
+		if dots := p.dotsOf(series[n].(obj), i, n); dots != nil {
+			out = append(out, dots)
+		}
 	}
-	s := series[0].(obj)
+	return setKey(o, "series", out)
+}
+
+// dotsOf is the scatter of column i's rows, drawn as s, the n-th series:
+// nil where none was put into one.
+func (p csvPlot) dotsOf(s obj, i, n int) obj {
 	drawn := dataList(keyOf(s, "data"))
-	rows := p.t.each[p.t.header[p.ys[0]]]
+	rows := p.t.each[p.t.header[i]]
 	var dots []any
 	for r, row := range p.t.rows {
 		var at any = r
@@ -178,26 +199,33 @@ func (p csvPlot) withPoints(o obj) obj {
 			dots = append(dots, compact{at, v})
 		}
 	}
-	colour := p.colours[0]
+	if len(dots) == 0 {
+		return nil
+	}
+	colour := p.colours[n%len(p.colours)]
 	if c, ok := keyOf(objOf(keyOf(s, "itemStyle")), "color").(string); ok {
 		colour = c
 	}
 	scatter := obj{{"type", "scatter"}, {"symbolSize", 7}, {"z", 3},
 		{"itemStyle", obj{{"color", colour}, {"borderColor", "#ffffff"}, {"borderWidth", 1.5}}}, {"data", compact(dots)}}
-	if x, ok := keyOf(s, "xAxisIndex").(int); ok {
-		scatter = append(scatter, kv{"xAxisIndex", x})
+	for _, k := range []string{"xAxisIndex", "yAxisIndex"} {
+		if v, ok := keyOf(s, k).(int); ok {
+			scatter = append(scatter, kv{k, v})
+		}
 	}
-	return setKey(o, "series", append(slices.Clone(series), scatter))
+	return scatter
 }
 
 // pointsNote says what --points drew: "" without it.
 func (p csvPlot) pointsNote() string {
-	if !p.points || len(p.ys) != 1 || p.t.each == nil {
+	if !p.points || p.t.each == nil {
 		return ""
 	}
 	n := 0
-	for _, values := range p.t.each[p.t.header[p.ys[0]]] {
-		n += len(values)
+	for _, i := range p.ys {
+		for _, values := range p.t.each[p.t.header[i]] {
+			n += len(values)
+		}
 	}
 	over := "its bar"
 	if lineKind(p.kind) {

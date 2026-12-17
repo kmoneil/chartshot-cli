@@ -196,8 +196,9 @@ var csvCommand = Command{
 		"with their range). --spread sd draws a standard deviation either side\n" +
 		"of each mean the same way (se its standard error, ci its 95% confidence\n" +
 		"interval by Student's t), and --points each row as a dot over it:\n" +
-		"replicates of a dose, of one column. A spread's end past a --limit\n" +
-		"is no row's: the mean alone is held to it.\n" +
+		"replicates of a dose, of one column, or with --by over each name's\n" +
+		"line in its colour (--type line). A spread's end past a --limit is\n" +
+		"no row's: the mean alone is held to it.\n" +
 		"With --by, a name repeated beside one x is put into one so.\n" +
 		"With --every, --count is how many rows each period has, and a period\n" +
 		"between the first and the last with none is 0. A file of the one\n" +
@@ -2711,9 +2712,9 @@ func (p csvPlot) shapeProblem() *report.Report {
 		return csvUsage("--labels all writes a number at every point, and there are %d along x, past the %d that have room: --labels alone writes %s", len(p.t.rows), maxLabelled, alone)
 	case p.kind == "pie" && len(names) > 1:
 		return csvUsage("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(p.asWrittenNames(names), ", "))
-	case p.points && len(names) > 1:
+	case p.points && pointsMistake(p.kind, names, p.asWrittenNames(names)) != "":
 		// Beside grouped bars, a dot needs its bar's place (t368).
-		return csvUsage("--points draws the rows of one column as dots about its means, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(p.asWrittenNames(names), ", "))
+		return csvUsage("%s", pointsMistake(p.kind, names, p.asWrittenNames(names)))
 	case p.kind == "scatter" && p.xKind != "numbers":
 		held := map[string]string{"dates": "dates", "time": "months, years, quarters or times of day", "labels": "labels"}[p.xKind]
 		return invalidCSV(fmt.Sprintf("a scatter needs numbers along x, and %s's %s holds %s", p.t.shown, p.t.header[p.xi], held),
