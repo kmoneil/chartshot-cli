@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -175,6 +176,67 @@ func (p csvPlot) misses(row []string, v, aim float64) (missing bool, at, by floa
 	return false, aim, v
 }
 
+// forestPoints is data, a forest plot's points as held draws them on an
+// axis about low to high, each whose interval crosses the line hollow
+// (t424): a row clear of it on the side away from a miss was drawn as
+// each row that crosses it, and the one clear win read as noise. Those
+// past it on a miss's side are red as they were; those clear of it on
+// the other side solid. A number over a point so near the line that it
+// would be written across it is written from the point away from it
+// (awayFromLine).
+func (p csvPlot) forestPoints(data []any, low, high float64) []any {
+	level := p.target.level
+	out := slices.Clone(data)
+	for r, row := range p.t.rows {
+		if r >= len(out) || out[r] == nil {
+			continue
+		}
+		out[r] = p.awayFromLine(out[r], low, high)
+		lh, ok := p.t.interval[strings.TrimSpace(row[p.xi])]
+		if !ok || min(lh[0], lh[1]) > level || max(lh[0], lh[1]) < level {
+			continue
+		}
+		item, ok := out[r].(obj)
+		if !ok {
+			item = obj{{"value", out[r]}}
+		}
+		out[r] = append(slices.Clone(item), kv{"symbol", "emptyCircle"})
+	}
+	return out
+}
+
+// awayFromLine is d, a point of a forest plot lying along x on an axis
+// about low to high, with its number over it written from it away from
+// the line where, centred over it, the line would run through it: 1.2%
+// beside a line at 0 was drawn across it, and the server warned (W1202).
+// The axis is as underLines reckons it, its plot as wide as the canvas
+// less the names up the side; d as it is where it has no number.
+func (p csvPlot) awayFromLine(d any, low, high float64) any {
+	item, ok := d.(obj)
+	label, _ := keyOf(item, "label").(obj)
+	text, has := keyOf(label, "formatter").(string)
+	v, _ := keyOf(item, "value").(float64)
+	if !ok || !has || p.kind != "bar-horizontal" {
+		return d
+	}
+	step := niceInterval((high - low) / 5)
+	from, to := math.Floor(low/step)*step, math.Ceil(high/step)*step
+	longest := 0.0
+	for _, name := range p.xNames() {
+		longest = max(longest, textWidth(name, 12*p.textScale()))
+	}
+	plot := float64(p.plotWidth(16, 24)) - longest - 8
+	if to <= from || plot <= 0 {
+		return d
+	}
+	near := math.Abs(v-p.target.level) / (to - from) * plot
+	if near >= textWidth(text, 12*p.textScale())/2+4 {
+		return d
+	}
+	side := map[bool]string{true: "left", false: "right"}[v >= p.target.level]
+	return setKey(slices.Clone(item), "label", setKey(slices.Clone(label), "align", side))
+}
+
 // extremes is the lowest and the highest of the rows --low-high put into
 // row's period, of the column drawn against a target; false without.
 func (p csvPlot) extremes(row []string) ([2]float64, bool) {
@@ -210,8 +272,9 @@ func (p csvPlot) intervalNote(points bool) string {
 	switch {
 	case points:
 		how, what := p.target.missWords(p.t.header[p.ys[len(p.ys)-1]])
-		return fmt.Sprintf("each row is a point with a whisker from its %s to its %s (--low, --high), not a bar from 0, and is red only where all of it lies %s %s: a forest plot",
-			low, high, how, what)
+		other := map[string]string{"under": "over", "over": "under"}[how]
+		return fmt.Sprintf("each row is a point with a whisker from its %s to its %s (--low, --high), not a bar from 0: red where all of it lies %s %s, solid where all of it lies %s, and hollow where it crosses the line: a forest plot",
+			low, high, how, what, other)
 	case lineKind(p.kind):
 		return fmt.Sprintf("the band about the line runs from each row's %s to its %s (--low, --high)", low, high)
 	}

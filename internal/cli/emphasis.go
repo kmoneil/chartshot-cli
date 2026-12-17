@@ -69,6 +69,14 @@ func (a csvAsk) emphasisMistake() string {
 	case a.markMistake() != "":
 		return a.markMistake()
 	case lit && (a.target != "" || a.limit != ""):
+		if a.low != "" {
+			// A forest plot's points (t424): it spoke of bars.
+			miss, clear := "under", "over"
+			if a.limit != "" {
+				miss, clear = clear, miss
+			}
+			return fmt.Sprintf("--highlight and --low and --high's line both pick out a forest plot's points: each is red where its interval lies wholly %s the line, solid where wholly %s it, and hollow where it crosses it; give one", miss, clear)
+		}
 		return "--highlight and --target or --limit both colour the bars: give one"
 	case a.labels && a.kind == "sankey":
 		return "--labels writes the numbers on bars and at a line's end, and a sankey's names carry their amounts already: leave out --labels"

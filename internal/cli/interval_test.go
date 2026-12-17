@@ -31,13 +31,14 @@ func TestCSVDrawsEachRowsIntervalAndAForestPlot(t *testing.T) {
 	if got := path(t, o, "series", 0, "type"); got != "scatter" {
 		t.Errorf("a forest plot's rows are %v, not points", got)
 	}
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[2.1,-0.8,{"itemStyle":{"color":"#d8312e"},"value":-2.6}]` {
+	// Red button, wholly over 0, solid; Short form, across it, hollow (t424).
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[2.1,{"symbol":"emptyCircle","value":-0.8},{"itemStyle":{"color":"#d8312e"},"value":-2.6}]` {
 		t.Errorf("only New copy, all of whose interval is under 0, is red: %s", got)
 	}
 	if got := jsonOf(path(t, o, "series", 0, "errorBar")); got != `{"data":[[0.5,3.7],[-2.4,0.8],[-4.1,-1.1]]}` {
 		t.Errorf("forest whiskers: %s", got)
 	}
-	for _, note := range []string{"1 of 3 is under the target of 0, drawn in red: New copy\n", "each row is a point with a whisker from its low to its high (--low, --high), not a bar from 0, and is red only where all of it lies under the target of 0: a forest plot\n"} {
+	for _, note := range []string{"1 of 3 is under the target of 0, drawn in red: New copy\n", "each row is a point with a whisker from its low to its high (--low, --high), not a bar from 0: red where all of it lies under the target of 0, solid where all of it lies over, and hollow where it crosses the line: a forest plot\n"} {
 		if !strings.Contains(r.stderr, note) {
 			t.Errorf("stderr %s\nwant %q", r.stderr, note)
 		}
@@ -90,7 +91,7 @@ func TestCSVForestPlotHoldsItsIntervalsLabelsItsPointsAndNamesItsLine(t *testing
 		}
 		want := `[{"label":{"formatter":"0.5","position":"` + c.position + `","show":true},"value":0.5},` +
 			`{"label":{"formatter":"1.2","position":"` + c.position + `","show":true},"value":1.2},` +
-			`{"label":{"formatter":"0.3","position":"` + c.position + `","show":true},"value":0.3}]`
+			`{"label":{"formatter":"0.3","position":"` + c.position + `","show":true},"symbol":"emptyCircle","value":0.3}]`
 		if got := jsonOf(path(t, o, "series", 0, "data")); got != want {
 			t.Errorf("%s: each point's number, clear of its whisker: %s\nwant %s", c.kind, got, want)
 		}
@@ -154,5 +155,29 @@ func TestCSVLabelsStandClearOfTheirWhiskers(t *testing.T) {
 	under := path(t, o, "series", 0, "data", 1, "label").(map[string]any)
 	if under["position"] != "bottom" || under["distance"].(float64) <= 5 {
 		t.Errorf("under a bar below 0, past the low: %s", jsonOf(under))
+	}
+}
+
+// --highlight beside a forest plot's line is refused in words of its
+// points (t424): it spoke of bars on a plot of points.
+func TestCSVForestPlotRefusesHighlightInItsOwnWords(t *testing.T) {
+	const ab = "variant,lift,low,high\nRed button,2.1,0.5,3.7\nShort form,-0.8,-2.4,0.8\n"
+	r := csvIn(ab, "--low", "low", "--high", "high", "--target", "0", "--highlight", "Red button")
+	if want := "each is red where its interval lies wholly under the line, solid where wholly over it, and hollow where it crosses it"; r.code != exitUsage || !strings.Contains(r.stderr, want) {
+		t.Errorf("exit %d: %s", r.code, r.stderr)
+	}
+}
+
+// A forest plot's number over a point so near the line that the line
+// would run through it is written from the point away from the line
+// (t424): 1.2% by a line at 0 was drawn across it, and the server warned.
+// One far from it stays centred.
+func TestCSVForestPlotWritesANumberClearOfTheLine(t *testing.T) {
+	const ab = "comparison,lift,low,high\nA,1.2,-2.0,4.1\nB,12.4,8.0,17.0\nC,20.4,-9.3,59.9\nD,-0.6,-6.0,2.2\n"
+	o := optionOf(t, csvIn(ab, "--type", "bar-horizontal", "--low", "low", "--high", "high", "--target", "0", "--labels", "--unit", "%"))
+	for n, want := range map[int]any{0: "left", 1: nil, 3: "right"} {
+		if got := path(t, o, "series", 0, "data", n, "label").(map[string]any)["align"]; got != want {
+			t.Errorf("row %d: align %v, want %v", n, got, want)
+		}
 	}
 }

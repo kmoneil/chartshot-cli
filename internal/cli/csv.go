@@ -349,11 +349,12 @@ var csvCommand = Command{
 		"--low lo95 --high hi95 names the columns of each row's interval about\n" +
 		"its number, a confidence interval's ends: whiskers on bars, a faint\n" +
 		"band about a line, --labels writing a bar's number past its whisker's\n" +
-		"end. Against --target each row is a point with its whisker, red only\n" +
-		"where all of the interval lies past the line: a forest plot, with\n" +
-		"--type bar-horizontal --target 0 (1 for a ratio), its line labelled\n" +
-		"as its number (--target \"0=no effect\" names it) and --labels writing\n" +
-		"each point's number beside it.\n" +
+		"end. Against --target each row is a point with its whisker, red\n" +
+		"where all of the interval lies under the line (over a --limit), solid\n" +
+		"where all of it lies on the other side, hollow where it crosses the\n" +
+		"line: a forest plot, with --type bar-horizontal --target 0 (1 for a\n" +
+		"ratio), its line labelled as its number (--target \"0=no effect\"\n" +
+		"names it) and --labels writing each point's number beside it.\n" +
 		"One column of numbers and a row for each place along x; stderr names\n" +
 		"a row with no interval, and a number outside its own.\n" +
 		"\n" +

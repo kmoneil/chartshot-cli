@@ -679,7 +679,7 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	points := low > 0 && high-low <= high/10 || p.t.interval != nil
 	switch {
 	case p.t.interval != nil:
-		values = asPoints(o, values, valueAxis)
+		values = setKey(asPoints(o, values, valueAxis), "data", compact(p.forestPoints(data, low, high)))
 		notes = append(notes, p.intervalNote(true))
 	case points:
 		grid, _ := keyOf(o, "grid").(obj)

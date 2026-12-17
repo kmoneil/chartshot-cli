@@ -171,6 +171,14 @@ notes, and will not publish a version without one (RELEASING.md).
   its number and interval, and how many cross it, where it read as a
   horizontal bar chart led by its highest, least certain point; and
   it names what `--mark` draws and where (`Marked: v1.0 (2026-03-02)`).
+- A forest plot (`chartshot csv --low --high --target 0`) draws a point
+  solid where its interval lies wholly over the line and hollow where
+  it crosses it, red as before where it lies wholly under: a row clear
+  of the line on the other side from a miss was drawn as each one
+  that crosses it. A number by a point so near the line that the line
+  ran through it is written away from it, where the server warned.
+  `--highlight` beside one is refused in words of its points, where
+  it spoke of bars; and help says which side is which.
 
 ## [0.4.6] - 2026-12-16
 
