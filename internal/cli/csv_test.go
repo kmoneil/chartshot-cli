@@ -4763,7 +4763,7 @@ func TestCSVUnitForEachColumn(t *testing.T) {
 func TestCSVTimeZones(t *testing.T) {
 	const logger = "at,temp\n2026-10-24T22:00:00Z,4.1\n2026-10-25T00:30:00Z,4.2\n2026-10-25T01:30:00Z,4.4\n2026-10-25T02:30:00Z,4.0\n"
 	r := csvIn(logger)
-	if !strings.Contains(r.stderr, "at's times are written with their zone, and drawn on a clock of UTC, as the server writes a time axis: --tz Europe/Berlin, or +02:00, draws them on that clock\n") {
+	if !strings.Contains(r.stderr, "at's times are written with their zone, and drawn on a clock of UTC, as the server writes a time axis: --tz Europe/Berlin, or +02:00, draws them on that clock, and --tz own each on its own, as written\n") {
 		t.Errorf("UTC unsaid: %s", r.stderr)
 	}
 	if strings.Contains(r.stdout, "timeZone") {

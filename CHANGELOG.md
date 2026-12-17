@@ -201,6 +201,11 @@ notes, and will not publish a version without one (RELEASING.md).
   hours are filled in counts the places drawn and says how many no row
   is at (`24 names counted from 300 rows, 6 of them at no row`), where
   it said 18 of a chart of 24.
+- `chartshot csv --tz own` reads each time written with its zone on its
+  own clock, as written, its zone left off: a commit log's times carry
+  their authors' offsets, and each commit's day and hour are its
+  author's, where on one clock a morning in Tokyo was the evening
+  before. The note that times are drawn on UTC names it.
 - `chartshot csv --rebase 100` draws each column but x as an index from
   100 at its first number, the oldest by date: two prices compared from
   one start, where factors were worked out by hand for `--scale`.

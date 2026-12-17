@@ -118,7 +118,9 @@ var csvCommand = Command{
 		"(2026-10-25T00:00:00Z, +02:00) is drawn at its instant, labelled in\n" +
 		"UTC, or on --tz's clock, Europe/Berlin or +02:00, which the file\n" +
 		"carries: the hour the clocks go back is drawn twice, an hour apart,\n" +
-		"and a change of the clock among them is said.\n" +
+		"and a change of the clock among them is said. --tz own reads each on\n" +
+		"its own clock, as written, its zone left off: a commit log's authors'\n" +
+		"hours and days, each in their own zone.\n" +
 		"Months drawn as labels (--type pie, --target and --limit) are written\n" +
 		"by name, in --locale's language: Mrz with de.\n" +
 		"--since 2026-10 and --until 2026-12-31 draw the rows dated within\n" +
@@ -652,7 +654,7 @@ var csvCommand = Command{
 		var missing listFlag
 		fs.Var(&missing, "missing", "read each cell of these `NUMBERS` as a gap, after commas (-999,85.0): the values a logger writes for a fault, compared as numbers in every column but x, and counted on stderr")
 		dates := fs.String("dates", "", "how dates written with slashes are read where no cell says (a number past 12 does): `ORDER` is month-first, 11/30/2026 as the US writes it, or day-first, 30/11/2026")
-		fs.StringVar(&set.timeZone, "tz", "", "label a time axis on the clock of `ZONE`, Europe/Berlin or +02:00, which the file carries likewise: a time written with its zone (Z, +02:00) is drawn at its instant, and one without, and --mark's, read on this clock; UTC when not given")
+		fs.StringVar(&set.timeZone, "tz", "", "label a time axis on the clock of `ZONE`, Europe/Berlin or +02:00, which the file carries likewise: a time written with its zone (Z, +02:00) is drawn at its instant, and one without, and --mark's, read on this clock; UTC when not given; own reads each time on its own clock, as written, its zone left off")
 		return func(ctx context.Context, inv *Invocation) report.Report {
 			switch len(inv.Args) {
 			case 1:
@@ -712,6 +714,11 @@ var csvCommand = Command{
 				tz = over.set.timeZone
 			}
 			table, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps, counted: *count, looking: *print})
+			if ownClock(set.timeZone) {
+				// Each time is its own clock's, written so: the file
+				// carries no zone to label the axis on.
+				set.timeZone = ""
+			}
 			if bad != nil {
 				return *bad
 			}
@@ -985,7 +992,11 @@ type csvReading struct {
 // is returned in its place when it cannot be read (exit 2) or is not a
 // table (exit 3).
 func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) (*csvTable, *report.Report) {
-	clock, bad := zoneNamed(how.tz)
+	zone := how.tz
+	if ownClock(zone) {
+		zone = ""
+	}
+	clock, bad := zoneNamed(zone)
 	if bad != nil {
 		return nil, bad
 	}
@@ -1085,6 +1096,10 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 		return nil, bad
 	}
 	t.clock = clock
+	if ownClock(how.tz) {
+		t.readDates = append(t.readDates, t.onOwnClocks()...)
+		return t, nil
+	}
 	t.readDates = append(t.readDates, t.onClock(clock, strings.TrimSpace(how.tz))...)
 	return t, nil
 }

@@ -58,6 +58,37 @@ func zoneNamed(given string) (*time.Location, *report.Report) {
 	return nil, csvUsage("--tz takes a zone's name, as Europe/Berlin or America/New_York, or an offset from UTC, as +02:00, and was given `%s`", given)
 }
 
+// ownClock is whether --tz is own: each time written with its zone read
+// on its own clock, as written, its zone left off (t429). A commit log's
+// times carry their authors' offsets, three zones of them, and when
+// people work is each row's own hour and day; on one clock, it took a
+// script to strip the offsets.
+func ownClock(tz string) bool {
+	return strings.EqualFold(strings.TrimSpace(tz), "own")
+}
+
+// onOwnClocks writes each time of t written with its zone again as its
+// own clock showed it, its zone left off, and is a note of each column so
+// read.
+func (t *csvTable) onOwnClocks() []string {
+	var notes []string
+	for i, name := range t.header {
+		if !t.zonedCells(i) {
+			continue
+		}
+		for _, row := range t.rows {
+			if at, ok := zonedTime(row[i]); ok {
+				row[i] = at.Format("2006-01-02T15:04:05.999999999")
+			}
+		}
+		notes = append(notes, fmt.Sprintf("%s's times are each read on its own clock, as written, its zone left off (--tz own): an hour and a day are its row's own", name))
+	}
+	if len(notes) == 0 {
+		notes = append(notes, "no column has times written with their zone (Z, +02:00): --tz own reads each as written, as it is read without it")
+	}
+	return notes
+}
+
 // zonedTime is a cell written with its zone, Z or an offset, as its
 // instant; false for any other.
 func zonedTime(s string) (time.Time, bool) {
@@ -95,7 +126,7 @@ func (t *csvTable) onClock(loc *time.Location, given string) []string {
 		}
 		zoned = true
 		if loc == nil {
-			notes = append(notes, fmt.Sprintf("%s's times are written with their zone, and drawn on a clock of UTC, as the server writes a time axis: --tz Europe/Berlin, or +02:00, draws them on that clock", name))
+			notes = append(notes, fmt.Sprintf("%s's times are written with their zone, and drawn on a clock of UTC, as the server writes a time axis: --tz Europe/Berlin, or +02:00, draws them on that clock, and --tz own each on its own, as written", name))
 			continue
 		}
 		for _, note := range t.clockChanges(i, loc, given) {
