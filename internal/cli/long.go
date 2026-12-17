@@ -40,6 +40,7 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 	if bad != nil {
 		return nil, nil, nil, nil, bad
 	}
+	absent := t.absentNotes(xi, bi, wide, names)
 	measures := make([]string, len(ms))
 	for k, m := range ms {
 		measures[k] = t.header[m]
@@ -78,7 +79,63 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 			plural(len(nameless), "line "+lineList(nameless)+" has", "lines "+lineList(nameless)+" have"),
 			t.header[bi], plural(len(nameless), "it is", "they are"))))
 	}
-	return wide, ms, group, notes, nil
+	return wide, ms, group, append(notes, absent...), nil
+}
+
+// absentNotes say of each of names, the names in t's column bi, where it
+// has no row at a place along x (xi) between its first row and its last
+// that another name has one at, each drawn as a gap in its series (t421):
+// a date missing for every name was said (holes), and one missing for
+// one name, drawn as a gap all the same, was said nowhere. The places
+// are wide's rows, a row for each, in date order where x holds dates.
+func (t *csvTable) absentNotes(xi, bi int, wide *csvTable, names []string) []string {
+	order := make([]int, len(wide.rows))
+	for w := range order {
+		order[w] = w
+	}
+	if wide.xKind(0) == "dates" {
+		slices.SortStableFunc(order, func(a, b int) int {
+			ma, _ := wide.when(strings.TrimSpace(wide.rows[a][0]))
+			mb, _ := wide.when(strings.TrimSpace(wide.rows[b][0]))
+			return cmp.Compare(ma, mb)
+		})
+	}
+	place := map[string]int{}
+	for at, w := range order {
+		place[strings.TrimSpace(wide.rows[w][0])] = at
+	}
+	has := make([]map[int]bool, len(names))
+	for n := range has {
+		has[n] = map[int]bool{}
+	}
+	for _, row := range t.rows {
+		if n := slices.Index(names, strings.TrimSpace(row[bi])); n >= 0 {
+			has[n][place[strings.TrimSpace(row[xi])]] = true
+		}
+	}
+	var notes []string
+	for n, name := range names {
+		first, last := len(order), -1
+		for at := range has[n] {
+			first, last = min(first, at), max(last, at)
+		}
+		var missing []string
+		for at := first + 1; at < last; at++ {
+			if !has[n][at] {
+				missing = append(missing, strings.TrimSpace(wide.rows[order[at]][0]))
+			}
+		}
+		if len(missing) == 0 {
+			continue
+		}
+		shown := firstFew(missing, 3)
+		if len(missing) > len(shown) {
+			shown = append(shown, fmt.Sprintf("%d more", len(missing)-len(shown)))
+		}
+		notes = append(notes, doubt(fmt.Sprintf("%s has no row for %s, where another %s has one: drawn as %s",
+			name, listed(shown), t.header[bi], plural(len(missing), "a gap", "gaps"))))
+	}
+	return notes
 }
 
 // sharedNames is the names in both the columns a and b, in a's order.

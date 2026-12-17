@@ -18,7 +18,7 @@ func TestHelpCSVComesAPartAtATime(t *testing.T) {
 		t.Errorf("help csv:\n%s", short)
 	}
 	gaps := chartshot("help", "csv", "gaps").stdout
-	if !strings.HasPrefix(gaps, "Gaps:\nAn empty cell,") || !strings.HasSuffix(gaps, "across their weekends and holidays.\n") || strings.Contains(gaps, "options:") {
+	if !strings.HasPrefix(gaps, "Gaps:\nAn empty cell,") || !strings.HasSuffix(gaps, "has is a gap in its line, and stderr says where.\n") || strings.Contains(gaps, "options:") {
 		t.Errorf("help csv gaps:\n%s", gaps)
 	}
 	// --help with a part is the same; with a file, the help without one.

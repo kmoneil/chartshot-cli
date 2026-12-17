@@ -168,7 +168,9 @@ var csvCommand = Command{
 		"Rows missing from a line along a time axis whose rows come at one step\n" +
 		"(a reading a minute, a row a day or a month) are a gap too: the line\n" +
 		"breaks there, and stderr says where. Weekdays alone, a market's or an\n" +
-		"office's, are drawn across their weekends and holidays.\n" +
+		"office's, are drawn across their weekends and holidays. In a table of\n" +
+		"a row for each date and name, a name with no row at a date another\n" +
+		"has is a gap in its line, and stderr says where.\n" +
 		"\n" +
 		"A long table (--by):\n" +
 		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +

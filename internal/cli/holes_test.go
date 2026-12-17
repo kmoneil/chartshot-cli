@@ -79,3 +79,19 @@ func TestCSVBreaksALineWhereItsRowsStop(t *testing.T) {
 		t.Errorf("bars: %s", r.stderr)
 	}
 }
+
+// A long table's name with no row at a date another name has, between
+// its first row and its last, is drawn as a gap, and said (t421): a date
+// missing for every name was said, and one missing for one name was not.
+// A name that starts late breaks no line, and is not said.
+func TestCSVSaysWhereANameHasNoRowAnotherHas(t *testing.T) {
+	const runs = "date,runner,seconds\n2026-11-01,amd,301\n2026-11-01,arm,401\n2026-11-02,amd,302\n2026-11-02,arm,402\n" +
+		"2026-11-03,arm,403\n2026-11-04,amd,304\n2026-11-04,arm,404\n2026-11-05,arm,405\n2026-11-05,x86,505\n2026-11-06,amd,306\n2026-11-06,arm,406\n2026-11-06,x86,506\n"
+	r := csvIn(runs, "--by", "runner")
+	if want := "chartshot csv: amd has no row for 2026-11-03 and 2026-11-05, where another runner has one: drawn as gaps\n"; r.code != 0 || !strings.Contains(r.stderr, want) {
+		t.Errorf("exit %d: %s", r.code, r.stderr)
+	}
+	if strings.Contains(r.stderr, "x86 has no row") || strings.Contains(r.stderr, "arm has no row") {
+		t.Errorf("a late start, or none missing: %s", r.stderr)
+	}
+}

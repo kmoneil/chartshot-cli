@@ -183,6 +183,10 @@ notes, and will not publish a version without one (RELEASING.md).
   figure under a title too long for it beside it, the cells lower by
   its rows, where the two were drawn over each other, exit 0, and the
   server warned (exit 4 at render).
+- `chartshot csv --by NAME` says where a name has no row at a date
+  another name has one, between its first row and its last, as it
+  draws a gap there: a date missing for every name was said, and one
+  missing for one name was drawn as a gap and said nowhere.
 
 ## [0.4.6] - 2026-12-16
 
