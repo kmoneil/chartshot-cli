@@ -429,7 +429,9 @@ var csvCommand = Command{
 		"numbers (their unit, the least and the largest), labels (the most\n" +
 		"common), answers on a scale, and its blank cells; to see what the file\n" +
 		"holds before choosing -x, -y and --by. --decimal and --gaps read it as\n" +
-		"a chart would.\n" +
+		"a chart would. A row of another length than the header's, which a\n" +
+		"chart is refused for, is left out and named on stderr, and the exit is\n" +
+		"4; --print does the same.\n" +
 		"\n" +
 		"The table (--print):\n" +
 		"--print draws nothing, and prints what the chart would: a row for each\n" +
@@ -694,7 +696,7 @@ var csvCommand = Command{
 			if tz == "" && over != nil {
 				tz = over.set.timeZone
 			}
-			table, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps, counted: *count})
+			table, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps, counted: *count, looking: *print})
 			if bad != nil {
 				return *bad
 			}
@@ -761,10 +763,10 @@ var csvCommand = Command{
 				return inv.usagef("%s", setBad)
 			}
 			switch {
+			case *print:
+				return table.looked(printed(rep, printedX(*kind, *by, *x, table.header[0])))
 			case rep.Error != nil:
 				return rep
-			case *print:
-				return printed(rep, printedX(*kind, *by, *x, table.header[0]))
 			case drawn:
 				return draw.draw(ctx, inv, rep, dest)
 			case *dir != "":
@@ -939,6 +941,10 @@ type csvTable struct {
 	// short is the rows of another length than the header's, by index,
 	// and their length, for footer to leave out or refuse.
 	short map[int]int
+	// ragged is the rows of another length left out where the run only
+	// looks (csvReading.looking), each as fieldsNote names it, in the
+	// order of their lines: what a chart's refusal names.
+	ragged []string
 	// counted is how many numbers each name along x was put into one
 	// from (byNames), by the name and then by column: -n's.
 	counted map[string][]int
@@ -954,6 +960,10 @@ type csvReading struct {
 	// counted is --count's: the one column it counts is a table, a list
 	// of dates or names cut from an export (t343).
 	counted bool
+	// looking is --columns' and --print's, the commands to look at a
+	// file with first: a row of another length is left out and named
+	// (ragged), where a chart of the file is refused (t397).
+	looking bool
 }
 
 // readCSV reads the CSV from the file name, or from stdin for "-". A report
@@ -1038,7 +1048,10 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 	}
 	t, ragged := csvRecords(shown, r.Comma, width, records, lines)
 	t.reading = how
-	if ragged != nil {
+	switch {
+	case ragged != nil && how.looking:
+		t.leaveOut(ragged)
+	case ragged != nil:
 		return nil, t.raggedRefusal(ragged, 0)
 	}
 	t.readAs = readAs
@@ -1047,6 +1060,9 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 		return nil, invalidCSV(shown+" is empty", "")
 	case len(t.header) < 2 && !how.counted:
 		return nil, invalidCSV(shown+" has one column, "+t.header[0]+": a chart needs a column of labels or dates and one of numbers", "")
+	case len(t.rows) == 0 && t.ragged != nil:
+		// Every row of another length: nothing is left to look at.
+		return nil, t.raggedRefusal(t.ragged, 0)
 	case len(t.rows) == 0:
 		return nil, invalidCSV(shown+" has no rows under its header", "")
 	}
@@ -1152,6 +1168,62 @@ func (t *csvTable) raggedRefusal(other []string, xi int) *report.Report {
 		}
 	}
 	return invalidCSV(detail, "")
+}
+
+// leaveOut takes the rows other names out of the table, where the run
+// only looks, and keeps their notes (ragged).
+func (t *csvTable) leaveOut(other []string) {
+	gone := map[int]bool{}
+	for _, note := range other {
+		gone[lineOf(note)] = true
+	}
+	var rows [][]string
+	var lines []int
+	short := map[int]int{}
+	for i, row := range t.rows {
+		if gone[t.lines[i]] {
+			continue
+		}
+		if n, ok := t.short[i]; ok {
+			short[len(rows)] = n
+		}
+		rows, lines = append(rows, row), append(lines, t.lines[i])
+	}
+	t.rows, t.lines, t.short = rows, lines, short
+	t.ragged = append(t.ragged, other...)
+	slices.SortFunc(t.ragged, func(a, b string) int { return cmp.Compare(lineOf(a), lineOf(b)) })
+}
+
+// raggedSaid is the rows a look at the file left out, as a chart's
+// refusal names them, or "".
+func (t *csvTable) raggedSaid() string {
+	if len(t.ragged) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s, %s, and the header has %d", t.shown, shortList(t.ragged), len(t.header))
+}
+
+// looked is rep, a look at the file (--columns, --print), with the rows
+// it left out for their length named: a warning, exit 4, where the
+// table was printed; the refusal's words, where it was not (t397).
+func (t *csvTable) looked(rep report.Report) report.Report {
+	said := t.raggedSaid()
+	switch {
+	case said == "":
+		return rep
+	case rep.Error != nil && rep.Error.Code == report.CodeInvalidCSV:
+		rep.Error.Detail = said + "; " + rep.Error.Detail
+		return rep
+	case rep.Error != nil:
+		return rep
+	}
+	rep.Warnings = append([]report.Warning{{Severity: "warning", Message: said + ": " +
+		plural(len(t.ragged), "the row is", "the rows are") + " left out here, and a chart of the file is refused until " +
+		plural(len(t.ragged), "it is", "they are") + " fixed"}}, rep.Warnings...)
+	if rep.Exit == exitcode.OK {
+		rep.Exit = exitcode.Warnings
+	}
+	return rep
 }
 
 // fieldsNote names a row of another length than the header's.
@@ -1262,7 +1334,10 @@ func (t *csvTable) footer(xi int) *report.Report {
 			other = append(other, fieldsNote(t.lines[r], n))
 		}
 	}
-	if len(other) > 0 {
+	switch {
+	case len(other) > 0 && t.reading.looking:
+		t.leaveOut(other)
+	case len(other) > 0:
 		return t.raggedRefusal(other, xi)
 	}
 	return nil

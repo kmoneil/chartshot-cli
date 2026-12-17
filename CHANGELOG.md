@@ -30,6 +30,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv --columns` and `--print` read a file with rows of
+  another length than its header's: they print what the other rows
+  hold, name each row left out on stderr as a chart's refusal does, and
+  exit 4. They refused the file, exit 3, where they are the commands to
+  look at it with first. A chart of the file is still refused.
 - `chartshot capabilities` prints a table too wide for a line as a
   block an item, each field on a line of its own: the server's new
   `maps`, every region of each in one cell, ran thousands of characters

@@ -93,3 +93,59 @@ func TestCSVRefusesADateThatIsNone(t *testing.T) {
 		}
 	}
 }
+
+// --columns and --print, the commands to look at a file with first,
+// print what can be read of a file with rows of another length than its
+// header's, name each row left out as a chart's refusal names it, and
+// exit 4 (t397): both refused the file, exit 3, where they are how its
+// trouble is found.
+func TestCSVLooksPastARowOfAnotherLength(t *testing.T) {
+	const file = "date,free,pro\n2026-01-01,10,3\n2026-01-02,12\n2026-01-03,14,5\n2026-01-04,15,6,9\n2026-01-05,16,7\n"
+	const warned = "warning: stdin, line 3: 2 fields, line 5: 4 fields, and the header has 3: the rows are left out here, and a chart of the file is refused until they are fixed\n"
+	r := csvIn(file, "--columns")
+	if want := "stdin: 3 columns, 3 rows\n  date  dates: 2026-01-01 to 2026-01-05, 3 dates\n  free  numbers: 10 to 16\n  pro   numbers: 3 to 7\n"; r.code != exitcode.Warnings.Int() || r.stdout != want || r.stderr != warned {
+		t.Errorf("--columns: %+v", r)
+	}
+	r = csvIn(file, "--print")
+	if r.code != exitcode.Warnings.Int() || !strings.HasPrefix(r.stdout, "date        free  pro\n2026-01-01    10    3\n2026-01-03    14    5\n2026-01-05    16    7\n\n") || !strings.HasPrefix(r.stderr, warned) {
+		t.Errorf("--print: %+v", r)
+	}
+	var o struct {
+		Exit     int
+		Warnings []struct{ Message string }
+		Table    struct{ Rows []any }
+	}
+	if err := json.Unmarshal([]byte(csvIn(file, "--print", "--json").stdout), &o); err != nil || o.Exit != 4 || len(o.Warnings) != 1 ||
+		!strings.HasPrefix(o.Warnings[0].Message, "stdin, line 3: 2 fields, line 5: 4 fields") || len(o.Table.Rows) != 3 {
+		t.Errorf("--print --json: %v %+v", err, o)
+	}
+	// A drawing of it is refused as it was.
+	if r := csvIn(file); r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, "stdin, line 3: 2 fields, line 5: 4 fields, and the header has 3 (invalid_csv)") {
+		t.Errorf("drawn: %+v", r)
+	}
+	// A row of one cell amid the data, which footer judges, and one above
+	// a longer row of another length, are each left out and named.
+	for csv, want := range map[string]string{
+		"date,free,pro\n2026-01-01,10,3\n2026-01-02\n2026-01-03,14,5\n2026-01-04,15,6\nSource: x\n": "stdin, line 3: 1 field, and the header has 3: the row is left out here",
+		"date,free,pro\n2026-01-01,10,3\n2026-01-02\n2026-01-03,14\n2026-01-04,15,6\n":              "stdin, line 3: 1 field, line 4: 2 fields, and the header has 3: the rows are left out",
+	} {
+		for _, look := range []string{"--columns", "--print"} {
+			r := csvIn(csv, look)
+			if r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, want) || strings.Contains(r.stdout, "2026-01-02") || !strings.Contains(r.stdout, "2026-01-04") {
+				t.Errorf("%s of %q: %+v", look, csv, r)
+			}
+		}
+	}
+	// Where the table cannot be printed, the refusal names the rows as
+	// a chart's does; and a file of no row of its header's length is
+	// refused as it was.
+	if r := csvIn("date,free,pro\n2026-01-01,10,3\n2026-01-02,12\n2026-01-03,abc,5\n", "--print", "-y", "free"); r.code != exitcode.MalformedInput.Int() ||
+		!strings.Contains(r.stderr, `stdin, line 3: 2 fields, and the header has 3; stdin, line 4: free is "abc", which is not a number`) {
+		t.Errorf("a bad cell: %+v", r)
+	}
+	for _, look := range []string{"--columns", "--print"} {
+		if r := csvIn("date,free,pro\n2026-01-02,12\n", look); r.code != exitcode.MalformedInput.Int() || !strings.Contains(r.stderr, "stdin, line 2: 2 fields, and the header has 3 (invalid_csv)") {
+			t.Errorf("%s of no row: %+v", look, r)
+		}
+	}
+}

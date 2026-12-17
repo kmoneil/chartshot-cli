@@ -38,7 +38,9 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal,
 	if bad != nil {
 		return *bad
 	}
-	t, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: dates, decimal: mark, gaps: gaps})
+	// A row of another length is left out and named, as the commands
+	// to look with first (t397).
+	t, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: dates, decimal: mark, gaps: gaps, looking: true})
 	if bad != nil {
 		return *bad
 	}
@@ -68,7 +70,7 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal,
 		fmt.Fprintf(&text, "  %s%s  %s\n", name, strings.Repeat(" ", max(wide-len([]rune(name)), 0)), line)
 	}
 	notes, aside := csvAside(notes, 0)
-	return report.Report{Text: text.String(), Aside: aside, Notes: notes, Columns: columns}
+	return t.looked(report.Report{Text: text.String(), Aside: aside, Notes: notes, Columns: columns})
 }
 
 // columnRead is column i as csv reads it, as xKind, numeric and the

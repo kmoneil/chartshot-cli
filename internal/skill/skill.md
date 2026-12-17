@@ -602,7 +602,8 @@ render does; the option is then not kept.
 - `--print` draws nothing: the table the chart would draw (after
   `--count`, `--mean`, `--by`, `--every`), then each column's least
   and largest and where, sum, mean, first, last. No script is needed
-  to find what the data says.
+  to find what the data says. Both leave out a row of another length
+  and name it (exit 4), where a chart is refused.
 - The header row names the columns. `-x` is the column along the x
   axis, the first when not given. `-y` is the columns drawn,
   comma-separated: when not given, every one but x that holds numbers.
