@@ -4940,3 +4940,23 @@ func TestCSVByPanelsOfUnderscoredNames(t *testing.T) {
 		t.Errorf("alike: %s", got)
 	}
 }
+
+// A word after --mean, --median or --sum, which take no value, is said
+// to be meant as -y's (t423): --mean q1 was refused for two CSV files,
+// and nothing named -y. Any other option that takes none says the word
+// was read as a file; a word after an option given its value is not
+// said.
+func TestCSVSaysAWordAfterAnOptionOfNoValue(t *testing.T) {
+	inTempDir(t, map[string]string{"s.csv": "id,age\n1,31\n2,44\n"})
+	for args, want := range map[string]string{
+		"s.csv --mean age":        "reads one CSV a call, and was given 2: s.csv age: --mean takes no value, and -y age names the column it averages",
+		"--sum age s.csv":         "reads one CSV a call, and was given 2: age s.csv: --sum takes no value, and -y age names the column it adds up",
+		"s.csv --labels more":     "reads one CSV a call, and was given 2: s.csv more: --labels takes no value, so more was read as another file",
+		"s.csv --median=true age": "reads one CSV a call, and was given 2: s.csv age\n",
+	} {
+		r := chartshot(append([]string{"csv"}, strings.Fields(args)...)...)
+		if r.code != exitUsage || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: exit %d, %s\nwant %q", args, r.code, r.stderr, want)
+		}
+	}
+}

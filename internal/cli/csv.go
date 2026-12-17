@@ -190,11 +190,11 @@ var csvCommand = Command{
 		"has, and with --by a series for each name in a second column (answers\n" +
 		"by team); --sum adds up the rows of each name, and --mean averages\n" +
 		"them, and with -n writes under each name how many rows its mean is\n" +
-		"of, n = 12; --median takes their middle. --low-high draws the lowest\n" +
-		"and highest of each name's rows about it: whiskers on bars, a band\n" +
-		"about a line (benchmark runs of a commit, as a median with their\n" +
-		"range). --spread sd draws a standard deviation either side of each\n" +
-		"mean the same way (se its standard error, ci its 95% confidence\n" +
+		"of, n = 12; --median takes their middle. With either, --low-high\n" +
+		"draws the lowest and highest of each name's rows about it: whiskers\n" +
+		"on bars, a band about a line (benchmark runs of a commit, as a median\n" +
+		"with their range). --spread sd draws a standard deviation either side\n" +
+		"of each mean the same way (se its standard error, ci its 95% confidence\n" +
 		"interval by Student's t), and --points each row as a dot over it:\n" +
 		"replicates of a dose, of one column. A spread's end past a --limit\n" +
 		"is no row's: the mean alone is held to it.\n" +
@@ -215,11 +215,11 @@ var csvCommand = Command{
 		"Periods and rolling means (--every, --low-high, --rolling):\n" +
 		"--every week (or day, month, quarter, year) sums each column over each\n" +
 		"period of the dates along x, leaving out a part period at either end;\n" +
-		"--mean averages instead, keeping a part period, and --low-high draws\n" +
-		"each period's lowest and highest row about its mean: a faint band\n" +
-		"about a line in its colour, whiskers on bars (a day's coldest and\n" +
-		"warmest about its average); against --limit or --target, a period\n" +
-		"with any row past it is past it.\n" +
+		"--mean averages instead, keeping a part period, and with --mean (or\n" +
+		"--median) --low-high draws each period's lowest and highest row about\n" +
+		"it: a faint band about a line in its colour, whiskers on bars (a day's\n" +
+		"coldest and warmest about its average); against --limit or --target, a\n" +
+		"period with any row past it is past it.\n" +
 		"--rolling 7 draws each series as a line of the mean of each row and\n" +
 		"the 6 before it, named for it, visits (7-day mean), and the numbers\n" +
 		"themselves thin and faint behind it in its colour; the first 6 have\n" +
@@ -651,7 +651,7 @@ var csvCommand = Command{
 			case 0:
 				return inv.usagef("needs the CSV file, or - for stdin")
 			default:
-				return inv.usagef("reads one CSV a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
+				return inv.usagef("reads one CSV a call, and was given %d: %s%s", len(inv.Args), strings.Join(inv.Args, " "), inv.looseSaid(inv.Args))
 			}
 			if *columns {
 				return csvColumns(ctx, inv, fs, *decimal, *dates, *gaps)

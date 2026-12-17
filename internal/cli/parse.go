@@ -24,36 +24,69 @@ import (
 // option of that name (-h is the height where a chart is drawn). Given a
 // value, as --help=false, it reads it as any option that stands alone does.
 func parse(fs *flag.FlagSet, args []string) (rest []string, help bool, err error) {
+	rest, help, _, err = parseLoose(fs, args)
+	return rest, help, err
+}
+
+// parseLoose is parse, and of the arguments it gives back, each that
+// stood right after an option that takes no value, with that option's
+// name: --mean q1, where q1 was meant as --mean's, and was read as a
+// second file (t423).
+func parseLoose(fs *flag.FlagSet, args []string) (rest []string, help bool, after map[string]string, err error) {
+	after = map[string]string{}
+	alone := ""
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
-			return append(rest, args[i+1:]...), help, nil
+			return append(rest, args[i+1:]...), help, after, nil
 		}
 		if arg == "-" || !strings.HasPrefix(arg, "-") {
-			rest = append(rest, arg)
+			if alone != "" {
+				after[arg] = alone
+			}
+			rest, alone = append(rest, arg), ""
 			continue
 		}
-		name, value, hasValue := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
-		f := fs.Lookup(name)
-		if f == nil && (name == "help" || name == "h") {
-			if help, err = helpAsked(name, value, hasValue); err != nil {
-				return nil, false, err
-			}
-			continue
+		var isHelp, asked bool
+		if i, isHelp, asked, alone, err = option(fs, args, i); err != nil {
+			return nil, false, nil, err
 		}
-		if f == nil {
-			return nil, false, unknownOption(fs, arg, name, hasValue)
-		}
-		if !hasValue {
-			if value, i, err = valueAfter(f, name, args, i); err != nil {
-				return nil, false, err
-			}
-		}
-		if err := fs.Set(name, value); err != nil {
-			return nil, false, fmt.Errorf("option `%s` does not take %q: %s", dashed(name), value, reason(err))
+		if isHelp {
+			help = asked
 		}
 	}
-	return rest, help, nil
+	return rest, help, after, nil
+}
+
+// option reads the option at args[i] and sets it on fs, and is the place
+// the walk goes on from: past its value where the next argument is one.
+// isHelp is whether it was --help (or -h, where -h is no option of the
+// command's), and help what it asked; alone its name where it took no
+// value, for parseLoose.
+func option(fs *flag.FlagSet, args []string, i int) (next int, isHelp, help bool, alone string, err error) {
+	arg := args[i]
+	name, value, hasValue := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
+	f := fs.Lookup(name)
+	if f == nil && (name == "help" || name == "h") {
+		help, err = helpAsked(name, value, hasValue)
+		return i, true, help, "", err
+	}
+	if f == nil {
+		return i, false, false, "", unknownOption(fs, arg, name, hasValue)
+	}
+	if !hasValue {
+		at := i
+		if value, i, err = valueAfter(f, name, args, i); err != nil {
+			return i, false, false, "", err
+		}
+		if isBool(f) && i == at {
+			alone = name
+		}
+	}
+	if err := fs.Set(name, value); err != nil {
+		return i, false, false, "", fmt.Errorf("option `%s` does not take %q: %s", dashed(name), value, reason(err))
+	}
+	return i, false, false, alone, nil
 }
 
 // helpAsked reads --help, or a -h that is not the command's own: alone it

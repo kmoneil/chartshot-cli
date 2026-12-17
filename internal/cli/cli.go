@@ -101,6 +101,9 @@ type Invocation struct {
 	JSON bool
 	// Table is every command, for `help`.
 	Table []Command
+	// loose is each of Args that stood right after an option that takes
+	// no value, with the option's name (parseLoose).
+	loose map[string]string
 	// heard is the release of chartshot the server named in the last
 	// answer that named one, nil for none: set by the run's client, from
 	// any of its requests at once (t252).
@@ -128,6 +131,24 @@ func crashed(v any) report.Report {
 // usagef is the report of a mistake in how the command was called.
 func (inv *Invocation) usagef(format string, a ...any) report.Report {
 	return usage(inv.Command.Name, fmt.Sprintf(format, a...))
+}
+
+// looseSaid says, of an argument past the files a command reads, that it
+// stood after an option that takes no value, and what names it where the
+// option puts rows into one: --mean q1 was refused for two CSV files, and
+// -y names the column --mean averages (t423). "" where none did.
+func (inv *Invocation) looseSaid(extra []string) string {
+	for _, arg := range extra {
+		option, ok := inv.loose[arg]
+		if !ok {
+			continue
+		}
+		if how, ok := map[string]string{"mean": "averages", "median": "takes the median of", "sum": "adds up"}[option]; ok {
+			return fmt.Sprintf(": --%s takes no value, and -y %s names the column it %s", option, arg, how)
+		}
+		return fmt.Sprintf(": --%s takes no value, so %s was read as another file", option, arg)
+	}
+	return ""
 }
 
 // usage is the report of a command called wrongly, pointing at the help
@@ -216,7 +237,7 @@ func dispatch(ctx context.Context, argv []string, env Env, table []Command) (rep
 		return unknownCommand(name, table), asJSON
 	}
 	b := bind(cmd)
-	args, help, err := parse(b.fs, rest)
+	args, help, loose, err := parseLoose(b.fs, rest)
 	switch {
 	case err != nil:
 		rep = usage(cmd.Name, err.Error())
@@ -231,7 +252,7 @@ func dispatch(ctx context.Context, argv []string, env Env, table []Command) (rep
 		rep = commandHelp(cmd, part)
 	default:
 		asJSON = leading || *b.json
-		inv := &Invocation{Env: env, Command: cmd, Args: args, JSON: asJSON, Table: table}
+		inv := &Invocation{Env: env, Command: cmd, Args: args, JSON: asJSON, Table: table, loose: loose}
 		rep = b.run(ctx, inv)
 		inv.tellNewer(&rep)
 	}

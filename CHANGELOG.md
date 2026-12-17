@@ -192,6 +192,12 @@ notes, and will not publish a version without one (RELEASING.md).
   names, where its `Retry-After` header is missing: chartshot read the
   header alone, took it for no wait, and gave up where a second more
   would have drawn. The guide's limits name the edge's.
+- `chartshot csv FILE --mean q1` says that `--mean` takes no value and
+  that `-y q1` names the column it averages (`--median` and `--sum`
+  alike), where it was refused for being given two CSV files; a word
+  after any other option that takes none is said to be read as a
+  file. Help says `--low-high` draws with `--mean` or `--median`,
+  where it read as if `--every` were enough.
 
 ## [0.4.6] - 2026-12-16
 
