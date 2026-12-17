@@ -1,11 +1,17 @@
 package cli
 
 import (
+	"bytes"
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -136,10 +142,11 @@ func TestValidateUsageMistakes(t *testing.T) {
 	inTempDir(t, map[string]string{"option.json": bars})
 	srv := serveRecorded(t, "validate_clean")
 	for argv, want := range map[string]string{
-		"validate":                        "chartshot validate: needs the option or the diagram to check: a file, or - for stdin",
-		"validate a.json b.json":          "checks one option a call, and was given 2: a.json b.json",
-		"validate option.json -o out.png": "unknown option `-o`",
-		"validate option.json -h":         "option `-h` needs a value",
+		"validate":                          "chartshot validate: needs the option or the diagram to check: a file, or - for stdin",
+		"validate - option.json":            "stdin (-) is an input alone: check it on its own",
+		"validate option.json d.mmd --ansi": "--ansi checks a chart as text in colour is drawn, and d.mmd is a diagram",
+		"validate option.json -o out.png":   "unknown option `-o`",
+		"validate option.json -h":           "option `-h` needs a value",
 	} {
 		r := srv.chartshot(strings.Fields(argv)...)
 		if r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, want) || !strings.Contains(r.stderr, "run `chartshot help validate`") {
@@ -179,7 +186,7 @@ func TestVerdict(t *testing.T) {
 func TestValidateHelpSaysHowToAskForIt(t *testing.T) {
 	r := chartshot("help", "validate", "all")
 	for _, part := range []string{
-		"usage: chartshot validate FILE\n",
+		"usage: chartshot validate FILE...\n",
 		"-h is the height here, so this help is --help, or `chartshot help validate`.",
 		"-h, --height PIXELS", "-w, --width PIXELS", "--strict", "--dpr, --pixel-ratio RATIO", "--theme NAME", "--bg COLOUR", "--timeout TIME", "--no-retry",
 	} {
@@ -265,5 +272,109 @@ func TestChartHintSaysRoomWhereThatIsWhyNothingDraws(t *testing.T) {
 	}
 	if got := chartHint(room, []byte(`{"xAxis":{},"series":[{"type":"bar"},{"type":"pie"}]}`)); got != warningsHint {
 		t.Errorf("a pie still drawn: %q", got)
+	}
+}
+
+// serveValidating answers each validate by what its option holds: "warn"
+// the recorded warnings, "error" the recorded error, "spent" the day's
+// charts spent, and else clean; and capabilities, which a keyless run
+// of several asks for its pace.
+func serveValidating(t *testing.T) *recorded {
+	t.Helper()
+	answers := map[string]apitest.Recording{}
+	for _, n := range []string{"capabilities", "validate_clean", "validate_warnings", "validate_error", "quota_exhausted.byhand"} {
+		answers[n] = apitest.Load(t, n)
+	}
+	s := &recorded{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		s.mu.Lock()
+		s.sent = append(s.sent, sentRequest{r.URL.Path, string(body), r.Header.Get("Authorization")})
+		s.mu.Unlock()
+		switch {
+		case r.URL.Path == "/v1/capabilities":
+			answers["capabilities"].Write(w)
+		case bytes.Contains(body, []byte("warn")):
+			answers["validate_warnings"].Write(w)
+		case bytes.Contains(body, []byte("error")):
+			answers["validate_error"].Write(w)
+		case bytes.Contains(body, []byte("spent")):
+			answers["quota_exhausted.byhand"].Write(w)
+		default:
+			answers["validate_clean"].Write(w)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	s.url = srv.URL
+	return s
+}
+
+// validate of several checks each (t398): a.json b.json was refused,
+// one option a call. stdout is each answered input's verdict after its
+// name, each warning names its input, each failure is said under its
+// name, a line counts them, and the exit is the worst. One that is not
+// JSON, or has an error in it, does not stop the rest.
+func TestValidateChecksEachOfSeveral(t *testing.T) {
+	inTempDir(t, map[string]string{
+		"a.json":    bars,
+		"warn.json": `{"warn":1}`,
+		"bad.json":  `{"series":[`,
+		"err.json":  `{"error":1}`,
+		"z.json":    bars,
+	})
+	aCacheOfItsOwn(t)
+	srv := serveValidating(t)
+	r := srv.chartshot("validate", "a.json", "warn.json", "bad.json", "err.json", "z.json")
+	if r.code != exitcode.MalformedInput.Int() || r.stdout != "a.json: ok\nwarn.json: ok, 2 warnings\nerr.json: not ok, 2 errors, 1 warning\nz.json: ok\n" {
+		t.Fatalf("%+v", r)
+	}
+	for _, want := range []string{
+		"warning warn.json series[0].itemStyle.color: '#zz' is not a recognised colour (W1003)\n",
+		"error err.json series[0].xAxisIndex: bar series needs xAxis[0], but there are 0 x axes (E1113)\n",
+		"chartshot validate bad.json: The option is not JSON: bad.json, line 1, column 12",
+		"chartshot validate err.json: The option has an error in it: the server found 2 errors and 1 warning (invalid_option)\n",
+		"chartshot validate: checked 4 of 5, 2 with warnings, 1 not ok: err.json; 1 failed: bad.json\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, r.stderr)
+		}
+	}
+	validates := 0
+	for _, s := range srv.requests() {
+		if s.path == "/v1/validate" {
+			validates++
+		}
+	}
+	if validates != 4 {
+		t.Errorf("%d validates; bad.json is not JSON and was not sent", validates)
+	}
+
+	o := parseObject(t, "validate --json", srv.chartshot("validate", "a.json", "warn.json", "bad.json", "--json"))
+	var results []string
+	for _, in := range o.Inputs {
+		results = append(results, in.Input+" "+in.Result+" "+strconv.Itoa(in.Exit.Int()))
+	}
+	if o.Exit != exitcode.MalformedInput.Int() || !slices.Equal(results, []string{"a.json checked 0", "warn.json checked 4", "bad.json failed 3"}) ||
+		len(o.Warnings) != 2 || o.Error == nil || !strings.HasPrefix(o.Error.Detail, "bad.json: ") {
+		t.Errorf("%+v\nresults %q", o, results)
+	}
+
+	// Each clean: a verdict each, and no line counting them.
+	if r := srv.chartshot("validate", "a.json", "z.json"); r != (result{0, "a.json: ok\nz.json: ok\n", ""}) {
+		t.Errorf("clean: %+v", r)
+	}
+}
+
+// A failure each input after it would meet stops the run: the rest are
+// not asked for, and the exit is the stop's.
+func TestValidateOfSeveralStopsWhereTheDayIsSpent(t *testing.T) {
+	inTempDir(t, map[string]string{"a.json": bars, "spent.json": `{"spent":1}`, "z.json": bars})
+	aCacheOfItsOwn(t)
+	srv := serveValidating(t)
+	r := srv.chartshot("validate", "a.json", "spent.json", "z.json")
+	if r.code != exitcode.Limit.Int() || r.stdout != "a.json: ok\n" ||
+		!strings.Contains(r.stderr, "chartshot validate z.json: Not asked for: the run stopped at spent.json: ") ||
+		!strings.Contains(r.stderr, "chartshot validate: checked 1 of 3; 1 failed: spent.json; 1 not asked: z.json\n") {
+		t.Errorf("%+v", r)
 	}
 }

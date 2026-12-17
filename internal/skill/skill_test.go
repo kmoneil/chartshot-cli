@@ -122,9 +122,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// (t375), 53,000 since a mean's --spread and --points (t368),
 	// 53,100 since url -o (t380), 53,300 since csv --type dependencies
 	// and its row in the choose table (t373), 53,550 since --type roc and
-	// pr and theirs (t372), 53,800 since --type parallel and its (t371).
-	if len(Text) > 53_800 {
-		t.Errorf("the guide is %d bytes, past its 53,800", len(Text))
+	// pr and theirs (t372), 53,800 since --type parallel and its (t371),
+	// 53,900 since validate takes several files (t398).
+	if len(Text) > 53_900 {
+		t.Errorf("the guide is %d bytes, past its 53,900", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

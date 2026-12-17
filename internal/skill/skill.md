@@ -365,7 +365,7 @@ with its line and column, and nothing is sent.
 ## Check an option: chartshot validate
 
 ```
-chartshot validate FILE [--svg | --gif | --apng | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
+chartshot validate FILE... [--svg | --gif | --apng | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
                         [--cols COLUMNS] [--rows ROWS] [--strict] [--check-colors]
 ```
 
@@ -378,7 +378,8 @@ stdout is one line, so a caller that reads only stdout has the answer:
 `ok`; `ok, 2 warnings`; or `not ok, 1 error, 2 warnings`. Each warning
 is a line on stderr. Exit 0 for nothing to say, 4 for warnings, 3 for an
 error in the option or a file that is not JSON, and 5 for any warning
-with `--strict` (an error is still 3).
+with `--strict` (an error is still 3). Several files: a line each,
+`a.json: ok`, and the worst exit.
 
 ```console
 $ chartshot validate - <<'EOF'
@@ -958,8 +959,9 @@ adds `notes`, what its stderr says (`--style` too), and its warnings'
 command adds `newer`, its `version` and `upgrade`, when a newer
 chartshot is out.
 
-A `render` of several adds `inputs`, a row for each in the order given:
-`input`, `result` (`drawn`, `unchanged`, `failed` or `not_asked`),
+A `render` or `validate` of several adds `inputs`, a row for each in
+the order given: `input`, `result` (`drawn`, `checked`, `unchanged`,
+`failed` or `not_asked`),
 `exit` (its own), `output` (the image's file, or ""), `why` (if
 unchanged), `warnings` and
 `error`. Each of `outputs` and `warnings` has its `input` too, and

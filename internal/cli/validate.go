@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
@@ -19,7 +20,7 @@ import (
 var validateCommand = Command{
 	Name:    "validate",
 	Summary: "say what is wrong with a chart's option or a diagram, nothing drawn",
-	Args:    "FILE",
+	Args:    "FILE...",
 	Help: "Sends the chart's option, the JSON in FILE, to the server, which says what\n" +
 		"is wrong with it and draws nothing. FILE - reads the option from stdin.\n" +
 		"A validate counts toward the minute's limit and never the day's, so it is\n" +
@@ -39,6 +40,12 @@ var validateCommand = Command{
 		"warning is an error or the file is not JSON, and with --strict 5 for\n" +
 		"any warning. --accept CODE, or CODE@PATH, lets a known one be: printed\n" +
 		"as accepted (`ok, 2 accepted`), and not counted.\n" +
+		"\n" +
+		"Several FILEs are each checked, in turn and paced to the plan as\n" +
+		"render's are: stdout is a line for each, `sales.json: ok, 1 warning`,\n" +
+		"each warning names its FILE, a line on stderr counts them, and the\n" +
+		"exit is the worst. One with an error in it does not stop the rest;\n" +
+		"the day's charts spent, or a key refused, does.\n" +
 		"\n" +
 		"-h is the height here, so this help is --help, or `chartshot help validate`.",
 	Parts: []string{"body", "style", "colours", "diagram"},
@@ -82,63 +89,170 @@ func bindValidate(fs *flag.FlagSet) Run {
 	chart.bindStyle(fs)
 	net := bindNet(fs)
 	return func(ctx context.Context, inv *Invocation) report.Report {
-		switch len(inv.Args) {
-		case 0:
+		if len(inv.Args) == 0 {
 			return inv.usagef("needs the option or the diagram to check: a file, or - for stdin")
-		case 1:
-		default:
-			return inv.usagef("checks one option a call, and was given %d: %s", len(inv.Args), strings.Join(inv.Args, " "))
 		}
-		input := inv.Args[0]
-		isDiagram := diagram.isDiagram(input)
 		asked, bad := validateFormat(*svg, *gif, *apng, *txt, *ansi)
-		text := api.IsText(asked) || chart.cols.v != nil || chart.rows.v != nil || chart.ascii
-		switch {
-		case bad != "":
-		case isDiagram && asked == "ansi":
-			bad = fmt.Sprintf("--ansi checks a chart as text in colour is drawn, and %s is a diagram, whose text has none: give --txt", shownInput(input))
-		case isDiagram && api.IsAnimated(asked):
-			bad = fmt.Sprintf("--%s checks a chart's entry played, and %s is a diagram, which has none: leave it out", asked, shownInput(input))
-		case isDiagram && text:
-			bad = cmp.Or(chart.textMistake(asked, true, input), chartOnlyOptions(input, chart))
-		case isDiagram:
-			bad = chartOnlyOptions(input, chart)
-		default:
-			bad = chart.textMistake(asked, false, input)
-		}
-		bad = cmp.Or(bad, diagram.imageMistake(input, asked, chart.width.v))
 		if bad != "" {
 			return inv.usagef("%s", bad)
+		}
+		v := validation{strict: *strict, accept: accept, asked: asked, diagram: &diagram, chart: chart}
+		// What is wrong with how any of them was asked for is said before
+		// anything is sent, as render's of several is.
+		for _, input := range inv.Args {
+			if input == "-" && len(inv.Args) > 1 {
+				return inv.usagef("stdin (-) is an input alone: check it on its own")
+			}
+			if bad := v.mistake(input); bad != "" {
+				return inv.usagef("%s", bad)
+			}
 		}
 		c, rep := net.client(inv)
 		if rep != nil {
 			return *rep
 		}
-		if isDiagram {
-			source, rep := readSource(ctx, inv, input)
-			if rep != nil {
+		var style *overlay
+		var said []string
+		if slices.ContainsFunc(inv.Args, func(in string) bool { return !diagram.isDiagram(in) }) {
+			if style, said, rep = readStyle(ctx, inv, chart.style, inv.Args); rep != nil {
 				return *rep
 			}
-			return accept.noted(validateDiagram(ctx, c, diagram.request(chart, source, asked), inv.Command.Name, input, judging{*strict, accept}), inv.Command.Name)
 		}
-		style, said, rep := readStyle(ctx, inv, chart.style, inv.Args)
+		if len(inv.Args) > 1 {
+			return accept.noted(noted(v.several(ctx, inv, c, style), inv.Command.Name, said), inv.Command.Name)
+		}
+		return accept.noted(noted(v.one(ctx, inv, c, inv.Args[0], style), inv.Command.Name, said), inv.Command.Name)
+	}
+}
+
+// validation is how validate checks each input: the format asked, the
+// options a chart or a diagram is checked with, and how its warnings
+// are weighed.
+type validation struct {
+	strict  bool
+	accept  *accepts
+	asked   string
+	diagram *diagramOptions
+	chart   *chartOptions
+}
+
+// mistake is what is wrong with checking input as asked, "" for nothing.
+func (v validation) mistake(input string) string {
+	chart, asked := v.chart, v.asked
+	isDiagram := v.diagram.isDiagram(input)
+	text := api.IsText(asked) || chart.cols.v != nil || chart.rows.v != nil || chart.ascii
+	var bad string
+	switch {
+	case isDiagram && asked == "ansi":
+		bad = fmt.Sprintf("--ansi checks a chart as text in colour is drawn, and %s is a diagram, whose text has none: give --txt", shownInput(input))
+	case isDiagram && api.IsAnimated(asked):
+		bad = fmt.Sprintf("--%s checks a chart's entry played, and %s is a diagram, which has none: leave it out", asked, shownInput(input))
+	case isDiagram && text:
+		bad = cmp.Or(chart.textMistake(asked, true, input), chartOnlyOptions(input, chart))
+	case isDiagram:
+		bad = chartOnlyOptions(input, chart)
+	default:
+		bad = chart.textMistake(asked, false, input)
+	}
+	return cmp.Or(bad, v.diagram.imageMistake(input, asked, chart.width.v))
+}
+
+// one is input checked: a diagram's Mermaid, or a chart's option with
+// --style laid under it.
+func (v validation) one(ctx context.Context, inv *Invocation, c *api.Client, input string, style *overlay) report.Report {
+	j := judging{v.strict, v.accept}
+	if v.diagram.isDiagram(input) {
+		source, rep := readSource(ctx, inv, input)
 		if rep != nil {
 			return *rep
 		}
-		f, rep := readChart(ctx, inv, input)
-		if rep != nil {
-			return *rep
+		return validateDiagram(ctx, c, v.diagram.request(v.chart, source, v.asked), inv.Command.Name, input, j)
+	}
+	f, rep := readChart(ctx, inv, input)
+	if rep != nil {
+		return *rep
+	}
+	f, kept := styled(f, style, input)
+	if f, rep = v.chart.withSets(f, inv.Command.Name, input); rep != nil {
+		return *rep
+	}
+	format := cmp.Or(v.asked, f.set.format)
+	return noted(validate(ctx, c, v.chart.with(f.set).request(f.option, format), j), inv.Command.Name, kept)
+}
+
+// several is each of inv's inputs checked in turn, paced to the plan as
+// render's of several are, and reported as render reports several: a row
+// for each, every warning naming its input, and the worst exit (t398).
+// stdout is a line for each input the server answered, its verdict after
+// its name. One with an error in it does not stop the rest; a failure
+// every input after it would meet (the limit reached, a key refused, the
+// server out of reach) does, and the rest are not asked for.
+func (v validation) several(ctx context.Context, inv *Invocation, c *api.Client, style *overlay) report.Report {
+	inputs := inv.Args
+	var paced atomic.Pointer[pacer]
+	heedTheServer(c, &paced)
+	pace := batchPace(ctx, inv, c, len(inputs))
+	paced.Store(pace)
+	rows := make([]report.Input, len(inputs))
+	reps := make([]report.Report, len(inputs))
+	var verdicts strings.Builder
+	stop := -1
+	for i, input := range inputs {
+		if stop >= 0 {
+			rows[i] = notChecked(input, rows[stop], inputs[stop])
+			continue
 		}
-		f, kept := styled(f, style, input)
-		if f, rep = chart.withSets(f, inv.Command.Name, input); rep != nil {
-			return *rep
+		if err := pace.wait(ctx); err != nil {
+			reps[i] = failure(err, c.BaseURL)
+		} else {
+			reps[i] = v.one(ctx, inv, c, input, style)
 		}
-		format := f.set.format
-		if asked != "" {
-			format = asked
+		rows[i] = checkedRow(input, reps[i])
+		if rows[i].Result == report.ResultChecked {
+			verdicts.WriteString(input + ": " + reps[i].Text)
 		}
-		checked := noted(validate(ctx, c, chart.with(f.set).request(f.option, format), judging{*strict, accept}), inv.Command.Name, append(said, kept...))
-		return accept.noted(checked, inv.Command.Name)
+		if stopsTheRun(rows[i]) {
+			stop = i
+		}
+	}
+	rep := batchReport(rows, reps)
+	rep.Text = verdicts.String()
+	return rep
+}
+
+// checkedRow is input's row in a validate of several, from its report:
+// checked where the server answered, with an error in it or not, and
+// failed where it did not or the input could not be read.
+func checkedRow(input string, rep report.Report) report.Input {
+	row := report.Input{Input: input, Result: report.ResultChecked, Exit: rep.Exit, Warnings: []report.Warning{}, Error: rep.Error}
+	for _, w := range rep.Warnings {
+		w.Input = input
+		row.Warnings = append(row.Warnings, w)
+	}
+	if rep.Error != nil && !slices.Contains([]string{report.CodeStrictRefusal, report.CodeInvalidOption, report.CodeInvalidDiagram}, rep.Error.Code) {
+		row.Result = report.ResultFailed
+	}
+	return row
+}
+
+// notChecked is the row of an input a validate of several stopped
+// before, at the input at, whose row is stop.
+func notChecked(input string, stop report.Input, at string) report.Input {
+	why := "the run stopped at " + at
+	if stop.Error != nil {
+		why += ": " + stop.Error.Title
+	}
+	return report.Input{
+		Input:    input,
+		Result:   report.ResultNotAsked,
+		Exit:     stop.Exit,
+		Warnings: []report.Warning{},
+		Error: &report.Error{
+			Code:   report.CodeNotAsked,
+			Title:  "Not asked for",
+			Detail: why,
+			Hint:   "check it again once that is fixed",
+		},
 	}
 }
 

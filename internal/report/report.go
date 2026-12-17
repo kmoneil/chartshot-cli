@@ -276,6 +276,10 @@ const (
 	ResultFailed = "failed"
 	// ResultNotAsked: the run stopped before it came to this one.
 	ResultNotAsked = "not_asked"
+	// ResultChecked: a validate of several, and the server answered
+	// what is wrong with it, an error in it or nothing: its exit says
+	// which.
+	ResultChecked = "checked"
 )
 
 // Error is why a run failed: the server's problem document, or the same
@@ -573,14 +577,24 @@ func diagramLine(w Warning) string {
 // Tally is the line that ends a render of several on stderr, counting
 // what became of the inputs: "chartshot render: drew 18 of 20, 1 with
 // warnings; 1 failed: bad.json; 1 not asked: c.json". It is "" when each
-// was drawn with nothing to say, since stdout's paths say that.
+// was drawn with nothing to say, since stdout's paths say that. A
+// validate's are checked, and those with an error in them not ok:
+// "chartshot validate: checked 3 of 3, 2 with warnings, 1 not ok:
+// b.json".
 func Tally(command string, inputs []Input) string {
 	var drawn, warned int
-	var unchanged, failed, notAsked []string
+	var unchanged, failed, notAsked, notOK []string
+	verb := "drew"
 	// Unchanged by what is sent, and by file time with no record of it.
 	sent, byTime := 0, 0
 	for _, in := range inputs {
 		switch in.Result {
+		case ResultChecked:
+			verb = "checked"
+			if in.Exit == exitcode.MalformedInput {
+				notOK = append(notOK, in.Named())
+			}
+			fallthrough
 		case ResultDrawn:
 			drawn++
 			// An accepted warning is not counted (t298).
@@ -604,9 +618,12 @@ func Tally(command string, inputs []Input) string {
 	if warned == 0 && len(unchanged)+len(failed)+len(notAsked) == 0 {
 		return ""
 	}
-	parts := []string{fmt.Sprintf("drew %d of %d", drawn, len(inputs))}
+	parts := []string{fmt.Sprintf("%s %d of %d", verb, drawn, len(inputs))}
 	if warned > 0 {
 		parts[0] += fmt.Sprintf(", %d with warnings", warned)
+	}
+	if len(notOK) > 0 {
+		parts[0] += fmt.Sprintf(", %d not ok: %s", len(notOK), names(notOK))
 	}
 	if len(unchanged) > 0 {
 		part := fmt.Sprintf("%d unchanged", len(unchanged))

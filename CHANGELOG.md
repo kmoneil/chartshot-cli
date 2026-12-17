@@ -6,6 +6,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot validate a.json b.json diagram.mmd` checks each file, where
+  it took one a call: a line each on stdout (`a.json: ok, 1 warning`),
+  each warning naming its file, a line on stderr counting them, and the
+  worst exit. One with an error in it does not stop the rest; the day's
+  charts spent or a key refused does, and the rest are `not_asked`. They
+  are paced to the plan as `render`'s are, and `--json` has a row for
+  each in `inputs`, its `result` `checked`, `failed` or `not_asked`.
+
 ### Changed
 
 - `chartshot csv` draws each point's symbol on a line that shows them
