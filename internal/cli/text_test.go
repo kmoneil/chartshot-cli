@@ -273,3 +273,32 @@ func TestTextForACommentInSourceCode(t *testing.T) {
 		t.Errorf("commented: %q", got)
 	}
 }
+
+// --cols counts --comment's prefix and its space, so the file's lines are
+// as wide as asked (t434): --cols 100 --comment // asked the server for
+// 100 and wrote 103. Without --cols, the server's own width is asked.
+func TestColsCountTheCommentsPrefix(t *testing.T) {
+	inTempDir(t, map[string]string{"bars.json": bars, "hello.mmd": "sequenceDiagram\n    Alice->>Bob: Hello\n"})
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"render", "bars.json", "--txt", "--cols", "100", "--comment", "//"}, `"columns":97`},
+		{[]string{"render", "hello.mmd", "--txt", "--cols", "60", "--comment", " *"}, `"columns":57`},
+		{[]string{"render", "bars.json", "--txt", "--cols", "100"}, `"columns":100`},
+	} {
+		srv := serveRecorded(t, "render_txt")
+		if strings.HasSuffix(c.args[1], ".mmd") {
+			srv = serveRecorded(t, "diagram_txt")
+		}
+		srv.chartshot(c.args...)
+		if got := srv.requests(); len(got) != 1 || !strings.Contains(got[0].body, c.want) {
+			t.Errorf("%v: sent %+v, want %s", c.args, got, c.want)
+		}
+	}
+	srv := serveRecorded(t, "render_txt")
+	srv.chartshot("render", "bars.json", "--txt", "--comment", "//")
+	if got := srv.requests(); len(got) != 1 || strings.Contains(got[0].body, `"columns"`) {
+		t.Errorf("no --cols: sent %+v", got)
+	}
+}

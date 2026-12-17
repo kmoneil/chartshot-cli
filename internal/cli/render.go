@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
@@ -54,7 +55,9 @@ var renderCommand = Command{
 		"draws it in 24-bit colour, for a terminal to print as it comes. Either\n" +
 		"goes to stdout when there is no -o, or to -o's .txt or .ansi, and\n" +
 		"its last line is the mark, charts.littleguy.dev, as an image carries it\n" +
-		"in a corner. --cols is its width (40 to 200, 80 when not given), and\n" +
+		"in a corner. --cols is its width (40 to 200, 80 when not given), with\n" +
+		"--comment's prefix and its space counted in it (--cols 100 --comment\n" +
+		"// asks the server for 97 columns), and\n" +
 		"--rows its height (when not given, as many as keep the aspect of -w by\n" +
 		"-h); --ascii keeps --txt to plain ASCII. --comment // begins each line\n" +
 		"with // and a space (# or ' *' as well), to paste it into a comment in\n" +
@@ -302,11 +305,26 @@ func (j job) read(ctx context.Context, inv *Invocation, style *overlay, sets []s
 // draw asks the server to draw a job's input, as read, to its
 // destination: a chart from its option, or a diagram from its source.
 func (b batch) draw(ctx context.Context, inv *Invocation, c *api.Client, chart *chartOptions, j job, data []byte) report.Report {
-	chart = b.darkened(chart, j)
+	chart = b.commentCols(b.darkened(chart, j))
 	if j.dest.diagram {
 		return renderDiagram(ctx, inv, c, b.diagramOptions.request(chart, data, j.dest.format), j.input, j.dest, judging{b.strict, b.accept}, b.twinSaid(j))
 	}
 	return render(ctx, inv, c, chart.request(data, j.dest.format), j.dest, judging{b.strict, b.accept})
+}
+
+// commentCols is chart with --cols less the columns --comment's prefix
+// and its space take, so that the file's lines are --cols wide (t434):
+// --cols 100 --comment // asked the server for 100, and wrote 103. The
+// server's own words of the width (W0123) then say the columns it was
+// asked for, 97. chart as it is without either.
+func (b batch) commentCols(chart *chartOptions) *chartOptions {
+	if b.comment == "" || chart.cols.v == nil {
+		return chart
+	}
+	twin := *chart
+	n := *chart.cols.v - utf8.RuneCountInString(b.comment) - 1
+	twin.cols = optInt{v: &n}
+	return &twin
 }
 
 // darkened is chart as a job draws it: under --dark's second drawing,
@@ -334,7 +352,7 @@ func (b batch) darkened(chart *chartOptions, j job) *chartOptions {
 // sent is what draw sends for a job, and where: a diagram's request
 // body or a chart's (sentHash).
 func (b batch) sent(chart *chartOptions, j job, data []byte) (string, []byte) {
-	chart = b.darkened(chart, j)
+	chart = b.commentCols(b.darkened(chart, j))
 	if j.dest.diagram {
 		return "diagram", b.diagramOptions.request(chart, data, j.dest.format).Body()
 	}

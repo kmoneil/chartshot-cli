@@ -201,6 +201,9 @@ notes, and will not publish a version without one (RELEASING.md).
   hours are filled in counts the places drawn and says how many no row
   is at (`24 names counted from 300 rows, 6 of them at no row`), where
   it said 18 of a chart of 24.
+- `--cols` beside `--comment` (`render`, `csv`) counts the prefix and
+  its space in the width: `--cols 100 --comment //` writes lines of 100
+  columns at most, the server asked for 97, where they were 103.
 - `chartshot panels --title` puts the one legend that stands for the
   figure under a title too long for it beside it, the cells lower by
   its rows, where the two were drawn over each other, exit 0, and the
