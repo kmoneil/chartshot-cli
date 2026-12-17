@@ -186,8 +186,9 @@ func TestTheClientReadsTheCapabilities(t *testing.T) {
 // A \n in a label's text breaks the line: an axis's label, a bar's and a
 // pie's. The guide said it drew as a space, which held until the renderer
 // broke the line, and then misled (t51); it says nothing of it now, and
-// this says when that is wrong. In an SVG each line is a tspan of its own.
-// One render.
+// this says when that is wrong. In an SVG each line is a text of its own,
+// on its own baseline, which a slide importer and Preview draw (t386): it
+// was a tspan, which they run into the line before. One render.
 func TestANewlineInALabelBreaksTheLine(t *testing.T) {
 	option := []byte(`{"grid": {"left": 40, "right": "55%"},
 		"xAxis": {"type": "category", "data": ["one\nline two", "b"]}, "yAxis": {"type": "value"},
@@ -199,9 +200,9 @@ func TestANewlineInALabelBreaksTheLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, lines := range [][2]string{{"one", "line two"}, {"top", "bottom"}, {"first", "second"}} {
-		broken := regexp.MustCompile(">" + lines[0] + "</tspan><tspan [^>]*>" + lines[1] + "</tspan>")
+		broken := regexp.MustCompile(">" + lines[0] + `</text>\s*<text [^>]*>` + lines[1] + "</text>")
 		if !broken.Match(a.Image) {
-			t.Errorf("%q and %q are not two lines of one text in the SVG", lines[0], lines[1])
+			t.Errorf("%q and %q are not two lines, each a text, in the SVG", lines[0], lines[1])
 		}
 	}
 }

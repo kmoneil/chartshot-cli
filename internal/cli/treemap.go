@@ -128,8 +128,7 @@ func (b *box) parents() int {
 // data is b as the treemap's data: a box with its size, or one holding
 // the boxes under it, its name over them, and what is its own a box of
 // its name among them. Its own label it is not asked to write, as the
-// engine counts one it has no room for; a header is its name, as the
-// engine reads no box's own upperLabel.
+// engine counts one it has no room for; a header is its name.
 func (b *box) data(totals bool) obj {
 	if len(b.kids) == 0 {
 		return obj{{"name", b.name}, {"value", b.size}}
@@ -176,9 +175,9 @@ type laying struct {
 // warning, where it does not fit, and a box too small for one is a
 // treemap's every day: one it has no room for is not asked of it. The
 // boxes are laid out as the engine does, squarified, depth levels down.
-// A box of boxes with no room for its name over them is drawn as one, as
-// its header would be cut short, and the engine reads no box's own
-// upperLabel to leave it out.
+// A box of boxes with no room for its name over them is drawn as one,
+// its name on it: its header would be cut short, and with the header
+// left out (the box's own upperLabel) its boxes would say nothing of it.
 func (l *laying) written(items []any, r area, depth int) {
 	sizes := make([]float64, len(items))
 	for i, it := range items {

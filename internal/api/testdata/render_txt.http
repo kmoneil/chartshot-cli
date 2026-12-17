@@ -2,4 +2,4 @@ HTTP 200
 cache-control: no-store
 content-type: application/json
 
-{"text":"    4 ──────────────────────────────\n\n\n\n       ████████\n       ████████\n    2 ─████████──────────── ██████ ─\n       ████████            ████████\n       ████████            ████████\n       ████████   ██████   ████████\n       ████████  ████████  ████████\n       ████████  ████████  ████████\n    0 ─ ██████ ── ██████ ── ██████ ─\ncharts.littleguy.dev\n","mimeType":"text/plain; charset=utf-8","columns":40,"rows":13,"description":"Bar chart, 3 bars: highest a 3, lowest b 1.","warnings":[],"renderMs":2}
+{"text":"    4 ──────────────────────────────\n\n\n\n       ████████\n       ████████\n    2 ─████████─────────────██████──\n       ████████            ████████\n       ████████            ████████\n       ████████   ██████   ████████\n       ████████  ████████  ████████\n       ████████  ████████  ████████\n    0 ──██████────██████────██████──\ncharts.littleguy.dev\n","mimeType":"text/plain; charset=utf-8","columns":40,"rows":13,"description":"Bar chart, 3 bars: highest a 3, lowest b 1.","warnings":[],"renderMs":2}
