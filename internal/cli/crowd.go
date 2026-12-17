@@ -28,35 +28,28 @@ type numberBox struct {
 	stack               int
 }
 
-// crowding is o with the numbers by its bars that would run into each
-// other at the size csv lays it out for (canvasWidth, canvasHeight) put
-// right, and a note of it, or o and "": those csv writes unasked are
-// left off, and --labels' are written where they fit, the server leaving
-// out one of each two that would meet (labelLayout.hideOverlap). Not
-// under --split or --target, whose numbers are each panel's and the
-// misses'.
+// crowding is o with the numbers by its bars, or at a line's points
+// under --labels all, that would run into each other at the size csv
+// lays it out for (canvasWidth, canvasHeight) put right, and a note of
+// it, or o and "": those csv writes unasked are left off, and --labels'
+// are written where they fit, the server leaving out one of each two
+// that would meet (labelLayout.hideOverlap). Not under --split or
+// --target, whose numbers are each panel's and the misses'.
 func (p csvPlot) crowding(o obj) (obj, string) {
 	horizontal := p.kind == "bar-horizontal"
-	if p.split || p.target != nil || !horizontal && !(p.labels && (p.kind == "bar" || p.kind == "stacked-bars")) {
+	line := p.everyPoint && lineKind(p.kind)
+	if p.split || p.target != nil || !horizontal && !line && !(p.labels && (p.kind == "bar" || p.kind == "stacked-bars")) {
 		return o, ""
+	}
+	boxesAt := p.numberBoxes
+	if line {
+		boxesAt = p.lineBoxes
 	}
 	width, height := p.canvasWidth(), p.canvasHeight()
-	boxes := p.numberBoxes(o, width, height)
-	if overlaps(boxes, p.textScale(), horizontal) == 0 {
+	if overlaps(boxesAt(o, width, height), p.textScale(), horizontal) == 0 {
 		return o, ""
 	}
-	// The size each has room at: the bars' axis longer, in fifties.
-	room := ""
-	for more := 50; more <= 2000; more += 50 {
-		w, h, flag, size := width+more, height, "-w", width+more
-		if horizontal {
-			w, h, flag, size = width, height+more, "-h", height+more
-		}
-		if overlaps(p.numberBoxes(o, w, h), p.textScale(), horizontal) == 0 {
-			room = fmt.Sprintf("%s %d gives each room", flag, size/50*50)
-			break
-		}
-	}
+	room := p.numbersRoom(o, boxesAt, horizontal, line)
 	series := slices.Clone(keyOf(o, "series").([]any))
 	for n, s := range series {
 		label, ok := keyOf(s.(obj), "label").(obj)
@@ -70,19 +63,162 @@ func (p csvPlot) crowding(o obj) (obj, string) {
 	}
 	o = setKey(o, "series", series)
 	if p.labels {
-		size, along := width, "wide"
-		if horizontal {
-			size, along = height, "high"
+		labels, size := "--labels'", fmt.Sprintf("%d wide", width)
+		switch {
+		case horizontal:
+			size = fmt.Sprintf("%d high", height)
+		case line:
+			// Two lines' numbers at one point meet however wide it is.
+			labels, size = "--labels all's", fmt.Sprintf("%d by %d", width, height)
 		}
 		if room != "" {
 			room = ": " + room
 		}
-		return o, fmt.Sprintf("--labels' numbers run into each other at %d %s, and the server writes one of each two that would (labelLayout.hideOverlap)%s", size, along, room)
+		return o, fmt.Sprintf("%s numbers run into each other at %s, and the server writes one of each two that would (labelLayout.hideOverlap)%s", labels, size, room)
 	}
 	if room != "" {
 		room = ": " + room + ","
 	}
 	return o, fmt.Sprintf("the bars' numbers are left off: %d rows at %d high run them into each other%s or --labels writes those that fit", len(p.t.rows), height, room)
+}
+
+// numbersRoom is the size at which none of o's numbers, as boxesAt places
+// them, run into each other, as -w or -h says it, or "": the axis the
+// bars stand on longer, in fifties; a line's -w, and else its -h, where
+// two lines' numbers at one point meet at any width.
+func (p csvPlot) numbersRoom(o obj, boxesAt func(obj, int, int) []numberBox, horizontal, line bool) string {
+	width, height := p.canvasWidth(), p.canvasHeight()
+	flags := []string{"-w"}
+	switch {
+	case horizontal:
+		flags = []string{"-h"}
+	case line:
+		flags = []string{"-w", "-h"}
+	}
+	for _, flag := range flags {
+		for more := 50; more <= 2000; more += 50 {
+			w, h, size := width+more, height, width+more
+			if flag == "-h" {
+				w, h, size = width, height+more, height+more
+			}
+			if overlaps(boxesAt(o, w, h), p.textScale(), horizontal) == 0 {
+				return fmt.Sprintf("%s %d gives each room", flag, size/50*50)
+			}
+		}
+	}
+	return ""
+}
+
+// lineBoxes is where the server writes --labels all's numbers on o's
+// lines, on a canvas width by height: over each point, the first's
+// written rightward from it and the last's leftward (edged), the points
+// spread from one edge of the plot to the other (boundaryGap false), a
+// stack's at its sums, and the values up an axis from and to round
+// numbers, about the numbers where it is drawn so (scale) and else from
+// 0.
+func (p csvPlot) lineBoxes(o obj, width, height int) []numberBox {
+	grid, ok := keyOf(o, "grid").(obj)
+	y, single := keyOf(o, "yAxis").(obj)
+	values, texts, at := p.labelledNumbers(o)
+	if !ok || !single || len(values) == 0 {
+		return nil
+	}
+	scale := p.textScale()
+	if p.kind == "line-stacked" {
+		values = stackedLevels(values)
+	}
+	low, high := lineSpan(values, keyOf(y, "scale") == true)
+	along, length, _ := p.barAxes(grid, width, height)
+	if _, reach := p.nameTurn(grid); float64(reach) > 20*scale {
+		// Names turned reach further down than a line of them.
+		length -= float64(reach) - 20*scale
+	}
+	first, last := slices.Min(at), slices.Max(at)
+	var boxes []numberBox
+	for j, column := range values {
+		drawn, end := drawnEnds(column)
+		for r, v := range column {
+			if math.IsNaN(v) {
+				continue
+			}
+			b := numberBox{place: along / 2, width: textWidth(texts[j][r], 12*scale), stack: -1}
+			if last > first {
+				b.place = (at[r] - first) / (last - first) * along
+			}
+			if high > low {
+				b.level = (v - low) / (high - low) * length
+			}
+			switch {
+			case drawn == end:
+			case r == drawn:
+				b.place += b.width / 2
+			case r == end:
+				b.place -= b.width / 2
+			}
+			boxes = append(boxes, b)
+		}
+	}
+	return boxes
+}
+
+// lineSpan is where the value axis of a line of values ends, from and
+// to round numbers: about the numbers where it is drawn so (scaled), and
+// else from 0.
+func lineSpan(values [][]float64, scaled bool) (low, high float64) {
+	lo, hi := valueEnds(values, false)
+	if scaled {
+		lo, hi = math.Inf(1), math.Inf(-1)
+		for _, column := range values {
+			for _, v := range column {
+				if !math.IsNaN(v) {
+					lo, hi = min(lo, v), max(hi, v)
+				}
+			}
+		}
+	}
+	if hi <= lo {
+		return lo, hi
+	}
+	step := niceInterval((hi - lo) / 5)
+	return math.Floor(lo/step) * step, math.Ceil(hi/step) * step
+}
+
+// drawnEnds is the first point of column drawn and the last, whose
+// numbers edged aligns, -1 for none.
+func drawnEnds(column []float64) (first, last int) {
+	first, last = -1, -1
+	for r, v := range column {
+		if math.IsNaN(v) {
+			continue
+		}
+		if first < 0 {
+			first = r
+		}
+		last = r
+	}
+	return first, last
+}
+
+// stackedLevels is where each of values' points lies on a stack of
+// them: its own and those before it added, each sign apart.
+func stackedLevels(values [][]float64) [][]float64 {
+	up, down := make([]float64, len(values[0])), make([]float64, len(values[0]))
+	out := make([][]float64, len(values))
+	for j, column := range values {
+		out[j] = slices.Clone(column)
+		for r, v := range column {
+			switch {
+			case math.IsNaN(v):
+			case v < 0:
+				down[r] += v
+				out[j][r] = down[r]
+			default:
+				up[r] += v
+				out[j][r] = up[r]
+			}
+		}
+	}
+	return out
 }
 
 // ends is o with the numbers of bars under 0 that have no room past

@@ -30,6 +30,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv --labels all` on a line writes the numbers that fit,
+  the server leaving out one of each two that would run into each other
+  (`labelLayout.hideOverlap`), as `--labels` does on bars, and stderr
+  says so with the size that has room for each: two lines of 24 points
+  warned of the pairs that met and exited 4. Two lines' numbers at one
+  point meet at any width, so the size may be a `-h`.
 - `chartshot csv --columns` and `--print` read a file with rows of
   another length than its header's: they print what the other rows
   hold, name each row left out on stderr as a chart's refusal does, and

@@ -388,7 +388,7 @@ var csvCommand = Command{
 		"it is past it (57,300 (+2,300); between percents, in points: 99.62\n" +
 		"(-0.28 pts)), and those that hold none. --labels all writes\n" +
 		"every point's number, a line's and those that hold a target too, up\n" +
-		"to 24 points along a line. Bars' numbers too many for the size csv\n" +
+		"to 24 points along a line. Numbers too many for the size csv\n" +
 		"lays them out for are written where they fit, and those of parts of\n" +
 		"a stack too short for them are left off; stderr says so, and the\n" +
 		"size that has room for each. --unit ms puts a unit on the axis and\n" +

@@ -1509,6 +1509,53 @@ func TestCSVThinsNumbersThatRunTogether(t *testing.T) {
 	}
 }
 
+// --labels all writes a number at every point of a line, and where they
+// run into each other the server writes one of each two that would, as
+// --labels' on bars (t406): two lines of 24 trees warned of 3 pairs at
+// 600 wide (W1201), exit 4. The sizes are the server's of 2026-12-17:
+// the trees' pairs at one point met at 600 by 900 and not by 950, at
+// any width; the stack's at 600 by 450 and not by 500.
+func TestCSVLabelsAllOnALineWritesThoseThatFit(t *testing.T) {
+	const trees = "tree,north,south\nAsh,100,115\nBirch,114,113\nCedar,125,109\nDogwood,129,103\nElm,127,95\nFir,117,88\n" +
+		"Ginkgo,104,80\nHazel,90,73\nIlex,78,68\nJuniper,71,66\nKatsura,72,66\nLarch,79,69\nMaple,92,74\nNutmeg,106,81\n" +
+		"Oak,119,89\nPine,128,97\nQuince,129,104\nRowan,123,110\nSpruce,112,114\nTeak,98,114\nUlmus,84,113\nViburnum,74,108\nWillow,71,102\nYew,74,94\n"
+	const stack = "month,free,pro,team\nJan,120,40,10\nFeb,135,42,12\nMar,160,45,15\nApr,158,50,15\nMay,190,52,18\nJun,210,55,20\n"
+	const months = "month,signups\nJan,120\nFeb,135\nMar,160\nApr,158\nMay,190\nJun,210\nJul,205\nAug,230\nSep,260\nOct,255\nNov,280\nDec,300\n"
+	for _, c := range []struct {
+		file string
+		args []string
+		note string
+	}{
+		{trees, nil, "chartshot csv: --labels all's numbers run into each other at 600 by 400, and the server writes one of each two that would (labelLayout.hideOverlap): -h 950 gives each room\n"},
+		{trees, []string{"-w", "1200"}, "run into each other at 1200 by 400, and the server writes one of each two that would (labelLayout.hideOverlap): -h 950 gives each room\n"},
+		{trees, []string{"-h", "950"}, ""},
+		{stack, []string{"--type", "line-stacked"}, "chartshot csv: --labels all's numbers run into each other at 600 by 400, and the server writes one of each two that would (labelLayout.hideOverlap): -h 500 gives each room\n"},
+		{stack, []string{"--type", "line-stacked", "-h", "500"}, ""},
+		{stack, nil, ""},
+		{months, nil, ""},
+		{months, []string{"-w", "300"}, ""},
+	} {
+		r := csvIn(c.file, append([]string{"--type", "line", "--labels", "all"}, c.args...)...)
+		o := chartOf(optionOf(t, r))
+		for n := range path(t, o, "series").([]any) {
+			got, want := jsonOf(path(t, o, "series", n).(map[string]any)["labelLayout"]), `{"hideOverlap":true}`
+			if c.note == "" {
+				want = "null"
+			}
+			if got != want {
+				t.Errorf("%v: series %d's labelLayout %s, want %s", c.args, n, got, want)
+			}
+		}
+		if c.note == "" && strings.Contains(r.stderr, "into each other") || !strings.Contains(r.stderr, c.note) {
+			t.Errorf("%v: stderr %s", c.args, r.stderr)
+		}
+	}
+	// --labels alone writes a line's last number, which meets none.
+	if r := csvIn(trees, "--type", "line", "--labels"); strings.Contains(r.stderr, "into each other") || path(t, chartOf(optionOf(t, r)), "series", 0).(map[string]any)["labelLayout"] != nil {
+		t.Errorf("--labels: %s", r.stderr)
+	}
+}
+
 // The number of a part of a stack too short for a line of text at the
 // height csv lays the chart out for is left off (t190): it spilled over
 // the part over it, into its number, or under the bar over the name
