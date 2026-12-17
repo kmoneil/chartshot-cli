@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"math"
 	"mime"
 	"net/http"
 	"strconv"
@@ -35,7 +36,8 @@ type Problem struct {
 	// Warnings are a diagram's errors, each at its line and column, when
 	// the code is invalid_diagram; none otherwise.
 	Warnings []Warning `json:"warnings"`
-	// RetryAfter is the seconds the Retry-After header asked for, 0 for none.
+	// RetryAfter is the seconds the Retry-After header asked for, or where
+	// it asks for none, the body's retry_after (bodyWait); 0 for none.
 	RetryAfter int `json:"-"`
 	// KeyFrom is where the key sent with the request came from
 	// (CHARTSHOT_KEY, or the credentials file), "" when none was sent:
@@ -104,6 +106,9 @@ func refusal(res *http.Response) error {
 			// disagrees with it is the one that is wrong.
 			p.Status = res.StatusCode
 			p.RetryAfter = retryAfter(res.Header.Get("Retry-After"), time.Now())
+			if p.RetryAfter == 0 {
+				p.RetryAfter = bodyWait(data)
+			}
 			return &p
 		}
 	}
@@ -136,6 +141,25 @@ func retryAfter(header string, now time.Time) int {
 		}
 	}
 	return 0
+}
+
+// bodyWait is the retry_after of a problem document, data, which the
+// edge in front of the server sends: its Retry-After header was missing
+// or 0 at the end of a block, and a wait of none gave up where a second
+// more would have drawn (t422). Seconds, a number, rounded up as
+// retryAfter reads a date: 0 for none, for one that is not a number and
+// for one of none or less. Read on its own, so that a retry_after of
+// another kind leaves the rest of the document as it was.
+func bodyWait(data []byte) int {
+	var doc struct {
+		RetryAfter any `json:"retry_after"`
+	}
+	_ = json.Unmarshal(data, &doc)
+	v, ok := doc.RetryAfter.(float64)
+	if !ok || !(v > 0) {
+		return 0
+	}
+	return int(min(math.Ceil(v), maxDeltaSeconds))
 }
 
 // excerpt is enough of a body that is not the server's to say what it is:

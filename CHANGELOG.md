@@ -187,6 +187,11 @@ notes, and will not publish a version without one (RELEASING.md).
   another name has one, between its first row and its last, as it
   draws a gap there: a date missing for every name was said, and one
   missing for one name was drawn as a gap and said nowhere.
+- A refusal from the edge in front of the server (past 150 requests in
+  10 seconds from one address) is waited out by the wait its body
+  names, where its `Retry-After` header is missing: chartshot read the
+  header alone, took it for no wait, and gave up where a second more
+  would have drawn. The guide's limits name the edge's.
 
 ## [0.4.6] - 2026-12-16
 

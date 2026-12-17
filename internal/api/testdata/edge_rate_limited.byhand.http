@@ -1,0 +1,8 @@
+# Written by hand from the edge's answer (its rate rule, past 150
+# requests in 10 s from an address), not recorded: nothing safe makes
+# the live edge give this answer. At a block's end its Retry-After header
+# is missing; the body says the wait.
+HTTP 429
+content-type: application/json
+
+{"type":"https://charts.littleguy.dev/docs/errors#rate_limited","title":"Too Many Requests","status":429,"detail":"too many requests came from this address in 10 s, so the edge in front of the server refuses them for 10 s, before any plan's limit counts them; wait 10 s and send fewer at once","code":"rate_limited","retry_after":10}

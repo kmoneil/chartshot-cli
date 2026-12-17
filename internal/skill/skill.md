@@ -182,7 +182,9 @@ what it cut; `csv` cuts them itself to draw. A chart refused or
 failed counts nothing; a validate
 counts toward the minute only. When a limit is reached the
 error says how long to wait (exit 7); a wait of up to 10 seconds
-chartshot sits through itself, twice at most.
+chartshot sits through itself, twice at most. Past 150 requests in 10
+seconds from one address, whatever the plan, the edge in front of the
+server refuses each for 10 seconds (`rate_limited`): send fewer at once.
 `chartshot capabilities --limits` gives every plan's limits as the
 server has them now, yours marked. Accounts, and keys to raise the limits, are coming: there is
 no key to give yet. When there is, it goes in `CHARTSHOT_KEY` (in CI, a

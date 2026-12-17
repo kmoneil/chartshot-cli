@@ -314,6 +314,25 @@ func TestAShortWaitIsSatThroughAndTheRequestSentAgain(t *testing.T) {
 	}
 }
 
+// The edge in front of the server says its wait in its body's
+// retry_after where its Retry-After header is missing (t422): the CLI
+// read the header alone, took it for no wait and gave up, where a
+// second more would have drawn.
+func TestTheEdgesWaitInItsBodyIsSatThrough(t *testing.T) {
+	f := serve(t, "edge_rate_limited.byhand", "render_clean")
+	if _, err := f.client.Render(ctx, Request{Option: []byte(bars)}); err != nil {
+		t.Fatalf("after the edge's wait: %v", err)
+	}
+	if len(f.slept) != 1 || f.slept[0] != 10*time.Second {
+		t.Errorf("slept %v, want the 10 s the body asked for", f.slept)
+	}
+	for body, want := range map[string]int{`{"retry_after":2.5}`: 3, `{"retry_after":0}`: 0, `{"retry_after":"soon"}`: 0, `{"retry_after":-4}`: 0, `{}`: 0} {
+		if got := bodyWait([]byte(body)); got != want {
+			t.Errorf("%s: %d, want %d", body, got, want)
+		}
+	}
+}
+
 func TestWaitingHasAnEnd(t *testing.T) {
 	f := serve(t, "rate_limited")
 	_, err := f.client.Render(ctx, Request{Option: []byte(bars)})
