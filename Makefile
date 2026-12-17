@@ -18,6 +18,9 @@
 #   make examples
 #                rewrite internal/examples/data from the live server's
 #                examples (by hand, never in CI)
+#   make markfoot
+#                the foot that keeps the server's mark at a sparkline's
+#                bottom right, beside csv's, at each size (by hand)
 #   make fuzz [FUZZTIME=30s]
 #                each fuzz target in turn for FUZZTIME (their seeds run in
 #                make test, as every test does)
@@ -43,7 +46,7 @@ TOOLS := \
 	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) \
 	github.com/uudashr/gocognit/cmd/gocognit@$(GOCOGNIT_VERSION)
 
-.PHONY: build test test-next ci fmt fmt-check vet lint complexity vuln unnamed tools clean examples live record warncheck warndiff dist fuzz
+.PHONY: build test test-next ci fmt fmt-check vet lint complexity vuln unnamed tools clean examples live record warncheck warndiff markfoot dist fuzz
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chartshot ./cmd/chartshot
@@ -168,6 +171,14 @@ warncheck:
 # when a line is new, and Error 2 is a run that could not be made.
 warndiff:
 	sh scripts/warndiff.sh -b "$(or $(BASE),HEAD)" scripts/warncheck/cases $(CASES)
+
+# The least foot that keeps the server's mark at a sparkline's bottom
+# right, at each size and ratio, beside the foot csv keeps (markFoot): by
+# hand, never in ci, after the server changes its mark. It fails where
+# csv keeps less. Keyless, so each tile counts toward the day's hundred
+# on the live server: there, give SIZES and RATIOS a few.
+markfoot:
+	sh scripts/markfoot.sh
 
 # The release archives, as the release workflow makes them. VERSION is the
 # nearest tag unless given; RELEASING.md says what to check in them.

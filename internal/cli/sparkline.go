@@ -29,7 +29,8 @@ const sparkWidth, sparkHeight = 240, 60
 // right at one pixel a unit: 17 under 270 wide, 19 at 270, 20 from 300,
 // 22 from 330, and 24 at 1200 by 600, each as this gives; 30 at 1920 by
 // 1080, where this gives 36. A flat 20 moved the mark at 330 wide and
-// up, and was a third of a 60 px tile (t393).
+// up, and was a third of a 60 px tile (t393). make markfoot measures
+// them again.
 func markFoot(width, height int) int {
 	size := markText(width, height)
 	return size + int(math.Round(6*float64(size)/11)) + 5
