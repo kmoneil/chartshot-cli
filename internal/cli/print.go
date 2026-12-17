@@ -458,7 +458,9 @@ func (b *tableBuilder) series(o, s obj, n int) {
 	likert := keyOf(s, "stack") == likertStack
 	b.t.shares = b.t.shares || likert
 	if likert && keyOf(objOf(keyOf(s, "itemStyle")), "color") == "rgba(0,0,0,0)" {
-		// --totals' bars: nothing but a label at each end.
+		// --totals' bars: nothing but a label at each end, the side's
+		// total, a column of its own after the answers' (t415).
+		b.totals(o, s)
 		return
 	}
 	name, _ := keyOf(s, "name").(string)
@@ -489,6 +491,20 @@ func (b *tableBuilder) series(o, s obj, n int) {
 			cell = shareWith(cell, b.held(label, nth, col))
 		}
 		b.put(label, nth, 0, col, cell)
+	}
+}
+
+// totals is a likert's --totals series s, a column of each bar's side's
+// total, as its label writes it without its %.
+func (b *tableBuilder) totals(o, s obj) {
+	name, _ := keyOf(s, "name").(string)
+	b.t.cols = append(b.t.cols, name)
+	col := len(b.t.cols) - 1
+	labels, _ := seriesLabels(o, s)
+	for i, e := range anyList(keyOf(s, "data")) {
+		text, _ := keyOf(objOf(keyOf(objOf(e), "label")), "formatter").(string)
+		label := pointLabel(e, i, labels)
+		b.put(label, b.next(label), 0, col, strings.TrimSuffix(text, "%"))
 	}
 }
 
@@ -532,12 +548,18 @@ func shareWith(cell, held string) string {
 
 // inLegendOrder is a likert's columns and each row's cells in the order
 // its legend lists the answers, where the bars are stacked from the
-// middle out; any other table as it is.
+// middle out, and --totals' columns, which the legend leaves out, after
+// them; any other table as it is.
 func inLegendOrder(o obj, cols []string, rows []printedRow) ([]string, []printedRow) {
 	var legend []string
 	for _, l := range anyList(keyOf(objOf(keyOf(o, "legend")), "data")) {
 		if name, ok := l.(string); ok && slices.Contains(cols, name) {
 			legend = append(legend, name)
+		}
+	}
+	for _, c := range cols {
+		if c == "total against" || c == "total for" {
+			legend = append(legend, c)
 		}
 	}
 	if len(legend) != len(cols) || !slices.ContainsFunc(anyList(keyOf(o, "series")), func(s any) bool { return keyOf(objOf(s), "stack") == likertStack }) {

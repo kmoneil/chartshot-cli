@@ -7,6 +7,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -187,6 +189,61 @@ func sides(scale []string, known bool) (answers []reply, of map[string]int) {
 	return answers, of
 }
 
+// surveyHint says that the columns of t that are neither x (xi) nor
+// drawn (ys), and hold answers on a scale csv knows, two or more of its
+// answers each, are a survey's questions, which --type likert draws; ""
+// where none is. A survey drawn as csv draws a file was a bar per
+// respondent, its questions left out unsaid (t415).
+func (t *csvTable) surveyHint(xi int, ys []int) string {
+	var names []string
+	var on []string
+	for i := range t.header {
+		if i == xi || slices.Contains(ys, i) || t.numeric(i) {
+			continue
+		}
+		answers := map[string]bool{}
+		for _, row := range t.rows {
+			if v := strings.ToLower(strings.TrimSpace(row[i])); v != "" {
+				answers[v] = true
+			}
+		}
+		for _, s := range scales {
+			if ok, _, _ := t.fits(i, s); ok && len(answers) > 1 {
+				names = append(names, t.header[i])
+				if on == nil {
+					on = s
+				}
+				break
+			}
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	shown := firstFew(names, 3)
+	if len(names) > len(shown) {
+		shown = append(shown, fmt.Sprintf("%d more", len(names)-len(shown)))
+	}
+	return fmt.Sprintf("%s %s answers on a scale, %s to %s: --type likert draws each question as a bar of the shares of its answers",
+		listed(shown), plural(len(names), "holds", "hold"), upperFirst(on[0]), upperFirst(on[len(on)-1]))
+}
+
+// surveyNotes is surveyHint's note, where no --type was given (kind ""):
+// one asked for is the chart wanted.
+func (t *csvTable) surveyNotes(xi int, ys []int, kind string) []string {
+	if kind != "" {
+		return nil
+	}
+	return nonEmpty([]string{t.surveyHint(xi, ys)})
+}
+
+// upperFirst is s with its first letter upper case: a scale's answer as
+// a sentence names it.
+func upperFirst(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
+}
+
 // fits is whether column i holds an answer, and nothing but the answers
 // of scale; and its first cell that is none of them, with its line.
 func (t *csvTable) fits(i int, scale []string) (ok bool, line int, cell string) {
@@ -277,11 +334,14 @@ func (t *csvTable) questions(ask csvAsk) (qs []int, scale []string, known bool, 
 }
 
 // tally is the answers given to each question: shares[q][a] is the
-// share, in whole percent, of question q's answers that are answer a;
+// share, in whole percent, of question q's answers that are answer a,
+// and exact[q][a] the same unrounded, for sums of shares (sideTotals,
+// reach): 1 Agree and 1 Strongly agree of 6 are 17% each, and their
+// rounded sum, 34%, was said of 2 of 6 (t415);
 // asked[q] is how many rows answered it; and each answer has the name
 // it is first written with. Answers nobody gave are left out, unless
 // keep is set, as it is for --order's, which keep the names typed there.
-func (t *csvTable) tally(qs []int, answers []reply, of map[string]int, keep bool) (shares [][]float64, asked []int, given []reply, kept []int) {
+func (t *csvTable) tally(qs []int, answers []reply, of map[string]int, keep bool) (shares, exact [][]float64, asked []int, given []reply, kept []int) {
 	counts := make([][]int, len(qs))
 	seen := make([]bool, len(answers))
 	answers = slices.Clone(answers)
@@ -307,17 +367,18 @@ func (t *csvTable) tally(qs []int, answers []reply, of map[string]int, keep bool
 			given = append(given, answers[a])
 		}
 	}
-	shares = make([][]float64, len(qs))
+	shares, exact = make([][]float64, len(qs)), make([][]float64, len(qs))
 	asked = make([]int, len(qs))
 	for q := range qs {
 		for _, c := range counts[q] {
 			asked[q] += c
 		}
 		for _, a := range kept {
-			shares[q] = append(shares[q], math.Round(100*float64(counts[q][a])/float64(asked[q])))
+			share := 100 * float64(counts[q][a]) / float64(asked[q])
+			shares[q], exact[q] = append(shares[q], math.Round(share)), append(exact[q], share)
 		}
 	}
-	return shares, asked, given, kept
+	return shares, exact, asked, given, kept
 }
 
 // likertSeries is the bars' series: the middle answer halved to either
@@ -400,21 +461,22 @@ func likertSeries(given []reply, shares [][]float64, small float64) (series []an
 // share past its end (t201): '57% disagree' was the audience's sum to
 // do. The middle answer is in neither. Each is a sliver stacked last on
 // its side, unseen, its label out past it in the side's strongest
-// colour; not in the legend, which names the answers.
-func (a csvAsk) sideTotals(given []reply, shares [][]float64) []any {
+// colour; not in the legend, which names the answers. Each total is of
+// the exact shares, rounded once (tally).
+func (a csvAsk) sideTotals(given []reply, exact [][]float64) []any {
 	if !a.totals {
 		return nil
 	}
 	end := func(sign int, strong [3]float64, name, position string) obj {
 		var data compact
-		for q := range shares {
+		for q := range exact {
 			total := 0.0
 			for at, ans := range given {
 				if ans.side == sign {
-					total += shares[q][at]
+					total += exact[q][at]
 				}
 			}
-			data = append(data, obj{{"value", float64(sign) * 0.001}, {"label", obj{{"formatter", fmt.Sprintf("%g%%", roundTo(total, 1))}}}})
+			data = append(data, obj{{"value", float64(sign) * 0.001}, {"label", obj{{"formatter", fmt.Sprintf("%g%%", math.Round(total))}}}})
 		}
 		colour, _ := shade(strong, strong, 0, 1)
 		return obj{{"name", name}, {"type", "bar"}, {"stack", "answers"}, {"barWidth", 30}, {"itemStyle", obj{{"color", "rgba(0,0,0,0)"}}},
@@ -470,8 +532,9 @@ func reach(given []reply, shares [][]float64) (left, right float64, favour []flo
 }
 
 // ranked is the questions qs in --sort's order of favour, the share of
-// answers for less the share against: desc, the best liked first.
-func ranked(qs []int, shares [][]float64, asked []int, favour []float64, order string) ([]int, [][]float64, []int) {
+// answers for less the share against: desc, the best liked first; their
+// shares, exact shares and answers with them.
+func ranked(qs []int, shares, exact [][]float64, asked []int, favour []float64, order string) ([]int, [][]float64, [][]float64, []int) {
 	at := make([]int, len(qs))
 	for i := range at {
 		at[i] = i
@@ -482,11 +545,11 @@ func ranked(qs []int, shares [][]float64, asked []int, favour []float64, order s
 		}
 		return cmp.Compare(favour[b], favour[a])
 	})
-	outQ, outS, outA := make([]int, len(qs)), make([][]float64, len(qs)), make([]int, len(qs))
+	outQ, outS, outE, outA := make([]int, len(qs)), make([][]float64, len(qs)), make([][]float64, len(qs)), make([]int, len(qs))
 	for n, i := range at {
-		outQ[n], outS[n], outA[n] = qs[i], shares[i], asked[i]
+		outQ[n], outS[n], outE[n], outA[n] = qs[i], shares[i], exact[i], asked[i]
 	}
-	return outQ, outS, outA
+	return outQ, outS, outE, outA
 }
 
 // likert is the option that draws t as a Likert chart: a row is one
@@ -517,10 +580,13 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 			answers[a].name = ask.order[slices.Index(scale, answers[a].name)]
 		}
 	}
-	shares, asked, given, _ := t.tally(qs, answers, of, !known)
-	left, right, favour := reach(given, shares)
+	shares, exact, asked, given, _ := t.tally(qs, answers, of, !known)
+	// The bars reach as far as they are drawn, their rounded shares; the
+	// favour --sort ranks by is of the exact ones.
+	left, right, _ := reach(given, shares)
+	_, _, favour := reach(given, exact)
 	if ask.sort != "" {
-		qs, shares, asked = ranked(qs, shares, asked, favour, ask.sort)
+		qs, shares, exact, asked = ranked(qs, shares, exact, asked, favour, ask.sort)
 	}
 
 	var names, legend []any
@@ -570,7 +636,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 		kv{"xAxis", obj{{"type", "value"}, {"min", lo}, {"max", hi}, {"axisLabel", obj{{"show", false}}}, {"splitLine", obj{{"show", false}}}}},
 		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}},
 			{"axisLine", obj{{"show", true}, {"onZero", true}, {"lineStyle", obj{{"color", zeroLine}, {"width", 1}}}}}, {"data", names}}},
-		kv{"series", slices.Concat(likertSeries(given, shares, small), ask.sideTotals(given, shares))})
+		kv{"series", slices.Concat(likertSeries(given, shares, small), ask.sideTotals(given, exact))})
 	said := make([]string, len(names))
 	for n, name := range names {
 		said[n] = name.(string)

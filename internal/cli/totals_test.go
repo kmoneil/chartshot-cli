@@ -53,3 +53,49 @@ func TestCSVLikertSaysWhatSortOrdersBy(t *testing.T) {
 		t.Errorf("order: %s", got)
 	}
 }
+
+// A side's total is of the exact shares, rounded once, and --print lists
+// it (t415): 1 Agree and 1 Strongly agree of 6 are 17% each, and their
+// rounded sum said 34% of 2 of 6. --sort ranks by the exact shares too.
+func TestCSVLikertTotalsAreOfTheCountsAndPrinted(t *testing.T) {
+	const answers = "id,Docs\n1,Agree\n2,Strongly agree\n3,Disagree\n4,Disagree\n5,Disagree\n6,Disagree\n"
+	o := optionOf(t, csvIn(answers, "--type", "likert", "--totals"))
+	series := path(t, o, "series").([]any)
+	if got := path(t, series[len(series)-1].(map[string]any), "data", 0, "label", "formatter"); got != "33%" {
+		t.Errorf("for: %v", got)
+	}
+	r := csvIn(answers, "--type", "likert", "--totals", "--print")
+	if want := "question  Disagree  Agree  Strongly agree  total against  total for\nDocs            67     17              17             67         33\n"; !strings.HasPrefix(r.stdout, want) {
+		t.Errorf("--print:\n%s", r.stdout)
+	}
+	// Rounded, A's 29 for less 57 against and B's 27 less 55 tie at -28,
+	// and A came first as the file has it; exact, B's -27.3 is more than
+	// A's -28.6.
+	const two = "id,A,B\n1,Strongly agree,Strongly agree\n2,Strongly agree,Strongly agree\n3,Disagree,Strongly agree\n" +
+		"4,Disagree,Disagree\n5,Disagree,Disagree\n6,Disagree,Disagree\n7,Neutral,Disagree\n8,,Disagree\n9,,Disagree\n10,,Neutral\n11,,Neutral\n"
+	o = optionOf(t, csvIn(two, "--type", "likert", "--sort", "desc"))
+	if got := jsonOf(path(t, o, "yAxis", "data")); got != `["B","A"]` {
+		t.Errorf("--sort: %s", got)
+	}
+}
+
+// A file whose columns hold a survey's answers, drawn as csv draws a
+// file, says --type likert draws them (t415): a bar per respondent was
+// drawn, its questions left out unsaid.
+func TestCSVSaysASurveysAnswersAreForLikert(t *testing.T) {
+	const survey = "id,age,Docs are clear,CI is fast\n1,31,Agree,Disagree\n2,44,Strongly agree,Neutral\n3,29,Disagree,Agree\n"
+	const hint = "Docs are clear and CI is fast hold answers on a scale, Strongly disagree to Strongly agree: --type likert draws each question as a bar of the shares of its answers"
+	if r := csvIn(survey); r.code != 0 || !strings.Contains(r.stderr, "chartshot csv: "+hint+"\n") {
+		t.Errorf("drawn: %s", r.stderr)
+	}
+	if r := csvIn(survey, "--type", "bar"); strings.Contains(r.stderr, "likert") {
+		t.Errorf("--type asked: %s", r.stderr)
+	}
+	if r := csvIn("id,Docs are clear,CI is fast\n1,Agree,Disagree\n2,Strongly agree,Neutral\n3,Disagree,Agree\n"); r.code == 0 || !strings.Contains(r.stderr, hint) {
+		t.Errorf("nothing else to draw: %s", r.stderr)
+	}
+	// One answer is no scale: a column of Low alone is a column of names.
+	if r := csvIn("id,n,level\n1,3,Low\n2,4,Low\n"); strings.Contains(r.stderr, "likert") {
+		t.Errorf("one answer: %s", r.stderr)
+	}
+}

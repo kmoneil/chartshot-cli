@@ -62,13 +62,22 @@ func TestCSVPrintAfterWhatMakesTheSeries(t *testing.T) {
 		t.Errorf("a sankey's flows: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	// A likert's bars lie about their middle; the table is the shares,
-	// the middle answer's halves as one, in the scale's order.
+	// the middle answer's halves as one, in the scale's order; with
+	// --totals, each side's after them (t415).
 	survey := "who,q1,q2\na,Agree,Disagree\nb,Agree,Neutral\nc,Strongly agree,Agree\n"
-	want := "question  Disagree  Neutral  Agree  Strongly agree\n" +
-		"q1               0        0     67              33\n" +
-		"q2              33       33     33               0\n"
-	for _, more := range [][]string{nil, {"--totals"}} {
-		if r := csvIn(survey, append([]string{"--type", "likert", "--print"}, more...)...); r.code != 0 || !strings.HasPrefix(r.stdout, want) {
+	for more, want := range map[string]string{
+		"": "question  Disagree  Neutral  Agree  Strongly agree\n" +
+			"q1               0        0     67              33\n" +
+			"q2              33       33     33               0\n",
+		"--totals": "question  Disagree  Neutral  Agree  Strongly agree  total against  total for\n" +
+			"q1               0        0     67              33              0        100\n" +
+			"q2              33       33     33               0             33         33\n",
+	} {
+		args := []string{"--type", "likert", "--print"}
+		if more != "" {
+			args = append(args, more)
+		}
+		if r := csvIn(survey, args...); r.code != 0 || !strings.HasPrefix(r.stdout, want) {
 			t.Errorf("a likert %q: exit %d\n%s%s", more, r.code, r.stdout, r.stderr)
 		}
 	}

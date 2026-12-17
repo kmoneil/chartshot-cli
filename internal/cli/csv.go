@@ -1959,6 +1959,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	}
 	readNotes = append(readNotes, t.localeNote(ys, kind, ask.carried(0).locale != "")...)
 	readNotes = append(readNotes, asRead.wordsNote(asReadX, asReadColumns(ms, ys))...)
+	readNotes = append(readNotes, asRead.surveyNotes(asReadX, asReadColumns(ms, ys), ask.kind)...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
 	averaged := ask.averagedPlaces(t, ys, ratios != nil)
@@ -2214,7 +2215,7 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []report.Warning, ba
 		}
 		detail += " (" + strings.Join(said, "; ") + ")"
 	}
-	return nil, nil, invalidCSV(detail, "-y names the columns to draw, and -x the one along the x axis")
+	return nil, nil, invalidCSV(detail, cmp.Or(t.surveyHint(xi, nil), "-y names the columns to draw, and -x the one along the x axis"))
 }
 
 // lineSymbols is a line's keys for its points' symbols: shown, or none.

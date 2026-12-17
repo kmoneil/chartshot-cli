@@ -150,6 +150,15 @@ notes, and will not publish a version without one (RELEASING.md).
   Under `--subtitle` the plot is a row lower, where a mark's name
   almost touched the subtitle. On a candlestick, a mark's line is drawn
   under the candles, not down the middle of the one it marks.
+- `chartshot csv --type likert --totals` adds up each side's exact
+  shares, rounded once: two answers of six for were `34%`, the sum of
+  two rounded `17%`s, where they are 33%. `--sort` ranks by the exact
+  shares too, and `--print` lists the totals, `total against` and
+  `total for`, after the answers.
+- `chartshot csv` on a survey's file, with no `--type`, says which
+  columns hold answers on a scale (Strongly disagree to Strongly agree)
+  and that `--type likert` draws them, where it drew a bar for each
+  respondent, or said there was nothing to draw, and left them unsaid.
 
 ## [0.4.6] - 2026-12-16
 
