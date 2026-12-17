@@ -324,7 +324,7 @@ func (t *csvTable) dependencies(xi int, ask csvAsk, around string, readNotes []s
 		ask.set.width = optInt{v: &room.laid}
 	}
 	labels := ask.labels || vi >= 0 && room.cell >= 18
-	series, legend, looped := t.dependencyCells(edges, at, of, t.header[xi]+" → "+t.header[ti], vi, labels, ask.colours()[0])
+	series, legend, looped := t.dependencyCells(edges, at, of, dependsOn, vi, labels, ask.colours()[0])
 	axis := func(name string) obj {
 		return obj{{"type", "category"}, {"data", compact(anys(names))}, {"name", name}, {"nameLocation", "middle"},
 			{"axisTick", obj{{"show", false}}}, {"axisLine", obj{{"show", false}}}, {"axisLabel", obj{{"interval", 0}}}}
@@ -370,6 +370,12 @@ func (t *csvTable) dependencies(xi int, ask csvAsk, around string, readNotes []s
 	return ask.carry(report.Report{Option: json.RawMessage(text), Text: text, Aside: aside, Notes: notes}, room.tall)
 }
 
+// dependsOn and onItself are what a dependency matrix's legend calls an
+// edge's cell and the diagonal's, in words of what the chart shows: it
+// named an edge by the file's headers, 'module → depends_on, in a
+// cycle', and the grey diagonal not at all (t428).
+const dependsOn, onItself = "depends on", "itself"
+
 // dependencyCells are a dependency matrix's series and its legend: the
 // diagonal's, faint, each edge's cell in colour, at at's places, those
 // of a cycle red, column vi's number written on each where labels;
@@ -397,12 +403,13 @@ func (t *csvTable) dependencyCells(edges []flow, at map[string]int, of map[strin
 	cells := func(name, colour string, data []any) obj {
 		return obj{{"name", name}, {"type", "heatmap"}, {"itemStyle", obj{{"color", colour}, {"borderColor", "#fff"}, {"borderWidth", 1}}}, {"data", data}}
 	}
-	series = []any{cells("", dependencyDiagonal, diagonal), cells(name, colour, plain)}
+	series = []any{cells(onItself, dependencyDiagonal, diagonal), cells(name, colour, plain)}
 	legend = []any{name}
 	if len(looped) > 0 {
 		series = append(series, cells(name+", in a cycle", dependencyCycle, looped))
 		legend = append(legend, name+", in a cycle")
 	}
+	legend = append(legend, onItself)
 	return series, legend, len(looped)
 }
 

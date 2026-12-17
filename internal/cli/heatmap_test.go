@@ -228,3 +228,18 @@ func TestCSVHeatmapMaxAloneKeepsTheScaleAbout0(t *testing.T) {
 		t.Errorf("a calendar's: %s", r.stderr)
 	}
 }
+
+// A heatmap whose hours are filled in says it counts the places drawn
+// and how many no row is at (t428): '18 names counted' of 24 hours sent
+// its reader looking for six missing.
+func TestCSVHeatmapCountSaysThePlacesDrawn(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("hour,day\n")
+	for _, h := range []int{8, 9, 10, 12, 14, 23, 0} {
+		fmt.Fprintf(&b, "%d,Mon\n%d,Tue\n", h, h)
+	}
+	r := csvIn(b.String(), "--type", "heatmap", "--count", "-x", "hour", "--by", "day")
+	if want := "24 names counted from 14 rows, 17 of them at no row\n"; r.code != 0 || !strings.Contains(r.stderr, want) {
+		t.Errorf("exit %d: %s", r.code, r.stderr)
+	}
+}

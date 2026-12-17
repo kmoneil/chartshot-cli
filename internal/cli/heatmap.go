@@ -443,6 +443,24 @@ func (p csvPlot) sidesNote(s heatScale) string {
 // fill, "0" for a count, else a gap. Numbers 100 or more apart are left
 // as they are: no run, but names written in digits.
 //
+// countSaid is ask.counted of p's rows, out of rows in the file, as the
+// summary says it: of a heatmap whose run along x is filled in
+// (wholeRun), the places drawn and how many of them no row is at. Eighteen
+// hours counted of a heatmap of 24 sent its reader looking for six
+// missing (t428).
+func (p csvPlot) countSaid(ask csvAsk, rows int) string {
+	n := len(p.t.rows)
+	if p.kind != "heatmap" {
+		return ask.counted(n, rows)
+	}
+	drawn := len(p.t.wholeRun(p.xi, "").rows)
+	said := ask.counted(drawn, rows)
+	if none := drawn - n; none > 0 {
+		said += fmt.Sprintf(", %d of them at no row", none)
+	}
+	return said
+}
+
 // A column of a day's hours, headed so, runs the whole day, 0 to 23:
 // one with no row before 06 began there, and the night read as no part
 // of it (t358). A number filled in is written as the file writes its

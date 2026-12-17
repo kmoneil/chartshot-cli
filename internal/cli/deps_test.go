@@ -121,3 +121,20 @@ func TestCSVDependenciesMakeRoomForTheirNames(t *testing.T) {
 		t.Errorf("--slide's labels are 16, over each other:\n%s", r.stderr)
 	}
 }
+
+// A dependency matrix's legend says what its cells are in words of the
+// chart, an edge, one in a cycle and the grey diagonal, each name on
+// itself (t428): it named them by the file's headers, 'module →
+// depends_on, in a cycle', and the diagonal not at all.
+func TestCSVDependencyLegendSaysWhatEachCellIs(t *testing.T) {
+	o := chartOf(optionOf(t, csvIn("module,depends_on\na,b\nb,c\nc,a\nd,a\n", "--type", "dependencies")))
+	if got := jsonOf(path(t, o, "legend", "data")); got != `["depends on","depends on, in a cycle","itself"]` {
+		t.Errorf("legend: %s", got)
+	}
+	if got := path(t, o, "series", 0, "name"); got != "itself" {
+		t.Errorf("the diagonal's name: %v", got)
+	}
+	if r := csvIn("module,depends_on\na,b\nb,c\n", "--type", "dependencies", "--print"); strings.Contains(r.stdout, "itself") {
+		t.Errorf("--print lists the diagonal: %s", r.stdout)
+	}
+}

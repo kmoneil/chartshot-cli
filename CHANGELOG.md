@@ -194,6 +194,13 @@ notes, and will not publish a version without one (RELEASING.md).
   the highlighted one among them. A time axis's panels side by side
   label its first and last dates, where sixteen years were labelled
   2010 and 2018.
+- `chartshot csv --type dependencies` names its legend in words of the
+  chart, `depends on` and `depends on, in a cycle`, and the grey
+  diagonal `itself`, where it named them by the file's headers
+  (`module → depends_on`) and the diagonal not at all. A heatmap whose
+  hours are filled in counts the places drawn and says how many no row
+  is at (`24 names counted from 300 rows, 6 of them at no row`), where
+  it said 18 of a chart of 24.
 - `chartshot panels --title` puts the one legend that stands for the
   figure under a title too long for it beside it, the cells lower by
   its rows, where the two were drawn over each other, exit 0, and the

@@ -447,7 +447,7 @@ func onDiagonal(s obj) bool {
 			return false
 		}
 	}
-	return len(data) > 0 && keyOf(s, "name") == ""
+	return len(data) > 0 && (keyOf(s, "name") == "" || keyOf(s, "name") == onItself)
 }
 
 // series is the nth series' column: a line's, bars', a scatter's points
