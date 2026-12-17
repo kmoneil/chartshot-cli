@@ -68,7 +68,6 @@ func TestCSVSpreadMistakes(t *testing.T) {
 		{[]string{"--mean", "--spread", "sd", "--low-high"}, "--spread and --low-high each draw whiskers about the mean"},
 		{[]string{"--points"}, "--points draws each row put into one as a dot over its mean or median: give --mean or --median"},
 		{[]string{"--mean", "--points", "--type", "pie"}, "--points draws dots over a line or bars, and --type pie is neither"},
-		{[]string{"--mean", "--spread", "se", "--split"}, "--spread draws a band about each line, or whiskers on each bar, in one plot: leave out --split"},
 	} {
 		if r := csvIn(replicates, c.args...); r.code != exitUsage || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%v: exit %d\n%s", c.args, r.code, r.stderr)

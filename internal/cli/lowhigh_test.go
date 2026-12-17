@@ -52,10 +52,9 @@ func TestCSVDrawsEachPeriodsLowAndHigh(t *testing.T) {
 	}
 
 	for argv, want := range map[string]string{
-		"--every day --low-high":                        "--low-high draws the lowest and highest of the rows put into one about their mean or median: give --mean or --median",
-		"--low-high":                                    "give --mean or --median, with --every PERIOD or for the rows of one name",
-		"--every day --mean --low-high --type pie":      "--low-high draws a band about a line or whiskers on bars, and --type pie is neither",
-		"--every day --mean --low-high --split -y temp": "leave out --split",
+		"--every day --low-high":                   "--low-high draws the lowest and highest of the rows put into one about their mean or median: give --mean or --median",
+		"--low-high":                               "give --mean or --median, with --every PERIOD or for the rows of one name",
+		"--every day --mean --low-high --type pie": "--low-high draws a band about a line or whiskers on bars, and --type pie is neither",
 	} {
 		if r := csvIn(readings, strings.Fields(argv)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
 			t.Errorf("%s: %+v\nwant %q", argv, r, want)
@@ -204,6 +203,32 @@ func TestCSVPrintWritesTheLowsAndHighsByName(t *testing.T) {
 		r := csvIn(day, append([]string{"-y", "temp", "--every", "day", "--mean", "--low-high", "--print"}, more...)...)
 		if r.code != 0 || !strings.HasPrefix(r.stdout, want) || !strings.Contains(r.stdout, "\ntemp high  2  6.6  2026-11-01   11  2026-11-02") {
 			t.Errorf("%q: exit %d\n%s%s\nwant\n%s", more, r.code, r.stdout, r.stderr, want)
+		}
+	}
+}
+
+// --low-high draws each panel's band, on that panel's axes and in its
+// line's colour, a measure alike in each (t436, t430): a long table's
+// panels drew none and said nothing, and --split was refused.
+func TestCSVLowHighInPanels(t *testing.T) {
+	const sites = "time,site,temp,hum\n2026-11-01T00:00:00,north,5,60\n2026-11-01T12:00:00,north,8,70\n2026-11-02T00:00:00,north,6,61\n2026-11-02T12:00:00,north,9,72\n" +
+		"2026-11-01T00:00:00,south,9,60\n2026-11-01T12:00:00,south,12,70\n2026-11-02T00:00:00,south,10,61\n2026-11-02T12:00:00,south,13,72\n"
+	for _, args := range [][]string{
+		{"-x", "time", "-y", "temp,hum", "--by", "site", "--every", "day", "--mean", "--low-high"},
+		{"-x", "time", "-y", "temp,hum", "--every", "day", "--mean", "--low-high", "--split"},
+	} {
+		r := csvIn(sites, args...)
+		var bands []string
+		for _, s := range path(t, chartOf(optionOf(t, r)), "series").([]any) {
+			if m := s.(map[string]any); m["areaStyle"] != nil {
+				bands = append(bands, fmt.Sprintf("%v %v %v", m["xAxisIndex"], m["yAxisIndex"], m["areaStyle"].(map[string]any)["color"]))
+			}
+		}
+		if len(bands) == 0 || !strings.Contains(r.stderr, "the band about each line runs from the lowest row of each day to the highest (--low-high)") {
+			t.Errorf("%v: bands %q\n%s", args, bands, r.stderr)
+		}
+		if args[4] == "--by" && strings.Join(bands, "; ") != "0 0 palette(0); 0 0 palette(1); 1 1 palette(0); 1 1 palette(1)" {
+			t.Errorf("--by panels' bands: %q", bands)
 		}
 	}
 }

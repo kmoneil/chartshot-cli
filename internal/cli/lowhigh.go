@@ -21,20 +21,18 @@ import (
 // --spread and --points, which draw about a mean as it does (spread.go),
 // are held to its plot and its types.
 func (a csvAsk) lowHighMistake() string {
-	flag, draws, about := "--low-high", "a band about each line, or whiskers on each bar,", "a band about a line or whiskers on bars"
+	flag, about := "--low-high", "a band about a line or whiskers on bars"
 	switch {
 	case a.spread != "":
 		flag = "--spread"
 	case a.points:
-		flag, draws, about = "--points", "each row as a dot over its line or bar", "dots over a line or bars"
+		flag, about = "--points", "dots over a line or bars"
 	case !a.lowHigh:
 		return ""
 	}
 	switch {
 	case !a.mean:
 		return "--low-high draws the lowest and highest of the rows put into one about their mean or median: give --mean or --median, with --every PERIOD or for the rows of one name"
-	case a.split:
-		return flag + " draws " + draws + " in one plot: leave out --split"
 	case a.kind != "" && a.kind != "line" && a.kind != "bar":
 		return fmt.Sprintf("%s draws %s, and --type %s is neither: --type line or bar", flag, about, a.kind)
 	}
@@ -73,7 +71,7 @@ func (p csvPlot) withLowHigh(o obj) obj {
 		switch {
 		case !ok:
 		case lineKind(p.kind):
-			bands = append(bands, band(n, s, data, lows, highs)...)
+			bands = append(bands, band(n, namedFirst(series, n), s, data, lows, highs)...)
 			least = min(least, lowest(lows))
 		default:
 			series[n] = setKey(s, "errorBar", obj{{"data", whiskers(lows, highs)}})
@@ -230,13 +228,37 @@ func whiskers(lows, highs []*float64) compact {
 	return bars
 }
 
+// namedFirst is the place among series of the first of the n-th's name:
+// the server colours series of one name alike, a measure the same in
+// each panel, as the legend names it once.
+func namedFirst(series []any, n int) int {
+	name := keyOf(objOf(series[n]), "name")
+	if name == nil {
+		return n
+	}
+	return slices.IndexFunc(series, func(s any) bool { return keyOf(objOf(s), "name") == name })
+}
+
 // band is the two series that draw the band about the n-th series s,
 // whose data it follows place by place: its foot, unseen, and the width
-// over it, filled in s's colour, faint.
-func band(n int, s obj, data []any, lows, highs []*float64) []any {
-	colour := any("palette(" + strconv.Itoa(n) + ")")
+// over it, filled in s's colour, faint: the palette's at, the place of
+// the first series of its name, where s names none of its own (t430: a
+// second panel's band was another series' colour).
+func band(n, at int, s obj, data []any, lows, highs []*float64) []any {
+	colour := any("palette(" + strconv.Itoa(at) + ")")
+	if c, ok := keyOf(objOf(keyOf(s, "lineStyle")), "color").(string); ok {
+		colour = c
+	}
 	if c, ok := keyOf(objOf(keyOf(s, "itemStyle")), "color").(string); ok {
 		colour = c
+	}
+	// On its series' panel, where each has one (t436): a panel's band
+	// was drawn on the first panel's axes, or none at all.
+	var axes obj
+	for _, k := range []string{"xAxisIndex", "yAxisIndex"} {
+		if v, ok := keyOf(s, k).(int); ok {
+			axes = append(axes, kv{k, v})
+		}
 	}
 	under, over := make(compact, len(data)), make(compact, len(data))
 	for k, item := range data {
@@ -256,9 +278,9 @@ func band(n int, s obj, data []any, lows, highs []*float64) []any {
 	stack := "low-high " + strconv.Itoa(n)
 	unseen := obj{{"width", 0}, {"opacity", 0}}
 	return []any{
-		obj{{"type", "line"}, {"stack", stack}, {"symbol", "none"}, {"z", 1}, {"lineStyle", unseen}, {"data", under}},
-		obj{{"type", "line"}, {"stack", stack}, {"symbol", "none"}, {"z", 1}, {"lineStyle", unseen},
-			{"areaStyle", obj{{"color", colour}, {"opacity", lowHighOpacity}}}, {"data", over}},
+		slices.Concat(obj{{"type", "line"}, {"stack", stack}, {"symbol", "none"}, {"z", 1}, {"lineStyle", unseen}, {"data", under}}, axes),
+		slices.Concat(obj{{"type", "line"}, {"stack", stack}, {"symbol", "none"}, {"z", 1}, {"lineStyle", unseen},
+			{"areaStyle", obj{{"color", colour}, {"opacity", lowHighOpacity}}}, {"data", over}}, axes),
 	}
 }
 

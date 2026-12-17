@@ -2807,7 +2807,10 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		return option, append(notes, nonEmpty([]string{p.turnNote(option), crowd, parts, p.lowHighNote()})...), nil
 	}
 	option, layout := p.splitOption()
-	option = p.ends(p.recoloured(option))
+	// Each panel's band or whiskers about its line or bars, and its rows'
+	// dots (t436): a long table's panels drew none, and said nothing.
+	option = p.ends(p.withLowHigh(p.recoloured(option)))
+	notes = append(notes, nonEmpty([]string{p.lowHighNote()})...)
 	if p.target != nil {
 		var more []string
 		option, more = p.targetPanels(option, layout)

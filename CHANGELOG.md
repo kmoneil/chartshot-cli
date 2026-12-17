@@ -201,6 +201,11 @@ notes, and will not publish a version without one (RELEASING.md).
   hours are filled in counts the places drawn and says how many no row
   is at (`24 names counted from 300 rows, 6 of them at no row`), where
   it said 18 of a chart of 24.
+- `chartshot csv --low-high`, `--spread` and `--points` draw in panels:
+  a long table's `--by` panels drew no band and said nothing, and
+  `--split` was refused. Each panel's band is on its axes, in its
+  line's colour, a measure the same colour in each panel, where a second
+  panel's band was another series' colour.
 - `chartshot csv --rolling N` says of a column with a number on fewer
   than half its rows that each mean of it is of only a few of them, and
   lags in steps, and how to draw it as logged: a loss logged every tenth
