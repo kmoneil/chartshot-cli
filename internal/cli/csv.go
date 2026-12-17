@@ -3942,6 +3942,11 @@ func (p csvPlot) gridLayout(left, count int) panels {
 		l.inner = int(float64(map[bool]int{true: 36, false: 20}[lineKind(p.kind)]) * scale)
 		l.wide = (width - 16 - room - right - (cols-1)*l.inner) / cols
 	}
+	if degrees, reach := p.panelTurn(l); degrees > 0 {
+		// Names turned under the bottom row reach further down than flat
+		// ones' 16 pixels, as a stack's do (t167, t425).
+		l.bottom += max(0, reach-16)
+	}
 	if height == 0 {
 		l.panel = min(max(l.wide*3/4, 80), 160)
 		l.need = l.top + l.bottom + (rows-1)*l.gap + rows*l.panel
@@ -4063,13 +4068,19 @@ func (p csvPlot) panelAxes(l panels) []any {
 				// closer (six months of bars kept a tick each), every
 				// other label.
 				x = append(x, kv{"splitNumber", max(2, l.wide/45)})
-				x = setKey(x, "axisLabel", setKey(objOf(keyOf(x, "axisLabel")), "hideOverlap", true))
+				// Its ends labelled as well (t425): sixteen years in two
+				// ticks were labelled 2010 and 2018, the last year unsaid.
+				label := setKey(objOf(keyOf(x, "axisLabel")), "hideOverlap", true)
+				x = setKey(x, "axisLabel", setKey(setKey(label, "showMinLabel", true), "showMaxLabel", true))
 			}
 		} else if p.kind == "line" {
 			x = append(x, kv{"boundaryGap", false})
 		}
-		if l.cols == 1 && !p.timeAxis() {
+		if !p.timeAxis() {
 			degrees, _ := p.nameTurn(nil)
+			if l.cols > 1 {
+				degrees, _ = p.panelTurn(l)
+			}
 			x = turned(x, degrees)
 		}
 		if n+l.cols < count {

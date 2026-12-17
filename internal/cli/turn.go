@@ -147,6 +147,20 @@ func flatReach(names []string) int {
 // turns them a little before, for its measure of the width. Turned, each
 // share holds one as its line is tall (turnSteps).
 func (p csvPlot) nameTurn(grid obj) (degrees, height int) {
+	flat, drawn := p.plots(grid)
+	return p.turnIn(grid, flat, drawn)
+}
+
+// panelTurn is nameTurn for panels side by side, each l.wide: an axis of
+// names a panel too narrow for them flat lost two of five, the one the
+// chart was about among them, to the server's own interval (t425).
+func (p csvPlot) panelTurn(l panels) (degrees, height int) {
+	return p.turnIn(nil, l.wide, l.wide)
+}
+
+// turnIn is nameTurn in a plot flat pixels wide before a grid that holds
+// its labels makes room for the y axis's, and drawn as drawn.
+func (p csvPlot) turnIn(grid obj, flat, drawn int) (degrees, height int) {
 	names := p.xNames()
 	if p.nameShares(true) == 0 || p.timeAxis() || p.xKind != "labels" || allTold(names) {
 		return 0, flatReach(names)
@@ -156,7 +170,6 @@ func (p csvPlot) nameTurn(grid obj) (degrees, height int) {
 	for _, n := range names {
 		widest = max(widest, textWidth(n, 12*scale))
 	}
-	flat, drawn := p.plots(grid)
 	if 1.3*1.02*widest < float64(drawn)/float64(p.nameShares(true)) {
 		return 0, flatReach(names)
 	}

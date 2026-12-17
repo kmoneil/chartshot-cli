@@ -4960,3 +4960,32 @@ func TestCSVSaysAWordAfterAnOptionOfNoValue(t *testing.T) {
 		}
 	}
 }
+
+// Panels side by side too narrow for their names flat turn them, each
+// drawn, the bottom row's room under them grown (t425): at 672 wide two
+// across, five channels lost two to the server's own interval, the one
+// the chart was about among them. A time axis's panels label its ends:
+// sixteen years were labelled 2010 and 2018.
+func TestCSVPanelsSideBySideDrawEachName(t *testing.T) {
+	const funnel = "channel,a,b,c,d\norganic,12.1,30.2,18.4,40.1\npaid search,9.8,25.5,15.2,35.6\nreferral,14.3,33.1,20.7,44.2\nemail,11.0,28.4,17.1,38.9\nall channels,11.6,29.0,17.6,39.5\n"
+	o := chartOf(optionOf(t, csvIn(funnel, "--type", "bar", "--split", "--across", "2", "-w", "672", "-h", "580")))
+	if got := jsonOf(path(t, o, "xAxis", 2, "axisLabel")); got != `{"interval":0,"rotate":30}` {
+		t.Errorf("the bottom row's names: %s", got)
+	}
+	wide := chartOf(optionOf(t, csvIn(funnel, "--type", "bar", "--split", "--across", "2", "-w", "1400", "-h", "580")))
+	if got := jsonOf(path(t, wide, "xAxis", 2)); strings.Contains(got, "rotate") {
+		t.Errorf("room for them flat: %s", got)
+	}
+	if path(t, o, "grid", 2, "bottom").(float64) <= path(t, wide, "grid", 2, "bottom").(float64) {
+		t.Errorf("no room under turned names: %v and %v", path(t, o, "grid", 2, "bottom"), path(t, wide, "grid", 2, "bottom"))
+	}
+	var b strings.Builder
+	b.WriteString("year,a,b,c,d,e,f,g,h\n")
+	for y := 2010; y <= 2025; y++ {
+		fmt.Fprintf(&b, "%d,1,2,3,4,5,6,7,8\n", y)
+	}
+	o = chartOf(optionOf(t, csvIn(b.String(), "--split", "--across", "4", "-w", "620")))
+	if got := jsonOf(path(t, o, "xAxis", 4, "axisLabel")); got != `{"hideOverlap":true,"showMaxLabel":true,"showMinLabel":true}` {
+		t.Errorf("a time axis's ends: %s", got)
+	}
+}

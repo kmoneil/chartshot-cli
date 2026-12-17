@@ -188,6 +188,12 @@ notes, and will not publish a version without one (RELEASING.md).
   ran through it is written away from it, where the server warned.
   `--highlight` beside one is refused in words of its points, where
   it spoke of bars; and help says which side is which.
+- `chartshot csv --split` panels side by side (`--across`) too narrow
+  for their names flat turn them, each drawn, with room under them:
+  five channels two across at 672 wide lost two names to the server,
+  the highlighted one among them. A time axis's panels side by side
+  label its first and last dates, where sixteen years were labelled
+  2010 and 2018.
 - `chartshot panels --title` puts the one legend that stands for the
   figure under a title too long for it beside it, the cells lower by
   its rows, where the two were drawn over each other, exit 0, and the
