@@ -388,10 +388,12 @@ var csvCommand = Command{
 		"it is past it (57,300 (+2,300); between percents, in points: 99.62\n" +
 		"(-0.28 pts)), and those that hold none. --labels all writes\n" +
 		"every point's number, a line's and those that hold a target too, up\n" +
-		"to 24 points along a line. Numbers too many for the size csv\n" +
-		"lays them out for are written where they fit, and those of parts of\n" +
-		"a stack too short for them are left off; stderr says so, and the\n" +
-		"size that has room for each. --unit ms puts a unit on the axis and\n" +
+		"to 24 points along a line, each where no other line runs: over its\n" +
+		"point or under it, a stack's in its own band, else left off. Numbers\n" +
+		"too many for the size csv lays them out for are written where they\n" +
+		"fit, and those of parts of a stack too short for them are left off;\n" +
+		"stderr says so, and the size that has room for each. --unit ms puts\n" +
+		"a unit on the axis and\n" +
 		"the labels where the file's numbers have none; a column named so\n" +
 		"(uptime_pct, error_percent) is in % unasked. --slide makes the text\n" +
 		"a third larger, for a chart drawn -w 800 -h 450, or taller where it\n" +

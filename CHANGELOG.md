@@ -56,6 +56,14 @@ notes, and will not publish a version without one (RELEASING.md).
   says so with the size that has room for each: two lines of 24 points
   warned of the pairs that met and exited 4. Two lines' numbers at one
   point meet at any width, so the size may be a `-h`.
+- `chartshot csv --labels all` writes each number of a line where no
+  other line runs across it: over its point, or under it where another
+  line runs close over it, and a stack's in its own band, under its
+  edge, or over the stack where its band is too thin. One with no room
+  either way, as where two lines cross, is left off and stderr says how
+  many. Over each point, the number of the lower of two close lines and
+  of a stack's middle band were drawn across the other line, a warning
+  each, and exit 4.
 - `chartshot csv --columns` and `--print` read a file with rows of
   another length than its header's: they print what the other rows
   hold, name each row left out on stderr as a chart's refusal does, and

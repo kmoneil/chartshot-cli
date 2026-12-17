@@ -1509,50 +1509,119 @@ func TestCSVThinsNumbersThatRunTogether(t *testing.T) {
 	}
 }
 
+// Two lines of 24 trees that cross twice, a stack of three whose top
+// band is thinner than a line of text, and a year of one line.
+const (
+	treesCSV = "tree,north,south\nAsh,100,115\nBirch,114,113\nCedar,125,109\nDogwood,129,103\nElm,127,95\nFir,117,88\n" +
+		"Ginkgo,104,80\nHazel,90,73\nIlex,78,68\nJuniper,71,66\nKatsura,72,66\nLarch,79,69\nMaple,92,74\nNutmeg,106,81\n" +
+		"Oak,119,89\nPine,128,97\nQuince,129,104\nRowan,123,110\nSpruce,112,114\nTeak,98,114\nUlmus,84,113\nViburnum,74,108\nWillow,71,102\nYew,74,94\n"
+	plansCSV  = "month,free,pro,team\nJan,120,40,10\nFeb,135,42,12\nMar,160,45,15\nApr,158,50,15\nMay,190,52,18\nJun,210,55,20\n"
+	signupCSV = "month,signups\nJan,120\nFeb,135\nMar,160\nApr,158\nMay,190\nJun,210\nJul,205\nAug,230\nSep,260\nOct,255\nNov,280\nDec,300\n"
+)
+
 // --labels all writes a number at every point of a line, and where they
 // run into each other the server writes one of each two that would, as
 // --labels' on bars (t406): two lines of 24 trees warned of 3 pairs at
-// 600 wide (W1201), exit 4. The sizes are the server's of 2026-12-17:
-// the trees' pairs at one point met at 600 by 900 and not by 950, at
-// any width; the stack's at 600 by 450 and not by 500.
+// 600 wide (W1201), exit 4. The sizes are the server's of 2026-12-17,
+// with each number placed clear of the other lines (t408): the trees'
+// numbers met at 700 wide and not at 750, and at 1200 by 400 and not by
+// 450, their two at a crossing left off at any size; the stack's met at
+// 600 by 300 and not by 350, and not at all by 400.
 func TestCSVLabelsAllOnALineWritesThoseThatFit(t *testing.T) {
-	const trees = "tree,north,south\nAsh,100,115\nBirch,114,113\nCedar,125,109\nDogwood,129,103\nElm,127,95\nFir,117,88\n" +
-		"Ginkgo,104,80\nHazel,90,73\nIlex,78,68\nJuniper,71,66\nKatsura,72,66\nLarch,79,69\nMaple,92,74\nNutmeg,106,81\n" +
-		"Oak,119,89\nPine,128,97\nQuince,129,104\nRowan,123,110\nSpruce,112,114\nTeak,98,114\nUlmus,84,113\nViburnum,74,108\nWillow,71,102\nYew,74,94\n"
-	const stack = "month,free,pro,team\nJan,120,40,10\nFeb,135,42,12\nMar,160,45,15\nApr,158,50,15\nMay,190,52,18\nJun,210,55,20\n"
-	const months = "month,signups\nJan,120\nFeb,135\nMar,160\nApr,158\nMay,190\nJun,210\nJul,205\nAug,230\nSep,260\nOct,255\nNov,280\nDec,300\n"
+	const offTwo = "2 more are left off, with no room over their points or under them clear of the other lines and the axis's names\n"
 	for _, c := range []struct {
-		file string
-		args []string
-		note string
+		file    string
+		args    []string
+		thinned bool
+		note    string
 	}{
-		{trees, nil, "chartshot csv: --labels all's numbers run into each other at 600 by 400, and the server writes one of each two that would (labelLayout.hideOverlap): -h 950 gives each room\n"},
-		{trees, []string{"-w", "1200"}, "run into each other at 1200 by 400, and the server writes one of each two that would (labelLayout.hideOverlap): -h 950 gives each room\n"},
-		{trees, []string{"-h", "950"}, ""},
-		{stack, []string{"--type", "line-stacked"}, "chartshot csv: --labels all's numbers run into each other at 600 by 400, and the server writes one of each two that would (labelLayout.hideOverlap): -h 500 gives each room\n"},
-		{stack, []string{"--type", "line-stacked", "-h", "500"}, ""},
-		{stack, nil, ""},
-		{months, nil, ""},
-		{months, []string{"-w", "300"}, ""},
+		{treesCSV, nil, true, "chartshot csv: --labels all's numbers run into each other at 600 by 400, and the server writes one of each two that would (labelLayout.hideOverlap): -w 750 gives them room; " + offTwo},
+		{treesCSV, []string{"-w", "1200"}, true, "run into each other at 1200 by 400, and the server writes one of each two that would (labelLayout.hideOverlap): -h 450 gives them room; 1 more is left off, with no room over its point or under it clear of the other lines and the axis's names\n"},
+		{treesCSV, []string{"-w", "750"}, false, "chartshot csv: --labels all leaves off 2 numbers at 750 by 400, with no room over their points or under them clear of the other lines and the axis's names\n"},
+		{plansCSV, []string{"--type", "line-stacked"}, false, ""},
+		{plansCSV, []string{"--type", "line-stacked", "-h", "300"}, true, "chartshot csv: --labels all's numbers run into each other at 600 by 300, and the server writes one of each two that would (labelLayout.hideOverlap): -h 350 gives each room\n"},
+		{plansCSV, nil, false, ""},
+		{signupCSV, nil, false, ""},
+		{signupCSV, []string{"-w", "300"}, false, ""},
 	} {
 		r := csvIn(c.file, append([]string{"--type", "line", "--labels", "all"}, c.args...)...)
 		o := chartOf(optionOf(t, r))
 		for n := range path(t, o, "series").([]any) {
 			got, want := jsonOf(path(t, o, "series", n).(map[string]any)["labelLayout"]), `{"hideOverlap":true}`
-			if c.note == "" {
+			if !c.thinned {
 				want = "null"
 			}
 			if got != want {
 				t.Errorf("%v: series %d's labelLayout %s, want %s", c.args, n, got, want)
 			}
 		}
-		if c.note == "" && strings.Contains(r.stderr, "into each other") || !strings.Contains(r.stderr, c.note) {
+		if c.note == "" && strings.Contains(r.stderr, "--labels all") || !strings.Contains(r.stderr, c.note) {
 			t.Errorf("%v: stderr %s", c.args, r.stderr)
 		}
 	}
 	// --labels alone writes a line's last number, which meets none.
-	if r := csvIn(trees, "--type", "line", "--labels"); strings.Contains(r.stderr, "into each other") || path(t, chartOf(optionOf(t, r)), "series", 0).(map[string]any)["labelLayout"] != nil {
+	if r := csvIn(treesCSV, "--type", "line", "--labels"); strings.Contains(r.stderr, "into each other") || path(t, chartOf(optionOf(t, r)), "series", 0).(map[string]any)["labelLayout"] != nil {
 		t.Errorf("--labels: %s", r.stderr)
+	}
+}
+
+// --labels all writes each number of a line where no other line runs
+// across it (t408): over each point, it was drawn across the other line
+// where two ran close (W1202, exit 4), the trees' south 66 under the
+// north line, and every number of a stack's middle band under the thin
+// band over it. A line's goes under its point where over it is crossed,
+// and is left off where under it is too, as at a crossing; a stack's
+// goes in its own band, under its edge, else over it. Each was checked
+// on the server of 2026-12-17: a number moved or left off warns where it
+// was, and the chart csv writes draws with none.
+func TestCSVLabelsAllPutsALinesNumbersClearOfTheOtherLines(t *testing.T) {
+	// where is each number of series n: "-" off, "v" under its point, "^" over it.
+	where := func(o map[string]any, n int) string {
+		label := path(t, o, "series", n, "label").(map[string]any)
+		var out strings.Builder
+		for _, item := range path(t, o, "series", n, "data").([]any) {
+			position, show := label["position"], true
+			if it, ok := item.(map[string]any); ok {
+				own, _ := it["label"].(map[string]any)
+				if p, ok := own["position"]; ok {
+					position = p
+				}
+				show = own["show"] != false
+			}
+			switch {
+			case !show:
+				out.WriteString("-")
+			case position == "bottom":
+				out.WriteString("v")
+			default:
+				out.WriteString("^")
+			}
+		}
+		return out.String()
+	}
+	for _, c := range []struct {
+		file  string
+		args  []string
+		lines []string
+	}{
+		// South's 66s at Juniper and Katsura under their points, north's
+		// line close over them; its 113 at Birch and 114 at Spruce,
+		// where north's line crosses theirs, left off.
+		{treesCSV, nil, []string{strings.Repeat("^", 24), "^-^^^^^^^vv^^^^^^^-^^^^^"}},
+		// Free's and pro's numbers in their bands, team's over the stack.
+		{plansCSV, []string{"--type", "line-stacked"}, []string{"vvvvvv", "vvvvvv", "^^^^^^"}},
+		// A line along the axis with another 4 over it out of 100: under
+		// it is the axis's names (W1201), over it the line (W1202).
+		{"day,base,near,big\nMon,0,4,100\nTue,0,4,90\nWed,0,4,95\nThu,0,4,80\n", nil, []string{"----", "^^^^", "^^^^"}},
+		{"day,base,near,big\nMon,0,4,100\nTue,0,4,90\nWed,0,4,95\nThu,0,4,80\n", []string{"-h", "700"}, []string{"^^^^", "^^^^", "^^^^"}},
+	} {
+		r := csvIn(c.file, append([]string{"--type", "line", "--labels", "all"}, c.args...)...)
+		o := chartOf(optionOf(t, r))
+		for n, want := range c.lines {
+			if got := where(o, n); got != want {
+				t.Errorf("%v: series %d's numbers %s, want %s", c.args, n, got, want)
+			}
+		}
 	}
 }
 

@@ -96,3 +96,5 @@ four|classifier-roc|classifier.csv --type roc
 four|classifier-pr|classifier.csv --type pr --title Precision_and_recall
 four|trials-parallel|trials.csv --type parallel --log lr,decay
 four|trials-parallel-titled|trials.csv --type parallel --title Trials -y batch,dropout,layers,accuracy
+four|trees-labels-all|trees.csv --labels all
+four|plans-labels-all|plans.csv --type line-stacked --labels all
