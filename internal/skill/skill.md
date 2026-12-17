@@ -732,10 +732,10 @@ example to start from.
 | how something changed over time | a line; steps for a value that jumps; a bump chart for ranks | `line`, `line-steps`, `line-bump` |
 | two times compared, item by item | a slope, or dumbbells | `line-slope`, `scatter-dumbbell` |
 | a trend in a table cell or a line of text | a sparkline (`csv --type sparkline -d DIR`: one a column); its total as a tile, `--type number` (200 wide to its 240: `-w 240` on both) | `sparkline` |
-| amounts compared | bars, sorted largest first unless the order means something | `bar`, `bar-horizontal` for long names |
+| amounts compared | bars, sorted largest first unless the order means something (sideways, `inverse: true` on the category axis puts the first on top) | `bar`, `bar-horizontal` for long names |
 | above or below zero, or a target | bars both ways from the line; a bullet for one value | `bar-diverging`, `bar-bullet` |
 | how a total is reached | a waterfall | `bar-waterfall`, csv's |
-| parts of one whole | a pie or donut for up to five parts read at a glance; half a donut for seats; bars to compare the parts | `pie` (a donut), `pie-whole`, `pie-half`, `bar` |
+| parts of one whole | a pie or donut for up to five parts read at a glance; half a donut for seats; sideways bars past five, or to compare the parts | `pie` (a donut), `pie-whole`, `pie-half`, `bar` |
 | parts of several wholes, or of a whole over time | stacked bars, or stacked areas; a Marimekko when the wholes differ in size | `stacked-bars`, `line-stacked`, `marimekko` |
 | answers on a scale, agree to disagree | bars stacked both ways from the middle | `bar-likert` |
 | how two measures go together | a scatter; bubbles for a third | `scatter`, `scatter-groups`, `scatter-bubbles` |
@@ -760,6 +760,26 @@ diagram: `chartshot skill diagram`.
 When it is one number, it is not a chart: write the number. A chart of
 one bar, or a pie of two slices, says less than the sentence would.
 
+Make the point. A chart is read for one thing: say it, draw it
+strongest, let the rest fall back (`chartshot examples line-annotated`
+does each of these):
+
+- The title says what it shows, not what it is: "READMEs now bring
+  the most signups", not "Signups by source"; the measure and its unit
+  in `subtext`. The alt text says it too.
+- The series the title is about in colour, the rest grey
+  (`lineStyle.color` and `itemStyle.color` on each; `csv
+  --highlight`). Past four lines in colour is a tangle: grey all but
+  one, or a small chart each (`csv --split`).
+- Name series on the chart, not in a legend: a line at its end
+  (`endLabel`, `"formatter": "{a}"`), a bar by its value (`label`).
+  A legend only where they cannot be (a stack, a scatter's groups);
+  none for one series. Label a few points (the last, the largest).
+- A goal, a limit or a trend is a `markLine` (on a scatter, `coord` to
+  `coord`), a stretch of time a `markArea`, the one point worth naming
+  a `markPoint`, each labelled (`csv --target`, `--mark`).
+- One chart, one point: a second point is a second chart.
+
 Make it read well:
 
 - One y axis. Two measures on different scales are two charts, not one
@@ -767,8 +787,6 @@ Make it read well:
   or cross where the scales alone decide.
 - One series is one colour. Colour every bar of a series the same,
   and do not shade bars by their size: their length already says it.
-- When one series is the point, make it the colour and the rest grey:
-  the `bar` example draws last year in grey and this year in blue.
 - Up to about seven series. Past that, fold the smallest into "Other"
   (`csv --top 6`), or draw several small charts.
 - For series colours, leave the option's `color` out. The server draws
@@ -781,11 +799,6 @@ Make it read well:
   draws its own there, so dark still lifts it.
 - A scale of values (a heatmap, a calendar) is one colour from light to
   dark. Above and below a middle is two colours with a grey middle.
-- A legend when there are two series or more; none for one, where the
-  title names it. Label a few points (the last, the largest), not every
-  one: `chartshot skill option` shows how.
-- A title that says what to see ("Signups rose all week"), and alt text
-  that does too.
 
 ## Writing an option: chartshot skill option
 

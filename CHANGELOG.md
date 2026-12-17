@@ -28,6 +28,12 @@ notes, and will not publish a version without one (RELEASING.md).
   comparison, time, whole, relationship, flow, structure or
   distribution. `--json` gives each example's `shows`, and the
   built-in examples carry them for when the server cannot be asked.
+- The guide's `chartshot skill choose` says how a chart makes its
+  point, as the site's own advice does: a title that says what it
+  shows, the series it is about in colour and the rest grey, series
+  named on the chart rather than in a legend, a goal or a stretch of
+  time marked, and one point a chart (`chartshot examples
+  line-annotated` does each).
 - `chartshot csv` and `chartshot panels` take `--check-colors` where
   they draw (`-o chart.png`, `--txt`), as `render` does: the server
   warns also of text under 4.5:1 and of series colours that look alike.
