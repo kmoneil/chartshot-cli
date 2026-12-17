@@ -124,6 +124,13 @@ notes, and will not publish a version without one (RELEASING.md).
 - A sparkline 330 wide or wider whose line ends low keeps the mark at
   its bottom right: the 20 pixels kept for it were too few there, and
   the mark moved to the bottom left of that tile alone in a row.
+- `chartshot csv --type bar-horizontal --target 80 --unit %` writes
+  every bar's number in its unit, as a miss's is: a bar that held the
+  target was written as the file's number, `94.567` with no `%`,
+  beside `61% (-19 pts)`, and without `--labels` the miss was `61`.
+- A line's number at its end (`--labels`) is written to the places of
+  that number, `111.27` beside `178.24`, where it took a place more
+  whenever two of the column's earlier numbers read alike.
 
 ## [0.4.6] - 2026-12-16
 

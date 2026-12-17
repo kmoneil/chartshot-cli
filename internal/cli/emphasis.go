@@ -378,12 +378,19 @@ func (p csvPlot) labelPlaces(i int) (int, bool) {
 // 987.12345 and 456.7 was labelled with every digit of each (t297).
 func (p csvPlot) figures(i, places int) (int, bool) {
 	var values []float64
-	most := 0.0
 	for _, row := range p.t.rows {
 		if v, gap, _ := p.t.cell(i, row[i]); !gap {
 			values = append(values, v)
-			most = max(most, math.Abs(v))
 		}
+	}
+	return figuresOf(values, places)
+}
+
+// figuresOf is figures of the numbers values, whose cells have places.
+func figuresOf(values []float64, places int) (int, bool) {
+	most := 0.0
+	for _, v := range values {
+		most = max(most, math.Abs(v))
 	}
 	for at := max(min(places, 2), 3-magnitude(most)); at < places; at++ {
 		if apart(values, at) {
@@ -437,11 +444,25 @@ func (p csvPlot) lastText(i int, unit string) string {
 	t := p.t
 	for r := len(t.rows) - 1; r >= 0; r-- {
 		if v, gap, _ := t.cell(i, t.rows[r][i]); !gap {
-			places, whole := p.labelPlaces(i)
+			places, whole := p.endPlaces(i, v)
 			return p.written(i, v, places, whole, unit)
 		}
 	}
 	return ""
+}
+
+// endPlaces is the decimal places column i's end label writes its last
+// number v to: as labelPlaces has them for an average or a column csv
+// made, and else the figures of v itself. labelPlaces keeps a place more
+// while two of a column's numbers would read alike, which its labels at
+// each point need and an end label, one number, does not: 111.265 was
+// written beside 178.24, for two of the column's earlier numbers alike to
+// two places (t417).
+func (p csvPlot) endPlaces(i int, v float64) (int, bool) {
+	if c := slices.Index(p.ys, i); c >= 0 && len(p.averaged) == len(p.ys) || p.everyPlace(i) {
+		return p.labelPlaces(i)
+	}
+	return figuresOf([]float64{v}, p.t.places([]int{i})[0])
 }
 
 // endRoom is the pixels right of the plot that --labels' numbers at the

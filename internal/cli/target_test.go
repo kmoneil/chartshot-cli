@@ -155,10 +155,11 @@ func TestCSVTheAxisReachesTheTarget(t *testing.T) {
 	}
 	// Bars lying along x write their numbers past their ends unasked,
 	// and one just short of a line has its number inside its end, not
-	// under the line: a miss, and a bar within a limit alike.
+	// under the line: a miss, and a bar within a limit alike. Each writes
+	// its own number (t417).
 	for _, limit := range []string{"51,60", "51"} {
 		o = optionOf(t, csvIn(teams, "--limit", limit, "--type", "bar-horizontal"))
-		if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"position":"insideRight"}` {
+		if got := jsonOf(path(t, o, "series", 0, "data", 1, "label")); got != `{"formatter":"50","position":"insideRight"}` {
 			t.Errorf("--limit %s, sideways: B's label %s", limit, got)
 		}
 	}
@@ -285,5 +286,27 @@ func TestCSVMissLabelsKeepTheirRoom(t *testing.T) {
 	r = csvIn(uptime, "--limit", "99.97", "--labels")
 	if path(t, chartOf(optionOf(t, r)), "series", 0, "labelLayout") != nil || strings.Contains(r.stderr, "run into each other") {
 		t.Errorf("at 600: %s", r.stderr)
+	}
+}
+
+// One column's bars lying along x write their numbers with no --labels
+// asked, and against a target each is written as a miss's number is, in
+// the unit and to the same places: the one that held it was printed as
+// its JSON, 94.567 with no %, beside 61% (-19 pts) (t417).
+func TestCSVBarsAlongXAgainstATargetWriteEachNumber(t *testing.T) {
+	const cov = "pkg,cov\na,94.567\nb,61\n"
+	for _, args := range [][]string{{"--labels"}, {}} {
+		o := optionOf(t, csvIn(cov, append([]string{"--type", "bar-horizontal", "--target", "80", "--unit", "%"}, args...)...))
+		miss := map[bool]string{true: "61% (-19 pts)", false: "61%"}[len(args) > 0]
+		for n, want := range []string{"94.567%", miss} {
+			if got := path(t, o, "series", 0, "data", n, "label", "formatter"); got != want {
+				t.Errorf("%v, bar %d: %v, want %s", args, n, got, want)
+			}
+		}
+	}
+	// Standing bars label their misses alone, as before.
+	o := optionOf(t, csvIn(cov, "--target", "80", "--labels", "--unit", "%"))
+	if got := jsonOf(path(t, o, "series", 0, "data", 0)); got != "94.567" {
+		t.Errorf("a standing bar that holds it: %s", got)
 	}
 }

@@ -198,10 +198,7 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 	// said how far alone, and a chart of coverage no longer said
 	// codec/frame was at 77.1%, its point, where it said -2.9 pts (t384).
 	unit, _ := t.axisUnit(p.ys...)
-	places := slices.Max(t.places(p.ys))
-	if !g.column {
-		places = max(places, placesOf(g.level))
-	}
+	places := p.heldPlaces()
 	// A forest plot's --labels writes each point's number, its estimate,
 	// beside it and clear of its whisker: the points were written with no
 	// label, and --labels drew nothing and said nothing (t351). How far a
@@ -266,6 +263,45 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 		}
 	}
 	return data, missed, low, high, labelled
+}
+
+// heldPlaces is the decimal places held writes a number against its
+// target to: as many as the numbers have, and the target where it is one
+// number.
+func (p csvPlot) heldPlaces() int {
+	places := slices.Max(p.t.places(p.ys))
+	if !p.target.column {
+		places = max(places, placesOf(p.target.level))
+	}
+	return places
+}
+
+// selfWritten is data, as held draws it, with each bar's number written
+// on it as held writes a miss's, in the axis's unit and to the same
+// places, where the bars write their numbers with no --labels asked
+// (selfLabelled). labelled wrote each bar's text into the data, and held
+// put plain numbers in its place, so the series' label printed them as
+// the JSON has them: 94.567 beside a miss's 61% (-19 pts), and 77 with
+// no % without --labels (t417).
+func (p csvPlot) selfWritten(data []any) []any {
+	if !p.selfLabelled() {
+		return data
+	}
+	vi, places := p.ys[0], p.heldPlaces()
+	unit, _ := p.t.axisUnit(p.ys...)
+	out := slices.Clone(data)
+	for at, d := range out {
+		item, ok := d.(obj)
+		if !ok {
+			item = obj{{"value", d}}
+		}
+		v, ok := keyOf(item, "value").(float64)
+		if !ok || index(item, "label") >= 0 {
+			continue
+		}
+		out[at] = append(slices.Clone(item), kv{"label", obj{{"formatter", p.written(vi, v, places, p.everyPlace(vi), unit)}}})
+	}
+	return out
 }
 
 // aimOf is row's target: the one number, or its cell of the targets'
@@ -656,7 +692,7 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 			notes = append(notes, crowd)
 		}
 	default:
-		values[len(values)-1].v = compact(p.inside(p.twoLines(data), shortOf(labelled, high), high))
+		values[len(values)-1].v = compact(p.inside(p.twoLines(p.selfWritten(data)), shortOf(labelled, high), high))
 	}
 	// The target's line crosses the bars, and a grey one is lost on
 	// them: it is dashed over targetUnder, which shows on a bar of any

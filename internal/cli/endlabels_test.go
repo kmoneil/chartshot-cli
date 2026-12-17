@@ -23,3 +23,22 @@ func TestCSVLinesEndNumbersAreKeptApart(t *testing.T) {
 		}
 	}
 }
+
+// A line's end number is written to its own number's places: 111.27
+// beside 178.24, where it was 111.265 for two of its column's earlier
+// numbers, 100.1234 and 100.1236, that read alike to two places (t417).
+// An average keeps its own rule, a place more than its cells.
+func TestCSVLinesEndNumberIsWrittenToItsOwnPlaces(t *testing.T) {
+	const prices = "day,a,b\n2026-01-01,170.1234,100.1234\n2026-01-02,175.5678,100.1236\n2026-01-03,178.2412,111.2653\n"
+	o := optionOf(t, csvIn(prices, "--labels"))
+	for n, want := range []string{"178.24", "111.27"} {
+		if got := path(t, o, "series", n, "endLabel", "formatter"); got != want {
+			t.Errorf("series %d's end: %v, want %s", n, got, want)
+		}
+	}
+	// Its labels at each point still keep the place that tells two apart.
+	o = optionOf(t, csvIn(prices, "--labels", "all", "-y", "b"))
+	if got := path(t, o, "series", 0, "data", 1, "label", "formatter"); got != "100.124" {
+		t.Errorf("b's second point: %v", got)
+	}
+}
