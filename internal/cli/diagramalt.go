@@ -31,6 +31,8 @@ var diagramKinds = map[string]string{
 	"sankey":             "Sankey diagram",
 	"block":              "Block diagram",
 	"architecture":       "Architecture diagram",
+	"ishikawa":           "Ishikawa diagram",
+	"venn":               "Venn diagram",
 	"C4Context":          "C4 diagram",
 	"C4Container":        "C4 diagram",
 	"C4Component":        "C4 diagram",
@@ -43,7 +45,7 @@ var diagramKinds = map[string]string{
 // that name (title --> done), and a title is front matter's.
 var titledKinds = map[string]bool{
 	"sequenceDiagram": true, "gantt": true, "pie": true, "xychart": true, "quadrantChart": true,
-	"radar": true, "timeline": true, "journey": true, "packet": true,
+	"radar": true, "timeline": true, "journey": true, "packet": true, "venn": true,
 	"C4Context": true, "C4Container": true, "C4Component": true, "C4Dynamic": true, "C4Deployment": true,
 }
 

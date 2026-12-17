@@ -1,0 +1,12 @@
+venn-beta
+    title People who drew a chart this week
+    set Link["By a link"]:120
+    set Post["By a POST"]:80
+    set Agent["By an agent"]:60
+    union Link,Post:30
+    union Post,Agent:25
+    union Link,Agent:15
+    union Link,Post,Agent["All three"]:8
+    style Link fill:#075fc9, stroke:#075fc9
+    style Post fill:#6d4fd6, stroke:#6d4fd6
+    style Agent fill:#127a5c, stroke:#127a5c

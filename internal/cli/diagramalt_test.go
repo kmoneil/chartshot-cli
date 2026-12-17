@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
 )
 
 // A diagram's alternative text is the title its Mermaid gives it, or
@@ -26,6 +29,9 @@ func TestADiagramsAltIsItsTitleOrItsKind(t *testing.T) {
 		{"xychart-beta\n    title \"Sales\"\n    bar [1, 2]\n", "Sales"},
 		{"pie showData title Pets\n    \"Dogs\" : 3\n", "Pets"},
 		{"pie\n    title Pets\n    \"Dogs\" : 3\n", "Pets"},
+		{"venn-beta\n    title Who drew a chart\n    set A:3\n", "Who drew a chart"},
+		// An Ishikawa diagram's first line under it is its problem, not a title.
+		{"ishikawa\n    Charts load slowly\n    The data\n", "Ishikawa diagram"},
 		// accTitle is written to be this, and wins over a title.
 		{"---\ntitle: Sign in\n---\nsequenceDiagram\n    accTitle: A browser signs in through the API\n    A->>B: hi\n", "A browser signs in through the API"},
 		{"sequenceDiagram\r\n    accTitle: Sign in\r\n", "Sign in"},
@@ -57,6 +63,26 @@ func TestEveryDiagramKindHasAName(t *testing.T) {
 	for word := range titledKinds {
 		if diagramKinds[word] == "" {
 			t.Errorf("%s has a title line and no name", word)
+		}
+	}
+}
+
+// Every type the server says it draws has a name here, by the word its
+// Mermaid opens with: Ishikawa and Venn diagrams came to the server and
+// were called Diagram. make record brings a new one to this test.
+func TestEveryDiagramTypeTheServerDrawsHasAName(t *testing.T) {
+	var c struct {
+		Diagrams struct {
+			Types []struct{ Name, Keyword string } `json:"types"`
+		} `json:"diagrams"`
+	}
+	if err := json.Unmarshal(apitest.Load(t, "capabilities").Body, &c); err != nil || len(c.Diagrams.Types) == 0 {
+		t.Fatalf("the recorded capabilities list no diagram types: %v", err)
+	}
+	for _, d := range c.Diagrams.Types {
+		kind := strings.TrimSuffix(strings.TrimSuffix(d.Keyword, "-beta"), "-v2")
+		if diagramKinds[kind] == "" {
+			t.Errorf("%s (%s) has no name", d.Name, d.Keyword)
 		}
 	}
 }

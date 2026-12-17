@@ -23,6 +23,11 @@ notes, and will not publish a version without one (RELEASING.md).
   connected scatter, a correlogram, a 2D density, a spiral and an event
   timeline. The guide's choose table offers a map for a value by
   country or state, where it offered a tile map for want of one.
+- Two more built-in diagrams, the server's: an Ishikawa (fishbone)
+  diagram (`ishikawa-diagram`) and a Venn diagram (`venn-diagram`), as
+  the server now draws both. An image of either has an alt naming it,
+  or the Venn's title, where it was `Diagram`; the treemap example
+  takes the theme asked, as the server's now does.
 - `chartshot examples --shows time` lists the examples, charts and
   diagrams, that show that job, as the site's gallery picks them:
   comparison, time, whole, relationship, flow, structure or

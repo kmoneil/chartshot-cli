@@ -160,7 +160,7 @@ A file of `-` is stdin. `chartshot help render options` lists render's options.
 
 A file named `.mmd` or `.mermaid` is a diagram in
 [Mermaid](https://mermaid.js.org/intro/syntax-reference.html): a
-sequence, a flowchart, classes, states, a gantt and more, 22 types in
+sequence, a flowchart, classes, states, a gantt and more, 24 types in
 all. `render` draws it as a PNG or an SVG, and with `--txt` as text,
 straight to the terminal:
 

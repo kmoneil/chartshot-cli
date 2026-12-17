@@ -1813,5 +1813,36 @@
     "shows": [
       "structure"
     ]
+  },
+  {
+    "slug": "ishikawa-diagram",
+    "name": "Ishikawa (fishbone)",
+    "kind": "diagram",
+    "type": "ishikawa",
+    "family": "",
+    "about": "A problem at the head, and its causes along the bones, grouped by kind.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0,
+    "shows": [
+      "relationship",
+      "structure"
+    ]
+  },
+  {
+    "slug": "venn-diagram",
+    "name": "Venn",
+    "kind": "diagram",
+    "type": "venn",
+    "family": "",
+    "about": "Groups as circles, each sized by its count, overlapping as much as they share.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0,
+    "shows": [
+      "relationship"
+    ]
   }
 ]
