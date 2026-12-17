@@ -24,8 +24,9 @@ const (
 	// minCellWidth and minCellHeight are the smallest cell a chart is
 	// laid in: under them an axis's labels have no room.
 	minCellWidth, minCellHeight = 160, 120
-	// figureBand is the room over the cells for --title.
-	figureBand = 46
+	// figureBand is the room over the cells for --title, and legendRow
+	// the room a row of the one legend takes under it (legendUnder).
+	figureBand, legendRow = 46, 26
 	// maxFigureSide is the longest side the server draws.
 	maxFigureSide = 8192
 )
@@ -202,10 +203,70 @@ type panelGrid struct {
 	width, height int
 }
 
+// laidOut is the cells for files, with room under the title for the
+// one legend of charts in rows, 0 where it is beside the title or there
+// is none; or what is wrong with their size (grid).
+func (a panelAsk) laidOut(files []panelFile, charts []panelChart) (panelGrid, int, string) {
+	g, bad := a.grid(files, 0)
+	if bad != "" || g.band == 0 || !oneLegend(charts) {
+		return g, 0, bad
+	}
+	rows := a.legendUnder(charts[0].names, g.width)
+	if rows == 0 {
+		return g, 0, ""
+	}
+	g, bad = a.grid(files, rows*legendRow)
+	return g, rows, bad
+}
+
+// figureLegend is the one legend that stands for the figure, from a
+// chart's, at the top: beside the figure's title, where each chart had
+// it beside its own; or, in rows under it, where beside it the two ran
+// into each other (legendUnder). One placed otherwise stays as it is.
+func figureLegend(legend obj, g panelGrid, rows int) obj {
+	_, isNumber := lengthOf(keyOf(legend, "top"), 0)
+	switch {
+	case !isNumber || g.band == 0:
+		return legend
+	case rows > 0:
+		return setKey(setKey(legend.without("right"), "left", 16), "top", figureBand-4)
+	}
+	return setKey(legend, "top", 14)
+}
+
+// legendUnder is how many rows the one legend of names takes under the
+// figure's title, on a figure wide pixels wide, where beside it the two
+// would run into each other; 0 where it fits beside it (t418): a long
+// --title and the legend at its right were drawn over each other, exit
+// 0, and the server warned. Measured as csv's besideTitle and
+// legendRows measure a chart's, the title at 20 px.
+func (a panelAsk) legendUnder(names []string, wide int) int {
+	width := textWidth(a.title, 20) + 2*(16+5) + 8
+	for k, n := range names {
+		width += 30 + textWidth(n, 12)
+		if k > 0 {
+			width += 10
+		}
+	}
+	if width <= float64(wide) {
+		return 0
+	}
+	rows, at, limit := 1, 0.0, float64(wide-32)-10
+	for _, n := range names {
+		item := 30 + textWidth(n, 12)
+		if at > 0 && at+item > limit {
+			rows, at = rows+1, 0
+		}
+		at += item + 10
+	}
+	return rows
+}
+
 // grid is the cells for files, or what is wrong with their size: the
 // figure's size shared out where -w or -h gives it, and else cells as
-// large as the largest size a file carries.
-func (a panelAsk) grid(files []panelFile) (panelGrid, string) {
+// large as the largest size a file carries; more pixels over them, for
+// a legend under the title.
+func (a panelAsk) grid(files []panelFile, more int) (panelGrid, string) {
 	g := panelGrid{across: a.across, gap: a.gap}
 	if g.across == 0 {
 		g.across = 2
@@ -216,7 +277,7 @@ func (a panelAsk) grid(files []panelFile) (panelGrid, string) {
 	g.across = min(g.across, len(files))
 	g.down = (len(files) + g.across - 1) / g.across
 	if a.title != "" {
-		g.band = figureBand
+		g.band = figureBand + more
 	}
 	g.cellW, g.cellH = 600, 400
 	carried := false
@@ -280,10 +341,6 @@ func (g panelGrid) said(n int) string {
 // figure is the report of the figure made of files: its option in the
 // server's body, with the figure's size, and what was done said aside.
 func (a panelAsk) figure(files []panelFile) report.Report {
-	g, bad := a.grid(files)
-	if bad != "" {
-		return usage("panels", bad)
-	}
 	charts := make([]panelChart, len(files))
 	for i, f := range files {
 		if bad := unlisted(f.option); bad != "" {
@@ -291,17 +348,17 @@ func (a panelAsk) figure(files []panelFile) report.Report {
 		}
 		charts[i] = readied(f)
 	}
+	g, rows, bad := a.laidOut(files, charts)
+	if bad != "" {
+		return usage("panels", bad)
+	}
 	fig := newFigure()
 	if a.title != "" {
 		fig.lists["title"] = []any{obj{{"text", a.title}, {"left", 16}, {"top", 12}, {"textStyle", obj{{"fontSize", 20}}}}}
 	}
 	var legend obj
 	if oneLegend(charts) {
-		legend = listOf(keyOf(charts[0].option, "legend"))[0]
-		if _, isNumber := lengthOf(keyOf(legend, "top"), 0); isNumber && g.band > 0 {
-			// Beside the figure's title, where each chart had it beside its own.
-			legend = setKey(legend, "top", 14)
-		}
+		legend = figureLegend(listOf(keyOf(charts[0].option, "legend"))[0], g, rows)
 		for i := range charts {
 			charts[i].option = charts[i].option.without("legend")
 		}

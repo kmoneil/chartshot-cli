@@ -179,6 +179,10 @@ notes, and will not publish a version without one (RELEASING.md).
   ran through it is written away from it, where the server warned.
   `--highlight` beside one is refused in words of its points, where
   it spoke of bars; and help says which side is which.
+- `chartshot panels --title` puts the one legend that stands for the
+  figure under a title too long for it beside it, the cells lower by
+  its rows, where the two were drawn over each other, exit 0, and the
+  server warned (exit 4 at render).
 
 ## [0.4.6] - 2026-12-16
 

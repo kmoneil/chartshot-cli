@@ -183,6 +183,17 @@ func TestPanelsOneLegendWhereNamesAndColoursAgree(t *testing.T) {
 	if got := jsonOf(o["title"]); got != `[{"left":16,"text":"Regions","textStyle":{"fontSize":20},"top":12},{"left":16,"text":"Lines","top":58},{"left":616,"text":"US","top":58}]` {
 		t.Errorf("titles under the figure's: %s", got)
 	}
+	// A title too long for the legend beside it has the legend under it,
+	// the cells a row lower (t418): the two were drawn over each other,
+	// exit 0, and the server warned.
+	long := "Loss by training step, log scale (train: 15-point mean over raw; val: as logged)"
+	o, _, height = figureOf(t, chartshot("panels", "eu.json", "us.json", "--title", long, "-w", "800"))
+	if got := jsonOf(o["legend"]); got != `[{"data":["pro","free"],"left":16,"top":42}]` || height != 446+26 {
+		t.Errorf("under a long title: %s, in a figure %v high", got, height)
+	}
+	if got := jsonOf(o["title"]); !strings.Contains(got, `{"left":16,"text":"Lines","top":84}`) {
+		t.Errorf("the charts' titles under it: %s", got)
+	}
 	// With no title over the figure, the legend stays where the first
 	// chart had it, now the figure's.
 	o, _, _ = figureOf(t, chartshot("panels", "eu.json", "us.json"))
