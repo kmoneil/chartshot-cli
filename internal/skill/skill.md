@@ -272,9 +272,10 @@ $ chartshot render option.json -o - > copy.png
 - For print, give the size on paper and the dpi: `-w 174mm --dpi 300`
   lays it out at 96 px an inch, so 12 px text prints at 9 pt, and
   draws it at the ratio 300/96. Or draw an SVG, sharp at any size: a
-  chart's draws in a slide or print importer, Preview and `sips` as in
-  a browser, but for `--theme auto`'s (one SVG that follows a page's
-  dark mode), whose text a browser alone places. Either carries the mark.
+  chart's or a diagram's draws in a slide or print importer, Preview
+  and `sips` as in a browser, but for `--theme auto`'s (one SVG that
+  follows a page's dark mode), whose text a browser alone places.
+  Either carries the mark.
   `--grey` writes `NAME-grey.png` beside a PNG, its greys made here: a
   black-and-white proof that no colour carries a meaning alone.
 - In Markdown an image is shown at its width in pixels (or the page's,

@@ -58,6 +58,10 @@ notes, and will not publish a version without one (RELEASING.md).
   on a line, each map's sentence padded to the longest.
 - The built-in examples' titles say what each chart shows ("Patrol
   alone costs more than all the parks"), as the server's now do.
+- A diagram's SVG draws in Preview, Quick Look, `sips` and a slide or
+  print importer as in a browser, its two-line labels and arrowheads
+  too, as the server now writes it: `chartshot help render` and the
+  guide say so, where they said those drew right in a browser alone.
 - `chartshot csv --type sparkline` and `--type number` keep only the
   foot the mark needs at the tile's size, where they kept 20 pixels at
   any: 17 under 270 wide (a sparkline's default 240 among them), 19 at
