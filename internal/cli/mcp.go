@@ -330,6 +330,15 @@ var (
 const optionDialect = "The option is JSON in the option format chartshot reads: title, legend, xAxis, yAxis and series, each series a type and its data. " +
 	"Three bars: " + exampleOption + ". "
 
+// sentToServer and diagramSent say what a tool sends and to whom, as the
+// guide's "What leaves the machine" does, where the tools spoke of "the
+// server" alone and a host could not tell its data went anywhere (t400).
+// Its own /mcp at charts.littleguy.dev reads the same.
+const (
+	sentToServer = "The option, numbers and all, is sent to charts.littleguy.dev, which stores no chart."
+	diagramSent  = "The diagram is sent to charts.littleguy.dev, which stores no diagram."
+)
+
 // exampleOption is the three bars optionDialect gives, which the server
 // draws with nothing to warn about.
 const exampleOption = `{"xAxis": {"type": "category", "data": ["A", "B", "C"]}, "yAxis": {}, "series": [{"type": "bar", "data": [3, 5, 2]}]}`
@@ -351,7 +360,8 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				optionDialect +
 				"For another type, start from chart_reference's working option for it. " +
 				"It holds no functions: a formatter is a template string, such as \"{b}: {c}\". " +
-				"A PNG's fonts draw no emoji, Arabic or Hebrew, and an option past 64 KB is refused without an account.",
+				"A PNG's fonts draw no emoji, Arabic or Hebrew, and an option past 64 KB is refused without an account. " +
+				sentToServer,
 			InputSchema: renderChartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
@@ -365,7 +375,8 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				"option, without drawing it: ok, ok with warnings, or not ok with an error. " +
 				optionDialect +
 				"Text over other text or a series' line, and text the image's edge cuts, depend on the size: check at the width and height to draw, " +
-				"and with format txt at the columns and rows, for what text leaves out.",
+				"and with format txt at the columns and rows, for what text leaves out. " +
+				sentToServer,
 			InputSchema: chartSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
@@ -401,7 +412,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 			Title: "Draw a diagram",
 			Description: "Draws a diagram in Mermaid and returns the PNG, or with format txt the diagram as text, " +
 				"with each warning the server found, by line and column. A diagram with an error is not drawn: " +
-				"the answer says where it is.",
+				"the answer says where it is. " + diagramSent,
 			InputSchema: renderDiagramSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {
@@ -412,7 +423,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 			Name:  "validate_diagram",
 			Title: "Check a diagram",
 			Description: "Says what is wrong in a diagram in Mermaid, and where, by line and column, without " +
-				"drawing it: ok, ok with warnings, or not ok with an error, which a diagram is not drawn with.",
+				"drawing it: ok, ok with warnings, or not ok with an error, which a diagram is not drawn with. " + diagramSent,
 			InputSchema: validateDiagramSchema,
 			Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
 			Call: func(ctx context.Context, args json.RawMessage) mcp.Result {

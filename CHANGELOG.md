@@ -56,6 +56,10 @@ notes, and will not publish a version without one (RELEASING.md).
   says so with the size that has room for each: two lines of 24 points
   warned of the pairs that met and exited 4. Two lines' numbers at one
   point meet at any width, so the size may be a `-h`.
+- `chartshot mcp`'s tools that draw or check a chart or a diagram say
+  that it is sent, numbers and all, to charts.littleguy.dev, which
+  stores none, where they spoke of "the server" alone and a host could
+  not tell the data left the machine.
 - `chartshot csv --labels all` writes each number of a line where no
   other line runs across it: over its point, or under it where another
   line runs close over it, and a stack's in its own band, under its
