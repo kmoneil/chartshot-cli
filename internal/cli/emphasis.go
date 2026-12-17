@@ -639,7 +639,7 @@ func (p csvPlot) highlightMiss(name string, drawn, names []string, along bool) *
 	rep := csvUsage("--highlight names `%s`, and no series drawn or name along x is called that%s", name, didYouMean(nearest(name, append(slices.Clone(drawn), names...))))
 	rep.Error.Hint = "the series are " + listed(drawn) + "; the names along x " + listed(shown)
 	if p.groups != nil {
-		rep.Error.Hint = "the series are " + listed(drawn) + ", in a panel for each of " + listed(p.groups.names) + "; the names along x " + listed(shown)
+		rep.Error.Hint = "the series are " + listed(drawn) + ", in a panel for each of " + listed(p.groups.namesWritten()) + "; the names along x " + listed(shown)
 	}
 	return rep
 }

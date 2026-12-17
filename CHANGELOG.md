@@ -101,6 +101,19 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --every day --mean --low-high` on a column whose name
+  has an underscore (`temp_c`), or one renamed with `--name`, draws its
+  band or whiskers again. Since 0.4.6 such a column lost each period's
+  lowest and highest rows: no band was drawn though stderr said one was,
+  `--limit` judged the means alone and said no day had a row past it
+  when one had, and `--print`, `--points` and `--spread` lost them too,
+  each with exit 0. `--name` lost them before 0.4.6 as well.
+- `chartshot csv -y a,b --by NAME`, a panel for each name, draws each
+  name's series in its panel again where a column or a name has an
+  underscore (`train_loss`, `big_lr`). Since 0.4.6 every series went to
+  the first panel, the rest drew nothing, and stderr said they read
+  flat. The panels and the legend are spaced (`big lr`, `train loss`),
+  as a column's name is, and stderr names them as the file writes them.
 - `chartshot csv -o chart.png` (or `--txt`) of an option past 64 KB no
   longer says it "would be refused" and exits 4 when the server drew it:
   with a key, the plan takes more. The server's answer is the exit,

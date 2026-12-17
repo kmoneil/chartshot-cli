@@ -2849,14 +2849,14 @@ func (p csvPlot) flatPanelsNote() string {
 	var flat []string
 	for n, size := range sizes {
 		if size < sizes[top]/10 {
-			flat = append(flat, p.panelName(n))
+			flat = append(flat, p.panelWritten(n))
 		}
 	}
 	if len(flat) == 0 {
 		return ""
 	}
 	return fmt.Sprintf("on the one y scale --by's panels share, %s %s under a tenth of %s and read as flat: --same-scale=false gives each panel its own",
-		listed(flat), plural(len(flat), "is", "are"), p.panelName(top))
+		listed(flat), plural(len(flat), "is", "are"), p.panelWritten(top))
 }
 
 // along is what lies along p's x axis, as the summary says it.
@@ -3757,6 +3757,15 @@ func (p csvPlot) panelName(n int) string {
 		return p.groups.names[n]
 	}
 	return p.t.header[p.ys[n]]
+}
+
+// panelWritten is panel n's name as stderr says it, as the file writes
+// it where csv only spaced it (t365).
+func (p csvPlot) panelWritten(n int) string {
+	if p.groups != nil {
+		return p.groups.nameWritten(n)
+	}
+	return p.t.asWritten(p.ys[n])
 }
 
 // seriesName is the series c's name, its column's, or of a long table's

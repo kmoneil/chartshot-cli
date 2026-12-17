@@ -175,46 +175,95 @@ func (g *grouping) of(h string) (panel, measure int) {
 // leaves, for x's column, are returned for csvTable.renamed. One
 // panel's series, Umsatz (Nord), is refused: renamed alone, it went to
 // no panel (the first) and the legend went on naming Umsatz.
+//
+// A measure or a name --name leaves is drawn spaced, as a column's name
+// is (t365): train_loss as train loss, over the panel of big_lr as big
+// lr. Spaced by csvTable.renamed instead, the wide table's headers no
+// longer matched g's, and every series went to the first panel (t412).
 func (g *grouping) renamed(t *csvTable, xi int, pairs string) (*grouping, *csvTable, string, *report.Report) {
-	if g == nil || strings.TrimSpace(pairs) == "" {
+	if g == nil {
 		return g, t, pairs, nil
 	}
 	out := &grouping{by: g.by, names: slices.Clone(g.names), measures: slices.Clone(g.measures), asRead: g.asRead}
 	given := map[string]string{}
+	namedMeasures, namedNames := map[int]bool{}, map[int]bool{}
 	var rest []string
-	for _, pair := range splitList(pairs) {
-		column, name, _ := strings.Cut(pair, "=")
-		column, name = strings.TrimSpace(column), strings.TrimSpace(name)
-		k, n := slices.Index(g.measures, column), slices.Index(g.names, column)
-		switch {
-		case name == "" || column == t.header[xi]:
-			rest = append(rest, pair)
-			continue
-		case k < 0 && n < 0:
-			return nil, nil, "", g.unnamed(column, t.header[xi])
-		case given[column] != "":
-			return nil, nil, "", csvUsage("--name names `%s` twice, %s and %s: give it one name", column, given[column], name)
-		case k >= 0:
-			out.measures[k] = name
-		default:
-			out.names[n] = name
+	if strings.TrimSpace(pairs) == "" {
+		rest = []string{pairs}
+	} else {
+		for _, pair := range splitList(pairs) {
+			column, name, _ := strings.Cut(pair, "=")
+			column, name = strings.TrimSpace(column), strings.TrimSpace(name)
+			k, n := slices.Index(g.measures, column), slices.Index(g.names, column)
+			switch {
+			case name == "" || column == t.header[xi]:
+				rest = append(rest, pair)
+				continue
+			case k < 0 && n < 0:
+				return nil, nil, "", g.unnamed(column, t.header[xi])
+			case given[column] != "":
+				return nil, nil, "", csvUsage("--name names `%s` twice, %s and %s: give it one name", column, given[column], name)
+			case k >= 0:
+				out.measures[k], namedMeasures[k] = name, true
+			default:
+				out.names[n], namedNames[n] = name, true
+			}
+			given[column] = name
 		}
-		given[column] = name
+		for i, pair := range rest {
+			rest[i] = keepCommas(pair)
+		}
 	}
 	if bad := out.sameNames(); bad != nil {
 		return nil, nil, "", bad
 	}
-	wide := *t
-	wide.header = slices.Clone(t.header)
+	out.measures, out.names = spacedApart(out.measures, namedMeasures), spacedApart(out.names, namedNames)
+	header := slices.Clone(t.header)
 	for i, h := range t.header {
 		if n, k := g.of(h); n >= 0 {
-			wide.header[i] = groupHeader(out.measures[k], out.names[n])
+			header[i] = groupHeader(out.measures[k], out.names[n])
 		}
 	}
-	for i, pair := range rest {
-		rest[i] = keepCommas(pair)
+	return out, t.headed(header), strings.Join(rest, ","), nil
+}
+
+// spacedApart is names as a chart draws them (spaced), but for those
+// --name gave (named), and kept as they are where two would then be
+// one: a_b and a b are not made one panel or one legend entry.
+func spacedApart(names []string, named map[int]bool) []string {
+	out := slices.Clone(names)
+	for n := range out {
+		if !named[n] {
+			out[n] = spaced(out[n])
+		}
 	}
-	return out, &wide, strings.Join(rest, ","), nil
+	seen := map[string]bool{}
+	for _, name := range out {
+		if seen[name] {
+			return names
+		}
+		seen[name] = true
+	}
+	return out
+}
+
+// nameWritten is panel n's name as stderr says it: as the file writes
+// it where csv only spaced it, and as --name gave it where it did, as
+// csvTable.asWritten says a column (t365).
+func (g *grouping) nameWritten(n int) string {
+	if n < len(g.asRead) && spaced(g.asRead[n]) == g.names[n] {
+		return g.asRead[n]
+	}
+	return g.names[n]
+}
+
+// namesWritten is every panel's name as stderr says it (nameWritten).
+func (g *grouping) namesWritten() []string {
+	out := make([]string, len(g.names))
+	for n := range out {
+		out[n] = g.nameWritten(n)
+	}
+	return out
 }
 
 // unnamed is the refusal of --name for a column that is neither one of

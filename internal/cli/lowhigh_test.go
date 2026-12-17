@@ -150,6 +150,49 @@ func TestCSVLowHighAgainstALimitJudgesEachPeriodsRows(t *testing.T) {
 	}
 }
 
+// A column whose name is drawn otherwise than the file writes it,
+// spaced (temp_c as temp c) or given by --name, keeps its periods' lows
+// and highs and their rows (t412): kept under the name it was read by,
+// they were lost when it was renamed, so --low-high drew no band and no
+// whiskers while saying it had, --limit judged the means alone ("none
+// of the 1 has a row over the limit of 8" for a row of 8.1), and --print,
+// --points and --spread lost them too, each exit 0.
+func TestCSVLowHighKeepsARenamedColumnsRows(t *testing.T) {
+	const raw = "time,temp_c\n2026-03-01T00:00,10\n2026-03-01T08:00,14\n2026-03-01T16:00,12\n2026-03-02T00:00,9\n2026-03-02T08:00,15\n2026-03-02T16:00,13\n"
+	plain := strings.Replace(raw, "temp_c", "temp", 1)
+	for name, c := range map[string]struct {
+		file string
+		more []string
+	}{
+		"spaced": {raw, nil},
+		"--name": {plain, []string{"--name", "temp=Temperature"}},
+		"both":   {raw, []string{"--name", "temp_c=Temperature"}},
+	} {
+		day := func(argv ...string) result {
+			return csvIn(c.file, append(append([]string{"--every", "day", "--mean"}, argv...), c.more...)...)
+		}
+		o := optionOf(t, day("--low-high"))
+		if got := jsonOf(path(t, o, "series", 1, "data")) + " " + jsonOf(path(t, o, "series", 2, "data")); !strings.Contains(got, ",10],[") || !strings.Contains(got, ",4],[") {
+			t.Errorf("%s: the band: %s", name, got)
+		}
+		if got := jsonOf(path(t, optionOf(t, day("--low-high", "--type", "bar")), "series", 0, "errorBar")); got != `{"data":[[10,14],[9,15]]}` {
+			t.Errorf("%s: whiskers: %s", name, got)
+		}
+		if r := day("--low-high", "--limit", "14"); !strings.Contains(r.stderr, "chartshot csv: 1 of 2 has a row over the limit of 14, drawn in red: 2026-03-02\n") {
+			t.Errorf("%s: the limit: %s", name, r.stderr)
+		}
+		if r := day("--low-high", "--print"); !strings.Contains(strings.Join(strings.Fields(r.stdout), " "), "2026-03-01 12 10 14 2026-03-02 12.33 9 15") {
+			t.Errorf("%s: --print:\n%s", name, r.stdout)
+		}
+		if got := jsonOf(path(t, optionOf(t, day("--points")), "series", 1, "data")); strings.Count(got, "],[") != 5 {
+			t.Errorf("%s: --points: %s", name, got)
+		}
+		if s := path(t, optionOf(t, day("--spread", "sd")), "series").([]any); len(s) != 3 {
+			t.Errorf("%s: --spread's band: %s", name, jsonOf(s))
+		}
+	}
+}
+
 // --print writes a series' lows and highs as two columns after it, named
 // for it (t359): the band's two halves printed as series 2 and series 3,
 // the width where the high was, with a sum's last digits; whiskers on

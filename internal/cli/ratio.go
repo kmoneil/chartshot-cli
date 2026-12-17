@@ -223,7 +223,13 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 	if bad != nil {
 		return nil, nil, nil, nil, bad
 	}
-	if t, bad = t.renamed(xi, ys, names); bad != nil {
+	// A long table's panels name and space their own columns, by measure
+	// and name; the pairs left are x's.
+	spacing := ys
+	if group != nil {
+		spacing = nil
+	}
+	if t, bad = t.renamed(xi, spacing, names); bad != nil {
 		return nil, nil, nil, nil, bad
 	}
 	t, more, bad := t.withUnits(ys, ask, ask.split)

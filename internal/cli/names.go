@@ -21,20 +21,62 @@ func (t *csvTable) renamed(x int, ys []int, pairs string) (*csvTable, *report.Re
 	if x >= 0 && !slices.Contains(ys, x) {
 		ys = append(slices.Clone(ys), x)
 	}
+	header := slices.Clone(out.header)
 	for _, i := range ys {
-		if _, named := given[i]; !named && spaced(out.header[i]) != out.header[i] {
-			if out == t {
-				clone := *t
-				clone.header = slices.Clone(t.header)
-				if clone.asRead == nil {
-					clone.asRead = slices.Clone(t.header)
-				}
-				out = &clone
-			}
-			out.header[i] = spaced(out.header[i])
+		if _, named := given[i]; !named {
+			header[i] = spaced(header[i])
 		}
 	}
+	if slices.Equal(header, out.header) {
+		return out, nil
+	}
+	asRead := out.asRead
+	if asRead == nil {
+		asRead = slices.Clone(t.header)
+	}
+	out = out.headed(header)
+	out.asRead = asRead
 	return out, nil
+}
+
+// headed is t with header for its header, and what --every, --mean and
+// --median kept of each column's rows (lowHigh, each) kept under the
+// column's new name. Kept under the name it was read by, a column then
+// spaced or given by --name lost them: no band, no whiskers, and
+// --limit judged its means alone, saying none had a row past it (t412).
+func (t *csvTable) headed(header []string) *csvTable {
+	out := *t
+	out.header = header
+	out.lowHigh = rekeyed(t.lowHigh, t.header, header)
+	out.each = rekeyed(t.each, t.header, header)
+	return &out
+}
+
+// rekeyed is m with what it keeps under a column's name in from moved
+// to the name to gives that column; nil for nil.
+func rekeyed[M ~map[string]V, V any](m M, from, to []string) M {
+	if m == nil {
+		return nil
+	}
+	n := min(len(from), len(to))
+	moved := map[string]bool{}
+	for i := range n {
+		if from[i] != to[i] {
+			moved[from[i]] = true
+		}
+	}
+	out := make(M, len(m))
+	for name, v := range m {
+		if !moved[name] {
+			out[name] = v
+		}
+	}
+	for i := range n {
+		if v, ok := m[from[i]]; ok && from[i] != to[i] {
+			out[to[i]] = v
+		}
+	}
+	return out
 }
 
 // namedAs is t with the columns ys named as pairs says, and the names
@@ -86,7 +128,9 @@ func (t *csvTable) namedAs(x int, ys []int, pairs string) (*csvTable, map[int]st
 		given[ys[at]] = name
 		out.header[ys[at]] = name
 	}
-	return &out, given, nil
+	named := t.headed(out.header)
+	named.asRead = out.asRead
+	return named, given, nil
 }
 
 // spaced is a column's name as a chart draws it: its underscores as

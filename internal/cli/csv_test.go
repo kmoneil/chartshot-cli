@@ -4900,3 +4900,43 @@ func TestCSVByPanelsShareAScale(t *testing.T) {
 		t.Errorf("asked: %s", r.stderr)
 	}
 }
+
+// A long table's measures and names written with underscores are drawn
+// spaced in their panels, each name's series in its own (t412). Spaced
+// after the panels were laid out, train_loss (big_lr) matched no
+// measure of any name: every series went to the first panel, the second
+// drew nothing, and stderr said the runs read flat on one scale. stderr
+// names a panel as the file writes it, and as --name gives it.
+func TestCSVByPanelsOfUnderscoredNames(t *testing.T) {
+	const runs = "run,step,train_loss,val_loss\nbig_lr,0,3,3.1\nbig_lr,10,2,2.2\nno_wd,0,40,41\nno_wd,10,30,31\n"
+	drawn := func(r result) string {
+		o := chartOf(optionOf(t, r))
+		var got []string
+		for _, s := range path(t, o, "series").([]any) {
+			got = append(got, fmt.Sprintf("%v %v", path(t, s, "name"), path(t, s, "xAxisIndex")))
+		}
+		for _, y := range path(t, o, "yAxis").([]any) {
+			got = append(got, fmt.Sprint(path(t, y, "name")))
+		}
+		return strings.Join(got, ", ") + "; " + jsonOf(path(t, o, "legend", "data"))
+	}
+	r := csvIn(runs, "-x", "step", "-y", "train_loss,val_loss", "--by", "run", "--type", "line")
+	if got, want := drawn(r), `train loss 0, val loss 0, train loss 1, val loss 1, big lr, no wd; ["train loss","val loss"]`; got != want {
+		t.Errorf("drawn: %s\nwant %s", got, want)
+	}
+	if !strings.Contains(r.stderr, "on the one y scale --by's panels share, big_lr is under a tenth of no_wd and read as flat") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+	r = csvIn(runs, "-x", "step", "-y", "train_loss,val_loss", "--by", "run", "--type", "line", "--name", "big_lr=Big LR,val_loss=val_loss")
+	if got, want := drawn(r), `train loss 0, val_loss 0, train loss 1, val_loss 1, Big LR, no wd; ["train loss","val_loss"]`; got != want {
+		t.Errorf("--name: %s\nwant %s", got, want)
+	}
+	if !strings.Contains(r.stderr, "Big LR is under a tenth of no_wd") {
+		t.Errorf("--name's stderr: %s", r.stderr)
+	}
+	// Two names that spacing would make one are drawn as written.
+	const alike = "run,step,loss,acc\nbig_lr,0,3,1\nbig_lr,10,2,2\nbig lr,0,4,3\nbig lr,10,3,4\n"
+	if got := drawn(csvIn(alike, "-x", "step", "-y", "loss,acc", "--by", "run", "--type", "line")); !strings.HasPrefix(got, "loss 0, acc 0, loss 1, acc 1, big_lr, big lr;") {
+		t.Errorf("alike: %s", got)
+	}
+}
