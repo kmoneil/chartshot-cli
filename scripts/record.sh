@@ -2,9 +2,14 @@
 # Records the live API's answers into internal/api/testdata, which is what
 # the fake server in the tests answers with.
 #
-#   scripts/record.sh [BASE_URL]
+#   scripts/record.sh [--only NAME,...] [BASE_URL]
 #
 # BASE_URL defaults to CHARTSHOT_URL, then to https://charts.littleguy.dev.
+# --only records the answers named (mcp_tools,capabilities), as their
+# files are named, and leaves the rest as they are; a name no case has is
+# refused once the rest are recorded. (make record ONLY=mcp_tools.)
+# Recording one answer took this script's keep copied by hand, where the
+# whole costs the renders below and spends the minute's burst (t441).
 #
 # Each answer is kept as its status, the three headers the client reads,
 # a blank line and the body:
@@ -22,8 +27,8 @@
 # 0. Recording again then shows a difference only where the API's answer
 # changed.
 #
-# What it costs, without an account: fourteen renders of the day's hundred,
-# five of them diagrams, two charts as text and two played.
+# What it costs in whole, without an account: fourteen renders of the
+# day's hundred, five of them diagrams, two charts as text and two played.
 # The rest are refusals and validates, which count toward the minute only.
 # The requests are paced under the minute's limit, and the last case then
 # spends the burst on purpose, with validates, to record the 429.
@@ -32,6 +37,27 @@
 # the server answer with them (a timeout, a spent day), so they are written
 # by hand from the server's source, and say so on their first line.
 set -eu
+
+# only is --only's names between commas, ",a,b,", "" for every one; and
+# found those a case has had, to name the rest.
+only= found=
+if [ "${1:-}" = --only ]; then
+    if [ $# -lt 2 ] || [ -z "$2" ]; then
+        echo "usage: scripts/record.sh [--only NAME,...] [BASE_URL]" >&2
+        exit 2
+    fi
+    only=",$2," && shift 2
+fi
+
+# wanted NAME: whether the case NAME is to be recorded, every one where
+# --only names none.
+wanted() {
+    [ -z "$only" ] && return 0
+    case $only in
+    *",$1,"*) found="$found,$1," && return 0 ;;
+    esac
+    return 1
+}
 
 base=${1:-${CHARTSHOT_URL:-https://charts.littleguy.dev}}
 # CHARTSHOT_RECORD_OUT writes them elsewhere: make live records a fresh set
@@ -82,14 +108,16 @@ post() {
 
 # get NAME PATH: asks with a GET and writes $out/NAME.http.
 get() {
+    wanted "$1" || return 0
     status=$(curl -sS -m 30 -o "$tmp/answer" -D "$tmp/head" -w '%{http_code}' \
         "$base$2" -H 'Accept: application/json' -H 'User-Agent: chartshot-cli/record')
     keep "$1" "$status"
 }
 
 # record NAME PATH BODY [CURL_ARG...], then a pause that keeps the run
-# under 30 a minute.
+# under 30 a minute; nothing where --only leaves NAME out.
 record() {
+    wanted "$1" || return 0
     printf '%s' "$3" > "$tmp/body"
     name=$1 path=$2
     shift 3
@@ -223,16 +251,38 @@ record unauthorized /v1/validate "{\"option\":$bars}" \
 nodes=$(awk 'BEGIN { printf "["; for (i = 0; i < 201; i++) printf "%s{\"name\":\"n%d\"}", (i ? "," : ""), i; printf "]" }')
 record too_many_nodes /v1/chart "{\"option\":{\"series\":[{\"type\":\"graph\",\"layout\":\"force\",\"data\":$nodes}]}}"
 
-# The burst, spent with validates until the server says to wait.
-printf '%s' "{\"option\":$bars}" > "$tmp/body"
-i=0
-while [ "$i" -lt 40 ]; do
-    i=$((i + 1))
-    post rate_limited /v1/validate > /dev/null
-    if head -1 "$out/rate_limited.http" | grep -q '^HTTP 429$'; then
-        printf '429 rate_limited (after %d validates)\n' "$i"
-        exit 0
-    fi
+# burst: the minute's burst, spent with validates until the server says
+# to wait.
+burst() {
+    printf '%s' "{\"option\":$bars}" > "$tmp/body"
+    i=0
+    while [ "$i" -lt 40 ]; do
+        i=$((i + 1))
+        post rate_limited /v1/validate > /dev/null
+        if head -1 "$out/rate_limited.http" | grep -q '^HTTP 429$'; then
+            printf '429 rate_limited (after %d validates)\n' "$i"
+            return 0
+        fi
+    done
+    echo "no 429 after 40 validates; rate_limited.http holds the last answer and is not a 429" >&2
+    return 1
+}
+
+code=0
+if wanted rate_limited; then
+    burst || code=1
+fi
+
+# A name --only gave that no case has: a slip, which recorded nothing.
+missed=
+for name in $(printf '%s' "$only" | tr ',' ' '); do
+    case $found in
+    *",$name,"*) ;;
+    *) missed="$missed $name" ;;
+    esac
 done
-echo "no 429 after 40 validates; rate_limited.http holds the last answer and is not a 429" >&2
-exit 1
+if [ -n "$missed" ]; then
+    echo "record: no answer is named$missed (--only takes the names of internal/api/testdata's recorded files, without .http)" >&2
+    exit 2
+fi
+exit "$code"

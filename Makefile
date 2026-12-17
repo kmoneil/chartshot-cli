@@ -11,7 +11,8 @@
 #                (scripts/complexity.sh)
 #   make tools   install the three tools the gate needs, at the versions below
 #   make live    the contract test against the live API (by hand: renders)
-#   make record  rewrite internal/api/testdata from the live API
+#   make record  rewrite internal/api/testdata from the live API (ONLY=
+#                mcp_tools,capabilities: those answers alone)
 #   make dist VERSION=0.1.0
 #                the six release archives and checksums.txt in dist/, as
 #                the release workflow makes them (RELEASING.md)
@@ -151,7 +152,7 @@ live:
 # Rewrites internal/api/testdata from the live API, for when the server
 # changed on purpose; the diff is the review. Eleven renders.
 record:
-	sh scripts/record.sh
+	sh scripts/record.sh $(if $(ONLY),--only $(ONLY))
 
 # Every shape csv writes, from scripts/warncheck's files and at four
 # sizes, validated against the live server or CHARTSHOT_URL's: by hand,
