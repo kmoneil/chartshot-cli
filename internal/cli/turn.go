@@ -3,9 +3,7 @@ package cli
 import (
 	"fmt"
 	"math"
-	"slices"
 	"strings"
-	"unicode"
 )
 
 // Names along x under bars are each drawn in their own share of the
@@ -55,30 +53,6 @@ func textWidth(s string, size float64) float64 {
 	}
 	return float64(units) * size / 1000
 }
-
-// told is whether a name along x is one its neighbours give away when
-// the server leaves it out, which it does not warn of: one with a digit
-// (2026, Q3, C12) or a month's or a weekday's.
-func told(name string) bool {
-	if strings.ContainsFunc(name, unicode.IsDigit) {
-		return true
-	}
-	for _, list := range [][]string{monthsEnglish, weekdaysEnglish} {
-		for _, n := range list {
-			if strings.EqualFold(n, name) || strings.EqualFold(n[:3], name) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// monthsEnglish and weekdaysEnglish are the names told takes as given
-// away by their neighbours, each also by its first three letters.
-var (
-	monthsEnglish   = []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
-	weekdaysEnglish = []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
-)
 
 // turnSteps are the turns csv gives names, the least first, each with
 // the share of the drawn plot in pixels its names need, at 12 px text;
@@ -162,8 +136,9 @@ func flatReach(names []string) int {
 // nameTurn is how far the names along x of p's bars are turned, in
 // degrees, for each to be drawn in grid (plots), and how far down they
 // then reach: 0 where the widest fits flat in its share, or they are not
-// names under bars, or all are told by their neighbours (years,
-// quarters, months), and as far down as their lines go (flatReach); -1
+// names under bars, or each is told by its neighbours (allTold: years,
+// quarters, months in a run), and as far down as their lines go
+// (flatReach); -1
 // where even upright they have no room.
 // The server shows each name where 1.3 times the widest is under its
 // share of the drawn plot: payments, the widest of eight services at
@@ -173,7 +148,7 @@ func flatReach(names []string) int {
 // share holds one as its line is tall (turnSteps).
 func (p csvPlot) nameTurn(grid obj) (degrees, height int) {
 	names := p.xNames()
-	if p.nameShares(true) == 0 || p.timeAxis() || p.xKind != "labels" || !slices.ContainsFunc(names, func(n string) bool { return !told(n) }) {
+	if p.nameShares(true) == 0 || p.timeAxis() || p.xKind != "labels" || allTold(names) {
 		return 0, flatReach(names)
 	}
 	scale := p.textScale()

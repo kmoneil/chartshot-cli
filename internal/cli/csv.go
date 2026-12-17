@@ -2137,15 +2137,19 @@ func (t *csvTable) numberColumns(xi int) (ys []int, leftOut []report.Warning, ba
 	return nil, nil, invalidCSV(detail, "-y names the columns to draw, and -x the one along the x axis")
 }
 
-// lineSymbols is a line's key for its points' symbols: shown, or none.
+// lineSymbols is a line's keys for its points' symbols: shown, or none.
 // None is symbol "none", not showSymbol false, which hid them on the
 // line but left each line's swatch in the legend a ring on a line, a
-// symbol the line does not have (t176).
-func lineSymbols(shown bool) kv {
+// symbol the line does not have (t176). Shown is each one: the server's
+// showAllSymbol 'auto' leaves all but the labelled categories' out once
+// 1.5 symbols outgrow a category, 20 of 24 at 200 wide, and warns of it
+// (W1215, renderers past 9787095), where a point between two gaps is drawn only
+// as its symbol (t405).
+func lineSymbols(shown bool) obj {
 	if shown {
-		return kv{"showSymbol", true}
+		return obj{{"showSymbol", true}, {"showAllSymbol", true}}
 	}
-	return kv{"symbol", "none"}
+	return obj{{"symbol", "none"}}
 }
 
 // asReadColumns is the columns drawn, in the table as it was read: a
@@ -3517,10 +3521,10 @@ func style(kind string, rows, n, count int) obj {
 		if rows > 60 {
 			width = 2
 		}
-		return obj{{"type", "line"}, lineSymbols(rows <= shortLine), {"lineStyle", obj{{"width", width}}}}
+		return slices.Concat(obj{{"type", "line"}}, lineSymbols(rows <= shortLine), obj{{"lineStyle", obj{{"width", width}}}})
 	case "line-stacked":
-		return obj{{"type", "line"}, {"stack", "all"}, lineSymbols(false),
-			{"areaStyle", obj{{"opacity", 0.85}}}, {"lineStyle", obj{{"width", 0}}}}
+		return slices.Concat(obj{{"type", "line"}, {"stack", "all"}}, lineSymbols(false),
+			obj{{"areaStyle", obj{{"opacity", 0.85}}}, {"lineStyle", obj{{"width", 0}}}})
 	case "bar":
 		return obj{{"type", "bar"}, {"barMaxWidth", 40}, {"itemStyle", obj{{"borderRadius", []any{4, 4, 0, 0}}}}}
 	case "stacked-bars":

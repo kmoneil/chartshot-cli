@@ -219,9 +219,9 @@ func TestCSVDrawsEveryColumnOfNumbersAlongTheFirst(t *testing.T) {
 		t.Errorf("xAxis: %s", got)
 	}
 	for i, want := range []string{
-		`{"data":[1210,1342,1503],"lineStyle":{"width":3},"name":"free","showSymbol":true,"type":"line"}`,
-		`{"data":[184,201,233],"lineStyle":{"width":3},"name":"pro","showSymbol":true,"type":"line"}`,
-		`{"data":[22,25,31],"lineStyle":{"width":3},"name":"team","showSymbol":true,"type":"line"}`,
+		`{"data":[1210,1342,1503],"lineStyle":{"width":3},"name":"free","showAllSymbol":true,"showSymbol":true,"type":"line"}`,
+		`{"data":[184,201,233],"lineStyle":{"width":3},"name":"pro","showAllSymbol":true,"showSymbol":true,"type":"line"}`,
+		`{"data":[22,25,31],"lineStyle":{"width":3},"name":"team","showAllSymbol":true,"showSymbol":true,"type":"line"}`,
 	} {
 		if got := jsonOf(path(t, o, "series", i)); got != want {
 			t.Errorf("series %d: %s", i, got)
@@ -285,6 +285,8 @@ func TestCSVLongLineDrawsANumberBetweenGapsAsAPoint(t *testing.T) {
 // legend draws as a plain line: showSymbol false left a ring on each
 // swatch (t176). A line labelled at every point keeps them, since its
 // labels hang on them: a stack's numbers were written and none drawn.
+// Shown, each is drawn (showAllSymbol): the server's 'auto' left 20 of 24
+// out at 200 wide, labels and all, and warned (W1215, t405).
 func TestCSVLineWithoutSymbolsHasNoneInTheLegend(t *testing.T) {
 	var long strings.Builder
 	long.WriteString("day,a,b\n")
@@ -297,16 +299,16 @@ func TestCSVLineWithoutSymbolsHasNoneInTheLegend(t *testing.T) {
 		args      []string
 		want      string
 	}{
-		{"a long line", long.String(), nil, `"none" <nil>`},
-		{"a short one", short, nil, `<nil> true`},
-		{"a stack", short, []string{"--type", "line-stacked"}, `"none" <nil>`},
-		{"a stack labelled at each point", short, []string{"--type", "line-stacked", "--labels", "all"}, `<nil> true`},
+		{"a long line", long.String(), nil, `"none" <nil> <nil>`},
+		{"a short one", short, nil, `<nil> true true`},
+		{"a stack", short, []string{"--type", "line-stacked"}, `"none" <nil> <nil>`},
+		{"a stack labelled at each point", short, []string{"--type", "line-stacked", "--labels", "all"}, `<nil> true true`},
 	} {
 		o := optionOf(t, csvIn(c.csv, c.args...))
 		for i := range 2 {
 			s := path(t, o, "series", i).(map[string]any)
-			if got := fmt.Sprintf("%s %v", jsonOrNil(s["symbol"]), s["showSymbol"]); got != c.want {
-				t.Errorf("%s, series %d: symbol and showSymbol %s, want %s", c.what, i, got, c.want)
+			if got := fmt.Sprintf("%s %v %v", jsonOrNil(s["symbol"]), s["showSymbol"], s["showAllSymbol"]); got != c.want {
+				t.Errorf("%s, series %d: symbol, showSymbol and showAllSymbol %s, want %s", c.what, i, got, c.want)
 			}
 		}
 	}
@@ -1681,6 +1683,13 @@ func TestCSVTurnsNamesUnderBarsThatDoNotFit(t *testing.T) {
 	nodes := "node,n\nnode-01,1\nnode-02,2\nnode-03,3\nnode-04,4\nnode-05,5\nnode-06,6\nnode-07,7\nnode-08,8\n"
 	if o := chartOf(optionOf(t, csvIn(nodes, "--type", "bar", "-w", "300", "-h", "300"))); label(o, "xAxis") != "null" {
 		t.Errorf("names with a digit: %s", label(o, "xAxis"))
+	}
+	// A digit in each is not enough: commit hashes count on from nothing,
+	// and the server warns of each it leaves out (renderers past bccc8cf), so
+	// they are turned (t405).
+	commits := "commit,ns\na1b2c3d1,90\n9f8e7d61,89\n4c5d6e71,87\n0a9b8c71,88\ne3f4a5b1,87\n7d6c5b41,87\nb2c3d4e1,86\nf6e5d4c1,85\n"
+	if o := chartOf(optionOf(t, csvIn(commits, "--type", "bar", "-w", "300", "-h", "300"))); !strings.Contains(label(o, "xAxis"), "rotate") {
+		t.Errorf("commit hashes: %s", label(o, "xAxis"))
 	}
 	// A line's names too (t243): the server leaves them out and warns as
 	// under bars since 2026-12-11. Flat, the first and last are at the

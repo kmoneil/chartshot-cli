@@ -6,6 +6,19 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- `chartshot csv` draws each point's symbol on a line that shows them
+  (24 rows or fewer, or `--labels all`), with `showAllSymbol: true`. At
+  200 wide or narrower the server left all but the labelled
+  categories' symbols out, and their labels with them, and its next
+  release warns of it (W1215), so such a chart would exit 4.
+- `chartshot csv` turns names along x that the names beside them do
+  not give away, such as commit hashes, as it turns words: a name with
+  a digit was taken as given away, and the server's next release warns
+  where it leaves one out (W1210) unless it counts on from its
+  neighbours, as `FY2024 Q4`, `FY2025 Q1` or `node-07`, `node-08` do.
+
 ### Fixed
 
 - `chartshot csv -o chart.png` (or `--txt`) of an option past 64 KB no

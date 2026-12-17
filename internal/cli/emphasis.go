@@ -232,8 +232,11 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 	}
 	if lineKind(p.kind) {
 		// A line's labels hang on its points' symbols: with none, as a
-		// stack has, its numbers were written and none drawn (t176).
-		s = setKey(s.without("symbol"), "showSymbol", true)
+		// stack has, its numbers were written and none drawn (t176). Each
+		// symbol, as each label is asked for: the server's 'auto' leaves
+		// out the ones off the labelled categories, and their labels, where
+		// they crowd (W1215, t405).
+		s = setKey(setKey(s.without("symbol"), "showSymbol", true), "showAllSymbol", true)
 	}
 	label := obj{{"show", true}, {"position", p.labelPosition()}}
 	if at := slices.IndexFunc(s, func(e kv) bool { return e.k == "label" }); at >= 0 {

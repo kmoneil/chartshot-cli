@@ -17,8 +17,8 @@ func TestCSVSetPutsKeysIntoTheOption(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	for _, want := range []string{
-		`{"name": "free", "type": "line", "showSymbol": true, "lineStyle": {"width": 3}, "data": [1210,1342,1503], "smooth": true}`,
-		`{"name": "pro", "type": "line", "showSymbol": true, "lineStyle": {"width": 4}, "data": [184,201,233], "smooth": true}`,
+		`{"name": "free", "type": "line", "showSymbol": true, "showAllSymbol": true, "lineStyle": {"width": 3}, "data": [1210,1342,1503], "smooth": true}`,
+		`{"name": "pro", "type": "line", "showSymbol": true, "showAllSymbol": true, "lineStyle": {"width": 4}, "data": [184,201,233], "smooth": true}`,
 		`"top": 80,`,
 		`"color": ["#111", "#e33"]`,
 		`"title": {"text": "Signups"}`,
