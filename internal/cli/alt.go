@@ -60,8 +60,10 @@ func (p csvPlot) describe(names []string) string {
 		return ""
 	}
 	lead := kind + " of " + altNames(names) + " by " + t.header[xi]
-	missed := p.missSaid()
+	missed, marked := p.missSaid(), p.markedSaid()
 	switch {
+	case p.target != nil && t.interval != nil:
+		return p.forestSaid(names, marked)
 	case p.split:
 		// Each panel's series said as one chart's (t385).
 		lead += fmt.Sprintf(" in %d panels", p.panelCount())
@@ -74,9 +76,9 @@ func (p csvPlot) describe(names []string) string {
 	case p.kind == "calendar":
 		return p.calendarSaid(lead)
 	case p.kind == "waterfall":
-		return altFitted(lead+p.waterfallSaid(), nil)
+		return altFitted(lead+p.waterfallSaid()+marked, nil)
 	case p.kind == "candlestick":
-		return altFitted(p.candleSaid(kind), nil)
+		return altFitted(p.candleSaid(kind)+marked, nil)
 	}
 	unordered := p.unorderedX()
 	if unordered {
@@ -98,7 +100,7 @@ func (p csvPlot) describe(names []string) string {
 		}
 		if len(p.ys) == 1 {
 			for _, s := range []string{said.full, said.short} {
-				if one := lead + ": " + s + "." + missed; utf8.RuneCountInString(one) <= altMost {
+				if one := lead + ": " + s + "." + missed + marked; utf8.RuneCountInString(one) <= altMost {
 					return one
 				}
 			}
@@ -110,7 +112,7 @@ func (p csvPlot) describe(names []string) string {
 		}
 		parts = append(parts, altPart{" " + name + ": " + said.full + ".", " " + name + ": " + said.short + "."})
 	}
-	return altFitted(lead+"."+missed, parts)
+	return altFitted(lead+"."+missed+marked, parts)
 }
 
 // altNames is the series a description's lead names: each, three at

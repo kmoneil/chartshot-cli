@@ -277,3 +277,36 @@ func TestASankeyDescriptionSaysItsAmounts(t *testing.T) {
 		}
 	}
 }
+
+// A forest plot is described as one: its rows, each with its interval,
+// against the line, those lying wholly to one side of it with their
+// numbers, and how many cross it (t416). It was a horizontal bar chart
+// whose highest point, the least certain, was its headline.
+func TestCSVDescribesAForestPlotByItsIntervals(t *testing.T) {
+	const ab = "comparison,lift,low,high\nA: visits,1.2,-2.0,4.1\nB: sign-ups,12.4,8.0,17.0\nC: paying,20.4,-9.3,59.9\nD: churn,-4.1,-6.0,-2.2\n"
+	o := optionOf(t, csvIn(ab, "--type", "bar-horizontal", "--low", "low", "--high", "high", "--target", "0", "--unit", "%"))
+	want := "Forest plot of lift by comparison, 4 rows, each with its interval, against 0%, 2 crossing it. B: sign-ups lies wholly over 0%: 12.4%, 8% to 17%. D: churn lies wholly under 0%: -4.1%, -6% to -2.2%."
+	if got := path(t, o, "aria", "label", "description"); got != want {
+		t.Errorf("got  %v\nwant %s", got, want)
+	}
+	o = optionOf(t, csvIn("comparison,lift,low,high\nA,1.2,-2.0,4.1\nC,20.4,-9.3,59.9\n", "--low", "low", "--high", "high", "--target", "0"))
+	if got := path(t, o, "aria", "label", "description"); got != "Forest plot of lift by comparison, 2 rows, each with its interval, against 0: every interval crosses it." {
+		t.Errorf("all crossing: %v", got)
+	}
+}
+
+// What --mark draws is said in the description, each mark's name and
+// where it stands (t416): the releases a chart of downloads was drawn to
+// show were in no word of it.
+func TestCSVDescriptionSaysWhatIsMarked(t *testing.T) {
+	const weeks = "week,downloads\n2026-01-05,570\n2026-03-02,900\n2026-06-15,2614\n2026-06-29,1947\n"
+	o := optionOf(t, csvIn(weeks, "--mark", "2026-03-02=v1.0", "--mark", "2026-06-15=v1.1", "--mark", "2026-01-05/2026-01-12=outage", "--mark", "2026-06-29"))
+	got, _ := path(t, o, "aria", "label", "description").(string)
+	if !strings.HasSuffix(got, " Marked: v1.0 (2026-03-02), v1.1 (2026-06-15) and outage (2026-01-05 to 2026-01-12).") {
+		t.Errorf("got %s", got)
+	}
+	o = optionOf(t, csvIn(weeks))
+	if got, _ := path(t, o, "aria", "label", "description").(string); strings.Contains(got, "Marked") {
+		t.Errorf("unmarked: %s", got)
+	}
+}

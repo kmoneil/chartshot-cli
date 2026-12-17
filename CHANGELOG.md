@@ -165,6 +165,12 @@ notes, and will not publish a version without one (RELEASING.md).
   box drawn as one, 4 pixels under another's header, read as one of
   its. A header says its box's total beside its name where both fit
   (`docs  13,725 KB`).
+- The description `chartshot csv` writes into a chart (the alt text of
+  `render --html` and `url --markdown`) calls a forest plot one, says
+  which rows' intervals lie wholly over or under the line, each with
+  its number and interval, and how many cross it, where it read as a
+  horizontal bar chart led by its highest, least certain point; and
+  it names what `--mark` draws and where (`Marked: v1.0 (2026-03-02)`).
 
 ## [0.4.6] - 2026-12-16
 
