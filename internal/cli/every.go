@@ -92,12 +92,17 @@ type bucket struct {
 	lows, high []float64
 	values     [][]float64
 	zero       bool
+	// last is each column's number of its newest row, at lastAt
+	// (--every --last).
+	last   []float64
+	lastAt []time.Time
 }
 
 // newBucket is a period, or a name's rows, from start, whose first row
 // is on line, for n columns.
 func newBucket(start time.Time, line, n int) *bucket {
-	return &bucket{start: start, line: line, sums: make([]float64, n), counts: make([]int, n), lows: make([]float64, n), high: make([]float64, n), values: make([][]float64, n)}
+	return &bucket{start: start, line: line, sums: make([]float64, n), counts: make([]int, n), lows: make([]float64, n), high: make([]float64, n), values: make([][]float64, n),
+		last: make([]float64, n), lastAt: make([]time.Time, n)}
 }
 
 // every sums each of the columns ys over each period of the dates in
@@ -180,7 +185,7 @@ func (t *csvTable) bucketize(stamps []time.Time, ys []int, period string) []*buc
 			b = newBucket(start, t.lines[r], len(ys))
 			byStart[start] = b
 		}
-		b.add(t, row, ys)
+		b.add(t, row, ys, stamps[r])
 	}
 	buckets := slices.Collect(maps.Values(byStart))
 	slices.SortFunc(buckets, func(a, b *bucket) int { return a.start.Compare(b.start) })
@@ -188,8 +193,10 @@ func (t *csvTable) bucketize(stamps []time.Time, ys []int, period string) []*buc
 }
 
 // add counts row's cells in columns ys of t into the period: a number to
-// its column's sum, and a gap not at all.
-func (b *bucket) add(t *csvTable, row []string, ys []int) {
+// its column's sum, and a gap not at all; and keeps each column's
+// newest, the row's at at or after the one kept, the last of a period
+// (--last).
+func (b *bucket) add(t *csvTable, row []string, ys []int, at time.Time) {
 	for c, i := range ys {
 		if v, gap, _ := t.cell(i, row[i]); !gap {
 			if b.counts[c] == 0 || v < b.lows[c] {
@@ -197,6 +204,9 @@ func (b *bucket) add(t *csvTable, row []string, ys []int) {
 			}
 			if b.counts[c] == 0 || v > b.high[c] {
 				b.high[c] = v
+			}
+			if b.counts[c] == 0 || !at.Before(b.lastAt[c]) {
+				b.last[c], b.lastAt[c] = v, at
 			}
 			b.sums[c] += v
 			b.counts[c]++
@@ -290,6 +300,8 @@ func (b *bucket) text(c, places int, how string) string {
 		return "0"
 	case b.counts[c] == 0:
 		return ""
+	case how == "last":
+		return strconv.FormatFloat(roundTo(b.last[c], places), 'f', -1, 64)
 	case how != "":
 		return averaged(b.values[c], places, how)
 	}

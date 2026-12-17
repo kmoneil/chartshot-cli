@@ -28,8 +28,9 @@ const tileSuffix = "-number"
 func (a csvAsk) numberMistake() string {
 	if a.kind != "number" {
 		switch {
-		case a.last:
-			return "--last writes a number tile of each column's newest number, and --type is not number"
+		case a.last && a.every == "":
+			// With --every, each period's last row (pricesMistake).
+			return "--last writes a number tile of each column's newest number, and --type is not number; with --every PERIOD, each period's last row (a price at each month's end)"
 		case a.full:
 			return "--full writes a number tile's number whole, and --type is not number"
 		}

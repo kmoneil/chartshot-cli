@@ -134,3 +134,42 @@ func TestCSVScaledColumnLeavesItsUnitAndSaysTheFilesNumbers(t *testing.T) {
 		t.Errorf("-1: %v\n%s", got, r.stderr)
 	}
 }
+
+// Prices (t426): --rebase draws each column as an index from its first
+// number, the oldest by date though the file runs newest first;
+// --every PERIOD --last takes each period's last row by date; and
+// --drawdown each column's fall from its highest so far, in percent.
+// Each took a script: factors worked out by hand for --scale, month-end
+// prices picked out, the running highest kept.
+func TestCSVPricesRebasedLastAndDrawnDown(t *testing.T) {
+	const prices = "Date,ACME,Index\n2026-02-27,180,5500\n2026-02-02,150,5000\n2026-01-30,160,5200\n2026-01-02,200,4000\n"
+	r := csvIn(prices, "--rebase", "100")
+	o := optionOf(t, r)
+	if got := jsonOf(path(t, o, "series", 0, "data")); !strings.HasPrefix(got, "[[1767312000000,100],") || !strings.Contains(got, ",90]") {
+		t.Errorf("ACME rebased: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 1, "data")); !strings.HasPrefix(got, "[[1767312000000,100],") || !strings.Contains(got, ",137.5]") {
+		t.Errorf("Index rebased: %s", got)
+	}
+	if !strings.Contains(r.stderr, "ACME and Index are drawn as an index from 100 at their first number (--rebase)") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+	r = csvIn(prices, "--every", "month", "--last", "--print")
+	if want := "Date     ACME  Index\n2026-01   160   5200\n2026-02   180   5500\n"; !strings.HasPrefix(r.stdout, want) {
+		t.Errorf("--every month --last:\n%s%s", r.stdout, r.stderr)
+	}
+	o = optionOf(t, csvIn(prices, "-y", "ACME", "--drawdown"))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != "[[1767312000000,0],[1769731200000,-20],[1769990400000,-25],[1772150400000,-10]]" {
+		t.Errorf("--drawdown: %s", got)
+	}
+	for args, want := range map[string]string{
+		"--rebase 100 --scale 2":      "--rebase multiplies each column so it starts at its number, and --scale by a factor of its own: give one",
+		"--every month --last --mean": "--last takes each period's last row, and --mean",
+		"--drawdown --rolling 2":      "--drawdown draws how far each column lies under its highest so far, and --rolling its means: give one",
+		"--last":                      "with --every PERIOD, each period's last row",
+	} {
+		if r := csvIn(prices, strings.Fields(args)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: exit %d, %s", args, r.code, r.stderr)
+		}
+	}
+}

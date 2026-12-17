@@ -241,5 +241,10 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		t, rolling, bad = t.rolled(xi, ys, xKind, ask.rolling, group != nil)
 		notes = append(notes, rolling)
 	}
+	if bad == nil && ask.drawdown {
+		var down string
+		t, down = t.drawnDown(xi, ys)
+		notes = append(notes, down)
+	}
 	return t.afterLead(xi, ask), ys, group, notes, bad
 }

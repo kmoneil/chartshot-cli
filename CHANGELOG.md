@@ -201,6 +201,13 @@ notes, and will not publish a version without one (RELEASING.md).
   hours are filled in counts the places drawn and says how many no row
   is at (`24 names counted from 300 rows, 6 of them at no row`), where
   it said 18 of a chart of 24.
+- `chartshot csv --rebase 100` draws each column but x as an index from
+  100 at its first number, the oldest by date: two prices compared from
+  one start, where factors were worked out by hand for `--scale`.
+  `--every month --last` takes each period's last row by date, a price
+  at each month's end, where `--every` summed or averaged them.
+  `--drawdown` draws each column as how far it lies under its highest so
+  far, in percent, and says the deepest.
 - `chartshot csv --by NAME --mean --points --type line` draws each
   name's rows as dots of its colour over its line, with `--spread`'s
   band about it: grouped means with every replicate, where `--points`

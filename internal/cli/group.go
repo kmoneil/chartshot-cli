@@ -192,7 +192,7 @@ func (t *csvTable) byNames(xi int, ys []int, how string) (out *csvTable, blank i
 			names = append(names, name)
 			buckets = append(buckets, newBucket(time.Time{}, t.lines[r], len(ys)))
 		}
-		buckets[n].add(t, row, ys)
+		buckets[n].add(t, row, ys, time.Time{})
 	}
 	places := t.places(ys)
 	out.counted = map[string][]int{}

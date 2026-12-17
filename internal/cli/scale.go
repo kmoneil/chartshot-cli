@@ -32,6 +32,13 @@ func (t *csvTable) prepared(xi int, ask csvAsk) (int, []string, *report.Report) 
 		return xi, nil, bad
 	}
 	notes = append(notes, t.unscaledUnits(ask.unit == "")...)
+	if ask.rebase != 0 {
+		more, bad := t.rebased(xi, ask.rebase)
+		if bad != nil {
+			return xi, nil, bad
+		}
+		notes = append(notes, more...)
+	}
 	if xi, bad = t.intervalColumns(xi, ask); bad != nil {
 		return xi, nil, bad
 	}
