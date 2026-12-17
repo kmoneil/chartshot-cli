@@ -364,9 +364,10 @@ func (a csvAsk) carried(tall int) settings {
 //
 // An option past what the server takes without an account exits 4, as
 // csv's warnings do: sizeNote said it would be refused, and the exit
-// said all was well (t237).
+// said all was well (t237). Drawn, the server's answer is the exit
+// (t396).
 func (a csvAsk) carry(rep report.Report, tall int) report.Report {
-	if rep.Exit == exitcode.OK && sentSize(rep.Text) > freeOption {
+	if rep.Exit == exitcode.OK && !a.drawn && sentSize(rep.Text) > freeOption {
 		rep.Exit = exitcode.Warnings
 	}
 	return inBody(rep, a.carried(tall).fields())

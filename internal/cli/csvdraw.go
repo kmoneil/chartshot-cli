@@ -100,6 +100,14 @@ func (d *csvDraw) destination(input, out, dir string, asJSON bool, set *settings
 	return destinationOf(input, b, d.chart, asJSON)
 }
 
+// csvTooLarge is the hint where the server refuses the option csv drew as
+// too large for the plan: csv's own ways to a smaller one, where
+// render's hint names thin, which csv has done to its lines already
+// (t375). Nothing is said ahead of the call, since a key's plan may take
+// it (t396).
+const csvTooLarge = "draw fewer columns with -y, or fewer rows: --since and --until keep a stretch of the dates, " +
+	"--every week or month sums them (--mean for readings)"
+
 // draw sends the option csv made to the server and writes its drawing to
 // dest. What csv said of the file comes before what the server says of
 // the chart, and a warning of either's is the exit's.
@@ -113,6 +121,9 @@ func (d *csvDraw) draw(ctx context.Context, inv *Invocation, made report.Report,
 		return *bad
 	}
 	rep := render(ctx, inv, c, d.chart.with(f.set).request(f.option, dest.format), dest, judging{d.strict, d.accept})
+	if rep.Error != nil && rep.Error.Code == "option_too_large" {
+		rep.Error.Hint = csvTooLarge
+	}
 	rep.Notes = append(made.Notes, rep.Notes...)
 	// csv says its notes aside; ahead here, since an aside stands in
 	// place of an error, and the server may yet refuse the chart.

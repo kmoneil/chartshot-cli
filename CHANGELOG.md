@@ -6,6 +6,16 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- `chartshot csv -o chart.png` (or `--txt`) of an option past 64 KB no
+  longer says it "would be refused" and exits 4 when the server drew it:
+  with a key, the plan takes more. The server's answer is the exit,
+  and where it does refuse the option as too large, the hint is csv's
+  ways to a smaller one: fewer columns with `-y`, `--since` and
+  `--until`, or `--every`. Writing the option (`-o chart.json`, or
+  stdout) still says so ahead, and exits 4.
+
 ## [0.4.6] - 2026-12-16
 
 ### Added

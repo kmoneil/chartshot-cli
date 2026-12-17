@@ -2933,17 +2933,17 @@ func (a csvAsk) thinnedToDraw(text string, lines bool) (string, []string) {
 }
 
 // sizeNote says when the option is past what the server takes without an
-// account, and what would make it smaller.
+// account, and what would make it smaller. Drawn, it says nothing: the
+// server answers within the call, by the plan of the key it is sent with,
+// and a key's plan takes more (t396: a chart drawn was said to be
+// refused). A refusal's hint is csvTooLarge.
 func (a csvAsk) sizeNote(text, xKind string, lines bool, columns int) []string {
 	size := sentSize(text)
-	if size <= freeOption {
+	if size <= freeOption || a.drawn {
 		return nil
 	}
 	var ways []string
-	switch {
-	case lines && a.drawn:
-		// Drawn, its lines were cut as far as they go (thinnedToDraw).
-	case lines:
+	if lines {
 		// thin fits a line of many points, its peaks kept; it leaves bars
 		// as they are (t237: the note never named it). Drawn, csv cuts
 		// them itself (t375).

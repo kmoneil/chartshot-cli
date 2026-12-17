@@ -188,6 +188,38 @@ func TestCSVDrawingJSONReportsTheImageAndTheNotes(t *testing.T) {
 	}
 }
 
+// Drawn, an option past the 64 KB the server takes without an account is
+// the server's to judge: a key's plan takes more, and a chart it drew was
+// said to be refused, exit 4 (t396). Bars, which csv does not cut. Where
+// the server refuses it, the hint is csv's ways to a smaller one.
+func TestCSVLeavesADrawnOptionsSizeToTheServer(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("date,visits,signups,trials\n")
+	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := range 1460 {
+		fmt.Fprintf(&b, "%s,%d,%d,%d\n", day.AddDate(0, 0, i).Format("2006-01-02"), 3000+i, 130+i%50, 40+i%20)
+	}
+	inTempDir(t, map[string]string{"days.csv": b.String()})
+	if r := chartshot("csv", "days.csv", "--type", "bar"); r.code != exitcode.Warnings.Int() || !strings.Contains(r.stderr, "would be refused") {
+		t.Fatalf("written, it is still said: %+v", r.stderr)
+	}
+	srv := serveRecorded(t, "render_clean")
+	r := srv.chartshot("csv", "days.csv", "--type", "bar", "-o", "days.png")
+	if r.code != 0 || strings.Contains(r.stderr, "would be refused") || strings.Contains(r.stderr, "64 KB") {
+		t.Errorf("drawn: exit %d, stderr %q", r.code, r.stderr)
+	}
+	sent := srv.requests()
+	if len(sent) != 1 || len(sent[0].body) <= freeOption {
+		t.Fatalf("sent %d requests", len(sent))
+	}
+	refusing := serveRecorded(t, "option_too_large")
+	r = refusing.chartshot("csv", "days.csv", "--type", "bar", "-o", "refused.png")
+	if r.code != exitcode.Refused.Int() || !strings.Contains(r.stderr, "(option_too_large)\n"+csvTooLarge+"\n") ||
+		strings.Contains(r.stderr, "would be refused") || strings.Contains(r.stderr, "chartshot thin") {
+		t.Errorf("refused: exit %d, stderr %q", r.code, r.stderr)
+	}
+}
+
 // Drawn, lines past the 64 KB the server takes without an account are
 // cut to fit, each run's highest and lowest kept, and stderr says how
 // many points went (t375): a fortnight of minutes was refused, and drawn
