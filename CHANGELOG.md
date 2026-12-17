@@ -142,6 +142,14 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv --type treemap` writes its sizes, totals and the whole
   rounded as a bar's labels are: sizes scaled from KB to MB were
   written `122.94921875 MB`, where bars of them wrote `122.95 MB`.
+- `chartshot csv --mark`'s names that would run into each other over
+  the plot are written a row apart, the plot lower by a row for each:
+  two marks 25 days apart were drawn over each other, and the server
+  warned (exit 4 at render). A band's name is over the plot, as a
+  line's is, where inside its top the chart's own line ran through it.
+  Under `--subtitle` the plot is a row lower, where a mark's name
+  almost touched the subtitle. On a candlestick, a mark's line is drawn
+  under the candles, not down the middle of the one it marks.
 
 ## [0.4.6] - 2026-12-16
 

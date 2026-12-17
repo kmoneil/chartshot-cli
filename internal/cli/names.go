@@ -223,19 +223,24 @@ func subtitled(o obj, text string) (obj, *report.Report) {
 // in pixels, the first of a list of them (the top panel; those under
 // it are placed by shares of the height), or a pie, by its centre.
 func lowered(v any) any {
+	return loweredBy(v, subtitleRoom)
+}
+
+// loweredBy is lowered, by by pixels.
+func loweredBy(v any, by int) any {
 	switch v := v.(type) {
 	case []any:
 		if len(v) == 0 {
 			return v
 		}
-		return append([]any{lowered(v[0])}, v[1:]...)
+		return append([]any{loweredBy(v[0], by)}, v[1:]...)
 	case obj:
 		v = slices.Clone(v)
 		for i, e := range v {
 			top, pixels := e.v.(int)
 			switch {
 			case e.k == "top" && pixels:
-				v[i].v = top + subtitleRoom
+				v[i].v = top + by
 			case e.k == "center":
 				v[i].v = []any{"50%", "58%"}
 			}

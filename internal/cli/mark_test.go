@@ -36,7 +36,7 @@ func TestCSVMarksADateAndAWindow(t *testing.T) {
 	r := csvIn(weekly, "--mark", "2026-01-12=v1.0", "--mark", "2026-01-19/2026-01-26=outage")
 	o := optionOf(t, r)
 	wantLine := fmt.Sprintf(`{"data":[{"name":"v1.0","xAxis":%d}],`, msOf("2026-01-12")) + style
-	wantBand := fmt.Sprintf(`{"data":[[{"name":"outage","xAxis":%d},{"xAxis":%d}]],"itemStyle":{"color":"rgba(138,147,163,0.18)"},"label":{"position":"insideTop","show":true},"silent":true}`,
+	wantBand := fmt.Sprintf(`{"data":[[{"name":"outage","xAxis":%d},{"xAxis":%d}]],"itemStyle":{"color":"rgba(138,147,163,0.18)"},"label":{"position":"top","show":true},"silent":true}`,
 		msOf("2026-01-19"), msOf("2026-01-26"))
 	if got := jsonOf(path(t, o, "series", 0, "markLine")); got != wantLine {
 		t.Errorf("the line:\n got %s\nwant %s", got, wantLine)
@@ -145,9 +145,10 @@ func TestCSVMarksANameAlongX(t *testing.T) {
 		t.Errorf("a band to a name with a slash: %s", got)
 	}
 	// A place is looked up once however often it is named: the same band
-	// twice is two bands, not a band and then a line where x begins.
+	// twice is two bands, not a band and then a line where x begins; the
+	// second's name a row over the first's (t420).
 	o = optionOf(t, csvIn(monthsOf, "--mark", "Apr/May=freeze", "--mark", "Apr/May=again", "--mark", "Mar,Mar"))
-	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != `[[{"name":"freeze","xAxis":"Apr"},{"xAxis":"May"}],[{"name":"again","xAxis":"Apr"},{"xAxis":"May"}]]` {
+	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != `[[{"name":"freeze","xAxis":"Apr"},{"xAxis":"May"}],[{"label":{"distance":21,"position":"top","show":true},"name":"again","xAxis":"Apr"},{"xAxis":"May"}]]` {
 		t.Errorf("a band twice: %s", got)
 	}
 	if got := jsonOf(path(t, o, "series", 0, "markLine", "data")); got != `[{"label":{"show":false},"xAxis":"Mar"},{"label":{"show":false},"xAxis":"Mar"}]` {
@@ -476,7 +477,7 @@ func TestCSVMarksABandBesideALimitsBand(t *testing.T) {
 		t.Errorf("%d markArea keys:\n%s", n, r.stdout)
 	}
 	o := optionOf(t, r)
-	want := fmt.Sprintf(`[[{"yAxis":2},{"yAxis":8}],[{"itemStyle":{"color":"rgba(138,147,163,0.18)"},"label":{"position":"insideTop","show":true},"name":"outage","xAxis":%d},{"xAxis":%d}]]`, msOf("2026-01-04"), msOf("2026-01-05"))
+	want := fmt.Sprintf(`[[{"yAxis":2},{"yAxis":8}],[{"itemStyle":{"color":"rgba(138,147,163,0.18)"},"label":{"position":"top","show":true},"name":"outage","xAxis":%d},{"xAxis":%d}]]`, msOf("2026-01-04"), msOf("2026-01-05"))
 	if got := jsonOf(path(t, o, "series", 0, "markArea", "data")); got != want {
 		t.Errorf("the bands:\n got %s\nwant %s", got, want)
 	}
@@ -488,5 +489,50 @@ func TestCSVMarksABandBesideALimitsBand(t *testing.T) {
 	o = chartOf(optionOf(t, csvIn(days, "--type", "line", "--limit", "2,8", "--mark", "2026-01-04/2026-01-05=outage", "--slide")))
 	if got := path(t, o, "series", 0, "markArea", "data", 1, 0, "label", "fontSize"); got != 15.0 {
 		t.Errorf("--slide: %v", got)
+	}
+}
+
+// Marks' names over the plot that would run into each other are written
+// a row apart, the plot lower by a row for each past the first, and a
+// row lower under a subtitle; a candle's mark is drawn under it (t420).
+// Two marks 25 days apart wrote '17 Sep: 7,91412 Oct: step up', the
+// server warned, and hideOverlap would leave out one asked for.
+func TestCSVMarksNamesKeepClearOfEachOtherAndTheTitle(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("day,n\n")
+	start := time.Date(2025, 11, 1, 0, 0, 0, 0, time.UTC)
+	for d := range 365 {
+		fmt.Fprintf(&b, "%s,%d\n", start.AddDate(0, 0, d).Format("2006-01-02"), 100+d%7)
+	}
+	year := b.String()
+	o := optionOf(t, csvIn(year, "--mark", "2026-09-17=17 Sep: 7,914", "--mark", "2026-10-12=12 Oct: step up"))
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data", 1, "label")); got != `{"distance":21,"formatter":"{b}","position":"end"}` {
+		t.Errorf("the second's name: %s", got)
+	}
+	if got := jsonOf(path(t, o, "series", 0, "markLine", "data", 0)); strings.Contains(got, "label") {
+		t.Errorf("the first's name: %s", got)
+	}
+	if got := path(t, o, "grid", "top"); got != 52.0+16 {
+		t.Errorf("the plot's top: %v", got)
+	}
+	// Far apart, one row, and the plot where it was.
+	o = optionOf(t, csvIn(year, "--mark", "2026-01-17=one", "--mark", "2026-10-12=two"))
+	if got := path(t, o, "grid", "top"); got != 52.0 || strings.Contains(jsonOf(path(t, o, "series", 0, "markLine", "data")), "distance") {
+		t.Errorf("far apart: top %v, %s", got, jsonOf(path(t, o, "series", 0, "markLine", "data")))
+	}
+	// Under a subtitle, a row lower than the subtitle puts it; none
+	// without a mark's name.
+	o = optionOf(t, csvIn(year, "--mark", "2026-02-11=Results", "--title", "ACME", "--subtitle", "Below its high"))
+	if got := path(t, o, "grid", "top"); got != 52.0+18+16 {
+		t.Errorf("under a subtitle: %v", got)
+	}
+	o = optionOf(t, csvIn(year, "--title", "ACME", "--subtitle", "Below its high"))
+	if got := path(t, o, "grid", "top"); got != 52.0+18 {
+		t.Errorf("a subtitle and no mark: %v", got)
+	}
+	// A candle's mark is under the candle, not down its wick.
+	o = optionOf(t, csvIn(brokerExport, "--type", "candlestick", "--mark", "2026-03-05=results"))
+	if got := path(t, o, "series", 0, "markLine", "z"); got != 1.0 {
+		t.Errorf("a candle's mark's z: %v", got)
 	}
 }
