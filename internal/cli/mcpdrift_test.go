@@ -20,16 +20,10 @@ import (
 // line, in behind, with the card here that follows it. One that matches
 // again is to be taken out.
 func TestTheMCPToolsMatchTheServers(t *testing.T) {
-	// Where the CLI's words lead the server's, and why: the four tools
-	// that send something say where it goes (t400), for /mcp to say too
-	// (chartshot/t216).
-	sent := "chartshot/t216: the option or diagram is sent to charts.littleguy.dev"
-	ahead := map[string]string{
-		"render_chart.description":     sent,
-		"validate_chart.description":   sent,
-		"render_diagram.description":   sent,
-		"validate_diagram.description": sent,
-	}
+	// Where the CLI's words lead the server's, and the card that asks the
+	// server to follow: none since /mcp said where the four tools that
+	// send something send it (t400, chartshot/t216, t413).
+	ahead := map[string]string{}
 	// Where the server's words lead the CLI's, and the card here that
 	// follows them: none since t387 took the chart tools' apng and t390
 	// the diagram themes.
