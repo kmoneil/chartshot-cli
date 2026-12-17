@@ -145,3 +145,20 @@ func TestCSVTreemapNamesTheBoxesItLeavesUnnamed(t *testing.T) {
 		t.Errorf("--slide: %s", r.stderr)
 	}
 }
+
+// A treemap's sizes, totals and whole are written as a label rounds a
+// column: sizes in KB scaled to MB were written 122.94921875 MB, where
+// bars of them wrote 122.95 MB (t414).
+func TestCSVTreemapRoundsItsSizesAsLabelsDo(t *testing.T) {
+	r := csvIn("path\tKB\na\t148300\na/b\t22400\nc\t19700\n", "--type", "treemap", "-x", "path", "-y", "KB", "--scale", "KB=0.0009765625", "--unit", "MB")
+	o := optionOf(t, r)
+	if got := path(t, o, "aria", "label", "description"); got != "Treemap of KB by path, 3 boxes in 2 levels, 164.06 MB in all. a: 144.82 MB, 88%. c: 19.24 MB, 12%." {
+		t.Errorf("the description: %v", got)
+	}
+	if got := path(t, o, "series", 0, "data", 0, "children", 1, "label", "formatter"); got != "a\n122.95 MB" {
+		t.Errorf("a's own: %v", got)
+	}
+	if !strings.Contains(r.stderr, "3 boxes in 2 levels, 164.06 MB in all") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+}

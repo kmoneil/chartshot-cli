@@ -31,6 +31,7 @@ func (t *csvTable) prepared(xi int, ask csvAsk) (int, []string, *report.Report) 
 	if bad != nil {
 		return xi, nil, bad
 	}
+	notes = append(notes, t.unscaledUnits(ask.unit == "")...)
 	if xi, bad = t.intervalColumns(xi, ask); bad != nil {
 		return xi, nil, bad
 	}
@@ -97,6 +98,37 @@ func (t *csvTable) scaled(xi int, pairs string) ([]string, *report.Report) {
 		notes = append(notes, fmt.Sprintf("each column but %s is multiplied by %s (--scale)", but, formatNumber(every)))
 	}
 	return notes, nil
+}
+
+// unscaledUnits takes the unit its cells are written in off each column
+// --scale multiplies by other than 1 or -1, whose numbers are no longer
+// in it, and with say (no --unit given), says so and that --unit names
+// the one they are in. Umsatz in € times 0.001 was said as 156,73 €, on
+// an axis of €150, where the file wrote 156.733,16 € (t414).
+func (t *csvTable) unscaledUnits(say bool) []string {
+	var units []string
+	names := map[string][]string{}
+	for i := range t.numbers {
+		unit, by := t.unit(i), t.numbers[i].scale
+		if by == 0 || math.Abs(by) == 1 || unit == "" {
+			continue
+		}
+		t.numbers[i].currencies, t.numbers[i].percent, t.numbers[i].before = nil, false, false
+		if names[unit] == nil {
+			units = append(units, unit)
+		}
+		names[unit] = append(names[unit], t.header[i])
+	}
+	if !say {
+		return nil
+	}
+	var notes []string
+	for _, unit := range units {
+		n := names[unit]
+		notes = append(notes, fmt.Sprintf("%s %s in %s in the file, and drawn with no unit, as --scale changes what %s numbers are in: --unit names the one %s in",
+			listed(n), plural(len(n), "is", "are"), unit, plural(len(n), "its", "their"), plural(len(n), "it is", "they are")))
+	}
+	return notes
 }
 
 // rateUnit matches a name that says it is a rate in time, and its unit:

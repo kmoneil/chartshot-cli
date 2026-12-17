@@ -57,15 +57,20 @@ func (p csvPlot) offZeroed(y obj, ys []int) (obj, bool) {
 func (p csvPlot) offZeroNote(ys []int) string {
 	least, most := math.Inf(1), math.Inf(-1)
 	t := p.spanned()
+	var values []float64
 	for _, i := range ys {
 		for _, row := range t.rows {
 			if v, gap, ok := t.cell(i, row[i]); ok && !gap {
 				least, most = min(least, v), max(most, v)
+				values = append(values, v)
 			}
 		}
 	}
 	unit, _ := t.axisUnit(ys...)
-	places, mark := maxOf(t.places(ys)), t.mark(ys[0])
+	// Rounded as a label rounds them (figuresOf): 137,59062 was said of
+	// numbers --scale had made, labelled 137,59 (t414).
+	places, _ := figuresOf(values, maxOf(t.places(ys)))
+	mark := t.mark(ys[0])
 	return fmt.Sprintf("the y axis runs about the numbers, %s to %s, not from 0, where a third of the plot or more lay empty under the line: --from-zero draws it from 0",
 		labelText(least, places, mark, unit), labelText(most, places, mark, unit))
 }

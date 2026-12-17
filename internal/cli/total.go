@@ -13,7 +13,9 @@ import (
 
 // totalNotes say where a total left out under the table is not what the
 // columns ys add up to, nor their mean (an average row named Total), to
-// the places the total is written to.
+// the places the total is written to. They are about the file, and quote
+// its numbers before --scale's factor (fileCell): 4.743,01119 was said
+// of a total the file writes 4.743.011,19 (t414).
 func (t *csvTable) totalNotes(ys []int) []string {
 	var notes []string
 	for _, r := range t.below {
@@ -22,13 +24,13 @@ func (t *csvTable) totalNotes(ys []int) []string {
 			if i >= len(r.record) || i >= len(t.numbers) {
 				continue
 			}
-			total, gap, ok := t.cell(i, r.record[i])
+			total, gap, ok := t.fileCell(i, r.record[i])
 			if !ok || gap {
 				continue
 			}
 			sum, n := 0.0, 0
 			for _, row := range t.rows {
-				if v, gap, ok := t.cell(i, row[i]); ok && !gap {
+				if v, gap, ok := t.fileCell(i, row[i]); ok && !gap {
 					sum, n = sum+v, n+1
 				}
 			}
@@ -49,7 +51,11 @@ func (t *csvTable) totalNotes(ys []int) []string {
 // and by how much, and names a cell drawn as a gap that may hold the
 // difference: line 9's n.v.
 func (t *csvTable) totalNote(r leftRow, i int, total, sum float64, places int) string {
-	places = max(places, maxOf(t.places([]int{i})))
+	for _, row := range t.rows {
+		if v, gap, ok := t.fileCell(i, row[i]); ok && !gap {
+			places = max(places, placesOf(v))
+		}
+	}
 	mark := t.mark(i)
 	more := "more"
 	if total < sum {

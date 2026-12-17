@@ -151,6 +151,8 @@ var csvCommand = Command{
 		"--scale requests_per_min=5 multiplies a column as it is read: a rate\n" +
 		"a minute in rows 5 minutes apart, added up, is then the requests.\n" +
 		"--scale 0.001 alone multiplies every column but x, ms to seconds.\n" +
+		"A column written in € or % that is multiplied is drawn with no unit:\n" +
+		"--unit names the one it is in then (--unit 'k€').\n" +
 		"stderr says where a column named for a rate (per_min, /s, rps) or in\n" +
 		"% is added up, by a tile, --every or --sum, and the factor.\n" +
 		"\n" +

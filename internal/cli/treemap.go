@@ -494,7 +494,14 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 	}
 	unit, unitNote := t.axisUnit(vi)
 	unit = cmp.Or(unit, "{value}")
-	places := t.places([]int{vi})[0]
+	// Its sizes, totals and the whole written as a label rounds a column
+	// (figuresOf): 122.94921875 MB was written of sizes --scale had made,
+	// where bars of them wrote 122.95 MB (t414).
+	var sizes []float64
+	for _, r := range rows {
+		sizes = append(sizes, r.size)
+	}
+	places, _ := figuresOf(sizes, t.places([]int{vi})[0])
 	amount := func(v float64) string { return strings.Replace(unit, "{value}", grouped3(v, places, t.mark(vi)), 1) }
 	all := whole.total(totals)
 	if math.IsInf(all, 0) {

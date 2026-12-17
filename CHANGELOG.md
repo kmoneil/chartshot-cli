@@ -131,6 +131,17 @@ notes, and will not publish a version without one (RELEASING.md).
 - A line's number at its end (`--labels`) is written to the places of
   that number, `111.27` beside `178.24`, where it took a place more
   whenever two of the column's earlier numbers read alike.
+- `chartshot csv --scale 0.001` on a column written in € (or %) draws
+  and describes its numbers with no unit, and stderr says to name the
+  one they are in with `--unit`: `156.733,16 €` scaled was said as
+  `156,73 €` and drawn on an axis of `€150`. A factor of 1 or -1 keeps
+  the unit. Notes about the file, a total under the rows that its
+  cells do not add up to, quote the file's numbers (`4.743.011,19`)
+  where they quoted the scaled ones (`4.743,01119`), and the note that
+  the y axis runs about the numbers rounds them as labels do.
+- `chartshot csv --type treemap` writes its sizes, totals and the whole
+  rounded as a bar's labels are: sizes scaled from KB to MB were
+  written `122.94921875 MB`, where bars of them wrote `122.95 MB`.
 
 ## [0.4.6] - 2026-12-16
 

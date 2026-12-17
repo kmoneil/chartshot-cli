@@ -95,3 +95,42 @@ func TestCSVScalesEveryColumnWithAFactorAlone(t *testing.T) {
 		t.Errorf("stderr: %s", r.stderr)
 	}
 }
+
+// A column --scale changes the numbers of is drawn and said without the
+// unit its cells were written in, and with the one --unit gives: Umsatz
+// in € times 0.001 was said as 156,73 €, on an axis of €150, where the
+// file wrote 156.733,16 € (t414). What is drawn is said as a label
+// rounds it, and a note about the file quotes the file's numbers.
+func TestCSVScaledColumnLeavesItsUnitAndSaysTheFilesNumbers(t *testing.T) {
+	const sales = "Monat;Umsatz\n01.2026;156.733,16 €\n02.2026;n.v.\n03.2026;137.590,62 €\nSumme;411.334,78 €\n"
+	r := csvIn(sales, "--scale", "0.001")
+	o := optionOf(t, r)
+	if got := path(t, o, "aria", "label", "description"); got != "Line chart of Umsatz by Monat, 01.2026 to 03.2026: 156,73 to 137,59." {
+		t.Errorf("the description: %v", got)
+	}
+	if got := jsonOf(path(t, o, "yAxis")); strings.Contains(got, "formatter") {
+		t.Errorf("the axis's unit: %s", got)
+	}
+	for _, want := range []string{
+		"chartshot csv: Umsatz is in € in the file, and drawn with no unit, as --scale changes what its numbers are in: --unit names the one it is in\n",
+		"the y axis runs about the numbers, 137,59 to 156,73, not from 0",
+		"line 5's total, 411.334,78, is 117.011 more than its cells add up to, 294.323,78: line 3's n.v.",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr wants %q:\n%s", want, r.stderr)
+		}
+	}
+	if strings.Contains(r.stderr, "taken off its numbers") || strings.Contains(r.stderr, "the axis writes €") {
+		t.Errorf("stderr speaks of the €:\n%s", r.stderr)
+	}
+	// --unit names the one it is in, and nothing is said of the file's.
+	r = csvIn(sales, "--scale", "0.001", "--unit", "{value} T€")
+	if got := path(t, optionOf(t, r), "yAxis", "axisLabel", "formatter"); got != "{value} T€" || strings.Contains(r.stderr, "drawn with no unit") {
+		t.Errorf("--unit: %v\n%s", got, r.stderr)
+	}
+	// A sign turned keeps the unit.
+	r = csvIn(sales, "--scale", "-1")
+	if got := path(t, optionOf(t, r), "yAxis", "axisLabel", "formatter"); got != "€{value}" || strings.Contains(r.stderr, "drawn with no unit") {
+		t.Errorf("-1: %v\n%s", got, r.stderr)
+	}
+}

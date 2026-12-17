@@ -433,14 +433,21 @@ func (t *csvTable) mark(i int) rune {
 // cell is s, a cell of column i, read as a number with its decimal mark:
 // in a column --gaps keeps, one that is not a number is a gap.
 func (t *csvTable) cell(i int, s string) (v float64, gap, ok bool) {
-	v, gap, ok = cell(s, t.mark(i))
-	if !ok && t.gapped[i] {
-		return 0, true, true
-	}
+	v, gap, ok = t.fileCell(i, s)
 	if s := t.scaleOf(i); s != 0 && ok && !gap {
 		// To the places the two are written to: 0.1 times 3 is 0.3,
 		// where a float's is 0.30000000000000004.
 		v = roundTo(v*s, min(placesOf(v)+placesOf(s), 12))
+	}
+	return v, gap, ok
+}
+
+// fileCell is cell's number as the file writes it, before --scale's
+// factor: what a note about the file quotes (totalNotes).
+func (t *csvTable) fileCell(i int, s string) (v float64, gap, ok bool) {
+	v, gap, ok = cell(s, t.mark(i))
+	if !ok && t.gapped[i] {
+		return 0, true, true
 	}
 	return v, gap, ok
 }
