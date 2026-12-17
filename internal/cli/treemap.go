@@ -151,6 +151,22 @@ const treemapHeader, treemapBorder = 22, 1
 
 var treemapGaps = []float64{4, 2}
 
+// treemapLevels are a treemap's levels: the whole, whose header would be
+// a band of nothing over it; and the boxes at the top, their border, its
+// header band and the gaps between the boxes in it in a shade of the
+// box's own colour (borderColorSaturation), those between it and the
+// next white. A group reads as one, where a header was bare text on
+// white, and a box drawn as one (pkg) 4 pixels under another's header
+// read as one of its (t419). The border is the engine's own: asked for
+// as 1, the boxes in it were laid out a pixel otherwise than csv lays
+// them, and a label it found room for was cut short.
+func treemapLevels() []any {
+	return []any{
+		obj{{"upperLabel", obj{{"show", false}}}, {"itemStyle", obj{{"borderWidth", 0}, {"gapWidth", treemapGaps[0]}}}},
+		obj{{"itemStyle", obj{{"gapWidth", treemapGaps[1]}, {"borderColorSaturation", 0.5}}}},
+	}
+}
+
 // area is a rectangle in pixels.
 type area struct{ x, y, w, h float64 }
 
@@ -197,6 +213,7 @@ func (l *laying) written(items []any, r area, depth int) {
 				in.x, in.w = in.x+treemapBorder, max(in.w-2*treemapBorder, 0)
 				in.y, in.h = in.y+l.header, max(in.h-l.header-treemapBorder, 0)
 				l.written(kids, in, depth+1)
+				items[i] = l.headed(o, at[i].w, sizes[i])
 				continue
 			}
 			o = obj{{"name", name}, {"value", sizes[i]}}
@@ -207,6 +224,19 @@ func (l *laying) written(items []any, r area, depth int) {
 		}
 		l.label(&items[i], o, at[i], depth+1)
 	}
+}
+
+// headed is the box of boxes o, at most wide pixels wide and as big as
+// size, with its size beside its name in its header where both fit
+// (t419): a folder's total, which a reader of a disk's use wants first,
+// was said nowhere on it.
+func (l *laying) headed(o obj, wide, size float64) obj {
+	lines := l.lines(obj{{"name", keyOf(o, "name")}, {"value", size}})
+	text := strings.Join(lines, "  ")
+	if len(lines) < 2 || textWidth(text, l.text)+10 > wide {
+		return o
+	}
+	return setKey(o, "upperLabel", obj{{"formatter", text}})
 }
 
 // label sets item, depth levels down, to the box o with as many of its
@@ -549,9 +579,7 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 		{"type", "treemap"}, {"name", t.header[vi]}, {"top", top}, {"bottom", 8}, {"left", 8}, {"right", 8},
 		{"breadcrumb", obj{{"show", false}}}, {"roam", false}, {"nodeClick", false},
 		{"label", obj{{"show", true}, {"fontSize", 12}}}, {"upperLabel", obj{{"show", true}, {"height", 22}}},
-		// The first level is the whole, whose header would be a band of
-		// nothing over it.
-		{"levels", []any{obj{{"upperLabel", obj{{"show", false}}}, {"itemStyle", obj{{"borderWidth", 0}, {"gapWidth", 4}}}}, obj{{"itemStyle", obj{{"gapWidth", 2}}}}}},
+		{"levels", treemapLevels()},
 		{"data", tops},
 	}}})
 	o = withDescription(o, altFittedAs(fmt.Sprintf("Treemap of %s by %s, %d %s in %d %s, %s in all.", spaced(t.header[vi]), spaced(t.header[xi]),

@@ -159,6 +159,12 @@ notes, and will not publish a version without one (RELEASING.md).
   columns hold answers on a scale (Strongly disagree to Strongly agree)
   and that `--type likert` draws them, where it drew a bar for each
   respondent, or said there was nothing to draw, and left them unsaid.
+- `chartshot csv --type treemap` draws each box at the top as one: its
+  border, its header band and the gaps between the boxes in it in a
+  shade of its colour, where a header was bare text on white and a
+  box drawn as one, 4 pixels under another's header, read as one of
+  its. A header says its box's total beside its name where both fit
+  (`docs  13,725 KB`).
 
 ## [0.4.6] - 2026-12-16
 

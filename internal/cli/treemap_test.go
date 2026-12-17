@@ -162,3 +162,30 @@ func TestCSVTreemapRoundsItsSizesAsLabelsDo(t *testing.T) {
 		t.Errorf("stderr: %s", r.stderr)
 	}
 }
+
+// A treemap's boxes at the top are each seen as one, their border, header
+// band and the gaps inside them in a shade of their colour, and a header
+// says its box's total where it fits beside the name (t419): headers were
+// bare text on white, and a box 4 pixels under another's read as its.
+func TestCSVTreemapGroupsAreShadedAndHeadedWithTheirTotal(t *testing.T) {
+	o := optionOf(t, csvIn(duOutput, "--type", "treemap", "--unit", "KB"))
+	if got := jsonOf(path(t, o, "series", 0, "levels", 1)); got != `{"itemStyle":{"borderColorSaturation":0.5,"gapWidth":2}}` {
+		t.Errorf("the top's level: %s", got)
+	}
+	var internal map[string]any
+	for _, d := range path(t, o, "series", 0, "data").([]any) {
+		if d.(map[string]any)["name"] == "internal" {
+			internal = d.(map[string]any)
+		}
+	}
+	if got := jsonOf(internal["upperLabel"]); got != `{"formatter":"internal  3,352 KB"}` {
+		t.Errorf("internal's header: %s", got)
+	}
+	// Too narrow for both, the name alone, as the engine writes it.
+	o = chartOf(optionOf(t, csvIn("path\tKB\nlongname/a\t10\nlongname/b\t10\nother\t2000\n", "--type", "treemap", "-w", "300", "-h", "300")))
+	for _, d := range path(t, o, "series", 0, "data").([]any) {
+		if m := d.(map[string]any); m["name"] == "longname" && m["upperLabel"] != nil {
+			t.Errorf("a narrow header: %s", jsonOf(m))
+		}
+	}
+}
