@@ -21,7 +21,7 @@ func TestCSVDrawsASparkline(t *testing.T) {
 	}
 	o := chartOf(body)
 	for key, want := range map[string]string{
-		"grid":  `{"bottom":20,"left":4,"right":8,"top":6}`,
+		"grid":  `{"bottom":17,"left":4,"right":8,"top":6}`,
 		"xAxis": `{"boundaryGap":false,"show":false,"type":"category"}`,
 		"yAxis": `{"scale":true,"show":false,"type":"value"}`,
 		"series": `[{"data":[184,201,233],"lineStyle":{"width":2},` +
@@ -39,7 +39,8 @@ func TestCSVDrawsASparkline(t *testing.T) {
 		t.Errorf("more than the line: %s", jsonOf(o))
 	}
 	if !strings.HasPrefix(r.stderr, "chartshot csv: sparkline of pro by month (labels), 3 rows\n") ||
-		!strings.Contains(r.stderr, "laid out for 240 by 60, which the file carries") {
+		!strings.Contains(r.stderr, "laid out for 240 by 60, which the file carries") ||
+		!strings.Contains(r.stderr, "the 17 pixels at its foot are kept clear") {
 		t.Errorf("stderr %q", r.stderr)
 	}
 	// -w or -h gives another size, and the other stays the sparkline's.
@@ -65,6 +66,27 @@ func TestCSVDrawsASparkline(t *testing.T) {
 	}
 	if jsonOf(unit["series"]) != jsonOf(o["series"]) || jsonOf(unit["yAxis"]) != jsonOf(o["yAxis"]) {
 		t.Errorf("--unit drew something: %s", jsonOf(unit))
+	}
+}
+
+// The foot is what keeps the mark at the bottom right of a tile whose
+// line ends there with its dot, at one pixel a unit: each least foot
+// measured on the server (t393), but at 1920 by 1080, where 30 was
+// enough and the room is the rule's, never less. A flat 20 moved the
+// mark at 330 wide, and took a third of a 60 px tile under 270.
+func TestTheFootIsWhatTheMarkNeeds(t *testing.T) {
+	for _, c := range []struct{ width, height, foot int }{
+		{120, 60, 17}, {200, 60, 17}, {240, 60, 17}, {269, 60, 17}, {270, 60, 19},
+		{300, 60, 20}, {329, 60, 20}, {330, 60, 22}, {600, 60, 22}, {1000, 60, 22},
+		{800, 800, 22}, {1200, 600, 24}, {1920, 1080, 36},
+	} {
+		if got := markFoot(c.width, c.height); got != c.foot {
+			t.Errorf("%d by %d: %d, want %d", c.width, c.height, got, c.foot)
+		}
+	}
+	r := csvIn(signupsCSV, "--type", "sparkline", "-y", "pro", "-w", "330")
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "grid", "bottom")); got != "22" || !strings.Contains(r.stderr, "the 22 pixels at its foot") {
+		t.Errorf("-w 330: %s, %q", got, r.stderr)
 	}
 }
 

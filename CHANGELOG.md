@@ -32,7 +32,11 @@ notes, and will not publish a version without one (RELEASING.md).
   on a line, each map's sentence padded to the longest.
 - The built-in examples' titles say what each chart shows ("Patrol
   alone costs more than all the parks"), as the server's now do.
-
+- `chartshot csv --type sparkline` and `--type number` keep only the
+  foot the mark needs at the tile's size, where they kept 20 pixels at
+  any: 17 under 270 wide (a sparkline's default 240 among them), 19 at
+  270, 20 from 300, 22 from 330, more on a large one. A number tile's
+  number grows with the room, 32 high at 200 by 60 where it was 30.
 - `chartshot csv` draws each point's symbol on a line that shows them
   (24 rows or fewer, or `--labels all`), with `showAllSymbol: true`. At
   200 wide or narrower the server left all but the labelled
@@ -53,6 +57,9 @@ notes, and will not publish a version without one (RELEASING.md).
   ways to a smaller one: fewer columns with `-y`, `--since` and
   `--until`, or `--every`. Writing the option (`-o chart.json`, or
   stdout) still says so ahead, and exits 4.
+- A sparkline 330 wide or wider whose line ends low keeps the mark at
+  its bottom right: the 20 pixels kept for it were too few there, and
+  the mark moved to the bottom left of that tile alone in a row.
 
 ## [0.4.6] - 2026-12-16
 

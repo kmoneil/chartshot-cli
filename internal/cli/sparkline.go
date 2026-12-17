@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,11 +19,35 @@ import (
 // no other: a row of them is drawn with one render and no size typed.
 const sparkWidth, sparkHeight = 240, 60
 
-// sparkFoot is the room under a sparkline's line: what keeps the mark
-// drawn without an account at the bottom right of every one of a row,
-// clear of the line, where with less it moved to whichever corner the
-// line left free.
-const sparkFoot = 20
+// markFoot is the room under a tile's line, width by height, that keeps
+// the mark drawn without an account at the bottom right of every one of
+// a row, clear of a line that ends there with its dot, where with less
+// it moves to whichever corner the line leaves free: the mark's text
+// (markText), its inset from the foot, a sixth of the text and a little
+// less as the server sets it, and 5 for the dot, 3 below the line's
+// end, and the line. Measured on the server, a line ending at the bottom
+// right at one pixel a unit: 17 under 270 wide, 19 at 270, 20 from 300,
+// 22 from 330, and 24 at 1200 by 600, each as this gives; 30 at 1920 by
+// 1080, where this gives 36. A flat 20 moved the mark at 330 wide and
+// up, and was a third of a 60 px tile (t393).
+func markFoot(width, height int) int {
+	size := markText(width, height)
+	return size + int(math.Round(6*float64(size)/11)) + 5
+}
+
+// markText is the size in pixels of the mark's text on a chart width by
+// height, as the server sizes it at one pixel a unit, the largest of the
+// ratios (a PNG at two or more draws it as small as 6 under 330 wide, but
+// the file may be drawn as an SVG, which keeps 8): a thirtieth of the
+// width under 330, never under 8; else 11, or on a large chart a 72nd of
+// the mean of its sides, up to 24.
+func markText(width, height int) int {
+	if steps := width / 30; steps < 11 {
+		return max(8, steps)
+	}
+	large := int(math.Round(math.Sqrt(float64(width)*float64(height)) / 72))
+	return min(max(11, large), 24)
+}
 
 // sparklineMistake is what is wrong with a call for sparklines, or with
 // -d without one: a sparkline is the line alone, so what names, labels
@@ -54,8 +79,9 @@ func (a csvAsk) sparklineMistake() string {
 
 // sparkOption is p's one column as a sparkline, as the sparkline example
 // draws one: the line alone, on a scale about its numbers, with a dot on
-// its last. Dates are spaced by time, and anything else evenly.
-func (p csvPlot) sparkOption() obj {
+// its last, and foot pixels under it (markFoot). Dates are spaced by
+// time, and anything else evenly.
+func (p csvPlot) sparkOption(foot int) obj {
 	t, xi, i := p.t, p.xi, p.ys[0]
 	x := obj{{"type", "category"}, {"show", false}, {"boundaryGap", false}}
 	if p.timeAxis() {
@@ -78,7 +104,7 @@ func (p csvPlot) sparkOption() obj {
 		break
 	}
 	option := obj{
-		{"grid", obj{{"left", 4}, {"right", 8}, {"top", 6}, {"bottom", sparkFoot}}},
+		{"grid", obj{{"left", 4}, {"right", 8}, {"top", 6}, {"bottom", foot}}},
 		{"xAxis", x},
 		{"yAxis", obj{{"type", "value"}, {"show", false}, {"scale", true}}},
 		{"series", []any{line}},
@@ -166,12 +192,13 @@ func (p csvPlot) sparklines(ask csvAsk, counted string, read []string, leftOut [
 	}
 	set := ask.carried(0)
 	rest := set.fields()
+	foot := markFoot(*set.width.v, *set.height.v)
 	texts := make([]string, len(p.ys))
 	var files []report.File
 	for c, stem := range fileNames(p.asWrittenNames(names)) {
 		one := p
 		one.ys = p.ys[c : c+1]
-		texts[c] = format(one.sparkOption())
+		texts[c] = format(one.sparkOption(foot))
 		files = append(files, report.File{Name: stem + ".json", Text: bodyText(texts[c], rest)})
 	}
 	notes := []string{fmt.Sprintf("sparkline of %s by %s (%s), %s", strings.Join(p.asWrittenNames(names), ", "), p.t.asWritten(p.xi), p.along(), counted)}
@@ -180,7 +207,7 @@ func (p csvPlot) sparklines(ask csvAsk, counted string, read []string, leftOut [
 		notes = append(notes, p.t.sameDates(p.xi, false)...)
 	}
 	notes = append(notes, fmt.Sprintf("laid out for %d by %d, which the file carries, so render draws it so with no -w or -h; "+
-		"the %d pixels at its foot are kept clear, for the mark drawn there without an account", *set.width.v, *set.height.v, sparkFoot))
+		"the %d pixels at its foot are kept clear, for the mark drawn there without an account", *set.width.v, *set.height.v, foot))
 	var thinned []string
 	texts[0], thinned = ask.thinnedToDraw(texts[0], true)
 	notes = append(notes, thinned...)

@@ -196,12 +196,12 @@ func shortNumber(v float64, mark rune, from float64) (string, bool) {
 }
 
 // tileOption is the number tile of text at width by height: the number
-// alone, centred, as the number-tile example draws it, 30 high at 200
-// by 60, with the foot kept clear for the mark drawn there without an
-// account. Its size goes with the height above that foot, but that a
-// number too long for the width is drawn smaller, to fit it.
+// alone, centred, as the number-tile example draws it, three quarters of
+// the height above the foot kept clear for the mark drawn there without
+// an account, as a sparkline's beside it is (markFoot): 32 high at 200
+// by 60. A number too long for the width is drawn smaller, to fit it.
 func tileOption(text string, width, height int) obj {
-	room := max(height-sparkFoot, 12)
+	room := max(height-markFoot(width, height), 12)
 	size := min(room*3/4, tileFit(text, width))
 	top := room*3/20 + (room*3/4-size)/2
 	return obj{{"title", obj{{"text", text}, {"left", "center"}, {"top", top}, {"textStyle", obj{{"fontSize", size}}}}}}
@@ -297,7 +297,7 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 			beside, strings.Join(shortened, ", "), map[bool]string{true: "it", false: "them"}[len(shortened) == 1]))
 	}
 	notes = append(notes, fmt.Sprintf("laid out for %d by %d, which the file carries, so render draws it so with no -w or -h; "+
-		"the %d pixels at its foot are kept clear, for the mark drawn there without an account", *set.width.v, *set.height.v, sparkFoot))
+		"the %d pixels at its foot are kept clear, for the mark drawn there without an account", *set.width.v, *set.height.v, markFoot(*set.width.v, *set.height.v)))
 	notes, aside := csvAside(notes, 1)
 	rep := report.Report{Option: json.RawMessage(texts[0]), Text: texts[0], Aside: aside, Warnings: leftOut, Notes: notes}
 	if len(leftOut) > 0 {
