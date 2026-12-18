@@ -32,7 +32,123 @@ func (a csvAsk) pricesMistake() string {
 	case a.drawdown && (a.kind == "pie" || a.kind == "number" || a.kind == "sankey" || a.kind == "treemap" || a.kind == "likert"):
 		return fmt.Sprintf("--drawdown draws each column's fall from its highest so far along x, and --type %s has none", a.kind)
 	}
-	return ""
+	return a.changeMistake()
+}
+
+// changeMistake is what is wrong with --change as it was given with the
+// rest, or "": it is a column's own steps along x, which the others
+// below draw otherwise.
+func (a csvAsk) changeMistake() string {
+	other := ""
+	switch {
+	case !a.change:
+		return ""
+	case a.drawdown:
+		other = "--drawdown its fall from its highest so far"
+	case a.rebase != 0:
+		other = "--rebase an index from its first, whose changes are its own"
+	case a.rolling > 0:
+		other = "--rolling its means"
+	case a.kind == "pie" || a.kind == "number" || a.kind == "sankey" || a.kind == "treemap" || a.kind == "likert" || a.kind == "heatmap" || a.kind == "calendar":
+		return fmt.Sprintf("--change draws each row's change from the row before along x, and --type %s has no such rows: --type bar, or line", a.kind)
+	default:
+		return ""
+	}
+	return "--change draws each row's change from the row before, and " + other + ": give one"
+}
+
+// changed is t with each of the columns ys as each row's change from
+// the row before along x, in percent (--change, t444), the first none,
+// nor one whose row before has no number, or 0, whose change has no
+// percent; and a note of the largest rise and fall: a month's return
+// from month-end prices was worked out in a script. The rows are in x's
+// order, as --rolling takes them.
+func (t *csvTable) changed(xi int, ys []int) (*csvTable, string) {
+	out := *t
+	out.header = slices.Clone(t.header)
+	out.numbers = slices.Clone(t.numbers)
+	out.rows = make([][]string, len(t.rows))
+	for r, row := range t.rows {
+		out.rows[r] = slices.Clone(row)
+	}
+	var rise, fall changeAt
+	var fromZero []string
+	for _, i := range ys {
+		texts, up, down, zero := t.changes(i)
+		for r, text := range texts {
+			out.rows[r][i] = text
+		}
+		if up.found && (!rise.found || up.v > rise.v) {
+			rise = up
+		}
+		if down.found && (!fall.found || down.v < fall.v) {
+			fall = down
+		}
+		for _, r := range zero {
+			fromZero = append(fromZero, strings.TrimSpace(t.rows[r][xi]))
+		}
+		out.header[i] = t.header[i] + " (change)"
+		// Made by csv, as a ratio is: its labels to every place
+		// (everyPlace), where -0.7 beside -0.96 read as another precision.
+		out.numbers[i] = columnNumbers{mark: '.', percent: true, fixed: true}
+	}
+	note := "each bar is its row's change from the row before, in percent, the first row none (--change)"
+	var said []string
+	for _, s := range []struct {
+		changeAt
+		what, sign string
+	}{{rise, "rise", "+"}, {fall, "fall", ""}} {
+		if s.found {
+			said = append(said, fmt.Sprintf("the largest %s, %s's %s%s%%, at %s", s.what, t.header[s.i], s.sign, formatNumber(s.v), cmp.Or(strings.TrimSpace(t.rows[s.r][xi]), "its row")))
+		}
+	}
+	if len(said) > 0 {
+		note += ": " + strings.Join(said, "; ")
+	}
+	if len(fromZero) > 0 {
+		// A bar not drawn is said: from 0, a change has no percent.
+		note += fmt.Sprintf("; none at %s, whose row before is 0, from which a change has no percent", listed(firstFew(fromZero, 4)))
+	}
+	return &out, note
+}
+
+// changeAt is a column's change at a row, where found: the largest rise or
+// fall, kept as its row and column, not a value a row.
+type changeAt struct {
+	v     float64
+	r, i  int
+	found bool
+}
+
+// changes is column i's change at each row from the row before, as its
+// cell writes it, "" for none; its largest rise and fall; and the rows
+// whose row before is 0, from which a change has no percent. Against the
+// size of the one before: -10 to -5 is a rise of 50%, where v over it
+// less 1 said a fall. A change with no finite percent (1e-300 to 1e300)
+// is none, not +Inf.
+func (t *csvTable) changes(i int) (texts []string, rise, fall changeAt, fromZero []int) {
+	texts = make([]string, len(t.rows))
+	before, has := 0.0, false
+	for r, row := range t.rows {
+		v, gap, ok := t.cell(i, row[i])
+		number := ok && !gap
+		change := roundTo((v-before)/math.Abs(before)*100, 2) + 0
+		switch {
+		case !number || !has:
+		case before == 0:
+			fromZero = append(fromZero, r)
+		case !math.IsInf(change, 0) && !math.IsNaN(change):
+			texts[r] = formatNumber(change)
+			if change > 0 && (!rise.found || change > rise.v) {
+				rise = changeAt{change, r, i, true}
+			}
+			if change < 0 && (!fall.found || change < fall.v) {
+				fall = changeAt{change, r, i, true}
+			}
+		}
+		before, has = v, number
+	}
+	return texts, rise, fall, fromZero
 }
 
 // periodHow is how --every puts a period's rows into one: their sum, by

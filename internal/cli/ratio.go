@@ -249,5 +249,10 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		t, down = t.drawnDown(xi, ys)
 		notes = append(notes, down)
 	}
+	if bad == nil && ask.change {
+		var change string
+		t, change = t.changed(xi, ys)
+		notes = append(notes, change)
+	}
 	return t.afterLead(xi, ask), ys, group, notes, bad
 }

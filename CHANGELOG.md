@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --change` draws each column as each row's change from
+  the row before, in percent, as bars, the first row none: a month's
+  return from month-end prices is `--every month --last --change`,
+  where it took a script. A change is against the size of the number
+  before, so -10 to -5 is a rise; a row after a gap has none, and so
+  does one after a 0, which stderr names. stderr says the largest rise
+  and fall.
 - `chartshot csv --type likert --sort for` and `--sort against` order
   the bars by one side's share, the most first, the middle answer in
   neither, as `--totals` writes them: `--sort desc` ranks by the share

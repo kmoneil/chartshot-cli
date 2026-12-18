@@ -173,3 +173,45 @@ func TestCSVPricesRebasedLastAndDrawnDown(t *testing.T) {
 		}
 	}
 }
+
+// --change (t444) draws each row as its change from the row before, in
+// percent, as bars, the first none: a month's return from month-end
+// prices took a script. Against the size of the one before, so -10 to
+// -5 is a rise; none after a gap, from 0 (said), or where no finite
+// percent is (1e-300 to 1e300, which was +Inf). Labelled to one
+// precision: -0.7 beside -0.96 read as another.
+func TestCSVChangeFromTheRowBefore(t *testing.T) {
+	const prices = "Date,ACME\n2026-02-27,180\n2026-02-02,150\n2026-01-30,160\n2026-01-02,200\n2025-12-31,199\n"
+	r := csvIn(prices, "--every", "month", "--last", "--change", "--labels")
+	o := chartOf(optionOf(t, r))
+	if path(t, o, "series", 0, "type") != "bar" || path(t, o, "series", 0, "name") != "ACME (change)" {
+		t.Errorf("series: %s", jsonOf(path(t, o, "series", 0)))
+	}
+	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != "[null,-19.6,12.5]" {
+		t.Errorf("returns: %s", got)
+	}
+	if got := path(t, o, "series", 0, "data", 1, "label", "formatter"); got != "-19.6%" {
+		t.Errorf("label: %v", got)
+	}
+	if !strings.Contains(r.stderr, "each bar is its row's change from the row before, in percent, the first row none (--change): the largest rise, ACME's +12.5%, at 2026-02; the largest fall, ACME's -19.6%, at 2026-01") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+	const profit = "month,profit\n2026-01,-10\n2026-02,-5\n2026-03,\n2026-04,20\n2026-05,0\n2026-06,4\n2026-07,1e-300\n2026-08,1e300\n"
+	r = csvIn(profit, "--change")
+	if got := jsonOf(numbersOf(path(t, chartOf(optionOf(t, r)), "series", 0, "data"))); got != "[null,50,null,null,-100,null,-100,null]" {
+		t.Errorf("profit: %s", got)
+	}
+	if !strings.Contains(r.stderr, "none at 2026-06, whose row before is 0, from which a change has no percent") || strings.Contains(r.stderr, "Inf") {
+		t.Errorf("profit's stderr: %s", r.stderr)
+	}
+	for args, want := range map[string]string{
+		"--change --drawdown":   "--change draws each row's change from the row before, and --drawdown its fall from its highest so far: give one",
+		"--change --rolling 2":  "--change draws each row's change from the row before, and --rolling its means: give one",
+		"--change --type pie":   "--change draws each row's change from the row before along x, and --type pie has no such rows",
+		"--change --rebase 100": "and --rebase an index from its first",
+	} {
+		if r := csvIn(prices, strings.Fields(args)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: exit %d, %s", args, r.code, r.stderr)
+		}
+	}
+}

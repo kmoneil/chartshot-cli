@@ -38,7 +38,7 @@ var csvTasks = []Task{
 	{"dates", "dates and labels along x, a time's zone, a window", "--dates, --tz, --since, --until"},
 	{"numbers", "numbers as a spreadsheet writes them", "--decimal"},
 	{"numbers", "the value axis's ends, as a score's scale", "--max, --min, --from-zero, --log"},
-	{"numbers", "a column multiplied, a rate made a count, an index", "--scale, --rebase, --drawdown"},
+	{"numbers", "a column multiplied, a rate made a count, an index", "--scale, --rebase, --drawdown, --change"},
 	{"gaps", "cells that are not numbers, or a fault's, as gaps", "--gaps, --missing"},
 	{"long", "a series for each name in a long table", "--by"},
 	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, --median, -n, --ranges, --spread, --points"},
@@ -157,7 +157,9 @@ var csvCommand = Command{
 		"--unit names the one it is in then (--unit 'k€'). --rebase 100 draws\n" +
 		"each column but x as an index from 100 at its first number, the oldest\n" +
 		"by date: two prices compared from one start. --drawdown draws each as\n" +
-		"how far it lies under its highest so far, in percent.\n" +
+		"how far it lies under its highest so far, in percent. --change draws\n" +
+		"each row as its change from the row before, in percent, as bars: a\n" +
+		"month's return, with --every month --last; the first row has none.\n" +
 		"stderr says where a column named for a rate (per_min, /s, rps) or in\n" +
 		"% is added up, by a tile, --every or --sum, and the factor.\n" +
 		"\n" +
@@ -645,6 +647,7 @@ var csvCommand = Command{
 		withN := fs.Bool("n", false, "with --mean, write under each name along x how many rows its mean is of: n = 12")
 		rebase := fs.Float64("rebase", 0, "draw each column but x as an index from `N` at its first number, the oldest where x holds dates: 100 for two prices compared from one start")
 		drawdown := fs.Bool("drawdown", false, "draw each column as how far it lies under its highest so far along x, in percent: a price's fall from its peak")
+		change := fs.Bool("change", false, "draw each column as each row's change from the row before along x, in percent, as bars: a month's return from month-end prices (--every month --last); the first row has none")
 		var scales listFlag
 		fs.Var(&scales, "scale", "multiply a column's numbers by a factor, `COLUMN=FACTOR`: requests_per_min=5 for a rate a minute in rows 5 minutes apart, ms=0.001 for seconds; a FACTOR alone, 0.001, for every column but x; more after commas, or --scale again")
 		totals := fs.Bool("totals", false, "with --type likert, write each side's total share at its end of each bar: 57% against, 30% for, the middle answer in neither")
@@ -741,10 +744,11 @@ var csvCommand = Command{
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, positive: *positive, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median || *lowHigh, median: *median, floating: *lowHigh && !*mean && !*median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.first(), averages: rolling, top: *largest,
-				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), rebase: *rebase, drawdown: *drawdown, theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
+				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), rebase: *rebase, drawdown: *drawdown, change: *change, theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
 				window: window{*since, *until}, drawn: drawn}
-			if ask.floating && ask.kind == "" {
-				// --low-high alone draws bars (floatingOption).
+			if (ask.floating || ask.change) && ask.kind == "" {
+				// --low-high alone draws bars (floatingOption), and each
+				// row's change stands alone (--change, t444).
 				ask.kind = "bar"
 			}
 			for i, m := range marked {
@@ -793,7 +797,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.colorsMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.spreadMistake(), ask.lowHighMistake(), ask.pricesMistake()); bad != "" {
+			if bad := cmp.Or(ask.changeMistake(), ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.colorsMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.spreadMistake(), ask.lowHighMistake(), ask.pricesMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep, setBad := setInReport(fromCSV(table, ask), sets)
@@ -1874,9 +1878,9 @@ type csvAsk struct {
 	// scale is --scale's COLUMN=FACTOR pairs (scaled).
 	scale string
 	// rebase is --rebase's N, 0 for none (rebased); drawdown is
-	// --drawdown (drawnDown).
-	rebase   float64
-	drawdown bool
+	// --drawdown (drawnDown), and change --change (changed).
+	rebase           float64
+	drawdown, change bool
 	// held is the columns of numbers a long table's series hold, its
 	// measures, once it is wide: uptime_pct, drawn as Nord and Sued.
 	held []string
