@@ -826,6 +826,10 @@ An option is a JSON object. Most charts need only these keys:
   leaves them out.
 - A label on one point: write that point's value as an object,
   `{"value": 872, "label": {"show": true}}`, among the plain numbers.
+- Text of two lines (`"North\nregion"` in a name, label or title) sets
+  them as close as its size, 12 px apart at 12 px type, tight in CJK:
+  `"lineHeight": 17` beside it (an `axisLabel`, a `label`, a title's
+  `textStyle`) spaces them.
 - The unit on the top number alone: `"showMaxLabel": false` in the
   value axis's `axisLabel` leaves its last number out (`showMinLabel`
   the first; `margin` sets them off the line), and on a series

@@ -46,6 +46,11 @@ notes, and will not publish a version without one (RELEASING.md).
   top number of an axis alone: `showMaxLabel: false` leaves the axis's
   own out and a `markLine` at the top writes it, now that the server
   reads `showMaxLabel`, `showMinLabel` and an axis label's `margin`.
+- The guide's `chartshot skill option` says how to space text of two
+  lines (`"North\nregion"`): the server sets the lines as close as the
+  type's size, 12 px apart at 12 px, as the reference does, and
+  `"lineHeight": 17` in an axis's `axisLabel`, a `label` or a title's
+  `textStyle` puts room between them.
 - The guide's `chartshot skill choose` says how a chart makes its
   point, as the site's own advice does: a title that says what it
   shows, the series it is about in colour and the rest grey, series

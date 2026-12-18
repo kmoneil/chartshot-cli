@@ -130,9 +130,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// the site's llms.txt does (t401), 55,450 since the unit on the top
 	// number alone, as the server reads showMaxLabel (t392), 55,650 since
 	// the edge's limit, 150 requests in 10 seconds an address (t422),
-	// 55,700 since capabilities --keys (t440).
-	if len(Text) > 55_700 {
-		t.Errorf("the guide is %d bytes, past its 55,700", len(Text))
+	// 55,700 since capabilities --keys (t440), 55,900 since two-line
+	// text's lineHeight (t453).
+	if len(Text) > 55_900 {
+		t.Errorf("the guide is %d bytes, past its 55,900", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {
