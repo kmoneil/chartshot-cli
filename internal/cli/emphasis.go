@@ -299,14 +299,40 @@ func (p csvPlot) ownLabels(data compact, texts []string, under []bool) compact {
 // underEnd is where a bar that stands under 0 has its number, past its
 // end as one over 0 has: the server puts a bar's top at the axis's line
 // for one under it, where its number stood away from its bar, and a
-// panel's under 0 wrote all of theirs over its name (t189). "" where
-// the numbers are inside the bars, of a stack, or are a target's misses;
-// and where the bars lie, whose end under 0 is by the names up the side.
+// panel's under 0 wrote all of theirs over its name (t189). Lying along
+// x, left of its end (t456): right of it, -5 and -12 stood on the side
+// of the bars over 0. Either way, one with no room past its end before
+// the axis's is written inside it (ends). "" where the numbers are
+// inside the bars, of a stack, or are a target's misses.
 func (p csvPlot) underEnd() string {
-	if p.target == nil && p.kind == "bar" {
+	switch {
+	case p.target != nil:
+		return ""
+	case p.kind == "bar":
 		return "bottom"
+	case p.kind == "bar-horizontal":
+		return "left"
 	}
 	return ""
+}
+
+// roundedUnder is the data of a series of bars with each bar under 0
+// rounded at its end, as one over 0 is (t456): the series' radius is the
+// top's, or the right's where bars lie, which the server, as the
+// reference, puts at the axis's line on a bar under 0, its end square.
+func (p csvPlot) roundedUnder(data compact) compact {
+	radius := map[string][]any{"bar": {0, 0, 4, 4}, "bar-horizontal": {4, 0, 0, 4}}[p.kind]
+	if radius == nil {
+		return data
+	}
+	out := slices.Clone(data)
+	for r, item := range data {
+		if v, _ := p.numberOf(item); math.IsNaN(v) || v >= 0 {
+			continue
+		}
+		out[r] = withKey(item, "itemStyle", setKey(objOf(keyOf(objOf(item), "itemStyle")), "borderRadius", radius))
+	}
+	return out
 }
 
 // edged is a line's data with --labels all's numbers kept on the plot:

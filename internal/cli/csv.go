@@ -3608,7 +3608,7 @@ func (p csvPlot) axisOption() obj {
 		data := p.dataOf(i)
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
 		s, data = p.labelled(s, data, i, unit)
-		data = lonePoints(kind, len(t.rows), broken(p.litBars(data), holes))
+		data = lonePoints(kind, len(t.rows), broken(p.roundedUnder(p.litBars(data)), holes))
 		series = append(series, append(p.litSeries(s), kv{"data", data}))
 	}
 	return append(o, kv{"series", append(series, p.rawSeries()...)})
@@ -3839,7 +3839,7 @@ func (p csvPlot) panelSeries() []any {
 			s = s.without("label")
 		}
 		s, data := p.labelled(s, p.dataOf(i), i, unit)
-		s = append(p.litSeries(s), kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", lonePoints(p.kind, len(t.rows), broken(p.litBars(data), holes))})
+		s = append(p.litSeries(s), kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", lonePoints(p.kind, len(t.rows), broken(p.roundedUnder(p.litBars(data)), holes))})
 		series = append(series, s)
 	}
 	return series

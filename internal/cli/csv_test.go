@@ -399,11 +399,15 @@ func TestCSVPutsDatesOnATimeAxis(t *testing.T) {
 
 // numbersOf is a series' data as its numbers: on a time axis, each
 // point's second, so that a test of what was summed reads alike on
-// either axis.
+// either axis; an item's value where it is an object, as a bar under 0
+// is for its corners (t456).
 func numbersOf(data any) []any {
 	list, _ := data.([]any)
 	out := make([]any, len(list))
 	for n, p := range list {
+		if item, ok := p.(map[string]any); ok {
+			p = item["value"]
+		}
 		out[n] = p
 		if pair, ok := p.([]any); ok && len(pair) == 2 {
 			out[n] = pair[1]
@@ -719,7 +723,7 @@ func TestCSVEachType(t *testing.T) {
 func TestCSVReadsNumbersAsTheyAreWritten(t *testing.T) {
 	r := csvIn("x;a;b\nP;\"12,500\";45%\nQ;NA;null\nR;-3.5;N/A\n")
 	o := optionOf(t, r)
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[12500,null,-3.5]` {
+	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != `[12500,null,-3.5]` {
 		t.Errorf("a: %s", got)
 	}
 	if got := jsonOf(path(t, o, "series", 1, "data")); got != `[45,null,null]` {
@@ -772,7 +776,7 @@ func TestCSVReadsEachCountrysExport(t *testing.T) {
 			"n: line 5's #DIV/0! is a formula that failed, drawn as a gap"},
 	} {
 		r := csvIn(c.csv)
-		if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); got != c.want {
+		if got := jsonOf(numbersOf(path(t, optionOf(t, r), "series", 0, "data"))); got != c.want {
 			t.Errorf("%s: %s, want %s; stderr %q", c.name, got, c.want, r.stderr)
 		}
 		if !strings.Contains(r.stderr, c.note) {
@@ -1677,8 +1681,11 @@ const negatives = "month,profit,cash,returns\n2026-01,1200,-300,-40\n2026-02,-85
 // and a panel of returns all under 0 had all six over its name. Where
 // the end has no room for it over the axis's lowest number, -75 over
 // -80 in a plot 38 px high (the last of three equal panels in 300,
-// t389), it is inside the end, as -60 is. Bars that lie,
-// and the parts of a stack, keep theirs.
+// t389), it is inside the end, as -60 is. Bars that lie have theirs left
+// of the end (t456), where they stood right of the axis's line among the
+// bars over 0; inside it where there is no room before the names, -75
+// over -80 at 400 wide. The parts of a stack keep theirs. A bar under 0
+// is rounded at its end, not at the line.
 func TestCSVWritesANumberUnderZeroPastItsBar(t *testing.T) {
 	positions := func(o map[string]any, n int) []string {
 		var out []string
@@ -1705,11 +1712,27 @@ func TestCSVWritesANumberUnderZeroPastItsBar(t *testing.T) {
 	if got := strings.Join(positions(o, 2), " "); got != "bottom bottom insideBottom bottom insideBottom bottom" {
 		t.Errorf("returns stacked, 300 high: %s", got)
 	}
-	for _, kind := range []string{"bar-horizontal", "stacked-bars"} {
-		o = chartOf(optionOf(t, csvIn(negatives, "--type", kind, "--labels")))
-		if got := strings.Join(positions(o, 1), " "); got != "- - - - - -" {
-			t.Errorf("%s: %s", kind, got)
+	o = chartOf(optionOf(t, csvIn(negatives, "--type", "stacked-bars", "--labels")))
+	if got := strings.Join(positions(o, 1), " "); got != "- - - - - -" {
+		t.Errorf("stacked-bars: %s", got)
+	}
+	o = chartOf(optionOf(t, csvIn(negatives, "--type", "bar-horizontal", "--labels")))
+	if got := strings.Join(positions(o, 1), " "); got != "left - left - left -" {
+		t.Errorf("bar-horizontal: %s", got)
+	}
+	const churn = "metric,change\nChurn,-75\nNew,20\nExpansion,15\n"
+	for width, want := range map[string]string{"600": "left - -", "400": "insideLeft - -"} {
+		o = chartOf(optionOf(t, csvIn(churn, "--type", "bar-horizontal", "-w", width)))
+		if got := strings.Join(positions(o, 0), " "); got != want {
+			t.Errorf("churn at %s wide: %s, want %s", width, got, want)
 		}
+	}
+	if got := jsonOf(path(t, o, "series", 0, "data", 0, "itemStyle")); got != `{"borderRadius":[4,0,0,4]}` {
+		t.Errorf("lying, its corners: %s", got)
+	}
+	o = chartOf(optionOf(t, csvIn(negatives, "--type", "bar", "-y", "cash")))
+	if got := jsonOf(path(t, o, "series", 0, "data", 0, "itemStyle")); got != `{"borderRadius":[0,0,4,4]}` || jsonOf(path(t, o, "series", 0, "data", 1)) != `[1769904000000,420]` {
+		t.Errorf("standing, its corners: %s", got)
 	}
 }
 

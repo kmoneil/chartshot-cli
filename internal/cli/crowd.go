@@ -175,33 +175,68 @@ func stackedLevels(values [][]float64) [][]float64 {
 // written inside them (t189): the server rounds an axis's end from its
 // lowest number, returns' -75 to -80, and past its bar -75 ran into the
 // month under it. Each axis's bars, a panel's under --split, at the
-// height of their grid on the canvas csv lays the chart out for.
+// height of their grid on the canvas csv lays the chart out for; or
+// where bars lie, its width, each number as wide as it is written: past
+// its bar's end it ran into the names up the side (t456).
 func (p csvPlot) ends(o obj) obj {
-	if p.underEnd() == "" || !p.labels {
+	// Bars of one series lying along x have their numbers unasked;
+	// insideEnds passes over a series that shows none.
+	if p.underEnd() == "" {
 		return o
 	}
-	grids, axes := listOf(keyOf(o, "grid")), listOf(keyOf(o, "yAxis"))
+	lying := p.kind == "bar-horizontal"
+	key := map[bool]string{false: "yAxis", true: "xAxis"}[lying]
+	grids, axes := listOf(keyOf(o, "grid")), listOf(keyOf(o, key))
 	series := slices.Clone(keyOf(o, "series").([]any))
-	height := float64(p.canvasHeight())
-	need := 5 + textRoom*p.textScale()
 	for a, axis := range axes {
 		g, _ := keyOf(axis, "gridIndex").(int)
 		if g >= len(grids) {
 			continue
 		}
-		on := func(s obj) bool { n, _ := keyOf(s, "yAxisIndex").(int); return n == a }
+		on := func(s obj) bool { n, _ := keyOf(s, key+"Index").(int); return n == a }
 		low, high, ok := p.axisEnds(axis, series, on)
 		if !ok {
 			continue
 		}
-		length := height - edgePixels(keyOf(grids[g], "top"), height) - edgePixels(keyOf(grids[g], "bottom"), height) - 20*p.textScale()
+		length := p.valueLength(grids[g])
+		cramped := func(v float64, text string) bool {
+			need := 5 + textRoom*p.textScale()
+			if lying {
+				need = 5 + textWidth(text, 12*p.textScale())
+			}
+			return (v-low)/(high-low)*length < need
+		}
 		for n, s := range series {
 			if on(s.(obj)) {
-				series[n] = p.insideEnds(s.(obj), func(v float64) bool { return (v-low)/(high-low)*length < need })
+				series[n] = p.insideEnds(s.(obj), cramped)
 			}
 		}
 	}
 	return setKey(o, "series", series)
+}
+
+// valueLength is how long in pixels the axis of values of the bars in
+// grid is, on the canvas csv lays the chart out for: its height less the
+// names' room under it, or where bars lie, its width less theirs beside
+// it, in a grid that holds them (barAxes), else between its edges.
+func (p csvPlot) valueLength(grid obj) float64 {
+	width, height := float64(p.canvasWidth()), float64(p.canvasHeight())
+	if p.kind != "bar-horizontal" {
+		return height - edgePixels(keyOf(grid, "top"), height) - edgePixels(keyOf(grid, "bottom"), height) - 20*p.textScale()
+	}
+	if index(grid, "containLabel") >= 0 {
+		_, length, _ := p.barAxes(grid, p.canvasWidth(), p.canvasHeight())
+		return length
+	}
+	left, right := edgePixels(keyOf(grid, "left"), width), edgePixels(keyOf(grid, "right"), width)
+	if px, ok := keyOf(grid, "left").(int); ok && p.slide && px > 16 {
+		// --slide widens an edge in pixels a third (slideGrid).
+		left = 16 + float64(px-16)*4/3
+	}
+	if px, ok := keyOf(grid, "right").(int); ok && p.slide && px > 24 {
+		right = float64(px) * 4 / 3
+	}
+	return width - left - right
 }
 
 // axisEnds is where the y axis axis ends, as given or as the server
@@ -234,21 +269,24 @@ func (p csvPlot) axisEnds(axis obj, series []any, on func(obj) bool) (low, high 
 }
 
 // insideEnds is the series s with the number of each bar under 0 whose
-// end has no room past it, as cramped says, written inside its end.
-func (p csvPlot) insideEnds(s obj, cramped func(float64) bool) obj {
+// end has no room past it, as cramped says of its number and its text,
+// written inside its end.
+func (p csvPlot) insideEnds(s obj, cramped func(v float64, text string) bool) obj {
 	label, _ := keyOf(s, "label").(obj)
 	data, ok := keyOf(s, "data").(compact)
 	if !ok || keyOf(label, "show") != true {
 		return s
 	}
+	template, _ := keyOf(label, "formatter").(string)
+	inside := map[bool]string{false: "insideBottom", true: "insideLeft"}[p.kind == "bar-horizontal"]
 	out := slices.Clone(data)
 	for r, item := range data {
 		it, ok := item.(obj)
-		if v, _ := p.numberOf(item); !ok || math.IsNaN(v) || v >= 0 || !cramped(v) {
+		if v, text := p.itemNumber(item, template); !ok || math.IsNaN(v) || v >= 0 || !cramped(v, text) {
 			continue
 		}
 		own, _ := keyOf(it, "label").(obj)
-		out[r] = setKey(slices.Clone(it), "label", setKey(slices.Clone(own), "position", "insideBottom"))
+		out[r] = setKey(slices.Clone(it), "label", setKey(slices.Clone(own), "position", inside))
 	}
 	return setKey(s, "data", out)
 }

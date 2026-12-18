@@ -128,6 +128,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --type bar-horizontal` writes a bar's number under 0
+  left of its end, or inside it where there is no room before the
+  names, where it stood right of the axis's line among the bars over 0.
+  A bar under 0, standing or lying, is rounded at its end, not at the
+  axis's line.
 - `chartshot csv --every day --mean --low-high` on a column whose name
   has an underscore (`temp_c`), or one renamed with `--name`, draws its
   band or whiskers again. Since 0.4.6 such a column lost each period's
