@@ -8,6 +8,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render`, `validate` and `url` take `--max-width` for a
+  diagram: drawn at its own width up to it, one wider scaled down to
+  it, where `-w` scales each diagram to its width, a narrow one up, and
+  a README's diagrams wanted a width each. `render *.mmd -d DIR
+  --max-width 900` does them in one call, each drawn once; `--wrap`
+  lays a long chain out to it. A link carries it as `mw`, and `chartshot
+  mcp`'s render_diagram and validate_diagram take `maxWidth`, as the
+  server's own MCP tools do.
 - `chartshot csv --rolling 15:train_loss` smooths the columns it names
   alone, more after commas, and draws the rest as they are, where every
   column drawn was smoothed: a training loss beside a validation loss as

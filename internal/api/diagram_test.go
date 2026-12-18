@@ -29,6 +29,9 @@ func TestADiagramIsSentAsWrittenWithOnlyWhatWasAsked(t *testing.T) {
 	if got, want := string(every.body()), `{"source":"pie\n","format":"txt","theme":"dark","background":"transparent","width":300,"pixelRatio":1.5,"columns":40,"ascii":true}`; got != want {
 		t.Errorf("body %s, want %s", got, want)
 	}
+	if got, want := string(DiagramRequest{Source: []byte("pie\n"), MaxWidth: intp(900)}.body()), `{"source":"pie\n","maxWidth":900}`; got != want {
+		t.Errorf("a most width's body %s, want %s", got, want)
+	}
 }
 
 // A shape goes as it was asked, a string for the server to read, when
@@ -155,8 +158,11 @@ func TestDiagramLink(t *testing.T) {
 		"a shape":         {DiagramRequest{Source: []byte(hello), Background: "#fff", Shape: "16:9"}, false, base + "/v1/diagram.png?bg=%23fff&shape=16:9&d=" + d},
 		"a shape, odd":    {DiagramRequest{Source: []byte(hello), Format: "svg", Shape: "a&b 1"}, false, base + "/v1/diagram.svg?shape=a%26b%201&d=" + d},
 		"a shape as text": {DiagramRequest{Source: []byte(hello), Format: "txt", Shape: "16:9"}, false, base + "/v1/diagram.txt?d=" + d},
-		"text":            {DiagramRequest{Source: []byte(hello), Format: "txt", Columns: intp(40), ASCII: true}, false, base + "/v1/diagram.txt?cols=40&ascii=1&d=" + d},
-		"base64":          {DiagramRequest{Source: []byte("pie\n \"a\": 1\n\n")}, true, base + "/v1/diagram.png?d=cGllCiAiYSI6IDE"},
+		// A most width (t443) is an image's, as a shape is.
+		"a most width":         {DiagramRequest{Source: []byte(hello), MaxWidth: intp(900), Wrap: true}, false, base + "/v1/diagram.png?mw=900&wrap=1&d=" + d},
+		"a most width as text": {DiagramRequest{Source: []byte(hello), Format: "txt", MaxWidth: intp(900)}, false, base + "/v1/diagram.txt?d=" + d},
+		"text":                 {DiagramRequest{Source: []byte(hello), Format: "txt", Columns: intp(40), ASCII: true}, false, base + "/v1/diagram.txt?cols=40&ascii=1&d=" + d},
+		"base64":               {DiagramRequest{Source: []byte("pie\n \"a\": 1\n\n")}, true, base + "/v1/diagram.png?d=cGllCiAiYSI6IDE"},
 	} {
 		if got := DiagramLink(base, c.r, c.b64); got != c.want {
 			t.Errorf("%s: %s\nwant %s", name, got, c.want)

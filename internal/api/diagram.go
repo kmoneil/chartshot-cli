@@ -33,6 +33,11 @@ type DiagramRequest struct {
 	PixelRatio *float64
 	Theme      string
 	Background string
+	// MaxWidth is the most width, in place of Width: a diagram wider is
+	// scaled down to it, one as wide or narrower drawn at its own width
+	// (chartshot/t225), so one value serves a README's diagrams. An
+	// image's alone, as Shape is.
+	MaxWidth *int
 	// Shape is the shape to wrap a long chain toward, its width to its
 	// height, as it was asked: "16:9", or one number. It is sent as a
 	// string for the server to read, so that what it does not read is
@@ -74,6 +79,9 @@ func (r DiagramRequest) body() []byte {
 	}
 	if r.Width != nil {
 		fmt.Fprintf(&b, `,"width":%d`, *r.Width)
+	}
+	if r.MaxWidth != nil {
+		fmt.Fprintf(&b, `,"maxWidth":%d`, *r.MaxWidth)
 	}
 	if r.PixelRatio != nil {
 		b.WriteString(`,"pixelRatio":` + strconv.FormatFloat(*r.PixelRatio, 'g', -1, 64))
@@ -316,6 +324,9 @@ func DiagramLink(base string, r DiagramRequest, asBase64 bool) string {
 			params = append(params, "ascii=1")
 		}
 	} else {
+		if r.MaxWidth != nil {
+			params = append(params, "mw="+strconv.Itoa(*r.MaxWidth))
+		}
 		if r.Shape != "" {
 			params = append(params, "shape="+strings.ReplaceAll(QueryEscape(r.Shape), "%3A", ":"))
 		}

@@ -156,7 +156,7 @@ var renderCommand = Command{
 		"a title: the chart's title or a diagram's, with the server's words for\n" +
 		"what it draws, as --html's alt is.\n" +
 		"\n" +
-		"A diagram in Mermaid (--mermaid, --wrap, --shape, --page, --legend):\n" +
+		"A diagram in Mermaid (--mermaid, --max-width, --wrap, --shape, --page):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
 		"SVG at its layout's own size, or at -w's width; --dpr, --theme (default,\n" +
@@ -164,9 +164,12 @@ var renderCommand = Command{
 		"work as they do for a chart, and\n" +
 		"-h is a chart's alone. stderr and --json say the size its smallest text\n" +
 		"shows at, in CSS pixels, which -w scales, and text shown under 8 px is a\n" +
-		"warning. --wrap lays a long chain wider than -w out again to it, in\n" +
-		"rows, where it is scaled down whole: stderr says the rows and the width\n" +
-		"reached. --shape wraps a long chain\n" +
+		"warning. --max-width 900 draws each at most 900 wide, one wider scaled\n" +
+		"down and one narrower at its own size, where -w scales each to it: one\n" +
+		"value for a README's diagrams (render *.mmd -d DIR --max-width 900).\n" +
+		"--wrap lays a long chain wider than -w (or --max-width) out again to\n" +
+		"it, in rows, where it is scaled down whole: stderr says the rows and\n" +
+		"the width reached. --shape wraps a long chain\n" +
 		"into rows, or columns, toward a shape, its width to its height: 16:9\n" +
 		"for a slide, 11:8.5 for a page on its side, or one number. It is for a\n" +
 		"flowchart, a class, state, ER or requirement diagram, drawn as an\n" +

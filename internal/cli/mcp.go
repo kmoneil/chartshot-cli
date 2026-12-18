@@ -288,6 +288,7 @@ const (
 	diagramSourceArg = `"source": {"type": "string", "description": "The diagram, in Mermaid: its first word names its type, as sequenceDiagram or flowchart."}`
 	diagramFormatArg = `"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence, flowchart and state diagrams are drawn so far."}`
 	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given. The answer says the size its smallest text shows at, in CSS pixels, and a warning says text shown under 8 px (W0135); wrap lays a long chain out to the width in place of scaling it."},
+	"maxWidth": {"type": "integer", "description": "The most width, in pixels, in place of width: a diagram wider than it is scaled down to it, one as wide or narrower drawn at its own width, so one value serves diagrams of any width. The answer says the width drawn; wrap lays a long chain out to it as to a width."},
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 8: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
 	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base", "redux-color", "redux-dark-color"], "description": "The theme: default, neutral, dark, forest, base, redux-color or redux-dark-color; default when not given."},
 	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."},
@@ -458,6 +459,7 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 		Source     *string  `json:"source"`
 		Format     string   `json:"format"`
 		Width      *int     `json:"width"`
+		MaxWidth   *int     `json:"maxWidth"`
 		PixelRatio *float64 `json:"pixelRatio"`
 		Theme      string   `json:"theme"`
 		Background string   `json:"background"`
@@ -492,6 +494,7 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 		Source:     []byte(*a.Source),
 		Format:     a.Format,
 		Width:      a.Width,
+		MaxWidth:   a.MaxWidth,
 		PixelRatio: a.PixelRatio,
 		Theme:      a.Theme,
 		Background: a.Background,

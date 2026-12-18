@@ -65,8 +65,8 @@ var validateCommand = Command{
 		"--txt checks it as text is drawn, at --cols and with --ascii: the server\n" +
 		"lays the text out, and warns when it cannot fit the columns asked.\n" +
 		"--shape and --wrap are checked as render wraps them: stderr says the\n" +
-		"shape or the width reached. Given -w, text shown under 8 px there is a\n" +
-		"warning.\n" +
+		"shape or the width reached. Given -w or --max-width, text shown under\n" +
+		"8 px there is a warning.\n" +
 		"--page and --legend are checked as render draws them: text a page\n" +
 		"prints under 6 pt is a warning, at the label that is smallest.",
 	Bind: bindValidate,

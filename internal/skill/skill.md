@@ -486,7 +486,7 @@ and `validate` read a FILE named `.mmd` or `.mermaid` as one, and any
 FILE, stdin too, with `--mermaid`.
 
 ```
-chartshot render FILE.mmd... [-o OUT | -d DIR] [--svg | --txt] [-w PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
+chartshot render FILE.mmd... [-o OUT | -d DIR] [--svg | --txt] [-w PIXELS | --max-width PIXELS] [--dpr RATIO] [--theme NAME] [--bg COLOUR]
                           [--wrap] [--shape W:H] [--dark [--dark-bg COLOUR]] [--cols COLUMNS] [--ascii] [--comment PREFIX]
                           [--strict]
 chartshot validate FILE.mmd [-w PIXELS [--wrap]] [--dpr RATIO] [--shape W:H]
@@ -529,6 +529,8 @@ chartshot render: start.mmd: its smallest text shows at 16 CSS pixels
   `default`, `neutral`, `dark`, `forest`, `base`, `redux-color` or
   `redux-dark-color` (Mermaid's newer colours, light and dark), not a
   chart's.
+- For a README's diagrams, `--max-width 900` draws each at its own size
+  up to 900, a wider one scaled down to it, where `-w` scales each.
 - For a narrow column or a phone, `-w 360 --wrap` lays a long chain
   out again to the width, in rows, where `-w` alone scales it down
   whole until its text is a few pixels: text shown under 8 px is a

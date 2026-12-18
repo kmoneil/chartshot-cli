@@ -61,7 +61,8 @@ var urlCommand = Command{
 		"A diagram in Mermaid (--mermaid, --wrap, --shape, --page, --legend, --txt):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid: its link holds its source, and draws it at its layout's\n" +
-		"own size, or at -w's width, a long chain wrapped to it (--wrap) or toward\n" +
+		"own size, or at -w's width, or at its own up to --max-width's, a long\n" +
+		"chain wrapped to it (--wrap) or toward\n" +
 		"--shape's (16:9 for a slide), printed on --page's page (a4, slide,\n" +
 		"6.5x9in), with\n" +
 		"--legend's row of a flowchart's roles. --txt links to the diagram as\n" +
