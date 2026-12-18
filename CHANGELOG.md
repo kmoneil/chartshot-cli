@@ -174,6 +174,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv` against `--target` or `--limit` draws without a
+  warning again where something misses: the server's renderer of
+  2026-12-18 warns of a series with no data, and the one that gives
+  red its place in the legend had none, so each such draw exited 4 and
+  `--strict` refused it.
 - `chartshot csv --type bar-horizontal` writes a bar's number under 0
   left of its end, or inside it where there is no room before the
   names, where it stood right of the axis's line among the bars over 0.

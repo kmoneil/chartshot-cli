@@ -3377,7 +3377,7 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 		jsonOf(path(t, o, "series", 1, "lineStyle")) != `{"color":"rgba(0,0,0,0.25)","type":"solid","width":2}` ||
 		jsonOf(path(t, o, "series", 2, "lineStyle")) != `{"color":"#6b7280","type":"dashed","width":2}` ||
 		jsonOf(path(t, o, "xAxis", 1)) != `{"max":2.5,"min":-0.5,"show":false,"type":"value"}` ||
-		jsonOf(path(t, o, "series", 3)) != `{"data":[],"itemStyle":{"color":"#d8312e","opacity":1},"name":"spend \u003e plan","type":"scatter"}` ||
+		jsonOf(path(t, o, "series", 3)) != `{"data":[{"symbolSize":0,"value":52}],"itemStyle":{"color":"#d8312e","opacity":1},"name":"spend \u003e plan","type":"scatter"}` ||
 		jsonOf(path(t, o, "legend", "data")) != `["spend","plan",{"icon":"rect","name":"spend \u003e plan"}]` {
 		t.Errorf("a column of limits: %s", jsonOf(o))
 	}

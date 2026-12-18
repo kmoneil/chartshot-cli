@@ -95,7 +95,7 @@ func (p csvPlot) floatingOption() (obj, []string, *report.Report) {
 			// Red in the legend, as one column's bars against a target
 			// have it (targetOption): a series of no bars, named for it.
 			legend = p.legendData(label, "rect")
-			series = append(series, obj{{"name", label}, {"type", "scatter"}, {"data", []any{}}, {"itemStyle", obj{{"color", missedColour}, {"opacity", 1}}}})
+			series = append(series, legendOnly(label, p.firstLow()))
 		}
 	}
 	o = setKey(o, "series", series)
@@ -239,6 +239,25 @@ func (p csvPlot) linesPastEnd(s obj, o obj) (obj, obj) {
 		o = setKey(o, "grid", setKey(grid, "right", max(right, int(widest)+12)))
 	}
 	return s, o
+}
+
+// firstLow is the first period's lowest row of the first column, where
+// a bar is drawn already, as its data writes a place: [date, low] on a
+// time axis; nil for none. A bar's half is no place on the axis.
+func (p csvPlot) firstLow() any {
+	i := p.ys[0]
+	data := p.dataOf(i)
+	for r, row := range p.t.rows {
+		lh, ok := p.t.lowHigh[p.t.header[i]][strings.TrimSpace(row[p.xi])]
+		if !ok {
+			continue
+		}
+		if pair, isPair := data[r].(compact); isPair && len(pair) == 2 {
+			return compact{pair[0], lh[0]}
+		}
+		return lh[0]
+	}
+	return nil
 }
 
 // floatingColour is the colour of the c'th column's bar of row r where

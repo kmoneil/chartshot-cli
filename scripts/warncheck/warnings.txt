@@ -1,5 +1,5 @@
 # make warncheck: what the server says of each shape csv writes (scripts/warncheck/cases)
-renderer 3c168b2
+renderer eaba109
 weekly-split -w 400 -h 300: warning yAxis[0].axisLabel: '2,000' overlaps '2,200' (4 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones (W1201)
 weekly-split -w 400 -h 300: warning yAxis[1].axisLabel: '1,300' overlaps '1,400' (5 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones (W1201)
 weekly-split -w 400 -h 300: warning yAxis[2].axisLabel: '650' overlaps '700' (5 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones (W1201)

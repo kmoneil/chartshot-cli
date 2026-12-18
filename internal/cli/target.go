@@ -711,12 +711,41 @@ func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	if label := p.missLabel(len(missed)); label != "" {
 		// At opacity 1: a scatter's are drawn at 0.8, and its swatch was
 		// paler than the red bars it names (t276).
-		out = append(out, obj{{"name", label}, {"type", "scatter"}, {"data", []any{}}, {"itemStyle", obj{{"color", missedColour}, {"opacity", 1}}}})
+		out = append(out, legendOnly(label, firstPoint(dataList(keyOf(values, "data")))))
 		icon := map[bool]string{false: "rect", true: "circle"}[points]
 		o = setKey(o, "legend", setKey(keyOf(o, "legend").(obj), "data", p.legendData(label, icon)))
 	}
 	o[len(o)-1].v = out
 	return p.withLowHigh(o), notes, nil
+}
+
+// legendOnly is a series that draws nothing, named label, which gives
+// the legend red's entry (t185), at opacity 1: a scatter's are drawn at
+// 0.8, and its swatch was paler than the red bars it names (t276). One
+// point of no size at at, a point the chart draws already, so that it
+// moves no axis: the engine warns W1128 of a series of no data since
+// eaba109, and every chart with a miss exited 4 (t461), until it passes
+// one over. No data where at is nil.
+func legendOnly(label string, at any) obj {
+	data := []any{}
+	if at != nil {
+		data = []any{obj{{"value", at}, {"symbolSize", 0}}}
+	}
+	return obj{{"name", label}, {"type", "scatter"}, {"data", data}, {"itemStyle", obj{{"color", missedColour}, {"opacity", 1}}}}
+}
+
+// firstPoint is the value of data's first item that has a number, an
+// object's own; nil for none.
+func firstPoint(data []any) any {
+	for _, item := range data {
+		if o, ok := item.(obj); ok {
+			item = keyOf(o, "value")
+		}
+		if item != nil && !isGap(item) {
+			return item
+		}
+	}
+	return nil
 }
 
 // missLabel is the legend's name for the red of a bar that misses (t185):

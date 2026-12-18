@@ -641,13 +641,14 @@ func faint(s obj) bool {
 }
 
 // drawnFor is whether the nth of the series all is drawn for another's
-// sake, and no column of the table: a legend's swatch, with no point
-// (Ausgaben > Plan), or the solid line under a target's dashed one, with
-// no name, that shows it on any colour (steppedTargets). Printed, each
-// was a column, series 2 the target's numbers again (t275).
+// sake, and no column of the table: a legend's swatch, with no point or
+// each of no size (Ausgaben > Plan, legendOnly), or the solid line under
+// a target's dashed one, with no name, that shows it on any colour
+// (steppedTargets). Printed, each was a column, series 2 the target's
+// numbers again (t275).
 func drawnFor(s obj, all []any, n int) bool {
 	data, listed := keyOf(s, "data").([]any)
-	if listed && len(data) == 0 {
+	if listed && !slices.ContainsFunc(data, func(item any) bool { return cellText(keyOf(objOf(item), "symbolSize")) != "0" }) {
 		return true
 	}
 	if _, named := keyOf(s, "name").(string); named || n+1 >= len(all) {
