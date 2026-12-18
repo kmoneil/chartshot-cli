@@ -138,9 +138,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// panels and moving average (t446), 56,350 since an axis's placeholder
 	// drawn as written (t451), 56,400 since --check-colors' palette come
 	// round again (t437), 56,500 since a map region's own colour and
-	// label (t450).
-	if len(Text) > 56_500 {
-		t.Errorf("the guide is %d bytes, past its 56,500", len(Text))
+	// label (t450), 56,600 since a time axis's first label's month
+	// (t411).
+	if len(Text) > 56_600 {
+		t.Errorf("the guide is %d bytes, past its 56,600", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

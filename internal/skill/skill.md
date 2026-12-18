@@ -819,7 +819,8 @@ An option is a JSON object. Most charts need only these keys:
   its `data`, and a `name` for the legend.
 - `xAxis` and `yAxis`, for a chart on two axes: `{"type": "category",
   "data": [...labels]}` for labels, `{"type": "value"}` for numbers,
-  `{"type": "time"}` for dates.
+  `{"type": "time"}` for dates; its `"axisLabel": {"firstLabelContext":
+  true}` names the first label's month (19 Oct, where it says 19).
 - `title`: `{"text": "...", "left": 16, "top": 14}`. A title needs room
   above the plot: `grid.top` of about 64, or 80 with a `subtext`. The
   `bars-and-line` example has a title.
