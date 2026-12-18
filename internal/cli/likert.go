@@ -531,19 +531,41 @@ func reach(given []reply, shares [][]float64) (left, right float64, favour []flo
 	return left, right, favour
 }
 
-// ranked is the questions qs in --sort's order of favour, the share of
-// answers for less the share against: desc, the best liked first; their
-// shares, exact shares and answers with them.
-func ranked(qs []int, shares, exact [][]float64, asked []int, favour []float64, order string) ([]int, [][]float64, [][]float64, []int) {
+// sideShares is each question's share of answers against and its share
+// for, the middle answer in neither, as --totals writes them.
+func sideShares(given []reply, shares [][]float64) (against, favoured []float64) {
+	for q := range shares {
+		l, r := 0.0, 0.0
+		for a, ans := range given {
+			switch ans.side {
+			case -1:
+				l += shares[q][a]
+			case 1:
+				r += shares[q][a]
+			}
+		}
+		against, favoured = append(against, l), append(favoured, r)
+	}
+	return against, favoured
+}
+
+// ranked is the questions qs in --sort's order: of favour, the share of
+// answers for less the share against, desc the best liked first; or by
+// one side's share, its most first (for, against), as --totals writes
+// it, where by favour 70, 61, 63, 55, 40 against read unsorted (t447);
+// their shares, exact shares and answers with them. side is each
+// question's share against and for (sideShares).
+func ranked(qs []int, shares, exact [][]float64, asked []int, favour []float64, side [2][]float64, order string) ([]int, [][]float64, [][]float64, []int) {
 	at := make([]int, len(qs))
 	for i := range at {
 		at[i] = i
 	}
+	key := map[string][]float64{"desc": favour, "asc": favour, "against": side[0], "for": side[1]}[order]
 	slices.SortStableFunc(at, func(a, b int) int {
 		if order == "asc" {
 			a, b = b, a
 		}
-		return cmp.Compare(favour[b], favour[a])
+		return cmp.Compare(key[b], key[a])
 	})
 	outQ, outS, outE, outA := make([]int, len(qs)), make([][]float64, len(qs)), make([][]float64, len(qs)), make([]int, len(qs))
 	for n, i := range at {
@@ -586,7 +608,8 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	left, right, _ := reach(given, shares)
 	_, _, favour := reach(given, exact)
 	if ask.sort != "" {
-		qs, shares, exact, asked = ranked(qs, shares, exact, asked, favour, ask.sort)
+		against, favoured := sideShares(given, exact)
+		qs, shares, exact, asked = ranked(qs, shares, exact, asked, favour, [2][]float64{against, favoured}, ask.sort)
 	}
 
 	var names, legend []any
@@ -660,9 +683,12 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if longest > most {
 		notes = append(notes, by.longNote(longest, most))
 	}
-	if ask.sort != "" {
+	switch ask.sort {
+	case "desc", "asc":
 		first := map[string]string{"desc": "most for", "asc": "most against"}[ask.sort]
 		notes = append(notes, fmt.Sprintf("--sort %s orders the bars by the share of answers for less the share against, the %s first: %s", ask.sort, first, said[0]))
+	case "for", "against":
+		notes = append(notes, fmt.Sprintf("--sort %s orders the bars by the share of answers %s, the middle answer in neither, the most first: %s", ask.sort, ask.sort, said[0]))
 	}
 	if tall > 0 {
 		if note := tallNote(fmt.Sprintf("%d %s", len(qs), by.bars(len(qs))), "for each bar", tall, tall, ask.slideSized(), ask.givenHeight()); note != "" {

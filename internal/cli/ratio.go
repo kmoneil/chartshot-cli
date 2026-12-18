@@ -15,8 +15,11 @@ import (
 // they were given with the rest, or "".
 func (a csvAsk) derivedMistake() string {
 	switch {
-	case a.sort != "" && a.sort != "desc" && a.sort != "asc":
-		return fmt.Sprintf("--sort takes desc, largest first, or asc, and was given `%s`", a.sort)
+	case a.sort != "" && !slices.Contains([]string{"desc", "asc", "for", "against"}, a.sort):
+		return fmt.Sprintf("--sort takes desc, largest first, or asc (with --type likert, for or against too), and was given `%s`", a.sort)
+	case (a.sort == "for" || a.sort == "against") && a.kind != "likert":
+		// One side's share is a Likert chart's alone (t447).
+		return fmt.Sprintf("--sort %s orders a Likert chart's bars by the share of answers %s, and --type likert was not given: desc or asc orders rows by their numbers", a.sort, a.sort)
 	case a.sort != "" && len(a.order) > 0 && a.kind != "likert":
 		return "--sort orders the rows by their numbers and --order by their names: give one"
 	case len(a.order) > 0 && a.every != "":

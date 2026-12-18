@@ -315,7 +315,8 @@ var csvCommand = Command{
 		"agree, Never to Always, Very poor to Excellent and more), or -y's;\n" +
 		"--order names the answers of any other scale, from least to most, and\n" +
 		"--name Q1=\"Docs are clear\" names a question, and --sort desc puts the\n" +
-		"best liked first, by the share for less the share against. --totals\n" +
+		"best liked first, by the share for less the share against; --sort for\n" +
+		"or against, the most of that side first, as --totals counts it. --totals\n" +
 		"writes each side's total at its end of a bar, 57% against and 30%\n" +
 		"for, the middle answer in neither. A blank cell is no answer. -y Q\n" +
 		"--by role draws one question by group: a bar a role, each the shares\n" +
@@ -615,7 +616,7 @@ var csvCommand = Command{
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
 		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget), or LOW,HIGH to stay within: those past it are marked")
 		fs.Var(&ratio, "ratio", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests), or --ratio again")
-		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc")
+		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc; a Likert chart's bars also for or against, the most of that side first")
 		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
 		fs.Var(&highlight, "highlight", "draw the series `NAMES` names in colour and the rest grey, comma-separated, or --highlight again; with one series drawn, the bars or slices of those names along x; on a sankey, those names and their flows")
 		var marked marks

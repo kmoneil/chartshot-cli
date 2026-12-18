@@ -3253,7 +3253,7 @@ func TestCSVDrawsAColumnAsAPercentOfAnotherAndSortsRows(t *testing.T) {
 		"no such column":  {[]string{"--ratio", "errors/reqests"}, "--ratio names `reqests`"},
 		"with -y":         {[]string{"--ratio", "errors/requests", "-y", "errors"}, "leave out -y"},
 		"with --count":    {[]string{"--ratio", "errors/requests", "--count"}, "--count counts rows"},
-		"--sort up":       {[]string{"--sort", "up"}, "--sort takes desc, largest first, or asc, and was given `up`"},
+		"--sort up":       {[]string{"--sort", "up"}, "--sort takes desc, largest first, or asc (with --type likert, for or against too), and was given `up`"},
 		"--sort, --order": {[]string{"--sort", "desc", "--order", "idle"}, "give one"},
 	} {
 		if r := csvIn(errs, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {

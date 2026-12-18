@@ -99,3 +99,27 @@ func TestCSVSaysASurveysAnswersAreForLikert(t *testing.T) {
 		t.Errorf("one answer: %s", r.stderr)
 	}
 }
+
+// --sort for and --sort against order a Likert chart's bars by one
+// side's share, the most first, the middle answer in neither, as
+// --totals writes them (t447): by favour alone the against figures read
+// 70, 61, 63, 55, 40, unsorted. Q1 is 60 for and 40 against, Q2 40 and
+// 0 with three in the middle, Q3 20 and 80. Elsewhere the words are
+// refused.
+func TestCSVLikertSortsByOneSide(t *testing.T) {
+	const answers = "id,Q1,Q2,Q3\n1,Strongly agree,Agree,Disagree\n2,Strongly agree,Agree,Disagree\n" +
+		"3,Strongly agree,Neither agree nor disagree,Disagree\n4,Strongly disagree,Neither agree nor disagree,Disagree\n" +
+		"5,Strongly disagree,Neither agree nor disagree,Agree\n"
+	for order, want := range map[string]string{"desc": `["Q2","Q1","Q3"]`, "for": `["Q1","Q2","Q3"]`, "against": `["Q3","Q1","Q2"]`} {
+		r := csvIn(answers, "--type", "likert", "--sort", order)
+		if got := jsonOf(path(t, optionOf(t, r), "yAxis", "data")); got != want {
+			t.Errorf("--sort %s: %s, want %s", order, got, want)
+		}
+		if order != "desc" && !strings.Contains(r.stderr, "--sort "+order+" orders the bars by the share of answers "+order+", the middle answer in neither, the most first") {
+			t.Errorf("--sort %s: %s", order, r.stderr)
+		}
+	}
+	if r := csvIn("x,n\na,1\nb,2\n", "--sort", "for"); r.code != exitUsage || !strings.Contains(r.stderr, "--sort for orders a Likert chart's bars by the share of answers for, and --type likert was not given") {
+		t.Errorf("not Likert: %s", r.stderr)
+	}
+}

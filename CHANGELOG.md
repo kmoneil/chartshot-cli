@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --type likert --sort for` and `--sort against` order
+  the bars by one side's share, the most first, the middle answer in
+  neither, as `--totals` writes them: `--sort desc` ranks by the share
+  for less the share against, under which the totals against read
+  unsorted.
 - `chartshot csv --low-high` without `--mean` or `--median` draws each
   period's lowest row to its highest as a bar of its own (`--every day`,
   or the rows of one name), on an axis about them, where it was refused
