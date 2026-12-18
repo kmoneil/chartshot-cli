@@ -703,7 +703,8 @@ render does; the option is then not kept.
 - `--every week` (`day`, `month`, `quarter`, `year`) sums each column
   over each period, a part one at either end left out;
   `--mean` averages. `--rolling 7` draws a 7-day mean, the numbers
-  faint behind it. `--since 2026-10` and `--until` draw a window of
+  faint behind it (`15:train_loss` that column alone; in panels too).
+  `--since 2026-10` and `--until` draw a window of
   the dates, the means taken over the whole file. An option past 64
   KB is refused without an account: stderr says so.
 

@@ -68,7 +68,6 @@ func TestCSVRollingMeans(t *testing.T) {
 		{[]string{"--rolling", "1"}, "so N is 2 or more, and was given 1"},
 		{[]string{"--rolling", "2", "--type", "bar"}, "--type bar is not a line"},
 		{[]string{"--rolling", "2", "--target", "2"}, "--rolling draws means, and --target"},
-		{[]string{"--rolling", "2", "--split"}, "--split puts each series in a panel"},
 		{[]string{"--rolling", "9"}, "--rolling 9 is a mean of 9 rows, and stdin has 3"},
 	} {
 		if r := csvIn(two, c.args...); r.code != exitUsage || !strings.Contains(r.stderr, c.want) {
@@ -133,5 +132,33 @@ func TestCSVRollingSmoothsTheColumnsItNames(t *testing.T) {
 		if r := csvIn(losses, strings.Fields(args)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
 			t.Errorf("%s: exit %d, %s", args, r.code, r.stderr)
 		}
+	}
+}
+
+// --rolling in panels (t446): a long table's runs, --by run with two
+// -y, a smoothed panel each, where it was refused ('draws the means on
+// one chart'); and --split's. Each mean in its run's panel, named for
+// its measure as the legend has it, its numbers faint behind it there:
+// named for its mean, every run's fell into the first panel.
+func TestCSVRollingInPanels(t *testing.T) {
+	const runs = "step,run,train,val\n0,a,2.0,2.1\n1,a,1.8,2.0\n2,a,1.6,1.9\n0,b,2.2,2.3\n1,b,1.7,2.0\n2,b,1.5,1.8\n"
+	o := chartOf(optionOf(t, csvIn(runs, "--by", "run", "-y", "train,val", "--rolling", "2")))
+	var got []string
+	for _, s := range path(t, o, "series").([]any) {
+		faint := path(t, s, "lineStyle", "opacity") != nil
+		got = append(got, fmt.Sprintf("%v@%v%s", path(t, s, "name"), path(t, s, "xAxisIndex"), map[bool]string{true: " faint"}[faint]))
+	}
+	if want := "train@0 val@0 train@1 val@1 train@0 faint val@0 faint train@1 faint val@1 faint"; strings.Join(got, " ") != want {
+		t.Errorf("series: %s\nwant %s", strings.Join(got, " "), want)
+	}
+	// A measure named: smoothed in each run's panel, val as logged.
+	o = chartOf(optionOf(t, csvIn(runs, "--by", "run", "-y", "train,val", "--rolling", "2:train")))
+	if n := len(path(t, o, "series").([]any)); n != 6 || path(t, o, "series", 4, "name") != "train" || path(t, o, "series", 5, "xAxisIndex") != float64(1) {
+		t.Errorf("train in each panel: %s", jsonOf(path(t, o, "series")))
+	}
+	const wide = "step,train,val\n0,2.0,2.1\n1,1.8,2.0\n2,1.6,1.9\n"
+	o = chartOf(optionOf(t, csvIn(wide, "--split", "--rolling", "2:train")))
+	if n := len(path(t, o, "grid").([]any)); n != 2 || path(t, o, "series", 2, "yAxisIndex") != float64(0) {
+		t.Errorf("--split: %d panels, %s", n, jsonOf(path(t, o, "series")))
 	}
 }

@@ -108,21 +108,24 @@ func (a csvAsk) rollingMistake() string {
 		return "--rolling draws each series as a line of its means, and --type " + a.kind + " is not a line: give --type line, or leave --type out"
 	case a.target != "" || a.limit != "":
 		return "--rolling draws means, and --target and --limit mark the numbers that miss, which a mean is not: draw the target without --rolling"
-	case a.split:
-		return "--rolling draws the means on one chart, and --split puts each series in a panel: leave one out"
 	}
 	return ""
 }
 
 // rollingColumns is the columns of ys --rolling N:COLUMN names, by place,
-// or ys where it names none; a refusal of a name t has not, or one not
-// drawn, which a mean of would draw nothing.
-func (t *csvTable) rollingColumns(ys []int, names []string) ([]int, *report.Report) {
+// or ys where it names none: of a long table's (group), a measure's in
+// every name's panel, train (a) and train (b) for train. A refusal of a
+// name t has not, or one not drawn, which a mean of would draw nothing.
+func (t *csvTable) rollingColumns(ys []int, names []string, group *grouping) ([]int, *report.Report) {
 	if len(names) == 0 {
 		return ys, nil
 	}
 	var out []int
 	for _, name := range names {
+		if each := t.measureColumns(ys, name, group); len(each) > 0 {
+			out = append(out, each...)
+			continue
+		}
 		i, bad := t.column("--rolling", name)
 		if bad != nil {
 			return nil, bad
@@ -137,6 +140,21 @@ func (t *csvTable) rollingColumns(ys []int, names []string) ([]int, *report.Repo
 	return out, nil
 }
 
+// measureColumns is the columns of ys that hold group's measure name, a
+// column of a long table's, in each name's panel; none without one.
+func (t *csvTable) measureColumns(ys []int, name string, group *grouping) []int {
+	if group == nil {
+		return nil
+	}
+	var out []int
+	for _, i := range ys {
+		if _, k := group.of(t.header[i]); k >= 0 && group.measures[k] == name {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
 // rolled is t with each of the columns ys the mean of its last n rows
 // (t223), named for it, visits (7-day mean), and the table it was made
 // from kept as unrolled, whose numbers are drawn faint behind. A
@@ -147,10 +165,7 @@ func (t *csvTable) rollingColumns(ys []int, names []string) ([]int, *report.Repo
 // the week's rhythm, a loss by step, a stock's price. named is whether
 // --rolling named ys, which the note names then, the rest drawn as
 // they are (t446).
-func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split, named bool) (*csvTable, []string, *report.Report) {
-	if split {
-		return nil, nil, csvUsage("--rolling draws the means on one chart, and a long table's measures are drawn in a panel for each name: give -y one column")
-	}
+func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, named bool) (*csvTable, []string, *report.Report) {
 	if n > len(t.rows) {
 		return nil, nil, csvUsage("--rolling %d is a mean of %d rows, and %s has %d", n, n, t.shown, len(t.rows))
 	}
@@ -337,7 +352,8 @@ func (p csvPlot) spanned() *csvTable {
 // rawSeries is the series of p's numbers as the file has them, before
 // --rolling made them means: a thin line each, faint, under its mean and
 // named as it is, so that the server colours it as its mean and the
-// legend has the one name for both. nil without --rolling.
+// legend has the one name for both; in panels on its panel's axes, as
+// its mean, a smoothed run's panel each (t446). nil without --rolling.
 func (p csvPlot) rawSeries() []any {
 	raw := p.t.unrolled
 	if raw == nil {
@@ -347,15 +363,18 @@ func (p csvPlot) rawSeries() []any {
 	q.t = raw
 	holes, _ := q.holes()
 	var series []any
-	for _, i := range p.ys {
+	for c, i := range p.ys {
 		if p.t.header[i] == raw.header[i] {
 			// Not smoothed (--rolling N:COLUMN): drawn as it is, once.
 			continue
 		}
-		series = append(series, obj{
-			{"name", p.t.header[i]}, {"type", "line"}, {"showSymbol", false},
-			{"lineStyle", obj{{"width", 1}, {"opacity", rawOpacity}}}, {"z", 1}, {"data", broken(q.dataOf(i), holes)},
-		})
+		name, panel := p.t.header[i], obj(nil)
+		if p.split {
+			name, panel = p.seriesName(c), obj{{"xAxisIndex", p.panelOf(c)}, {"yAxisIndex", p.panelOf(c)}}
+		}
+		s := obj{{"name", name}, {"type", "line"}, {"showSymbol", false},
+			{"lineStyle", obj{{"width", 1}, {"opacity", rawOpacity}}}, {"z", 1}}
+		series = append(series, slices.Concat(s, panel, obj{{"data", broken(q.dataOf(i), holes)}}))
 	}
 	return series
 }

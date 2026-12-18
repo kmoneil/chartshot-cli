@@ -245,6 +245,8 @@ var csvCommand = Command{
 		"rows a 7-point mean. A gap in a window is left out of its mean.\n" +
 		"--rolling 15:train_loss smooths that column alone, more after\n" +
 		"commas, and draws the rest as they are: a validation loss as logged.\n" +
+		"In panels, --split's or --by's with two -y (a run each), each panel's\n" +
+		"are smoothed, and train_loss names a long table's in every panel.\n" +
 		"\n" +
 		"Names (--name, --title, --subtitle, --footnote):\n" +
 		"A series is named for its column, and the chart for its one series,\n" +
@@ -3782,7 +3784,8 @@ func (p csvPlot) splitOption() (obj, panels) {
 		grids = append(grids, layout.grid(n, left, p.rightEdge()))
 		yAxes = append(yAxes, p.panelValues(n, layout, left, one))
 	}
-	series := p.panelSeries()
+	// --rolling's faint numbers behind each panel's means (t446).
+	series := append(p.panelSeries(), p.rawSeries()...)
 	if p.lying() {
 		return append(o, kv{"grid", grids}, kv{"xAxis", yAxes}, kv{"yAxis", p.panelAxes(layout)}, kv{"series", series}), layout
 	}
@@ -3969,8 +3972,18 @@ func (p csvPlot) panelOf(c int) int {
 	if p.groups == nil {
 		return c
 	}
-	n, _ := p.groups.of(p.t.header[p.ys[c]])
+	n, _ := p.groups.of(p.groupHeader(p.ys[c]))
 	return max(n, 0)
+}
+
+// groupHeader is column i's name as a long table's grouping knows it:
+// its own, before --rolling named it for its mean (t446), which put
+// every run's means in the first panel.
+func (p csvPlot) groupHeader(i int) string {
+	if raw := p.t.unrolled; raw != nil && i < len(raw.header) {
+		return raw.header[i]
+	}
+	return p.t.header[i]
 }
 
 // firstOfPanel is whether the series c is the first drawn in its panel:
@@ -4025,7 +4038,7 @@ func (p csvPlot) seriesName(c int) string {
 	if p.groups == nil {
 		return h
 	}
-	if _, k := p.groups.of(h); k >= 0 {
+	if _, k := p.groups.of(p.groupHeader(p.ys[c])); k >= 0 {
 		return p.groups.measures[k]
 	}
 	return h

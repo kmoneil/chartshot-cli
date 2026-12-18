@@ -242,8 +242,8 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		t.lead = t.leading(xi, ask)
 		var rolling []string
 		var smoothed []int
-		if smoothed, bad = t.rollingColumns(ys, ask.rollOnly); bad == nil {
-			t, rolling, bad = t.rolled(xi, smoothed, xKind, ask.rolling, group != nil, len(ask.rollOnly) > 0)
+		if smoothed, bad = t.rollingColumns(ys, ask.rollOnly, group); bad == nil {
+			t, rolling, bad = t.rolled(xi, smoothed, xKind, ask.rolling, len(ask.rollOnly) > 0)
 		}
 		notes = append(notes, rolling...)
 	}
