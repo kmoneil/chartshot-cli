@@ -693,7 +693,7 @@ render does; the option is then not kept.
   chart from the file's numbers (a total that does not match, a gap),
   and when series on one axis differ in unit (%, $), or one under a
   tenth of another reads flat. `--split` then puts each in its own panel, with its own axis
-  (line or bar, 2 to 12), stacked as tall as they need (the file carries
+  (line, bar or bar-horizontal, 2 to 12), stacked as tall as they need (the file carries
   it), or side by side if csv's `-w` and `-h` (or `--slide`) are wide;
   past four in rows, `--across N` to a row, small multiples if narrow;
   `--same-scale` gives them one scale.

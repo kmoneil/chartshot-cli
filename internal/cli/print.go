@@ -1002,7 +1002,9 @@ func panelHeads(o obj, all []any) []string {
 }
 
 // panelName is the name of the panel s is drawn in, its y axis's, where
-// there are two or more of them.
+// there are two or more of them: its numbers' axis, or its names' where
+// its bars lie along x (csv --split --type bar-horizontal), which headed
+// South's visits visits [3].
 func panelName(o, s obj) string {
 	list := anyList(keyOf(o, "yAxis"))
 	at, _ := strconv.Atoi(cellText(keyOf(s, "yAxisIndex")))
@@ -1010,7 +1012,13 @@ func panelName(o, s obj) string {
 		return ""
 	}
 	axis := objOf(list[at])
-	if name, ok := keyOf(axis, "name").(string); ok && keyOf(axis, "type") == "value" {
+	name, ok := keyOf(axis, "name").(string)
+	if !ok {
+		return ""
+	}
+	xs := anyList(keyOf(o, "xAxis"))
+	x, _ := strconv.Atoi(cellText(keyOf(s, "xAxisIndex")))
+	if keyOf(axis, "type") == "value" || x < len(xs) && keyOf(objOf(xs[x]), "type") == "value" {
 		return name
 	}
 	return ""

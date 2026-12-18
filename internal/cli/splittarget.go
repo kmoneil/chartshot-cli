@@ -17,11 +17,13 @@ import (
 // (held), a long line red past it and each stretch past it in a red
 // band (stretches); and a note for each panel of what misses, by its
 // column's name. Panels on one scale keep one, reaching the target's
-// number in all where it reaches past one's.
+// number in all where it reaches past one's. Bars lying along x have
+// their numbers' axis along the bottom, and the line up each panel.
 func (p csvPlot) targetPanels(o obj, l panels) (obj, []string) {
 	g := *p.target
+	valueAxis := map[bool]string{false: "yAxis", true: "xAxis"}[p.lying()]
 	series := slices.Clone(keyOf(o, "series").([]any))
-	yAxes := slices.Clone(keyOf(o, "yAxis").([]any))
+	yAxes := slices.Clone(keyOf(o, valueAxis).([]any))
 	bars := !lineKind(p.kind)
 	var maps []any
 	var notes []string
@@ -29,9 +31,9 @@ func (p csvPlot) targetPanels(o obj, l panels) (obj, []string) {
 		one := p
 		one.ys, one.split = []int{i}, false
 		n := p.panelOf(c)
-		axis := obj{{"yAxis", yAxes[n]}}
-		s := append(slices.Clone(series[c].(obj)), g.marks("yAxis", false, one.roomUnder(axis, "yAxis", bars))...)
-		yAxes[n] = keyOf(one.reaching(axis, "yAxis", bars), "yAxis")
+		axis := obj{{valueAxis, yAxes[n]}}
+		s := append(slices.Clone(series[c].(obj)), g.marks(valueAxis, p.lying(), one.roomUnder(axis, valueAxis, bars))...)
+		yAxes[n] = keyOf(one.reaching(axis, valueAxis, bars), valueAxis)
 		name := p.t.header[i] + ": "
 		if bars || keyOf(s, "showSymbol") == true {
 			data, missed, _, _, _ := one.held()
@@ -60,7 +62,7 @@ func (p csvPlot) targetPanels(o obj, l panels) (obj, []string) {
 	if p.sameScale || l.compact {
 		yAxes = oneReach(yAxes)
 	}
-	o = setKey(setKey(o, "series", series), "yAxis", yAxes)
+	o = setKey(setKey(o, "series", series), valueAxis, yAxes)
 	if len(maps) > 0 {
 		o = append(o[:len(o)-1:len(o)-1], kv{"visualMap", maps}, o[len(o)-1])
 	}

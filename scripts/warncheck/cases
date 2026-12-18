@@ -98,3 +98,8 @@ four|trials-parallel|trials.csv --type parallel --log lr,decay
 four|trials-parallel-titled|trials.csv --type parallel --title Trials -y batch,dropout,layers,accuracy
 four|trees-labels-all|trees.csv --labels all
 four|plans-labels-all|plans.csv --type line-stacked --labels all
+four|services-split-hbar|services.csv --split --type bar-horizontal
+four|services-split-hbar-limit|services.csv -y client_errors,server_errors --split --type bar-horizontal --limit 1000 --labels
+four|neg-names-split-hbar|neg-names.csv --split --type bar-horizontal --labels
+four|regions-by-hbar|regions.csv --by region -y sales,costs --type bar-horizontal
+small|services-split-hbar|services.csv --split --type bar-horizontal

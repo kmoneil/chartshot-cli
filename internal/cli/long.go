@@ -360,7 +360,7 @@ func (g *grouping) mistake(ask csvAsk) *report.Report {
 	switch {
 	case len(g.names) > maxPanels:
 		return csvUsage("%s, up to %d, and it holds %d (%s): give -y one of them, for a series each", asked, maxPanels, len(g.names), shortList(g.names))
-	case ask.kind != "" && ask.kind != "line" && ask.kind != "bar":
+	case ask.kind != "" && ask.kind != "line" && ask.kind != "bar" && ask.kind != "bar-horizontal":
 		return csvUsage("%s, as lines or bars, and --type is %s: give -y one of them, for a series each", asked, ask.kind)
 	}
 	return nil

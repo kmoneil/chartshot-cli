@@ -2431,8 +2431,8 @@ func TestCSVSplitMistakes(t *testing.T) {
 		args []string
 		want string
 	}{
-		{signupsCSV, []string{"--split", "--type", "line-stacked"}, "--split takes --type line or bar, and was given line-stacked: a stack is one whole"},
-		{signupsCSV, []string{"--split", "--type", "pie", "-y", "free"}, "--split takes --type line or bar, and was given pie"},
+		{signupsCSV, []string{"--split", "--type", "line-stacked"}, "--split takes --type line, bar or bar-horizontal, and was given line-stacked: a stack is one whole"},
+		{signupsCSV, []string{"--split", "--type", "pie", "-y", "free"}, "--split takes --type line, bar or bar-horizontal, and was given pie"},
 		{signupsCSV, []string{"--split", "-y", "pro"}, "--split puts each series in its own panel, and there is one to draw, pro"},
 		{thirteen, []string{"--split"}, "--split draws up to 12 panels, and 13 series are to be drawn (a, b, c, d, e, f, g, h, i, j, k, l, m): give -y up to 12 of them"},
 	} {

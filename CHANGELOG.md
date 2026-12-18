@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --split --type bar-horizontal` draws each panel's bars
+  lying along x, for long names: the names flat up the panel's side,
+  its numbers under it and its name over it. Side by side, the first
+  column's names are each row's. `--by`'s panels take it too;
+  `--target` and `--limit` run their line up each panel, and `--labels`
+  keeps room past the longest bar for its number. `--split` refused
+  it, and long names under upright bars were turned or left out.
 - `chartshot capabilities --keys PATH` lists the keys the object at
   `PATH` reads, as the server reads them, and which of them are
   objects with keys of their own: `--keys title.textStyle`, `--keys
