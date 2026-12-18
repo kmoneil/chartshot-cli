@@ -100,3 +100,38 @@ func TestCSVRollingSaysASparseColumnsMeansAreOfFew(t *testing.T) {
 		t.Errorf("a full column said: %s", r.stderr)
 	}
 }
+
+// --rolling N:COLUMN smooths the columns it names alone (t446): a
+// training loss smoothed beside a validation loss logged as it was took
+// a script. The rest are drawn once, as they are; a faint copy is drawn
+// behind the smoothed alone, and --highlight fades each as its column.
+func TestCSVRollingSmoothsTheColumnsItNames(t *testing.T) {
+	const losses = "step,train_loss,val_loss\n0,2.0,2.1\n1,1.8,\n2,1.9,1.9\n3,1.5,\n4,1.6,1.7\n5,1.2,\n"
+	r := csvIn(losses, "--rolling", "3:train_loss")
+	o := chartOf(optionOf(t, r))
+	var names []string
+	for _, s := range path(t, o, "series").([]any) {
+		names = append(names, path(t, s, "name").(string))
+	}
+	if got := strings.Join(names, " | "); got != "train loss (3-point mean) | val loss | train loss (3-point mean)" {
+		t.Errorf("series: %s", got)
+	}
+	if got := jsonOf(numbersOf(path(t, o, "series", 1, "data"))); got != "[2.1,null,1.9,null,1.7,null]" {
+		t.Errorf("val loss as logged: %s", got)
+	}
+	if !strings.Contains(r.stderr, "--rolling 3: each point of train_loss is the mean of its row and the 2 before it") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+	o = chartOf(optionOf(t, csvIn(losses, "--rolling", "3:train_loss", "--highlight", "val_loss")))
+	if path(t, o, "series", 0, "itemStyle", "color") != fadedColour || path(t, o, "series", 2, "itemStyle", "color") != fadedColour || path(t, o, "series", 1, "itemStyle") != nil {
+		t.Errorf("--highlight: %s", jsonOf(path(t, o, "series")))
+	}
+	for args, want := range map[string]string{
+		"--rolling 3:nope":                   "--rolling names `nope`",
+		"--rolling 3:val_loss -y train_loss": "--rolling names val_loss, which is not drawn",
+	} {
+		if r := csvIn(losses, strings.Fields(args)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: exit %d, %s", args, r.code, r.stderr)
+		}
+	}
+}

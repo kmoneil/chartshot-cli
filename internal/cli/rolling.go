@@ -42,6 +42,47 @@ func (w *windows) Set(s string) error {
 	return nil
 }
 
+// rollingFlag is --rolling as given: its Ns, and the columns it names,
+// N:COLUMN, more after commas, where it smooths those alone (t446):
+// --rolling 15:train_loss beside a validation loss logged as it was.
+type rollingFlag struct {
+	ns      windows
+	columns []string
+}
+
+// String is the flag as --rolling takes it.
+func (f *rollingFlag) String() string {
+	switch {
+	case f == nil:
+		return ""
+	case len(f.columns) == 0:
+		return f.ns.String()
+	}
+	return f.ns.String() + ":" + strings.Join(f.columns, ",")
+}
+
+// Set reads one --rolling: Ns after commas, or N:COLUMN and its columns
+// after commas.
+func (f *rollingFlag) Set(s string) error {
+	for part := range strings.SplitSeq(s, ",") {
+		part = strings.TrimSpace(part)
+		n, column, named := strings.Cut(part, ":")
+		if !named && len(f.columns) > 0 {
+			if _, err := strconv.Atoi(part); err != nil {
+				f.columns = append(f.columns, part)
+				continue
+			}
+		}
+		if err := f.ns.Set(n); err != nil {
+			return err
+		}
+		if named {
+			f.columns = append(f.columns, strings.TrimSpace(column))
+		}
+	}
+	return nil
+}
+
 // first is the first N, 0 for none.
 func (w windows) first() int {
 	if len(w) == 0 {
@@ -54,6 +95,8 @@ func (w windows) first() int {
 func (a csvAsk) rollingMistake() string {
 	switch {
 	case a.rolling == 0:
+	case len(a.rollOnly) > 0 && a.kind == "candlestick":
+		return "--rolling N:COLUMN smooths the columns it names, and over candles it draws the close's means: give --rolling N"
 	case slices.Min(a.averages) < 2:
 		return fmt.Sprintf("--rolling N draws each point as the mean of its row and the N-1 before it, so N is 2 or more, and was given %d", slices.Min(a.averages))
 	case len(a.averages) > 2:
@@ -71,6 +114,29 @@ func (a csvAsk) rollingMistake() string {
 	return ""
 }
 
+// rollingColumns is the columns of ys --rolling N:COLUMN names, by place,
+// or ys where it names none; a refusal of a name t has not, or one not
+// drawn, which a mean of would draw nothing.
+func (t *csvTable) rollingColumns(ys []int, names []string) ([]int, *report.Report) {
+	if len(names) == 0 {
+		return ys, nil
+	}
+	var out []int
+	for _, name := range names {
+		i, bad := t.column("--rolling", name)
+		if bad != nil {
+			return nil, bad
+		}
+		if !slices.Contains(ys, i) {
+			return nil, csvUsage("--rolling names %s, which is not drawn: -y names the columns drawn, %s among them", t.header[i], t.header[i])
+		}
+		if !slices.Contains(out, i) {
+			out = append(out, i)
+		}
+	}
+	return out, nil
+}
+
 // rolled is t with each of the columns ys the mean of its last n rows
 // (t223), named for it, visits (7-day mean), and the table it was made
 // from kept as unrolled, whose numbers are drawn faint behind. A
@@ -78,8 +144,10 @@ func (a csvAsk) rollingMistake() string {
 // off as one, nor do the rows past its last number; within a window a
 // gap is left out of the mean, and a window of gaps is one. A noisy
 // series was otherwise smoothed in a script first: daily actives with
-// the week's rhythm, a loss by step, a stock's price.
-func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*csvTable, []string, *report.Report) {
+// the week's rhythm, a loss by step, a stock's price. named is whether
+// --rolling named ys, which the note names then, the rest drawn as
+// they are (t446).
+func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split, named bool) (*csvTable, []string, *report.Report) {
 	if split {
 		return nil, nil, csvUsage("--rolling draws the means on one chart, and a long table's measures are drawn in a panel for each name: give -y one column")
 	}
@@ -132,8 +200,16 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, split bool) (*c
 			left = ", the first left out"
 		}
 	}
-	note := fmt.Sprintf("--rolling %d: each point is the mean of its %s and %s%s, and the numbers themselves are drawn faint behind",
-		n, row, before, left)
+	of := ""
+	if named {
+		var names []string
+		for _, i := range ys {
+			names = append(names, t.asWritten(i))
+		}
+		of = " of " + listed(names)
+	}
+	note := fmt.Sprintf("--rolling %d: each point%s is the mean of its %s and %s%s, and the numbers themselves are drawn faint behind",
+		n, of, row, before, left)
 	if unit == "point" && xKind == "dates" {
 		note += "; the dates are not evenly apart, so each mean's " + strconv.Itoa(n) + " rows are no one length of time"
 	}
@@ -272,6 +348,10 @@ func (p csvPlot) rawSeries() []any {
 	holes, _ := q.holes()
 	var series []any
 	for _, i := range p.ys {
+		if p.t.header[i] == raw.header[i] {
+			// Not smoothed (--rolling N:COLUMN): drawn as it is, once.
+			continue
+		}
 		series = append(series, obj{
 			{"name", p.t.header[i]}, {"type", "line"}, {"showSymbol", false},
 			{"lineStyle", obj{{"width", 1}, {"opacity", rawOpacity}}}, {"z", 1}, {"data", broken(q.dataOf(i), holes)},

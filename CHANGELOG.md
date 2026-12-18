@@ -8,6 +8,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --rolling 15:train_loss` smooths the columns it names
+  alone, more after commas, and draws the rest as they are, where every
+  column drawn was smoothed: a training loss beside a validation loss as
+  logged.
 - `chartshot csv -x when:hour` takes the hour of each row's time in
   `when` as a column of its own, and `--by when:weekday` the weekday:
   `-x when:hour --by when:weekday --count --type heatmap` draws when

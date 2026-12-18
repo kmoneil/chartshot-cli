@@ -241,7 +241,10 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		// Its first rows, before --since, are taken in and not drawn.
 		t.lead = t.leading(xi, ask)
 		var rolling []string
-		t, rolling, bad = t.rolled(xi, ys, xKind, ask.rolling, group != nil)
+		var smoothed []int
+		if smoothed, bad = t.rollingColumns(ys, ask.rollOnly); bad == nil {
+			t, rolling, bad = t.rolled(xi, smoothed, xKind, ask.rolling, group != nil, len(ask.rollOnly) > 0)
+		}
 		notes = append(notes, rolling...)
 	}
 	if bad == nil && ask.drawdown {

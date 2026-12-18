@@ -720,12 +720,9 @@ func (p csvPlot) recoloured(o obj) obj {
 		}
 		series := slices.Clone(e.v.([]any))
 		// --rolling's faint series after the means, each as its mean.
-		drawn := len(p.ys)
-		if p.t.unrolled != nil {
-			drawn *= 2
-		}
-		for c := range min(len(series), drawn) {
-			if !p.lit.series[c%len(p.ys)] {
+		of := p.seriesColumns()
+		for c := range min(len(series), len(of)) {
+			if !p.lit.series[of[c]] {
 				s := series[c].(obj)
 				series[c] = setKey(s, "itemStyle", setKey(objOf(keyOf(s, "itemStyle")), "color", fadedColour))
 			}
@@ -733,6 +730,24 @@ func (p csvPlot) recoloured(o obj) obj {
 		o[i].v = series
 	}
 	return o
+}
+
+// seriesColumns is the place in ys of the column each of p's series
+// draws: each once, then under --rolling each smoothed one again, faint
+// (rawSeries), where --rolling N:COLUMN smooths some alone (t446).
+func (p csvPlot) seriesColumns() []int {
+	var of []int
+	for c := range p.ys {
+		of = append(of, c)
+	}
+	if raw := p.t.unrolled; raw != nil {
+		for c, i := range p.ys {
+			if p.t.header[i] != raw.header[i] {
+				of = append(of, c)
+			}
+		}
+	}
+	return of
 }
 
 // litSeries is a series of bars with the colour of those p.lit picks
