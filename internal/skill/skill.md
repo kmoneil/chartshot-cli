@@ -828,7 +828,8 @@ An option is a JSON object. Most charts need only these keys:
   52, "bottom": 44}`, when labels are cut off.
 - `color`: the series colours, in order; one series' own is its
   `itemStyle.color`, or its own `color` on a line, bar, pie or scatter.
-- `visualMap`: the colour scale of a heatmap or a calendar.
+- `visualMap`: the colour scale of a heatmap, a calendar or a map; a
+  map's region by `name` takes its own `itemStyle.areaColor` and `label`.
 - `errorBar` on a bar, line or scatter series: `{"data": [[low, high],
   ...]}`, a pair a point, along the value axis (`bar-error`). `--txt`
   leaves them out.
