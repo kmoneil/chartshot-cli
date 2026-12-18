@@ -108,3 +108,4 @@ four|hourly-floating|hourly.csv --every day --low-high -y p99_ms
 four|hourly-floating-range|hourly.csv --every day --low-high -y p99_ms --limit 100,200 --labels
 four|daily-floating|daily.csv --every week --low-high -y api,web
 four|prices-change|prices.csv --every week --last --change -y close --labels
+four|commits-when|commits.csv -x when:hour --by when:weekday --count --type heatmap --tz own

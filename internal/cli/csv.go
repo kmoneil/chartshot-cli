@@ -121,6 +121,10 @@ var csvCommand = Command{
 		"and a change of the clock among them is said. --tz own reads each on\n" +
 		"its own clock, as written, its zone left off: a commit log's authors'\n" +
 		"hours and days, each in their own zone.\n" +
+		"-x when:hour takes each row's hour of its time in when as a column of\n" +
+		"its own, and so does --by, of hour, weekday, month or year, each in\n" +
+		"its order, on the clock its times are read on: -x when:hour --by\n" +
+		"when:weekday --count --type heatmap draws when people work.\n" +
 		"Months drawn as labels (--type pie, --target and --limit) are written\n" +
 		"by name, in --locale's language: Mrz with de.\n" +
 		"--since 2026-10 and --until 2026-12-31 draw the rows dated within\n" +
@@ -591,7 +595,7 @@ var csvCommand = Command{
 		"says how many points went. The option is not kept: -o chart.json\n" +
 		"writes it whole, for render, url, an edit of one's own or --over.",
 	Bind: func(fs *flag.FlagSet) Run {
-		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given)")
+		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given); COLUMN:PART a part of its times, hour, weekday, month or year")
 		var y, name, ratio, highlight, order, ranges listFlag
 		fs.Var(&y, "y", "the `COLUMNS` to draw, comma-separated, or -y again (every one but x that holds numbers when not given)")
 		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise; line-stacked is filled areas, one on another)")
@@ -1913,8 +1917,18 @@ func csvUsage(format string, a ...any) *report.Report {
 
 // fromCSV is the option that draws t as ask says, with the aside on what
 // was drawn and the notes on how it will read; or the report of why it
-// cannot be drawn. Each step returns no more than its report.
+// cannot be drawn. Each step returns no more than its report. A time's
+// part that -x or --by names as a column is made one first (t445).
 func fromCSV(t *csvTable, ask csvAsk) report.Report {
+	t, ask, bad := t.withParts(ask)
+	if bad != nil {
+		return *bad
+	}
+	return fromTable(t, ask)
+}
+
+// fromTable is fromCSV of a table whose columns ask names.
+func fromTable(t *csvTable, ask csvAsk) report.Report {
 	ask = ask.byOrdered(t)
 	if ask.kind == "likert" {
 		return t.likert(ask)

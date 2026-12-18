@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv -x when:hour` takes the hour of each row's time in
+  `when` as a column of its own, and `--by when:weekday` the weekday:
+  `-x when:hour --by when:weekday --count --type heatmap` draws when
+  people work, where a script made those columns first. The parts are
+  hour, weekday, month and year, on the clock the times are read on
+  (UTC, `--tz`'s, or with `--tz own` each row's own), the weekdays from
+  Monday and the months from January; stderr says what each is.
 - `chartshot csv --change` draws each column as each row's change from
   the row before, in percent, as bars, the first row none: a month's
   return from month-end prices is `--every month --last --change`,

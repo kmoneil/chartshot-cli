@@ -133,9 +133,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// 55,700 since capabilities --keys (t440), 55,900 since two-line
 	// text's lineHeight (t453), 55,950 since --split's bar-horizontal
 	// (t442), 56,000 since small multiples' own scales (t457), 56,050
-	// since --low-high's floating bars (t430).
-	if len(Text) > 56_050 {
-		t.Errorf("the guide is %d bytes, past its 56,050", len(Text))
+	// since --low-high's floating bars (t430), 56,200 since a time's
+	// parts as columns (t445).
+	if len(Text) > 56_200 {
+		t.Errorf("the guide is %d bytes, past its 56,200", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {
