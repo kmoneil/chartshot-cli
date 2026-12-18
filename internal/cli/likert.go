@@ -667,7 +667,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if len(said) > 4 {
 		said = append(said[:3:3], fmt.Sprintf("%d more", len(said)-3))
 	}
-	o = withDescription(o, likertDescribed(t, by, qs, said, given))
+	o = withDescription(o, ledByTitle(ask.givenTitle(), likertDescribed(t, by, qs, said, given)))
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
 		return *bad

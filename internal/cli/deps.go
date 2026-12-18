@@ -339,9 +339,9 @@ func (t *csvTable) dependencies(xi int, ask csvAsk, around string, readNotes []s
 	o = append(o,
 		kv{"grid", obj{{"left", room.left}, {"top", room.top}, {"width", room.cell * n}, {"height", room.cell * n}}},
 		kv{"xAxis", x}, kv{"yAxis", y}, kv{"series", series})
-	o = withDescription(o, fmt.Sprintf("Dependency matrix of %d names, %s on its rows and %s along the top, %d %s, each name after what it depends on; %s",
+	o = withDescription(o, ledByTitle(ask.givenTitle(), fmt.Sprintf("Dependency matrix of %d names, %s on its rows and %s along the top, %d %s, each name after what it depends on; %s",
 		n, spaced(t.header[xi]), spaced(t.header[ti]), len(edges), plural(len(edges), "edge", "edges"),
-		map[bool]string{true: fmt.Sprintf("%d %s in cycles", looped, plural(looped, "edge", "edges")), false: "no cycles"}[count > 0]))
+		map[bool]string{true: fmt.Sprintf("%d %s in cycles", looped, plural(looped, "edge", "edges")), false: "no cycles"}[count > 0])))
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
 		return *bad

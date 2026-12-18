@@ -2073,7 +2073,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	}
 	// Before --over's file, whose own description is laid over it, and
 	// with its names for csv's series.
-	option = withDescription(option, p.describe(ask.over.named(names)))
+	option = withDescription(option, ledByTitle(ask.leadTitle(kind, titled, t.header[xi]), p.describe(ask.over.named(names))))
 	notes = append(notes, p.axesNote(ask, titled)...)
 	if option, more, bad = dressed(option, ask); bad != nil {
 		return *bad

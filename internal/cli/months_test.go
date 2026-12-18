@@ -65,9 +65,11 @@ func TestCSVNamesMonthsOnLabelsInTheChartsLanguage(t *testing.T) {
 			t.Errorf("a scatter of months, %s: %+v", locale, r)
 		}
 	}
-	// On a time axis the months stay dates, which the server names.
+	// On a time axis the months stay dates, which the server names; the
+	// description names them as it does (t439).
 	r := csvIn(monthly, "-y", "spend", "--type", "bar", "--locale", "de")
-	if o := chartOf(optionOf(t, r)); path(t, o, "xAxis", "type") != "time" || strings.Contains(r.stdout, "Mrz") {
+	if o := chartOf(optionOf(t, r)); path(t, o, "xAxis", "type") != "time" || strings.Contains(jsonOf(path(t, o, "series")), "Mrz") ||
+		!strings.Contains(jsonOf(path(t, o, "aria")), "Jan to Mrz 2026") {
 		t.Errorf("a time axis: %s", r.stdout)
 	}
 }

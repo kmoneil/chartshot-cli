@@ -64,7 +64,7 @@ func TestCSVLowHighAloneFloatsEachPeriodsBar(t *testing.T) {
 	if path(t, one, "title", "text") != "low and high room by day" {
 		t.Errorf("title: %v", path(t, one, "title"))
 	}
-	if got := path(t, one, "aria", "label", "description"); got != "Bar chart of room by day, each day's lowest to highest, 2026-12-01 to 2026-12-03: lowest 2026-12-03 -2.0, highest 2026-12-02 9.0." {
+	if got := path(t, one, "aria", "label", "description"); got != "Bar chart of room by day, each day's lowest to highest, 1–3 Dec 2026: lowest 3 Dec 2026 -2.0, highest 2 Dec 2026 9.0." {
 		t.Errorf("description: %v", got)
 	}
 }

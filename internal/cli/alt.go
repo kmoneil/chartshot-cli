@@ -185,21 +185,104 @@ func (p csvPlot) xAt(r int) string {
 	return strings.TrimSpace(p.t.rows[r][p.xi])
 }
 
-// endsSaid is the first and last places along x: Jan to May.
-func (p csvPlot) endsSaid() string {
-	first, last := p.xAt(0), p.xAt(len(p.t.rows)-1)
-	if first == last {
-		return first
+// placeSaid is the place along x of row r as the axis names it, where
+// its dates are labelled by month or by day: Mar 2026, 3 Dec 2026, in
+// the chart's language; else as the file writes it. A description said
+// 01.2026 and 2026-01 where the axis said Jan (t439).
+func (p csvPlot) placeSaid(r int) string {
+	at, step, ok := p.dateAt(r)
+	switch {
+	case ok && step == 28*24*time.Hour:
+		return monthLabel(at, p.locale, true)
+	case ok && step >= 24*time.Hour && step < 28*24*time.Hour:
+		return daySaid(at, p.locale)
 	}
-	return first + " to " + last
+	return p.xAt(r)
 }
 
-// numberSaid is column i's v as its label writes it: its places and its
-// unit (written).
+// dateAt is row r's date along x on its clock, and the step its axis is
+// labelled at; false where x holds no dates, or the year alone.
+func (p csvPlot) dateAt(r int) (time.Time, time.Duration, bool) {
+	if p.xKind != "dates" || year.MatchString(p.xAt(r)) {
+		return time.Time{}, 0, false
+	}
+	ms, ok := p.t.when(p.t.rows[r][p.xi])
+	if !ok {
+		return time.Time{}, 0, false
+	}
+	step, _ := p.t.ticks(p.xi)
+	return time.UnixMilli(ms).In(p.t.zone()), step, true
+}
+
+// daySaid is a day as an axis names it in locale: 3 Dec 2026, 3 Dez
+// 2026; in Japanese and Chinese 2026年12月3日.
+func daySaid(at time.Time, locale string) string {
+	if l := strings.ToLower(strings.TrimSpace(locale)); l == "ja" || l == "zh" {
+		return fmt.Sprintf("%s年%d月%d日", at.Format("2006"), int(at.Month()), at.Day())
+	}
+	return at.Format("2") + " " + monthLabel(at, locale, false) + " " + at.Format("2006")
+}
+
+// endsSaid is the first and last places along x as the axis names them:
+// Jan to May 2026, 1–7 Dec 2026, Q1 to Q4.
+func (p csvPlot) endsSaid() string {
+	last := len(p.t.rows) - 1
+	from, step, ok := p.dateAt(0)
+	to, _, okLast := p.dateAt(last)
+	cjk := slices.Contains([]string{"ja", "zh"}, strings.ToLower(p.locale))
+	switch {
+	case ok && okLast && step >= 24*time.Hour && step < 28*24*time.Hour:
+		return datesName(from, to, p.locale)
+	case ok && okLast && step == 28*24*time.Hour && from.Year() == to.Year() && from.Month() != to.Month() && !cjk:
+		return monthLabel(from, p.locale, false) + " to " + monthLabel(to, p.locale, true)
+	}
+	first, final := p.placeSaid(0), p.placeSaid(last)
+	if first == final {
+		return first
+	}
+	return first + " to " + final
+}
+
+// numberSaid is column i's v as the axis writes it, where the labels
+// may keep the file's way (t439): to its labels' places, in the chart's
+// language's marks, and its unit as the axis places it (axisTemplate).
+// 156.733,16 € was said of an axis that wrote €156,733.16.
 func (p csvPlot) numberSaid(i int, v float64) string {
 	unit, _ := p.t.axisUnit(i)
+	if unit != "" {
+		unit = p.t.axisTemplate(unit)
+	}
 	places, whole := p.labelPlaces(i)
-	return p.written(i, v, places, whole, unit)
+	text := localeNumber(roundTo(v, places), places, whole, p.locale)
+	if unit == "" {
+		return text
+	}
+	return strings.Replace(unit, "{value}", text, 1)
+}
+
+// localeNumber is v as an axis writes it in locale, to places: 80,000.5
+// in English, Japanese and Chinese; 80.000,5 in German, Spanish and
+// Brazilian Portuguese; 80 000,5 in French, its threes apart by a
+// no-break space, as the server writes them.
+func localeNumber(v float64, places int, whole bool, locale string) string {
+	switch strings.ToLower(strings.TrimSpace(locale)) {
+	case "de", "es", "pt-br":
+		return grouped(v, places, ',', whole)
+	case "fr":
+		return strings.ReplaceAll(grouped(v, places, ',', whole), ".", "\u00a0")
+	}
+	return grouped(v, places, '.', whole)
+}
+
+// ledByTitle is said, a description, led by the chart's title where one was
+// given (t439): 'Sankey chart of Betrag by Von and Nach' left the title
+// that says what it shows unsaid. Cut at a word past altMost, as a
+// description is, which a link carries. said where either is "".
+func ledByTitle(title, said string) string {
+	if title = strings.TrimSpace(title); title == "" || said == "" {
+		return said
+	}
+	return cutAtWord(strings.TrimRight(title, ".")+". "+said, altMost)
 }
 
 // unorderedX is whether the names along x have no order of their own:
@@ -239,7 +322,7 @@ func (p csvPlot) spanSaid(i int) altPart {
 		return altPart{}
 	case first == last:
 		// One number, and where: 9 on 2026-06-15, not 'each 9'.
-		one := p.numberSaid(i, vs[first]) + " " + p.placeWord(p.xAt(first)) + " " + p.xAt(first)
+		one := p.numberSaid(i, vs[first]) + " " + p.placeWord(p.xAt(first)) + " " + p.placeSaid(first)
 		return altPart{one, one}
 	case vs[lo] == vs[hi]:
 		each := "each " + p.numberSaid(i, vs[lo])
@@ -262,7 +345,7 @@ func (p csvPlot) spanSaid(i int) altPart {
 		ends[0], ends[1] = ends[1], ends[0]
 	}
 	for _, e := range ends {
-		said += fmt.Sprintf(", %s %s %s %s", e.word, p.numberSaid(i, vs[e.r]), p.placeWord(p.xAt(e.r)), p.xAt(e.r))
+		said += fmt.Sprintf(", %s %s %s %s", e.word, p.numberSaid(i, vs[e.r]), p.placeWord(p.xAt(e.r)), p.placeSaid(e.r))
 	}
 	return altPart{said, short}
 }
@@ -316,8 +399,8 @@ func (p csvPlot) extremesSaid(i int) altPart {
 		each := "each " + p.numberSaid(i, vs[lo])
 		return altPart{each, each}
 	}
-	highest := fmt.Sprintf("highest %s %s", p.xAt(hi), p.numberSaid(i, vs[hi]))
-	return altPart{highest + fmt.Sprintf(", lowest %s %s", p.xAt(lo), p.numberSaid(i, vs[lo])), highest}
+	highest := fmt.Sprintf("highest %s %s", p.placeSaid(hi), p.numberSaid(i, vs[hi]))
+	return altPart{highest + fmt.Sprintf(", lowest %s %s", p.placeSaid(lo), p.numberSaid(i, vs[lo])), highest}
 }
 
 // heatmapSaid is a heatmap's description after lead: its highest cell
@@ -455,7 +538,7 @@ func (p csvPlot) missSaid() string {
 	// Each place as the file writes it, as the ends and the highs are.
 	missed := make([]string, min(n, altSeries))
 	for c := range missed {
-		missed[c] = p.xAt(rows[c])
+		missed[c] = p.placeSaid(rows[c])
 	}
 	which := listed(missed)
 	if n > altSeries {
@@ -484,7 +567,7 @@ func (p csvPlot) pieSaid() string {
 	if big < 0 {
 		return said + "."
 	}
-	return said + fmt.Sprintf(": largest %s %s, %d%%.", p.xAt(big), p.numberSaid(i, vs[big]), int(math.Round(100*vs[big]/sum)))
+	return said + fmt.Sprintf(": largest %s %s, %d%%.", p.placeSaid(big), p.numberSaid(i, vs[big]), int(math.Round(100*vs[big]/sum)))
 }
 
 // withDescription is o with an aria description of said, unless it has
@@ -504,7 +587,10 @@ func csvDescribed(v any) (any, bool) {
 	aria, _ := v.(obj)
 	label, _ := keyOf(aria, "label").(obj)
 	said, _ := keyOf(label, "description").(string)
-	if !slices.ContainsFunc(slices.Collect(maps.Values(kindNames)), func(kind string) bool { return strings.HasPrefix(said, kind+" of ") }) {
+	// After a title it led with (ledByTitle): Sales 2026. Line chart of ...
+	if !slices.ContainsFunc(slices.Collect(maps.Values(kindNames)), func(kind string) bool {
+		return strings.HasPrefix(said, kind+" of ") || strings.Contains(said, ". "+kind+" of ")
+	}) {
 		return v, true
 	}
 	aria = aria.without("label")
@@ -580,4 +666,29 @@ func without(raw json.RawMessage, name, leaf string) (json.RawMessage, bool) {
 		}
 	}
 	return objectOf(out), found
+}
+
+// leadTitle is the title a chart on axes' description is led by: one
+// that is not csv's own, given with --title or by --over's file (t439),
+// csv's own being the titled names and x's as titleFor writes them;
+// "" for csv's own.
+func (a csvAsk) leadTitle(kind string, titled []string, x string) string {
+	own := a
+	own.title = ""
+	if a.title == own.titleFor(kind, titled, x) {
+		return ""
+	}
+	return a.title
+}
+
+// givenTitle is the title the call gave with --title, which a
+// description is led by (ledByTitle); "" for none, and for --over's
+// file's, which csv may well have written itself: 'revenue.' led csv's
+// own description of revenue. A chart on axes tells csv's own from one
+// written by hand (fromTable).
+func (a csvAsk) givenTitle() string {
+	if a.overTitled {
+		return ""
+	}
+	return a.title
 }

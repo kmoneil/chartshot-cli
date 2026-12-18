@@ -105,7 +105,8 @@ func TestCSVScaledColumnLeavesItsUnitAndSaysTheFilesNumbers(t *testing.T) {
 	const sales = "Monat;Umsatz\n01.2026;156.733,16 €\n02.2026;n.v.\n03.2026;137.590,62 €\nSumme;411.334,78 €\n"
 	r := csvIn(sales, "--scale", "0.001")
 	o := optionOf(t, r)
-	if got := path(t, o, "aria", "label", "description"); got != "Line chart of Umsatz by Monat, 01.2026 to 03.2026: 156,73 to 137,59." {
+	// As the axis writes them, English unless --locale (t439).
+	if got := path(t, o, "aria", "label", "description"); got != "Line chart of Umsatz by Monat, Jan to Mar 2026: 156.73 to 137.59." {
 		t.Errorf("the description: %v", got)
 	}
 	if got := jsonOf(path(t, o, "yAxis")); strings.Contains(got, "formatter") {

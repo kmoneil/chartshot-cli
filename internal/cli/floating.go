@@ -307,6 +307,6 @@ func (p csvPlot) reachSaid(i int) altPart {
 	if lo < 0 {
 		return altPart{}
 	}
-	highest := fmt.Sprintf("highest %s %s", p.xAt(hi), p.numberSaid(i, high))
-	return altPart{fmt.Sprintf("lowest %s %s, %s", p.xAt(lo), p.numberSaid(i, low), highest), highest}
+	highest := fmt.Sprintf("highest %s %s", p.placeSaid(hi), p.numberSaid(i, high))
+	return altPart{fmt.Sprintf("lowest %s %s, %s", p.placeSaid(lo), p.numberSaid(i, low), highest), highest}
 }

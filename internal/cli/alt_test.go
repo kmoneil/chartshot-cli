@@ -41,26 +41,26 @@ func TestCSVDescribesWhatItsChartShows(t *testing.T) {
 	}{
 		// Along dates, each series' ends, and its low and its high where
 		// neither is one of them, in the order they come.
-		{months, nil, "Line chart of revenue and costs by month, 2026-01 to 2026-05. revenue: 10 to 16, low 3 in 2026-03, high 20 in 2026-04. costs: 8 to 12, low 7 in 2026-03."},
-		{months, []string{"-y", "revenue", "--type", "bar"}, "Bar chart of revenue by month, 2026-01 to 2026-05: 10 to 16, low 3 in 2026-03, high 20 in 2026-04."},
-		{months, []string{"--type", "line-stacked"}, "Stacked area chart of revenue and costs by month, 2026-01 to 2026-05. revenue: 10 to 16, low 3 in 2026-03, high 20 in 2026-04. costs: 8 to 12, low 7 in 2026-03."},
+		{months, nil, "Line chart of revenue and costs by month, Jan to May 2026. revenue: 10 to 16, low 3 in Mar 2026, high 20 in Apr 2026. costs: 8 to 12, low 7 in Mar 2026."},
+		{months, []string{"-y", "revenue", "--type", "bar"}, "Bar chart of revenue by month, Jan to May 2026: 10 to 16, low 3 in Mar 2026, high 20 in Apr 2026."},
+		{months, []string{"--type", "line-stacked"}, "Stacked area chart of revenue and costs by month, Jan to May 2026. revenue: 10 to 16, low 3 in Mar 2026, high 20 in Apr 2026. costs: 8 to 12, low 7 in Mar 2026."},
 		// Names in no order: how many, the highest and the lowest.
 		{regions, nil, "Bar chart of revenue by region, 5 bars: highest West 42, lowest North 7."},
 		{regions, []string{"--type", "bar-horizontal"}, "Horizontal bar chart of revenue by region, 5 bars: highest West 42, lowest North 7."},
 		{"region,revenue,costs\nNorth,7,3\nSouth,20,5\nEast,31,9\n", nil, "Bar chart of revenue and costs by region, 3 bars each. revenue: highest East 31, lowest North 7. costs: highest East 9, lowest North 3."},
 		{regions, []string{"--type", "pie"}, "Pie chart of revenue by region, 5 slices: largest West 42, 37%."},
 		// The number as its label writes it, unit and all.
-		{"month,revenue\n2026-01,$1200\n2026-02,$900\n2026-03,$1500.50\n", nil, "Line chart of revenue by month, 2026-01 to 2026-03: $1,200 to $1,500.5, low $900 in 2026-02."},
-		{"month,a\n2026-01,5\n2026-02,5\n", nil, "Line chart of a by month, 2026-01 to 2026-02: each 5."},
+		{"month,revenue\n2026-01,$1200\n2026-02,$900\n2026-03,$1500.50\n", nil, "Line chart of revenue by month, Jan to Mar 2026: $1,200 to $1,500.5, low $900 in Feb 2026."},
+		{"month,a\n2026-01,5\n2026-02,5\n", nil, "Line chart of a by month, Jan to Feb 2026: each 5."},
 		// Past three series, three said and the rest counted.
 		{"day,alpha,bravo,charlie,delta,echo\n2026-01-01,1,2,3,4,5\n2026-01-02,2,3,1,5,4\n2026-01-03,3,1,2,6,9\n", nil,
-			"Line chart of 5 series by day, 2026-01-01 to 2026-01-03. alpha: 1 to 3. bravo: 2 to 1, high 3 on 2026-01-02. charlie: 3 to 2, low 1 on 2026-01-02. And 2 more series."},
+			"Line chart of 5 series by day, 1–3 Jan 2026. alpha: 1 to 3. bravo: 2 to 1, high 3 on 2 Jan 2026. charlie: 3 to 2, low 1 on 2 Jan 2026. And 2 more series."},
 		// No plain sentence: the type, what by what, and how many; a
 		// sankey, how much leaves where the flows start, and its largest
 		// flows (t350).
 		// Panels, a heatmap and a scatter say their numbers too, as the
 		// guide says each description does (t385).
-		{months, []string{"--split"}, "Line chart of revenue and costs by month in 2 panels, 2026-01 to 2026-05. revenue: 10 to 16, low 3 in 2026-03, high 20 in 2026-04. costs: 8 to 12, low 7 in 2026-03."},
+		{months, []string{"--split"}, "Line chart of revenue and costs by month in 2 panels, Jan to May 2026. revenue: 10 to 16, low 3 in Mar 2026, high 20 in Apr 2026. costs: 8 to 12, low 7 in Mar 2026."},
 		{months, []string{"--type", "scatter", "-x", "revenue", "-y", "costs"}, "Scatter chart of costs by revenue, 5 points: revenue 3 to 20, costs 7 to 12."},
 		{"dose,a,b\n1,3,7\n2,5,9\n4,4,12\n", []string{"--type", "scatter"}, "Scatter chart of a and b by dose, 3 points each: dose 1 to 4. a: 3 to 5. b: 7 to 12."},
 		{"day,9,10,11\nMon,1,2,3\nTue,4,5,6\n", []string{"--type", "heatmap"}, "Heatmap of 9, 10 and 11 by day, 2 by 3 cells: highest 6 (Tue, 11), lowest 1 (Mon, 9)."},
@@ -82,16 +82,18 @@ func TestACSVDescriptionFitsInTwoHundredCharacters(t *testing.T) {
 	long := func(n int) string { return fmt.Sprintf("a long name for the series of column %d of this file", n) }
 	csv := "day," + long(1) + "," + long(2) + "\n2026-01-01,1000000,2000000\n2026-01-02,2500000,1000000\n2026-01-03,3000000,2000000\n"
 	got := descriptionOf(t, csvIn(csv))
-	want := "Line chart of " + long(1) + " and " + long(2) + " by day, 2026-01-01 to 2026-01-03. And 2 more series."
+	want := "Line chart of " + long(1) + " and " + long(2) + " by day, 1–3 Jan 2026. And 2 more series."
 	if got != want || utf8.RuneCountInString(got) > altMost {
 		t.Errorf("got %d: %q\nwant %q", utf8.RuneCountInString(got), got, want)
 	}
-	csv = "day," + long(1) + "," + long(2) + "," + long(3) + "\n2026-01-01,1,2,3\n2026-01-02,2,3,4\n"
+	// The third's name a word longer, now that its days are 1–2 Jan 2026.
+	third := long(3) + " again"
+	csv = "day," + long(1) + "," + long(2) + "," + third + "\n2026-01-01,1,2,3\n2026-01-02,2,3,4\n"
 	got = descriptionOf(t, csvIn(csv))
 	if n := utf8.RuneCountInString(got); n > altMost || !strings.HasSuffix(got, "…") || !strings.HasPrefix(got, "Line chart of "+long(1)+", ") {
 		t.Errorf("got %d: %q", n, got)
 	}
-	whole := "Line chart of " + long(1) + ", " + long(2) + " and " + long(3) + " by day, 2026-01-01 to 2026-01-02."
+	whole := "Line chart of " + long(1) + ", " + long(2) + " and " + third + " by day, 1–2 Jan 2026."
 	if !strings.HasPrefix(whole, strings.TrimSuffix(got, "…")+" ") {
 		t.Errorf("a word cut: %q", got)
 	}
@@ -179,16 +181,16 @@ func TestALinkLeavesOutADescriptionThatWouldNotFit(t *testing.T) {
 // 2026-06-15' read wrong (t350).
 func TestADescriptionSaysOnADayAndAtATime(t *testing.T) {
 	for csv, want := range map[string]string{
-		"day,a\n2026-06-01,1\n2026-06-15,9\n2026-06-29,2\n":                              "high 9 on 2026-06-15.",
-		"day,a\n01.06.2026,1\n15.06.2026,9\n29.06.2026,2\n":                              "high 9 on 15.06.2026.",
+		"day,a\n2026-06-01,1\n2026-06-15,9\n2026-06-29,2\n":                              "high 9 on 15 Jun 2026.",
+		"day,a\n01.06.2026,1\n15.06.2026,9\n29.06.2026,2\n":                              "high 9 on 15 Jun 2026.",
 		"at,a\n2026-06-15 08:00,1\n2026-06-15 09:00,9\n2026-06-15 10:00,2\n":             "high 9 at 2026-06-15 09:00.",
 		"hour,a\n08:00,1\n09:00,9\n10:00,2\n":                                            "high 9 at 09:00.",
 		"dose,a\n0.5,1\n1,9\n2,2\n":                                                      "high 9 at 1.",
-		"month,a\n2026-05,1\n2026-06,9\n2026-07,2\n":                                     "high 9 in 2026-06.",
+		"month,a\n2026-05,1\n2026-06,9\n2026-07,2\n":                                     "high 9 in Jun 2026.",
 		"month,a\nMay,1\nJun,9\nJul,2\n":                                                 "high 9 in Jun.",
 		"year,a\n2024,1\n2025,9\n2026,2\n":                                               "high 9 in 2025.",
-		"day,a,b\n2026-06-01,1,5\n2026-06-15,9,5\n2026-06-29,2,5\n":                      "a: 1 to 2, high 9 on 2026-06-15. b: each 5.",
-		"day,a\n2026-06-01,\n2026-06-15,9\n2026-06-29,\n":                                ": 9 on 2026-06-15.",
+		"day,a,b\n2026-06-01,1,5\n2026-06-15,9,5\n2026-06-29,2,5\n":                      "a: 1 to 2, high 9 on 15 Jun 2026. b: each 5.",
+		"day,a\n2026-06-01,\n2026-06-15,9\n2026-06-29,\n":                                ": 9 on 15 Jun 2026.",
 		"at,a\n2026-06-15T08:00:00Z,1\n2026-06-15T09:00:00Z,9\n2026-06-15T10:00:00Z,2\n": "high 9 at 2026-06-15T09:00:00Z.",
 	} {
 		if got := descriptionOf(t, csvIn(csv)); !strings.HasSuffix(got, want) {
@@ -202,7 +204,7 @@ func TestADescriptionSaysOnADayAndAtATime(t *testing.T) {
 // more series.' for want of room its neighbours' highs took (t350).
 func TestADescriptionShortensEachSeriesBeforeLeavingOneOut(t *testing.T) {
 	const downloads = "week,Linux,macOS,Windows\n2026-01-05,570,365,900\n2026-03-02,800,500,1100\n2026-06-15,2614,1954,2000\n2026-06-29,1947,1183,1700\n"
-	want := "Line chart of Linux, macOS and Windows by week, 2026-01-05 to 2026-06-29. Linux: 570 to 1,947, high 2,614 on 2026-06-15. macOS: 365 to 1,183, high 1,954 on 2026-06-15. Windows: 900 to 1,700."
+	want := "Line chart of Linux, macOS and Windows by week, 5 Jan – 29 Jun 2026. Linux: 570 to 1,947, high 2,614 on 15 Jun 2026. macOS: 365 to 1,183, high 1,954 on 15 Jun 2026. Windows: 900 to 1,700."
 	if got := descriptionOf(t, csvIn(downloads)); got != want {
 		t.Errorf("\n got %q\nwant %q", got, want)
 	}
@@ -237,17 +239,17 @@ func TestADescriptionShortensEachSeriesBeforeLeavingOneOut(t *testing.T) {
 // and nothing of the red bars it was drawn for (t350).
 func TestADescriptionSaysWhatMissesItsTarget(t *testing.T) {
 	const spend = "month,spend,plan\n2026-01,48200,55000\n2026-02,57300,55000\n2026-03,71400,55000\n2026-04,58700,56000\n2026-05,54300,56000\n"
-	const ends = "Bar chart of spend by month, 2026-01 to 2026-05: 48,200 to 54,300, high 71,400 in 2026-03."
+	const ends = "Bar chart of spend by month, Jan to May 2026: 48,200 to 54,300, high 71,400 in Mar 2026."
 	for _, tc := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"--limit", "plan"}, "Bar chart of spend and plan by month, 2026-01 to 2026-05. 3 of 5 over plan: 2026-02, 2026-03 and 2026-04. spend: 48,200 to 54,300, high 71,400 in 2026-03. plan: 55,000 to 56,000."},
-		{[]string{"-y", "spend", "--limit", "56000"}, ends + " 3 of 5 over the limit of 56,000: 2026-02, 2026-03 and 2026-04."},
+		{[]string{"--limit", "plan"}, "Bar chart of spend and plan by month, Jan to May 2026. 3 of 5 over plan: Feb 2026, Mar 2026 and Apr 2026. spend: 48,200 to 54,300, high 71,400 in Mar 2026. plan: 55,000 to 56,000."},
+		{[]string{"-y", "spend", "--limit", "56000"}, ends + " 3 of 5 over the limit of 56,000: Feb 2026, Mar 2026 and Apr 2026."},
 		{[]string{"-y", "spend", "--limit", "80000"}, ends + " None of the 5 over the limit of 80,000."},
-		{[]string{"-y", "spend", "--limit", "50000,60000"}, ends + " 2 of 5 outside 50,000 to 60,000: 2026-01 and 2026-03."},
-		{[]string{"-y", "spend", "--target", "50000"}, ends + " 1 of 5 under the target of 50,000: 2026-01."},
-		{[]string{"-y", "spend", "--limit", "50000"}, ends + " 4 of 5 over the limit of 50,000: 2026-02, 2026-03, 2026-04 and 1 more."},
+		{[]string{"-y", "spend", "--limit", "50000,60000"}, ends + " 2 of 5 outside 50,000 to 60,000: Jan 2026 and Mar 2026."},
+		{[]string{"-y", "spend", "--target", "50000"}, ends + " 1 of 5 under the target of 50,000: Jan 2026."},
+		{[]string{"-y", "spend", "--limit", "50000"}, ends + " 4 of 5 over the limit of 50,000: Feb 2026, Mar 2026, Apr 2026 and 1 more."},
 	} {
 		if got := descriptionOf(t, csvIn(spend, tc.args...)); got != tc.want {
 			t.Errorf("%v:\n got %q\nwant %q", tc.args, got, tc.want)
@@ -308,5 +310,34 @@ func TestCSVDescriptionSaysWhatIsMarked(t *testing.T) {
 	o = optionOf(t, csvIn(weeks))
 	if got, _ := path(t, o, "aria", "label", "description").(string); strings.Contains(got, "Marked") {
 		t.Errorf("unmarked: %s", got)
+	}
+}
+
+// A description writes numbers and dates as the axis does, in the
+// chart's locale, where the labels keep the file's way (t439): an
+// English chart was described as 'Betrag: 156.733,16 € to 137.590,62 €',
+// its months as the file has them (2026-01, where the axis said Jan).
+// A title given leads it; csv's own does not.
+func TestADescriptionFollowsTheAxisAndItsTitle(t *testing.T) {
+	const betrag = "Monat;Betrag\n2026-01;156.733,16 €\n2026-02;140.002,50 €\n2026-03;137.590,62 €\n"
+	for locale, want := range map[string]string{
+		"":   "Line chart of Betrag by Monat, Jan to Mar 2026: €156,733.16 to €137,590.62.",
+		"de": "Line chart of Betrag by Monat, Jan to Mrz 2026: 156.733,16 € to 137.590,62 €.",
+		"fr": "Line chart of Betrag by Monat, Jan to Mars 2026: 156\u00a0733,16 € to 137\u00a0590,62 €.",
+	} {
+		args := []string{}
+		if locale != "" {
+			args = []string{"--locale", locale}
+		}
+		if got := descriptionOf(t, csvIn(betrag, args...)); got != want {
+			t.Errorf("--locale %q: %q, want %q", locale, got, want)
+		}
+	}
+	if got := descriptionOf(t, csvIn(betrag, "--title", "Umsatz 2026")); !strings.HasPrefix(got, "Umsatz 2026. Line chart of Betrag by Monat,") {
+		t.Errorf("titled: %q", got)
+	}
+	const flows = "Von,Nach,Betrag\nA,B,1200\nA,C,800\n"
+	if got := descriptionOf(t, csvIn(flows, "--type", "sankey", "--title", "Geldfluss")); !strings.HasPrefix(got, "Geldfluss. Sankey chart of Betrag by Von and Nach") {
+		t.Errorf("a sankey titled: %q", got)
 	}
 }

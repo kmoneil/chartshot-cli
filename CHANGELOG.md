@@ -98,6 +98,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv`'s description of a chart, the alt text, writes its
+  numbers and dates as the axis does, in the chart's language: €156,733.16
+  and Jan to Mar 2026 on an English chart, 156.733,16 € and Jan to Mrz
+  2026 with `--locale de`, where it wrote them as the file does (01.2026,
+  156.733,16 €) beside an axis that wrote them otherwise. A title given
+  with `--title`, or by `--over`'s file where csv did not write it, leads
+  it, as a sankey's description left its title unsaid.
 - `chartshot csv --split`'s small multiples (panels under 240 pixels
   wide, on one scale) say on stderr which panels read flat on it, under
   a tenth of the largest, as `--by`'s panels do, and that
