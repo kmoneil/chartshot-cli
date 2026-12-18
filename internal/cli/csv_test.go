@@ -4989,3 +4989,38 @@ func TestCSVPanelsSideBySideDrawEachName(t *testing.T) {
 		t.Errorf("a time axis's ends: %s", got)
 	}
 }
+
+// Small multiples share one scale (t292), and stderr names a panel that
+// reads flat on it, as --by's note does (t457): visits of 12,000 beside
+// signups of 300 at 800 wide drew signups a sliver and said nothing.
+// --same-scale=false keeps each panel's own scale and its numbers, where
+// it changed nothing; --same-scale asks for the one, and is not told.
+func TestCSVSmallMultiplesSayWhatReadsFlat(t *testing.T) {
+	small := []string{"--split", "--type", "bar", "--across", "3", "-w", "800"}
+	r := csvIn(funnelCSV, small...)
+	if !strings.Contains(r.stderr, "chartshot csv: on the one y scale small multiples share, signups and trials are under a tenth of visits and read as flat: --same-scale=false gives each panel its own, and so does -w 1000, where they are no small multiples\n") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+	// At the width it names, they are not.
+	if wide := csvIn(funnelCSV, append(small, "-w", "1000")...); strings.Contains(wide.stderr, "small multiples") {
+		t.Errorf("-w 1000: %s", wide.stderr)
+	}
+	if r := csvIn(funnelCSV, append(small, "--same-scale")...); strings.Contains(r.stderr, "read as flat") {
+		t.Errorf("--same-scale: %s", r.stderr)
+	}
+	r = csvIn(funnelCSV, append(small, "--same-scale=false")...)
+	o := chartOf(optionOf(t, r))
+	for n := range 3 {
+		y := path(t, o, "yAxis", n).(map[string]any)
+		if y["max"] != nil || y["axisLabel"] != nil {
+			t.Errorf("--same-scale=false: yAxis %d: %s", n, jsonOf(y))
+		}
+	}
+	if strings.Contains(r.stderr, "small multiples") || strings.Contains(r.stderr, "read as flat") {
+		t.Errorf("--same-scale=false: %s", r.stderr)
+	}
+	// Bars lying along x share an x scale.
+	if r := csvIn(funnelCSV, "--split", "--type", "bar-horizontal", "--across", "3", "-w", "800"); !strings.Contains(r.stderr, "on the one x scale small multiples share, signups and trials are under a tenth of visits") {
+		t.Errorf("lying: %s", r.stderr)
+	}
+}

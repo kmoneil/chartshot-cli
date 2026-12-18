@@ -103,3 +103,4 @@ four|services-split-hbar-limit|services.csv -y client_errors,server_errors --spl
 four|neg-names-split-hbar|neg-names.csv --split --type bar-horizontal --labels
 four|regions-by-hbar|regions.csv --by region -y sales,costs --type bar-horizontal
 small|services-split-hbar|services.csv --split --type bar-horizontal
+four|services-split-own|services.csv --split --across 3 --same-scale=false

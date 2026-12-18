@@ -504,7 +504,9 @@ var csvCommand = Command{
 		"N in a row (--across 4 -w 620). Panels under 240 wide are small\n" +
 		"multiples: one y scale, its numbers left of the first column alone,\n" +
 		"the x labels under the bottom row, a name over each; with no -h, the\n" +
-		"file carries the height laid out for them. --highlight NAME draws that\n" +
+		"file carries the height laid out for them. stderr names one that reads\n" +
+		"flat on the one scale, and --same-scale=false keeps each its own.\n" +
+		"--highlight NAME draws that\n" +
 		"series' panel in colour and the rest grey; a name along x, that bar\n" +
 		"in every panel. A long table's panels (--by and two -y) take a\n" +
 		"column's name, in colour in every panel, or a name of --by's, its\n" +
@@ -623,7 +625,7 @@ var csvCommand = Command{
 		slide := fs.Bool("slide", false, "larger text, for a chart on a slide or a screen across a room (drawn -w 800 -h 450, or taller for panels)")
 		overFile := fs.String("over", "", "lay the option in `FILE` over csv's, last month's edited or a part of one: its colours, marks and fonts kept, the numbers csv's")
 		fs.Var(&order, "order", "the `NAMES` along x in this order, comma-separated (Low,Medium,High), or --order again; those not named follow. Names of --by's column order what it draws, a heatmap's rows or a Likert chart's groups (--order Sun for a week from Sunday)")
-		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare, as --by's panels have unless --same-scale=false")
+		sameScale := fs.Bool("same-scale", false, "with --split, one y scale for every panel, so their sizes compare, as --by's panels and small multiples have unless --same-scale=false")
 		split := fs.Bool("split", false, fmt.Sprintf("draw each series in its own panel, with its own axis (line or bar, 2 to %d series), side by side where -w and -h are wide, in rows past four", maxPanels))
 		across := fs.Int("across", 0, "with --split, how many panels stand in a row, `N`: three past four when not given, two in a canvas under 480 wide; under 240 wide each, small multiples on one scale")
 		every := fs.String("every", "", "sum each column over each `PERIOD` of the dates along x: "+strings.Join(periods, ", "))
@@ -1769,7 +1771,8 @@ type csvAsk struct {
 	sameScale bool
 	across    int
 	// ownScales is --same-scale=false: each of --by's panels its own
-	// scale, where they share one when it is not given (t367).
+	// scale, where they share one when it is not given (t367), and each
+	// narrow panel, where they are small multiples on one (t457).
 	ownScales bool
 	every     string
 	mean      bool
@@ -2018,7 +2021,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count, sides: ask.sides}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), ownScales: ask.ownScales, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count, sides: ask.sides}
 	p.markFrom, p.yGiven, p.yOrder, p.averages, p.perRow = ask.markFrom, ask.y != "", splitNames(ask.y), ask.averages, ask.across
 	p.byOrder = ask.byOrder
 	p.ys = p.drawnOrder()
@@ -2513,8 +2516,10 @@ type csvPlot struct {
 	xName, yName string
 	split        bool
 	sameScale    bool
-	// sharedByDefault is sameScale given to --by's panels, not asked for.
-	sharedByDefault bool
+	// sharedByDefault is sameScale given to --by's panels, not asked for;
+	// ownScales is --same-scale=false, which keeps narrow panels' own
+	// scales, where small multiples share one (t457).
+	sharedByDefault, ownScales bool
 	// groups is a long table's names, a panel each, with each of its
 	// measures in every one, where -y named more than one; nil else.
 	groups *grouping
@@ -2873,15 +2878,39 @@ func givenFalse(fs *flag.FlagSet, name string) bool {
 	return given
 }
 
-// flatPanelsNote says which of --by's panels read flat on the one y
-// scale they share where none was asked for (t367), each under a tenth
-// of the largest's numbers, and how to give each its own; "" else.
+// flatPanelsNote says which panels read flat on the one scale they share
+// where none was asked for, each under a tenth of the largest's numbers,
+// and how to give each its own; "" else. --by's share one (t367), and so
+// do small multiples (t457): visits of 12,000 beside signups of 300 in
+// three panels at 800 wide drew signups a sliver, and said nothing.
 func (p csvPlot) flatPanelsNote() string {
-	if !p.sharedByDefault {
+	l := p.layout(p.splitLeft())
+	small := l.compact && !p.sameScale
+	if !p.sharedByDefault && !small {
 		return ""
 	}
-	sizes := make([]float64, p.panelCount())
-	top := 0
+	sizes, top := p.panelSizes()
+	var flat []string
+	for n, size := range sizes {
+		if size < sizes[top]/10 {
+			flat = append(flat, p.panelWritten(n))
+		}
+	}
+	if len(flat) == 0 {
+		return ""
+	}
+	shared, wider := "--by's panels share", ""
+	if small {
+		shared, wider = "small multiples share", fmt.Sprintf(", and so does -w %d, where they are no small multiples", p.roomyWidth(l))
+	}
+	return fmt.Sprintf("on the one %s scale %s, %s %s under a tenth of %s and read as flat: --same-scale=false gives each panel its own%s",
+		p.scaleAxis(), shared, listed(flat), plural(len(flat), "is", "are"), p.panelWritten(top), wider)
+}
+
+// panelSizes is the largest number of each of p's panels, by its size
+// either side of 0, and the panel of the largest of them.
+func (p csvPlot) panelSizes() (sizes []float64, top int) {
+	sizes = make([]float64, p.panelCount())
 	for n := range sizes {
 		for _, i := range p.inPanel(n) {
 			for _, row := range p.t.rows {
@@ -2894,17 +2923,7 @@ func (p csvPlot) flatPanelsNote() string {
 			top = n
 		}
 	}
-	var flat []string
-	for n, size := range sizes {
-		if size < sizes[top]/10 {
-			flat = append(flat, p.panelWritten(n))
-		}
-	}
-	if len(flat) == 0 {
-		return ""
-	}
-	return fmt.Sprintf("on the one y scale --by's panels share, %s %s under a tenth of %s and read as flat: --same-scale=false gives each panel its own",
-		listed(flat), plural(len(flat), "is", "are"), p.panelWritten(top))
+	return sizes, top
 }
 
 // along is what lies along p's x axis, as the summary says it.
@@ -4106,8 +4125,10 @@ const compactWidth = 240
 // in 620 pixels, nor twelve in a phone's width.
 // Under compactWidth each, they are small multiples: one y scale, its
 // numbers left of the first column alone, and as little room between as
-// a name over each needs. With no -h, each is three quarters as tall as
-// wide, 80 to 160 pixels, and the file carries the height.
+// a name over each needs; but where --same-scale=false asks each its own
+// (t457), whose numbers each panel then has. With no -h, each is three
+// quarters as tall as wide, 80 to 160 pixels, and the file carries the
+// height.
 func (p csvPlot) gridLayout(left, count int) panels {
 	width, height := p.canvasWidth(), 0
 	if p.given > 0 || p.sized {
@@ -4130,7 +4151,7 @@ func (p csvPlot) gridLayout(left, count int) panels {
 	}
 	l := panels{count: count, top: p.panelTop(), bottom: 44, gap: gap, cols: cols, width: width, room: room, right: right, inner: p.panelInner(room, right), lying: p.lying()}
 	l.wide = (width - 16 - room - right - (cols-1)*l.inner) / cols
-	if l.wide < compactWidth {
+	if l.wide < compactWidth && !p.ownScales {
 		// A line's first and last x labels stand half past its ends, and
 		// the next panel's ran into them (MarJan): more room between. A
 		// slide's text is a third larger, and so is the room for it. Bars
@@ -4156,6 +4177,20 @@ func (p csvPlot) gridLayout(left, count int) panels {
 	l.height = height
 	l.panel = (height - l.top - l.bottom - (rows-1)*l.gap) / rows
 	return l
+}
+
+// roomyWidth is the -w at which panels laid out as l in rows are each
+// compactWidth wide, and so no small multiples, to the next 50: with as
+// many in a row, or where csv chooses, three past 480 wide.
+func (p csvPlot) roomyWidth(l panels) int {
+	need := func(cols int) int {
+		return 16 + l.room + l.right + (cols-1)*p.panelInner(l.room, l.right) + cols*compactWidth
+	}
+	cols := l.cols
+	if p.perRow == 0 && cols == 2 && need(cols) >= 480 {
+		cols = min(3, l.count)
+	}
+	return (need(cols) + 49) / 50 * 50
 }
 
 // leastPanelWidth is the narrowest a panel side by side may be: room

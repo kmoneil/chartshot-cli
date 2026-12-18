@@ -44,3 +44,5 @@ services-split-hbar -w 160 -h 160: warning yAxis[0,1].axisLabel: 7 of 8 category
 services-split-hbar -w 160 -h 160: warning yAxis[2].axisLabel: 7 of 8 category names are not drawn at this height: the automatic interval shows one in 8; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw taller (W1210)
 services-split-hbar -w 160 -h 160: warning yAxis[2].name: 'server errors' overlaps xAxis[0].axisLabel '500,000'; increase grid[2].top (W1201)
 services-split-hbar -w 600 -h 150: warning yAxis[0].axisLabel: 5 of 8 category names are not drawn at this height: the automatic interval shows one in 3; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw taller (W1210)
+services-split-own -w 400 -h 300: warning xAxis[0-2].axisLabel: 7 of 8 category names are not drawn at this width: the automatic interval shows one in 9; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw wider, 3 times (W1210)
+services-split-own -w 400 -h 300: warning yAxis[2].name: 'server errors' runs 14 px past the right edge at this width; set grid[2].right to at least 38 (now 24) (W1203)

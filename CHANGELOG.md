@@ -71,6 +71,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv --split`'s small multiples (panels under 240 pixels
+  wide, on one scale) say on stderr which panels read flat on it, under
+  a tenth of the largest, as `--by`'s panels do, and that
+  `--same-scale=false` or a wider `-w` gives each its own scale.
+  `--same-scale=false` now does: each panel keeps its own scale and its
+  numbers, where the panels kept the one scale and it changed nothing.
 - `chartshot csv --labels all` on a line writes the numbers that fit,
   the server leaving out one of each two that would run into each other
   (`labelLayout.hideOverlap`), as `--labels` does on bars, and stderr
