@@ -156,12 +156,13 @@ func rateOf(name string) time.Duration {
 }
 
 // summing is what adds up the rows of a column as ask draws it, as a
-// note names it, or "": a tile's sum, --every's, --sum's.
+// note names it, or "": a tile's sum, --every's, --sum's. --every's
+// --last takes each period's last row, and adds up none.
 func (a csvAsk) summing() string {
 	switch {
 	case a.kind == "number" && !a.last && !a.mean:
 		return "the tile adds up its rows"
-	case a.every != "" && !a.mean:
+	case a.every != "" && !a.mean && !a.last:
 		return "--every adds up each " + a.every + "'s rows"
 	case a.sum:
 		return "--sum adds up each name's rows"
@@ -169,9 +170,26 @@ func (a csvAsk) summing() string {
 	return ""
 }
 
+// unitOf is the unit --unit gives the column called name, as given: the
+// one for every column, or its own pair's; "" when it gives none.
+func (a csvAsk) unitOf(name string) string {
+	if a.units == nil {
+		return a.unit
+	}
+	for _, p := range a.units {
+		if matching([]string{name}, p.column) != nil {
+			return p.unit
+		}
+	}
+	return ""
+}
+
 // summedNotes say where the columns ys are added up as ask draws them,
-// and their names say a sum is the wrong number: a rate whose rows are
-// not its unit apart, and percents.
+// and their names or --unit say a sum is the wrong number: a rate whose
+// rows are not its unit apart, and percents. --unit req/min on a tile of
+// requests a minute, a row every 5 minutes, wrote 2.6M req/min, a fifth
+// of the day's requests and no rate, as the columns were named for
+// their services (t462).
 func (t *csvTable) summedNotes(xi int, ys []int, ask csvAsk) []string {
 	how := ask.summing()
 	if how == "" {
@@ -181,34 +199,75 @@ func (t *csvTable) summedNotes(xi int, ys []int, ask csvAsk) []string {
 	if ask.kind == "number" {
 		instead = "--mean or --last draws one"
 	}
-	var notes []string
+	var notes, units []string
+	inUnit := map[string][]int{}
 	for _, i := range ys {
 		if i >= len(t.numbers) || t.numbers[i].scale != 0 {
 			continue
 		}
-		name := t.header[i]
-		if t.unit(i) == "%" || saysPercent(name) {
+		name, asked := t.header[i], unitNamed(unitTemplate(ask.unitOf(t.header[i])))
+		if t.unit(i) == "%" || asked == "%" || saysPercent(name) {
 			notes = append(notes, doubt(fmt.Sprintf("%s is in %%, and %s: a sum of percents is none, %s", name, how, instead)))
 			continue
 		}
-		if note := t.rateNote(xi, i, how, instead); note != "" {
+		if note := t.rateNote(xi, []int{i}, rateOf(name), "", how, instead, false); note != "" {
+			notes = append(notes, doubt(note))
+			continue
+		}
+		if rateOf(asked) != 0 {
+			if inUnit[asked] == nil {
+				units = append(units, asked)
+			}
+			inUnit[asked] = append(inUnit[asked], i)
+		}
+	}
+	// Said once for each unit: six services in req/min are one note.
+	for _, unit := range units {
+		cols := inUnit[unit]
+		if note := t.rateNote(xi, cols, rateOf(unit), unit, how, instead, len(cols) == len(ys)); note != "" {
 			notes = append(notes, doubt(note))
 		}
 	}
 	return notes
 }
 
-// rateNote says that column i is a rate, as its name says, that how adds
-// up: a total only where each row is the rate's unit, which the rows'
-// dates along x say they are not, or say nothing of.
-func (t *csvTable) rateNote(xi, i int, how, instead string) string {
-	unit := rateOf(t.header[i])
+// rateNote says that the columns cols are a rate a unit of time, as
+// their name says or --unit's in, that how adds up: a total only where
+// each row is the rate's unit, which the rows' dates along x say they
+// are not, or say nothing of. every is whether cols are every column
+// drawn, which --scale's factor alone multiplies.
+func (t *csvTable) rateNote(xi int, cols []int, unit time.Duration, in, how, instead string, every bool) string {
 	if unit == 0 {
 		return ""
 	}
-	name, per := t.header[i], strings.TrimPrefix(howLong(max(unit, time.Minute)), "1 ")
+	per := strings.TrimPrefix(howLong(max(unit, time.Minute)), "1 ")
 	if unit == time.Second {
 		per = "second"
+	}
+	names := make([]string, len(cols))
+	for n, i := range cols {
+		names[n] = t.header[i]
+	}
+	subject, its := names[0]+" is a rate a "+per, "its"
+	if in != "" {
+		listing := listed(names)
+		if len(names) > 6 {
+			listing = shortList(names)
+		}
+		subject = fmt.Sprintf("%s %s in %s, a rate a %s", listing, plural(len(names), "is", "are"), in, per)
+		its = plural(len(names), "its", "their")
+	}
+	// --scale's words for a factor: alone for every column drawn, else a
+	// pair for each.
+	scale := func(by string) string {
+		if every && len(cols) > 1 {
+			return by
+		}
+		pairs := make([]string, len(names))
+		for n, name := range names {
+			pairs[n] = name + "=" + by
+		}
+		return strings.Join(pairs, ",")
 	}
 	if t.xKind(xi) == "dates" && len(t.rows) > 1 {
 		if step := spacing(t.stamps(xi)); step > 0 {
@@ -216,10 +275,46 @@ func (t *csvTable) rateNote(xi, i int, how, instead string) string {
 			if math.Abs(by-1) < 0.01 {
 				return "" // a row a minute of a rate a minute: its sum is the count
 			}
-			return fmt.Sprintf("%s is a rate a %s, its rows %s apart, and %s as if each were a %s: --scale %s=%s counts each row's %s, or %s",
-				name, per, howLong(step), how, per, name, formatNumber(math.Round(by*1000)/1000), howLong(step), instead)
+			return fmt.Sprintf("%s, %s rows %s apart, and %s as if each were a %s: --scale %s counts each row's %s, or %s",
+				subject, its, howLong(step), how, per, scale(formatNumber(math.Round(by*1000)/1000)), howLong(step), instead)
 		}
 	}
-	return fmt.Sprintf("%s is a rate a %s, and %s: a total only where each row is a %s; --scale %s=N counts N %ss a row, or %s",
-		name, per, how, per, name, per, instead)
+	return fmt.Sprintf("%s, and %s: a total only where each row is a %s; --scale %s counts N %ss a row, or %s",
+		subject, how, per, scale("N"), per, instead)
+}
+
+// summedUnit is unit, as --unit gives it, for a sum of a column in it:
+// a rate's time taken off (req of req/min, requests of requests per
+// minute, none of rps), as rows added up count what the rate counts once
+// --scale makes each its row's time; unit as it is where it says no rate.
+func summedUnit(unit string) string {
+	m := rateUnit.FindStringSubmatchIndex(unit)
+	if m == nil {
+		return unit
+	}
+	end := m[3]
+	if m[4] >= 0 {
+		end = m[5]
+	}
+	out := strings.TrimSpace(unit[:m[0]] + unit[end:])
+	if unitNamed(out) == "" {
+		return ""
+	}
+	return out
+}
+
+// unitAsSummed is unit, --unit's for some of the columns, as ask writes
+// it: where it adds up rows, a rate's time taken off (summedUnit), and a
+// note saying so; as it is, and "", elsewhere.
+func (a csvAsk) unitAsSummed(unit string) (string, string) {
+	how := a.summing()
+	summed := summedUnit(unit)
+	if how == "" || summed == unit {
+		return unit, ""
+	}
+	was := unitNamed(unitTemplate(unit))
+	if summed == "" {
+		return "", fmt.Sprintf("%s, so the sums are written with no unit, not in %s, a rate", how, was)
+	}
+	return summed, fmt.Sprintf("%s, so the sums are in %s, not %s, a rate", how, unitNamed(unitTemplate(summed)), was)
 }

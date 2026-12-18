@@ -48,10 +48,14 @@ func unitPairs(given []string) ([]unitPair, string) {
 // drawn. Under --split, one unit on more than one panel is said, with
 // the panels it went on, as the run that put Mio. € on a headcount was
 // told only that all were in it.
+//
+// A sum of a rate is written in what the rate counts: 2.6M req/min was a
+// sum of 288 rows, and no rate (t462).
 func (t *csvTable) withUnits(ys []int, ask csvAsk, split bool) (*csvTable, []string, *report.Report) {
 	if ask.units == nil {
-		template := unitTemplate(ask.unit)
-		var notes []string
+		unit, summed := ask.unitAsSummed(ask.unit)
+		template := unitTemplate(unit)
+		notes := nonEmpty([]string{summed})
 		if unit := unitNamed(template); split && len(ys) > 1 && unit != "" && ask.kind != "pie" {
 			names := make([]string, len(ys))
 			for n, i := range ys {
@@ -66,6 +70,7 @@ func (t *csvTable) withUnits(ys []int, ask csvAsk, split bool) (*csvTable, []str
 		drawn[n] = t.header[i]
 	}
 	given := map[int]bool{}
+	var notes []string
 	for _, p := range ask.units {
 		at := matching(drawn, p.column)
 		if at == nil {
@@ -73,13 +78,17 @@ func (t *csvTable) withUnits(ys []int, ask csvAsk, split bool) (*csvTable, []str
 			rep.Error.Hint = "the columns drawn are " + strings.Join(drawn, ", ")
 			return nil, nil, rep
 		}
+		unit, summed := ask.unitAsSummed(p.unit)
+		if summed != "" && !slices.Contains(notes, summed) {
+			notes = append(notes, summed)
+		}
 		for _, n := range at {
 			if given[n] {
 				return nil, nil, csvUsage("--unit names `%s` twice: give it one unit", drawn[n])
 			}
 			given[n] = true
-			t = t.withAskedUnit([]int{ys[n]}, unitTemplate(p.unit))
+			t = t.withAskedUnit([]int{ys[n]}, unitTemplate(unit))
 		}
 	}
-	return t, nil, nil
+	return t, notes, nil
 }

@@ -182,6 +182,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --type number --unit req/min` wrote a tile's sum as
+  `2.6M req/min`, neither the rate nor the day's requests, and said
+  nothing where the columns were named for their services: only a
+  column's name could say it was a rate. A rate in `--unit` (req/min,
+  per second, rps) is said where a tile, `--every` or `--sum` adds it
+  up, once for the columns in it, with `--scale`'s factor from the rows'
+  spacing, and the sum is written in what the rate counts (`13.2M req`
+  after `--scale 5`), as stderr says. `--every PERIOD --last` no longer
+  warns that it adds up rows, which it does not.
 - `chartshot csv` against `--target` or `--limit` draws without a
   warning again where something misses: the server's renderer of
   2026-12-18 warns of a series with no data, and the one that gives

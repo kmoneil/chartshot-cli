@@ -73,6 +73,70 @@ func TestCSVScalesAColumnAndSaysWhereARateIsSummed(t *testing.T) {
 	}
 }
 
+// --unit req/min on tiles of columns named for their services (t462):
+// the sum of 288 rows a minute apart was written 2.6M req/min, neither
+// the rate nor the day's requests, and nothing was said, as only a
+// column's name could say it was a rate. --unit says so now, once for
+// the columns in it, and a sum is written in what the rate counts.
+func TestCSVSaysARateInUnitIsSummedAndWritesTheSumWithoutItsTime(t *testing.T) {
+	const services = "time,gateway,auth\n2026-12-01 00:00,1000,10\n2026-12-01 00:05,1200,20\n2026-12-01 00:10,800,30\n"
+	r := csvIn(services, "--type", "number", "-y", "gateway", "--unit", "req/min")
+	for _, want := range []string{
+		"chartshot csv: number of gateway, the sum of its 3 rows: gateway 3,000 req\n",
+		"chartshot csv: gateway is in req/min, a rate a minute, its rows 5 minutes apart, and the tile adds up its rows as if each were a minute: --scale gateway=5 counts each row's 5 minutes, or --mean or --last draws one\n",
+		"chartshot csv: the tile adds up its rows, so the sums are in req, not req/min, a rate\n",
+	} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr wants %q:\n%s", want, r.stderr)
+		}
+	}
+	if got := path(t, chartOf(optionOf(t, r)), "title", "text"); got != "3,000 req" {
+		t.Errorf("the tile: %v", got)
+	}
+	// Scaled, the sum is the count, and only its unit is said.
+	r = csvIn(services, "--type", "number", "-y", "gateway", "--unit", "req/min", "--scale", "5")
+	if got := path(t, chartOf(optionOf(t, r)), "aria", "label", "description"); got != "gateway: 15,000 req, the sum of its 3 rows, each multiplied by 5" || strings.Contains(r.stderr, "a rate a minute") {
+		t.Errorf("scaled: %v\n%s", got, r.stderr)
+	}
+	// The newest row is a rate, and keeps it.
+	r = csvIn(services, "--type", "number", "-y", "gateway", "--unit", "req/min", "--last")
+	if got := path(t, chartOf(optionOf(t, r)), "title", "text"); got != "800 req/min" || strings.Contains(r.stderr, "a rate") {
+		t.Errorf("--last: %v\n%s", got, r.stderr)
+	}
+	// One note for the columns in one unit, --scale's factor alone where
+	// they are every column drawn; --every's --last adds up nothing.
+	r = csvIn(services, "--every", "day", "--unit", "req/min")
+	if !strings.Contains(r.stderr, "chartshot csv: gateway and auth are in req/min, a rate a minute, their rows 5 minutes apart, and --every adds up each day's rows as if each were a minute: --scale 5 counts each row's 5 minutes, or --mean averages them\n") {
+		t.Errorf("--every: %s", r.stderr)
+	}
+	if got := path(t, optionOf(t, r), "yAxis", "axisLabel", "formatter"); got != "{value} req" {
+		t.Errorf("--every's axis: %v", got)
+	}
+	if r := csvIn(services, "--every", "day", "--last", "--unit", "req/min"); strings.Contains(r.stderr, "adds up") {
+		t.Errorf("--every --last: %s", r.stderr)
+	}
+	// A unit for each column: only the rate's is said and taken off.
+	r = csvIn(services, "--every", "day", "--unit", "gateway=req/min,auth=ms")
+	if !strings.Contains(r.stderr, "gateway is in req/min, a rate a minute, its rows 5 minutes apart, and --every adds up each day's rows as if each were a minute: --scale gateway=5 counts") || strings.Contains(r.stderr, "auth is in") {
+		t.Errorf("pairs: %s", r.stderr)
+	}
+	if got := path(t, optionOf(t, r), "aria", "label", "description"); !strings.Contains(got.(string), "gateway: 3,000 req on") || !strings.Contains(got.(string), "auth: 60 ms on") {
+		t.Errorf("pairs' description: %v", got)
+	}
+	// A rate with nothing left once its time is off; percents by --unit.
+	if r := csvIn(services, "--type", "number", "-y", "gateway", "--unit", "rps"); !strings.Contains(r.stderr, "so the sums are written with no unit, not in rps, a rate") || !strings.Contains(r.stderr, "--scale gateway=300 counts each row's 5 minutes") {
+		t.Errorf("rps: %s", r.stderr)
+	}
+	if r := csvIn(services, "--type", "number", "-y", "gateway", "--unit", "%"); !strings.Contains(r.stderr, "gateway is in %, and the tile adds up its rows: a sum of percents is none") {
+		t.Errorf("%%: %s", r.stderr)
+	}
+	for unit, want := range map[string]string{"req/min": "req", "requests per minute": "requests", "req_per_s": "req", "rps": "", "{value} req/min": "{value} req", "€/h": "€", "{value}/min": "", "ms": "ms", "%": "%", "": ""} {
+		if got := summedUnit(unit); got != want {
+			t.Errorf("summedUnit(%q) = %q, want %q", unit, got, want)
+		}
+	}
+}
+
 // A factor alone multiplies every column but x, and a column named keeps
 // its own (t379): a file of a dozen columns in ms had each named.
 func TestCSVScalesEveryColumnWithAFactorAlone(t *testing.T) {

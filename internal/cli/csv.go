@@ -164,8 +164,9 @@ var csvCommand = Command{
 		"how far it lies under its highest so far, in percent. --change draws\n" +
 		"each row as its change from the row before, in percent, as bars: a\n" +
 		"month's return, with --every month --last; the first row has none.\n" +
-		"stderr says where a column named for a rate (per_min, /s, rps) or in\n" +
-		"% is added up, by a tile, --every or --sum, and the factor.\n" +
+		"stderr says where a column named for a rate (per_min, /s, rps), or\n" +
+		"given one by --unit (req/min), or in % is added up, by a tile, --every\n" +
+		"or --sum, and the factor; a sum of req/min is written in req.\n" +
 		"\n" +
 		"Gaps:\n" +
 		"An empty cell, NA, null, n.v., - or #N/A is a gap (stderr counts those\n" +

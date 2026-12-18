@@ -115,11 +115,13 @@ writes the figure's option, to check, edit and draw as any other.
 
 A status page of small images is three commands. `--type sparkline -d
 tiles` writes a sparkline of each column of numbers into `tiles/`,
-`--type number -d tiles` a tile of each one's total (or `--mean`'s, or
-`--last`'s, its newest) beside it, and `render` draws them all and
-prints an HTML `<table>`, a row a column, its sparkline and its number,
-in the CSV's order (`tiles/order.txt`), under headings, each image's
-alt text its numbers in full (`--unit req/min` names their unit).
+`--type number -d tiles` a tile of each one's total, its rows added up
+(or `--mean`'s, or `--last`'s, its newest), beside it, and `render`
+draws them all and prints an HTML `<table>`, a row a column, its
+sparkline and its number, in the CSV's order (`tiles/order.txt`), under
+headings, each image's alt text its numbers in full (`--unit requests`
+names their unit). Numbers that are a rate, requests a minute in rows 5
+minutes apart, add up to the day's only with `--scale 5`.
 `--dpr 2` draws each with twice the pixels, sharp on a high-density
 screen, at the same size on the page:
 
