@@ -133,7 +133,8 @@ radar) past an edge, a bar or an error bar its axis's `min` or `max`
 cuts short,
 category names a crowded axis leaves out (not those of a run, Q1 to Q4,
 whose drawn names tell the rest), 0 or less on a log axis, a
-placeholder drawn as written (`{d}` on a bar), a layout cut short, a
+placeholder drawn as written (`{d}` on a bar, `{MMM}` on an axis of
+names), a layout cut short, a
 series that draws nothing (`"data": []`, an `encode` naming no column). The chart still draws. Overlap
 and edges depend on the size: validate at the `-w` and `-h` to draw. A warning of severity `error` means the chart cannot
 draw as meant (a bar series with no axes to stand on): `validate` says
