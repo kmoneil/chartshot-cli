@@ -243,6 +243,8 @@ func (a csvAsk) groupedHow() string {
 		return "counted"
 	case a.median:
 		return "as medians"
+	case a.floating:
+		return "each its lowest to its highest"
 	case a.mean:
 		return "averaged"
 	}
@@ -295,6 +297,9 @@ func (t *csvTable) nothingToGroup(xi int, xKind string, ask csvAsk) *report.Repo
 	switch {
 	case ask.median:
 		flag, does, done = "--median", "takes the middle of", "taken as their middle"
+	case ask.floating:
+		// --low-high alone puts them into one as --mean does (t430).
+		flag, does, done = "--low-high", "draws the lowest to the highest of", "drawn lowest to highest"
 	case ask.mean:
 		flag, does, done = "--mean", "averages", "averaged"
 	}

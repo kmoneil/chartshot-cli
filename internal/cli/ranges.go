@@ -458,6 +458,9 @@ func (a csvAsk) aggregated(kind string, names []string) string {
 		return names[0]
 	case a.count:
 		return "count"
+	case a.floating:
+		// Its bars run from each one's lowest to its highest (t430).
+		return "low and high " + names[0]
 	case a.mean && saysMean(names[0]):
 		// A name that says it already is written as it is: --name's
 		// 'Mean satisfaction' read 'mean Mean satisfaction' (t194).

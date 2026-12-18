@@ -228,6 +228,9 @@ var csvCommand = Command{
 		"highest row about it: a faint band about a line in its colour,\n" +
 		"whiskers on bars (a day's coldest and warmest about its average);\n" +
 		"against --limit or --target, a period with any row past it is past it.\n" +
+		"--low-high alone draws each period's lowest to its highest as a bar\n" +
+		"of its own, on an axis about them, red where it crosses --limit; with\n" +
+		"--labels the lowest's number under it and the highest's over it.\n" +
 		"--rolling 7 draws each series as a line of the mean of each row and\n" +
 		"the 6 before it, named for it, visits (7-day mean), and the numbers\n" +
 		"themselves thin and faint behind it in its colour; the first 6 have\n" +
@@ -635,7 +638,7 @@ var csvCommand = Command{
 		low := fs.String("low", "", "the `COLUMN` of each row's low end of its interval, a confidence interval's, with --high: whiskers on bars, a band about a line, and against --target points, a forest plot")
 		high := fs.String("high", "", "the `COLUMN` of each row's high end of its interval, with --low")
 		median := fs.Bool("median", false, "as --mean, the middle of the rows put into one in place of their mean: benchmark runs, a skewed spread")
-		lowHigh := fs.Bool("low-high", false, "with --mean or --median, draw the lowest and the highest of the rows put into each one about it, a period's (--every) or a name's: a band about a line, whiskers on bars")
+		lowHigh := fs.Bool("low-high", false, "draw the lowest and the highest of the rows put into each one, a period's (--every) or a name's: alone, a bar from each one's lowest to its highest; with --mean or --median, about it, a band about a line, whiskers on bars")
 		spread := fs.String("spread", "", "with --mean, draw the `SPREAD` of the rows put into each one about it, as --low-high draws theirs: sd a standard deviation either side, se its standard error, ci its 95% confidence interval")
 		points := fs.Bool("points", false, "with --mean or --median, draw each row put into one as a dot over it, of one column")
 		withN := fs.Bool("n", false, "with --mean, write under each name along x how many rows its mean is of: n = 12")
@@ -735,10 +738,14 @@ var csvCommand = Command{
 			commas := table.commaNames()
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
-			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, positive: *positive, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median, median: *median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
+			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, positive: *positive, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median || *lowHigh, median: *median, floating: *lowHigh && !*mean && !*median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.first(), averages: rolling, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), rebase: *rebase, drawdown: *drawdown, theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
 				window: window{*since, *until}, drawn: drawn}
+			if ask.floating && ask.kind == "" {
+				// --low-high alone draws bars (floatingOption).
+				ask.kind = "bar"
+			}
 			for i, m := range marked {
 				marked[i] = pairs(listFlag{m})
 			}
@@ -1811,8 +1818,10 @@ type csvAsk struct {
 	markBad  string
 	markFrom string
 	// lowHigh is --low-high: each period's lowest and highest row drawn
-	// about its mean.
-	lowHigh bool
+	// about its mean; floating is --low-high without --mean or --median,
+	// each period's lowest to highest a bar of its own (t430), which puts
+	// the rows into one as --mean does, mean set with it.
+	lowHigh, floating bool
 	// spread is --spread's, the mean's spread drawn as lowHigh is: sd,
 	// se or ci, "" for none; points is --points, each row a dot.
 	spread string
@@ -2026,6 +2035,7 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	p.byOrder = ask.byOrder
 	p.ys = p.drawnOrder()
 	p.lowHigh = map[bool]string{true: cmp.Or(ask.every, t.header[xi])}[ask.aboutMeans()]
+	p.floating = ask.floating
 	p.spread, p.points = ask.spread, ask.points
 	names := p.names()
 	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
@@ -2548,8 +2558,10 @@ type csvPlot struct {
 	markFrom string
 	// lowHigh is --every's period when --low-high draws each period's
 	// lowest and highest about its mean, or --spread its mean's spread,
-	// "" for none.
-	lowHigh string
+	// "" for none; floating whether it draws them alone, a bar from the
+	// one to the other (floatingOption).
+	lowHigh  string
+	floating bool
 	// spread is --spread's, and points --points (spread.go).
 	spread string
 	points bool
@@ -2807,6 +2819,10 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	notes = append(notes, nonEmpty([]string{p.unevenNote()})...)
 	notes = append(notes, p.intervalNotes()...)
 	notes = append(notes, nonEmpty([]string{p.spreadNote(), p.pointsNote()})...)
+	if p.floating {
+		option, more, bad := p.floatingOption()
+		return option, append(notes, more...), bad
+	}
 	if p.target != nil && !p.split && lineKind(p.kind) {
 		option, more := p.targetLine()
 		return option, append(fromZeroAfterAll(option, notes), more...), nil
@@ -3132,6 +3148,8 @@ func (a csvAsk) counted(n, rows int) string {
 		verb = "counted"
 	case a.median:
 		verb = "as medians"
+	case a.floating:
+		verb = "each its lowest to its highest"
 	case a.mean:
 		verb = "averaged"
 	}

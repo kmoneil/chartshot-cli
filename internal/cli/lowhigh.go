@@ -21,6 +21,9 @@ import (
 // --spread and --points, which draw about a mean as it does (spread.go),
 // are held to its plot and its types.
 func (a csvAsk) lowHighMistake() string {
+	if bad := a.floatingMistake(); bad != "" {
+		return bad
+	}
 	flag, about := "--low-high", "a band about a line or whiskers on bars"
 	switch {
 	case a.spread != "":

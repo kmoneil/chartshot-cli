@@ -393,6 +393,11 @@ func (p csvPlot) labelPlaces(i int) (int, bool) {
 		}
 		return p.figures(i, places)
 	}
+	if p.floating {
+		// A floating bar's ends are rows, written as the file writes
+		// them, not means (t430).
+		return p.averaged[c], true
+	}
 	keep := p.averaged[c] + 1
 	for _, row := range p.t.rows {
 		if v, gap, _ := p.t.cell(i, row[i]); !gap && v != 0 {

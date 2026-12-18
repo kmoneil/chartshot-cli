@@ -62,6 +62,8 @@ func (p csvPlot) describe(names []string) string {
 	lead := kind + " of " + altNames(names) + " by " + t.header[xi]
 	missed, marked := p.missSaid(), p.markedSaid()
 	switch {
+	case p.floating:
+		return p.floatingSaid(lead, names, missed+marked)
 	case p.target != nil && t.interval != nil:
 		return p.forestSaid(names, marked)
 	case p.split:

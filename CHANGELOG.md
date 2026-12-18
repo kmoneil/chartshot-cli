@@ -8,6 +8,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --low-high` without `--mean` or `--median` draws each
+  period's lowest row to its highest as a bar of its own (`--every day`,
+  or the rows of one name), on an axis about them, where it was refused
+  and the way was a mean's bar with whiskers: a day's coldest and
+  warmest against a limit. `--limit` and `--target` draw the periods
+  that cross them in red, and `--labels` writes the lowest's number
+  under each bar and the highest's over it, inside its end where a
+  limit's line runs there.
 - `chartshot csv --split --type bar-horizontal` draws each panel's bars
   lying along x, for long names: the names flat up the panel's side,
   its numbers under it and its name over it. Side by side, the first

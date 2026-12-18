@@ -630,7 +630,8 @@ render does; the option is then not kept.
 - A row a thing (an answer, an order): `--count` draws how many rows
   each name along x has (`--by COLUMN`, a series for each name in a
   second column); `--sum` adds up each name's rows, `--mean` averages,
-  `--spread sd` (`se`, `ci`) whiskers, `--points` each row a dot.
+  `--spread sd` (`se`, `ci`) whiskers, `--points` each row a dot;
+  `--low-high` alone a bar from each one's lowest row to its highest.
   `--ranges 3,6,11` puts numbers along x in ranges; `--share` draws
   counts as percents.
   `--order Low,Medium,High` orders the names; a survey's scale orders

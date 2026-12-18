@@ -52,8 +52,7 @@ func TestCSVDrawsEachPeriodsLowAndHigh(t *testing.T) {
 	}
 
 	for argv, want := range map[string]string{
-		"--every day --low-high":                   "--low-high draws the lowest and highest of the rows put into one about their mean or median: give --mean or --median",
-		"--low-high":                               "give --mean or --median, with --every PERIOD or for the rows of one name",
+		"--low-high": "--low-high draws the lowest to the highest of the rows of one name along x, and no cell of time is on two rows: --every week",
 		"--every day --mean --low-high --type pie": "--low-high draws a band about a line or whiskers on bars, and --type pie is neither",
 	} {
 		if r := csvIn(readings, strings.Fields(argv)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
