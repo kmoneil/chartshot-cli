@@ -624,6 +624,25 @@ func TestRenderDrawsADarkTwinAndPrintsTheMarkup(t *testing.T) {
 			t.Error(err)
 		}
 	}
+	// --bg transparent is the dark one's ground too, where --dark-bg names
+	// none; a colour stays the light one's, and is said to (t463).
+	clear := serveRecorded(t, "render_clean")
+	if r := clear.chartshot("render", "sales.json", "--dark", "--bg", "transparent"); r.code != 0 || r.stderr != "" {
+		t.Errorf("--bg transparent: %+v", r)
+	}
+	sent = slices.DeleteFunc(clear.requests(), func(r sentRequest) bool { return r.path != "/v1/chart" })
+	if len(sent) != 2 || !strings.Contains(sent[0].body, `"background":"transparent"`) || !strings.HasSuffix(sent[1].body, `"theme":"dark","background":"transparent"}`) {
+		t.Errorf("--bg transparent sent %+v", sent)
+	}
+	white := serveRecorded(t, "render_clean")
+	r = white.chartshot("render", "sales.json", "--dark", "--bg", "#fff")
+	if r.code != 0 || r.stderr != "chartshot render: --bg #fff is the light image's ground, and the dark one keeps the dark theme's: --dark-bg names its own\n" {
+		t.Errorf("--bg #fff: %+v", r)
+	}
+	sent = slices.DeleteFunc(white.requests(), func(r sentRequest) bool { return r.path != "/v1/chart" })
+	if len(sent) != 2 || !strings.HasSuffix(sent[1].body, `"theme":"dark"}`) {
+		t.Errorf("--bg #fff sent %+v", sent)
+	}
 
 	r = srv.chartshot("render", "sales.json", "-d", "img", "--dark", "--html", "--alt", "Sales & costs")
 	if !strings.HasPrefix(r.stdout, `<picture><source media="(prefers-color-scheme: dark)" srcset="img/sales-dark.png"><img src="img/sales.png" width="`) ||

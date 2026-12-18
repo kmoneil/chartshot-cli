@@ -53,6 +53,33 @@ func (b batch) pairMistake(inputs []string, chart *chartOptions) string {
 	return ""
 }
 
+// darkGround is the ground of --dark's image: --dark-bg's, else --bg's
+// where that is transparent, a ground no theme is wrong on. --dark --bg
+// transparent drew the light tiles clear and the dark ones navy, boxes
+// on a page as dark as theirs (t463). A colour --bg gives stays the
+// light one's: white under the dark theme would hide its text.
+func darkGround(bg, darkBg string) string {
+	if darkBg == "" && clearGround(bg) {
+		return "transparent"
+	}
+	return darkBg
+}
+
+// clearGround is whether bg asks for no ground.
+func clearGround(bg string) bool {
+	return strings.EqualFold(strings.TrimSpace(bg), "transparent")
+}
+
+// darkGroundNote says, where --dark draws on a --bg that stays the light
+// image's and --dark-bg names none, that the dark one keeps its theme's
+// ground; "" elsewhere.
+func darkGroundNote(dark bool, bg, darkBg string) string {
+	if !dark || darkBg != "" || strings.TrimSpace(bg) == "" || clearGround(bg) {
+		return ""
+	}
+	return fmt.Sprintf("--bg %s is the light image's ground, and the dark one keeps the dark theme's: --dark-bg names its own", strings.TrimSpace(bg))
+}
+
 // imageTags is an HTML tag for each input drawn, a line each (tagsOf).
 func imageTags(jobs []job, rows []report.Input, drawn []report.Report, alt string, src srcFlag, classes []string) string {
 	var b strings.Builder

@@ -131,6 +131,10 @@ chartshot csv requests.csv --type number -d tiles
 chartshot render tiles/*.json -d tiles --dpr 2 --html --table > tiles.html
 ```
 
+For a page in light and dark, `render --dark --bg transparent` draws a
+dark twin of each tile beside it, both on no ground, and the table shows
+each reader the one their theme asks for.
+
 `chartshot examples` lists an example for each type of chart, and for
 forms built on them (waterfall, slope, sparkline); `--shows time`
 those that show change over time, `--shows whole` the parts of one,

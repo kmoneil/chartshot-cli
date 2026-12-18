@@ -139,9 +139,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// drawn as written (t451), 56,400 since --check-colors' palette come
 	// round again (t437), 56,500 since a map region's own colour and
 	// label (t450), 56,600 since a time axis's first label's month
-	// (t411), 56,750 since a diagram's --max-width (t443).
-	if len(Text) > 56_750 {
-		t.Errorf("the guide is %d bytes, past its 56,750", len(Text))
+	// (t411), 56,750 since a diagram's --max-width (t443), 56,800 since
+	// --dark's --bg transparent (t463).
+	if len(Text) > 56_800 {
+		t.Errorf("the guide is %d bytes, past its 56,800", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

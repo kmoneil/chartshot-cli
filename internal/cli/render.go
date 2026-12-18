@@ -242,6 +242,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		if b.style, said, unread = readStyle(ctx, inv, chart.style, inv.Args); unread != nil {
 			return *unread
 		}
+		said = append(said, nonEmpty([]string{darkGroundNote(b.dark, chart.bg, b.darkBg)})...)
 		if len(inv.Args) > 1 || b.dir != "" || b.changed || b.sheet || b.dark || b.html || b.narrow[0] > 0 {
 			return b.accept.noted(noted(renderSeveral(ctx, inv, net, chart, b), inv.Command.Name, said), inv.Command.Name)
 		}
@@ -339,7 +340,7 @@ func (b batch) darkened(chart *chartOptions, j job) *chartOptions {
 	}
 	twin := *chart
 	if j.dark {
-		twin.theme, twin.bg = "dark", b.darkBg
+		twin.theme, twin.bg = "dark", darkGround(chart.bg, b.darkBg)
 	}
 	if j.narrow {
 		w := b.narrow[0]

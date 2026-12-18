@@ -124,7 +124,7 @@ func bindChart(fs *flag.FlagSet) *chartOptions {
 	fs.StringVar(&o.theme, "theme", "", "the `name` of a theme, such as dark; the server's default when not given")
 	fs.Var(localeFlag{&o.locale}, "locale", "the `language` a chart's axis numbers and month names are written in: de for 80.000, fr, es, pt-br, ja, zh; en when not given")
 	fs.StringVar(&o.timeZone, "tz", "", "the clock a time axis is labelled on, `ZONE`: Europe/Berlin, America/New_York, UTC or +02:00; a time with its zone (Z, +02:00) is drawn at its instant, one without read on this clock; UTC when not given")
-	fs.StringVar(&o.bg, "bg", "", "the background `colour` where the option sets none: a CSS colour, or transparent; it wins over a theme's ground")
+	fs.StringVar(&o.bg, "bg", "", "the background `colour` where the option sets none: a CSS colour, or transparent; it wins over a theme's ground, and under --dark is the light image's, transparent the dark one's too")
 	bindSecondNames(fs)
 	return o
 }

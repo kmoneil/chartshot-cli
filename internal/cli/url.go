@@ -214,7 +214,7 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 		if bad := ask.outFormatMistake(format, true); bad != "" {
 			return inv.usagef("%s", bad)
 		}
-		return diagramURL(ctx, inv, c, chart, ask, format)
+		return noted(diagramURL(ctx, inv, c, chart, ask, format), inv.Command.Name, nonEmpty([]string{darkGroundNote(ask.dark, chart.bg, ask.darkBg)}))
 	}
 	style, said, rep := readStyle(ctx, inv, chart.style, inv.Args)
 	if rep != nil {
@@ -242,7 +242,7 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	chart.checkColors = false
 	r := chart.request(f.option, format)
 	linked := ask.opened(ctx, c, chartURL(ctx, c, r, ask, input), format, ratioOf(r.PixelRatio))
-	return noted(linked, inv.Command.Name, append(said, kept...))
+	return noted(linked, inv.Command.Name, slices.Concat(said, kept, nonEmpty([]string{darkGroundNote(ask.dark, r.Background, ask.darkBg)})))
 }
 
 // ratioOf is a request's pixel ratio, the server's 1 where it asks none.
@@ -275,7 +275,7 @@ func chartURL(ctx context.Context, c *api.Client, r api.Request, ask urlAsk, inp
 	var dark string
 	if ask.dark {
 		d := r
-		d.Theme, d.Background = "dark", ask.darkBg
+		d.Theme, d.Background = "dark", darkGround(r.Background, ask.darkBg)
 		if dark, rep = linkFor(c.BaseURL, d, input); rep != nil {
 			return *rep
 		}
@@ -384,7 +384,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 	var dark string
 	if ask.dark {
 		d := r
-		d.Theme, d.Background = "dark", ask.darkBg
+		d.Theme, d.Background = "dark", darkGround(r.Background, ask.darkBg)
 		dark = api.DiagramLink(c.BaseURL, d, len(api.DiagramLink(c.BaseURL, d, false)) > api.MaxLink)
 		if !ask.noCheck {
 			var drawn bool

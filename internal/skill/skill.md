@@ -354,9 +354,9 @@ charts/visits.png
   its input and warnings, to check them as a set (one palette, one
   title style); a transparent one on light and dark.
 - `--dark` also draws `NAME-dark.png` under the dark theme (`--dark-bg
-  COLOUR`), and `--html` prints the `<img>`, or the `<picture>` of both,
-  none if one failed (`--src DIR`: where the page finds them, `.` for
-  one in `-d`);
+  COLOUR`; `--bg transparent` leaves both clear), and `--html` prints
+  the `<img>`, or the `<picture>` of both, none if one failed (`--src
+  DIR`: where the page finds them, `.` for one in `-d`);
   `--table`, a `<table>` a row a name (csv -d's `NAME`, `NAME-number`).
   `--narrow 360` draws `NAME-narrow` too, the `<picture>`'s for a phone;
   `--narrow-set` edits its option alone.

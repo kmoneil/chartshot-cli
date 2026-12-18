@@ -182,6 +182,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot render --dark --bg transparent` drew the light image on no
+  ground and the dark one on the dark theme's navy, boxes on a dark
+  page, with nothing said; `url --dark` the same. `--bg transparent` is
+  the dark one's ground too where `--dark-bg` names none. A colour
+  stays the light one's, as white under the dark theme would hide its
+  text, and stderr says the dark one keeps its theme's.
 - `chartshot csv --type number --unit req/min` wrote a tile's sum as
   `2.6M req/min`, neither the rate nor the day's requests, and said
   nothing where the columns were named for their services: only a

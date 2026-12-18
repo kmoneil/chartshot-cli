@@ -314,6 +314,23 @@ func TestURLPairsTheLinkWithItsDarkOne(t *testing.T) {
 		!strings.Contains(o.raw, `"url":"https://charts.littleguy.dev/v1/chart.png?w=600&h=400&bg=%23fff&c=`) {
 		t.Errorf("%s", o.raw)
 	}
+	// And says so (t463). --bg transparent, a ground no theme is wrong on,
+	// is the dark one's too, a chart's and a diagram's: it drew the dark
+	// tiles navy on a page as dark as theirs.
+	note := "chartshot url: --bg #fff is the light image's ground, and the dark one keeps the dark theme's: --dark-bg names its own\n"
+	if r := chartshot("url", "--no-check", "option.json", "--html", "--dark", "--bg", "#fff"); r.code != 0 || r.stderr != note {
+		t.Errorf("--bg #fff: %+v", r)
+	}
+	for _, input := range []string{"option.json", "hello.mmd"} {
+		r := chartshot("url", "--no-check", input, "--html", "--dark", "--bg", "transparent")
+		if r.code != 0 || r.stderr != "" || strings.Count(r.stdout, "bg=transparent") != 2 || !strings.Contains(r.stdout, "theme=dark") {
+			t.Errorf("%s --bg transparent: %+v", input, r)
+		}
+		r = chartshot("url", "--no-check", input, "--html", "--dark", "--bg", "transparent", "--dark-bg", "#0d1117")
+		if r.code != 0 || strings.Count(r.stdout, "bg=transparent") != 1 || !strings.Contains(r.stdout, "bg=%230d1117") {
+			t.Errorf("%s --dark-bg wins: %+v", input, r)
+		}
+	}
 
 	// A warning both have is said once; the dark one's own, as its.
 	both := serveRecorded(t, "validate_warnings", "validate_warnings")
