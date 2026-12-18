@@ -247,6 +247,8 @@ var csvCommand = Command{
 		"commas, and draws the rest as they are: a validation loss as logged.\n" +
 		"In panels, --split's or --by's with two -y (a run each), each panel's\n" +
 		"are smoothed, and train_loss names a long table's in every panel.\n" +
+		"--rolling ema:15 draws an exponential moving average over a span of\n" +
+		"15 in place of the mean, from the first row (ema:15:train_loss too).\n" +
 		"\n" +
 		"Names (--name, --title, --subtitle, --footnote):\n" +
 		"A series is named for its column, and the chart for its one series,\n" +
@@ -616,7 +618,7 @@ var csvCommand = Command{
 		logAxes := fs.String("log", "", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01); with --type parallel, the columns of the axes so drawn (--log lr,decay)")
 		largest := fs.Int("top", 0, "keep the `N` largest series by their sum, and add the rest into one, Other (in the chart's language); with one series of bars or a pie, its N largest names along x")
 		var rolling rollingFlag
-		fs.Var(&rolling, "rolling", "draw each series as the mean of its row and the `N`-1 before it, a line, the numbers themselves faint behind: 7 for a week of days; N:COLUMN those columns alone, 15:train_loss; over candles, the close's, and 20,50 draws two")
+		fs.Var(&rolling, "rolling", "draw each series as the mean of its row and the `N`-1 before it, a line, the numbers themselves faint behind: 7 for a week of days; N:COLUMN those columns alone, 15:train_loss; ema:N an exponential moving average; over candles, the close's, and 20,50 draws two")
 		var top, bottom optFloat
 		fs.Var(&top, "max", "the value axis's top, a `NUMBER`: 10 for the means of a score out of 10, where the axis would end at the largest drawn")
 		fs.Var(&bottom, "min", "the value axis's bottom, a `NUMBER`: under bars, 0 or under, as a bar's length is its number from 0")
@@ -751,7 +753,7 @@ var csvCommand = Command{
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, positive: *positive, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median || *lowHigh, median: *median, floating: *lowHigh && !*mean && !*median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.ns.first(), averages: rolling.ns, rollOnly: rolling.columns, top: *largest,
+				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.ns.first(), averages: rolling.ns, rollOnly: rolling.columns, rollEMA: rolling.ema, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), rebase: *rebase, drawdown: *drawdown, change: *change, theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
 				window: window{*since, *until}, drawn: drawn}
 			if (ask.floating || ask.change) && ask.kind == "" {
@@ -1874,8 +1876,10 @@ type csvAsk struct {
 	rolling  int
 	averages windows
 	// rollOnly is the columns --rolling N:COLUMN smooths, nil for every
-	// one drawn (rollingColumns).
+	// one drawn (rollingColumns); rollEMA whether it is ema:N, an
+	// exponential moving average (emaColumn).
 	rollOnly []string
+	rollEMA  bool
 	// byGiven is whether --by was given, or found, before rows were put
 	// into one by it (acrossX).
 	byGiven bool

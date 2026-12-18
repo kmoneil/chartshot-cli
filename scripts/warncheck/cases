@@ -111,3 +111,4 @@ four|prices-change|prices.csv --every week --last --change -y close --labels
 four|commits-when|commits.csv -x when:hour --by when:weekday --count --type heatmap --tz own
 four|losses-rolling-one|losses.csv --rolling 15:train_loss
 four|runs-rolling-panels|runs.csv --by run -y train_loss,val_loss --rolling 10
+four|losses-ema|losses.csv --rolling ema:15:train_loss

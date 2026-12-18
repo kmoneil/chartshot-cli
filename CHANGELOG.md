@@ -12,6 +12,10 @@ notes, and will not publish a version without one (RELEASING.md).
   alone, more after commas, and draws the rest as they are, where every
   column drawn was smoothed: a training loss beside a validation loss as
   logged.
+- `chartshot csv --rolling ema:15` draws an exponential moving average
+  over a span of 15 in place of the mean, as training dashboards draw
+  one, from the first row, a gap passed over; `ema:15:train_loss` that
+  column alone.
 - `chartshot csv --rolling` draws in panels, `--split`'s or `--by`'s
   with two `-y` (a run each), each panel's series smoothed with its
   numbers faint behind, where it was refused; `--rolling 15:train_loss`

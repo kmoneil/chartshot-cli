@@ -44,10 +44,13 @@ func (w *windows) Set(s string) error {
 
 // rollingFlag is --rolling as given: its Ns, and the columns it names,
 // N:COLUMN, more after commas, where it smooths those alone (t446):
-// --rolling 15:train_loss beside a validation loss logged as it was.
+// --rolling 15:train_loss beside a validation loss logged as it was;
+// and ema, ema:N, an exponential moving average, as a training
+// dashboard draws one.
 type rollingFlag struct {
 	ns      windows
 	columns []string
+	ema     bool
 }
 
 // String is the flag as --rolling takes it.
@@ -56,9 +59,9 @@ func (f *rollingFlag) String() string {
 	case f == nil:
 		return ""
 	case len(f.columns) == 0:
-		return f.ns.String()
+		return map[bool]string{true: "ema:"}[f.ema] + f.ns.String()
 	}
-	return f.ns.String() + ":" + strings.Join(f.columns, ",")
+	return map[bool]string{true: "ema:"}[f.ema] + f.ns.String() + ":" + strings.Join(f.columns, ",")
 }
 
 // Set reads one --rolling: Ns after commas, or N:COLUMN and its columns
@@ -66,6 +69,9 @@ func (f *rollingFlag) String() string {
 func (f *rollingFlag) Set(s string) error {
 	for part := range strings.SplitSeq(s, ",") {
 		part = strings.TrimSpace(part)
+		if rest, ok := strings.CutPrefix(strings.ToLower(part), "ema:"); ok {
+			f.ema, part = true, part[len(part)-len(rest):]
+		}
 		n, column, named := strings.Cut(part, ":")
 		if !named && len(f.columns) > 0 {
 			if _, err := strconv.Atoi(part); err != nil {
@@ -95,8 +101,8 @@ func (w windows) first() int {
 func (a csvAsk) rollingMistake() string {
 	switch {
 	case a.rolling == 0:
-	case len(a.rollOnly) > 0 && a.kind == "candlestick":
-		return "--rolling N:COLUMN smooths the columns it names, and over candles it draws the close's means: give --rolling N"
+	case (len(a.rollOnly) > 0 || a.rollEMA) && a.kind == "candlestick":
+		return "--rolling " + map[bool]string{true: "ema:N", false: "N:COLUMN"}[a.rollEMA] + " is a series' own, and over candles it draws the close's means: give --rolling N"
 	case slices.Min(a.averages) < 2:
 		return fmt.Sprintf("--rolling N draws each point as the mean of its row and the N-1 before it, so N is 2 or more, and was given %d", slices.Min(a.averages))
 	case len(a.averages) > 2:
@@ -164,8 +170,9 @@ func (t *csvTable) measureColumns(ys []int, name string, group *grouping) []int 
 // series was otherwise smoothed in a script first: daily actives with
 // the week's rhythm, a loss by step, a stock's price. named is whether
 // --rolling named ys, which the note names then, the rest drawn as
-// they are (t446).
-func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, named bool) (*csvTable, []string, *report.Report) {
+// they are (t446). With ema, each is an exponential moving average over
+// a span of n rows (emaColumn).
+func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, named, ema bool) (*csvTable, []string, *report.Report) {
 	if n > len(t.rows) {
 		return nil, nil, csvUsage("--rolling %d is a mean of %d rows, and %s has %d", n, n, t.shown, len(t.rows))
 	}
@@ -181,6 +188,14 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, named bool) (*c
 	unit := t.rollingUnit(xi, xKind)
 	places := t.places(ys)
 	for c, i := range ys {
+		if ema {
+			t.emaColumn(out.rows, i, n, places[c])
+			out.header[i] = fmt.Sprintf("%s (%d-%s EMA)", t.header[i], n, unit)
+			read := out.numbers[i]
+			read.mark, read.scale, read.fixed = '.', 0, false
+			out.numbers[i] = read
+			continue
+		}
 		first, last := t.numbered(i)
 		for r := range t.rows {
 			// Each series' own first n-1 rows have no mean, and none
@@ -225,6 +240,12 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, named bool) (*c
 	}
 	note := fmt.Sprintf("--rolling %d: each point%s is the mean of its %s and %s%s, and the numbers themselves are drawn faint behind",
 		n, of, row, before, left)
+	if ema {
+		// From the first row, each before it weighing (n-1)/(n+1) of the
+		// one after: a span of n.
+		return &out, []string{fmt.Sprintf("--rolling ema:%d: each point%s is the exponential moving average of its %s and those before it, each weighing %s of the one after it (a span of %d), from the first, and the numbers themselves are drawn faint behind",
+			n, of, row, formatNumber(roundTo(float64(n-1)/float64(n+1), 3)), n)}, nil
+	}
 	if unit == "point" && xKind == "dates" {
 		note += "; the dates are not evenly apart, so each mean's " + strconv.Itoa(n) + " rows are no one length of time"
 	}
@@ -305,12 +326,36 @@ func (t *csvTable) windowMean(i, r, n, places int) string {
 	if count == 0 {
 		return ""
 	}
-	v := sum / float64(count)
+	return t.meanText(i, sum/float64(count), places)
+}
+
+// meanText is a mean v of column i as its cell is written: four figures,
+// or places, whichever keeps more, and its percent sign where it has one.
+func (t *csvTable) meanText(i int, v float64, places int) string {
 	text := strconv.FormatFloat(roundTo(v, max(places, 3-magnitude(v))), 'f', -1, 64)
 	if i < len(t.numbers) && t.numbers[i].percent {
 		text += "%"
 	}
 	return text
+}
+
+// emaColumn writes into rows column i's cell of each row as the
+// exponential moving average of its number and those before it over a
+// span of n, 2/(n+1) its weight: each number before weighs (n-1)/(n+1) of the one
+// after, and the average is of the weights given so far, so that its
+// first points lean on no one row (t446). A gap is "", and passed over.
+func (t *csvTable) emaColumn(rows [][]string, i, n, places int) {
+	keep := float64(n-1) / float64(n+1)
+	sum, weight := 0.0, 0.0
+	for r, row := range t.rows {
+		v, gap, ok := t.cell(i, row[i])
+		if !ok || gap {
+			rows[r][i] = ""
+			continue
+		}
+		sum, weight = v+keep*sum, 1+keep*weight
+		rows[r][i] = t.meanText(i, sum/weight, places)
+	}
 }
 
 // rollingUnit is what one row along x is, as a mean of n of them is

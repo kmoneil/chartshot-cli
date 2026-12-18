@@ -162,3 +162,23 @@ func TestCSVRollingInPanels(t *testing.T) {
 		t.Errorf("--split: %d panels, %s", n, jsonOf(path(t, o, "series")))
 	}
 }
+
+// --rolling ema:N draws an exponential moving average over a span of N
+// (t446), as training dashboards draw one: each number before weighs
+// (N-1)/(N+1) of the next, the average of the weights given so far, so
+// that it starts at the first row. 1, 2, 3 over a span of 3 is 1, 1.667
+// and 2.429; a gap is passed over, 1 and 3 about it 1 and 2.333.
+func TestCSVRollingExponentialMovingAverage(t *testing.T) {
+	r := csvIn("step,loss,val\n0,1,1\n1,2,\n2,3,3\n", "--rolling", "ema:3")
+	o := chartOf(optionOf(t, r))
+	if got := jsonOf([]any{numbersOf(path(t, o, "series", 0, "data")), numbersOf(path(t, o, "series", 1, "data"))}); got != "[[1,1.667,2.429],[1,null,2.333]]" {
+		t.Errorf("averages: %s", got)
+	}
+	if path(t, o, "series", 0, "name") != "loss (3-point EMA)" || !strings.Contains(r.stderr, "--rolling ema:3: each point is the exponential moving average of its row and those before it, each weighing 0.5 of the one after it (a span of 3)") {
+		t.Errorf("%v: %s", path(t, o, "series", 0, "name"), r.stderr)
+	}
+	// With a column named: that column alone.
+	if o := chartOf(optionOf(t, csvIn("step,loss,val\n0,1,1\n1,2,2\n2,3,3\n", "--rolling", "ema:2:loss"))); path(t, o, "series", 1, "name") != "val" {
+		t.Errorf("ema:2:loss: %s", jsonOf(path(t, o, "series")))
+	}
+}
