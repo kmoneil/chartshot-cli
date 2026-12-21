@@ -182,7 +182,9 @@ var csvCommand = Command{
 		"breaks there, and stderr says where. Weekdays alone, a market's or an\n" +
 		"office's, are drawn across their weekends and holidays. In a table of\n" +
 		"a row for each date and name, a name with no row at a date another\n" +
-		"has is a gap in its line, and stderr says where.\n" +
+		"has is a gap in its line, and stderr says where. A column with a\n" +
+		"number every so many rows, evenly (a validation loss each hundredth\n" +
+		"step), has no gaps between: its line is joined across them.\n" +
 		"\n" +
 		"A long table (--by):\n" +
 		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
@@ -403,8 +405,8 @@ var csvCommand = Command{
 		"axis of names it is a name (--mark Mar=launch, Apr/May=freeze). Give\n" +
 		"more after commas, or --mark again; =LABEL may be left off. For a line\n" +
 		"or bars that stand, not --type bar-horizontal, pie or scatter. A mark\n" +
-		"at a gap that some series have and not all is drawn on those alone: a\n" +
-		"point where the line breaks, West: no figure, or the line in their\n" +
+		"at a gap that some series have and not all is drawn on those alone:\n" +
+		"its words where the line breaks, West: no figure, or the line in their\n" +
 		"panels under --split. Where --labels writes each bar's number, or\n" +
 		"--labels all each point's, a mark at one place shades the bar's or\n" +
 		"point's place under them, named over it: a line would cross them.\n" +
@@ -2873,7 +2875,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	notes = append(notes, p.offZeroNotes()...)
 	notes = append(notes, nonEmpty([]string{p.unevenNote()})...)
 	notes = append(notes, p.intervalNotes()...)
-	notes = append(notes, nonEmpty([]string{p.spreadNote(), p.pointsNote()})...)
+	notes = append(notes, nonEmpty([]string{p.spreadNote(), p.pointsNote(), p.joinedNote()})...)
 	if p.floating {
 		option, more, bad := p.floatingOption()
 		return option, append(notes, more...), bad
@@ -3686,7 +3688,7 @@ func (p csvPlot) axisOption() obj {
 		data := p.dataOf(i)
 		s := append(obj{{"name", t.header[i]}}, style(kind, len(t.rows), n, len(ys))...)
 		s, data = p.labelled(s, data, i, unit)
-		data = lonePoints(kind, len(t.rows), broken(p.roundedUnder(p.litBars(data)), holes))
+		s, data = p.lineData(s, i, broken(p.roundedUnder(p.litBars(data)), holes))
 		series = append(series, append(p.litSeries(s), kv{"data", data}))
 	}
 	return append(o, kv{"series", append(series, p.rawSeries()...)})
@@ -3918,7 +3920,8 @@ func (p csvPlot) panelSeries() []any {
 			s = s.without("label")
 		}
 		s, data := p.labelled(s, p.dataOf(i), i, unit)
-		s = append(p.litSeries(s), kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", lonePoints(p.kind, len(t.rows), broken(p.roundedUnder(p.litBars(data)), holes))})
+		s, data = p.lineData(s, i, broken(p.roundedUnder(p.litBars(data)), holes))
+		s = append(p.litSeries(s), kv{"xAxisIndex", n}, kv{"yAxisIndex", n}, kv{"data", data})
 		series = append(series, s)
 	}
 	return series

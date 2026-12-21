@@ -36,6 +36,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv` joins a line whose column has a number every so many
+  rows, evenly (a validation loss every hundredth step beside a training
+  loss at each), which was drawn as lone dots; one that misses a row it
+  should have still breaks there.
 - `chartshot csv --every` with `--mean`, `--median` or `--low-high` says
   when the first or the last period is of far fewer rows than the others
   (a log's last hour, drawn as a day), and the `--since` and `--until`
@@ -43,6 +47,9 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv` draws every number of a long line that stands alone
+  between gaps: along an axis of labels, a long table's panels among
+  them, only the dots at a label drawn showed, two of 26.
 - `chartshot csv --name 'temp=Cold, room'` takes the comma as the name's,
   where it was refused for a second pair.
 - `chartshot csv --log -o x.png` says `--log` wants an axis, where it took
