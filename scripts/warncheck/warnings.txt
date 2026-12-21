@@ -47,3 +47,7 @@ services-split-hbar -w 600 -h 150: warning yAxis[0].axisLabel: 5 of 8 category n
 services-split-own -w 400 -h 300: warning xAxis[0-2].axisLabel: 7 of 8 category names are not drawn at this width: the automatic interval shows one in 9; rotate or a smaller fontSize lets more fit, interval: 0 draws each, or draw wider, 3 times (W1210)
 services-split-own -w 400 -h 300: warning yAxis[2].name: 'server errors' runs 14 px past the right edge at this width; set grid[2].right to at least 38 (now 24) (W1203)
 hourly-floating-range -w 400 -h 300: warning series[2].label (p99 ms): '179' overlaps series[1].label (p99 ms) '120' (2 pairs in all) (W1201)
+failures-ratio-limit -w 400 -h 300: warning yAxis[0].axisLabel: '0.5%' overlaps '1%' (4 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones (W1201)
+failures-ratio-limit -w 400 -h 300: warning yAxis[1,2].axisLabel: '0.4%' overlaps '0.5%' (6 pairs in all); splitNumber or a taller grid spaces them, or axisLabel.hideOverlap hides the crowded ones, 2 times (W1201)
+failures-ratio-limit -w 400 -h 300: warning yAxis[1].name: 'search' is drawn under series[0] (checkout)'s line; increase grid[1].top (W1202)
+failures-ratio-limit -w 400 -h 300: warning yAxis[2].name: 'sign-in' is drawn under series[1] (search)'s line; increase grid[2].top (W1202)

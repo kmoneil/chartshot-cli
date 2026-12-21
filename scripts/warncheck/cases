@@ -112,3 +112,9 @@ four|commits-when|commits.csv -x when:hour --by when:weekday --count --type heat
 four|losses-rolling-one|losses.csv --rolling 15:train_loss
 four|runs-rolling-panels|runs.csv --by run -y train_loss,val_loss --rolling 10
 four|losses-ema|losses.csv --rolling ema:15:train_loss
+four|failures-ratio-limit|failures.csv --by service --ratio errors/requests --limit 1 --split
+four|failures-ratio|failures.csv --by service --ratio errors/requests --every day --type bar
+four|evals-joined|evals.csv --type line
+four|evals-split|evals.csv --type line --split
+four|failures-hours|failures.csv -x time --by service -y requests --type heatmap
+four|prices-grid|prices.csv -x date:month --by date:year -y close --every month --last --change --type heatmap --labels
