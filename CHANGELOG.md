@@ -91,6 +91,9 @@ notes, and will not publish a version without one (RELEASING.md).
   the server now draws both. An image of either has an alt naming it,
   or the Venn's title, where it was `Diagram`; the treemap example
   takes the theme asked, as the server's now does.
+- Two more built-in examples, the server's: a bar race (`bar-race`) and
+  a bubble race (`scatter-race`), each a timeline that `--gif` or
+  `--apng` plays.
 - `chartshot examples --shows time` lists the examples, charts and
   diagrams, that show that job, as the site's gallery picks them:
   comparison, time, whole, relationship, flow, structure or
@@ -199,6 +202,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- After an unknown key in a timeline's `baseOption`, or in one of its
+  `options`, `chartshot validate` names a `capabilities --keys` command
+  that works: it named `baseOption.series.label`, a path the server
+  refuses.
 - `chartshot render --dark --bg transparent` drew the light image on no
   ground and the dark one on the dark theme's navy, boxes on a dark
   page, with nothing said; `url --dark` the same. `--bg transparent` is

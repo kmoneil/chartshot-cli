@@ -431,6 +431,24 @@ func TestKeysHintFollowsAnUnknownKey(t *testing.T) {
 	}
 }
 
+// A key in a timeline's baseOption, or in one of its options, is a
+// chart's: the server lists no baseOption, and the command named was
+// refused (t466). A type an option leaves out is baseOption's.
+func TestKeysHintInATimelineNamesTheChartsPath(t *testing.T) {
+	option := []byte(`{"timeline":{},"baseOption":{"series":[{"type":"bar"}]},"options":[{"series":[{"data":[1]}]}]}`)
+	for path, want := range map[string]string{
+		"baseOption.series[0].label.zork": "chartshot capabilities --keys 'series[type=bar].label' lists the keys series[type=bar].label reads\n",
+		"options[0].series[0].zork":       "chartshot capabilities --keys 'series[type=bar]' lists the keys series[type=bar] reads\n",
+		"baseOption.xAxis.axisLabel.zork": "chartshot capabilities --keys xAxis.axisLabel lists the keys xAxis.axisLabel reads\n",
+		"baseOption.zork":                 "",
+		"options[0].series[3].zork":       "",
+	} {
+		if got := keysHint([]report.Warning{{Path: path, Code: "W1001"}}, option); got != want {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
+	}
+}
+
 // Where the server names the key meant, its words are the fix, and no
 // command follows them.
 func TestKeysHintLeavesANearMissToTheServer(t *testing.T) {

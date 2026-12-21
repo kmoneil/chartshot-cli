@@ -1,0 +1,28 @@
+{
+  "timeline": {"show": false, "axisType": "category", "autoPlay": true, "loop": false, "playInterval": 650,
+               "data": ["2020", "2021", "2022", "2023", "2024", "2025", "2026"]},
+  "baseOption": {
+    "title": {"text": "Charts drawn a day, by type (thousands)", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+    "grid": {"left": 72, "right": 48, "top": 48, "bottom": 24},
+    "xAxis": {"type": "value", "max": 100, "splitLine": {"lineStyle": {"type": "dashed"}}},
+    "yAxis": {"type": "category", "inverse": true, "data": ["Bar", "Line", "Pie", "Scatter", "Sankey", "Heatmap"], "animationDurationUpdate": 300},
+    "series": [{"type": "bar", "realtimeSort": true, "colorBy": "data", "label": {"show": true, "position": "right"}}],
+    "animationDurationUpdate": 600, "animationEasingUpdate": "linear"
+  },
+  "options": [
+    {"series": [{"data": [42, 38, 30, 12, 4, 6]}],
+     "graphic": [{"type": "text", "right": 56, "bottom": 40, "style": {"text": "2020", "fontSize": 40, "fontWeight": "bold", "fill": "#6b7280"}}]},
+    {"series": [{"data": [48, 45, 31, 15, 7, 9]}],
+     "graphic": [{"type": "text", "right": 56, "bottom": 40, "style": {"text": "2021", "fontSize": 40, "fontWeight": "bold", "fill": "#6b7280"}}]},
+    {"series": [{"data": [53, 55, 32, 18, 12, 13]}],
+     "graphic": [{"type": "text", "right": 56, "bottom": 40, "style": {"text": "2022", "fontSize": 40, "fontWeight": "bold", "fill": "#6b7280"}}]},
+    {"series": [{"data": [57, 64, 33, 22, 19, 18]}],
+     "graphic": [{"type": "text", "right": 56, "bottom": 40, "style": {"text": "2023", "fontSize": 40, "fontWeight": "bold", "fill": "#6b7280"}}]},
+    {"series": [{"data": [60, 71, 33, 25, 28, 24]}],
+     "graphic": [{"type": "text", "right": 56, "bottom": 40, "style": {"text": "2024", "fontSize": 40, "fontWeight": "bold", "fill": "#6b7280"}}]},
+    {"series": [{"data": [63, 76, 34, 27, 39, 31]}],
+     "graphic": [{"type": "text", "right": 56, "bottom": 40, "style": {"text": "2025", "fontSize": 40, "fontWeight": "bold", "fill": "#6b7280"}}]},
+    {"series": [{"data": [66, 80, 34, 29, 52, 40]}],
+     "graphic": [{"type": "text", "right": 56, "bottom": 40, "style": {"text": "2026", "fontSize": 40, "fontWeight": "bold", "fill": "#6b7280"}}]}
+  ]
+}

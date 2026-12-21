@@ -557,6 +557,22 @@
     ]
   },
   {
+    "slug": "bar-race",
+    "name": "Bar race",
+    "kind": "chart",
+    "type": "bar",
+    "family": "",
+    "about": "",
+    "of": "bar",
+    "variant": "Race",
+    "width": 600,
+    "height": 400,
+    "shows": [
+      "comparison",
+      "time"
+    ]
+  },
+  {
     "slug": "bar-diverging",
     "name": "Diverging bars",
     "kind": "chart",
@@ -845,6 +861,22 @@
     "shows": [
       "relationship",
       "comparison"
+    ]
+  },
+  {
+    "slug": "scatter-race",
+    "name": "Bubble race",
+    "kind": "chart",
+    "type": "scatter",
+    "family": "",
+    "about": "",
+    "of": "scatter",
+    "variant": "Race",
+    "width": 600,
+    "height": 400,
+    "shows": [
+      "relationship",
+      "time"
     ]
   },
   {

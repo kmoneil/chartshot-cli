@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
 
 	"github.com/kmoneil/chartshot-cli/internal/api"
+	"github.com/kmoneil/chartshot-cli/internal/examples"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -340,12 +342,13 @@ func keysHint(ws []report.Warning, option []byte) string {
 	at := slices.IndexFunc(ws, func(w report.Warning) bool {
 		unread := w.Code == codeUnknownKey && !strings.Contains(w.Message, "did you mean") ||
 			w.Code == codeKeyNotDrawn && !strings.Contains(w.Message, "; write ")
-		return unread && !w.Accepted && strings.Contains(w.Path, ".")
+		return unread && !w.Accepted && strings.Contains(chartPath(w.Path), ".")
 	})
 	if at < 0 {
 		return ""
 	}
-	parent := ws[at].Path[:strings.LastIndex(ws[at].Path, ".")]
+	parent := chartPath(ws[at].Path)
+	parent = parent[:strings.LastIndex(parent, ".")]
 	if n, ok := indexAt(parent, "series"); ok {
 		kind := seriesType(option, n)
 		if kind == "" {
@@ -365,22 +368,24 @@ func keysHint(ws []report.Warning, option []byte) string {
 	return fmt.Sprintf("chartshot capabilities --keys %s lists the keys %s reads\n", shown, parent)
 }
 
-// seriesType is the type of option's nth series, "" where it has none or
-// there is no such series.
+// chartPath is a warning's path as in an option of one chart: what is
+// under a timeline's baseOption, or one of its options, is a chart's
+// (baseOption.series[0].label), and the server lists its keys as one's.
+func chartPath(path string) string {
+	return timelinePart.ReplaceAllString(path, "")
+}
+
+// timelinePart opens a path in a timeline's option.
+var timelinePart = regexp.MustCompile(`^(baseOption|options\[\d+\])\.`)
+
+// seriesType is the type of option's nth series, a timeline's its
+// baseOption's, "" where it has none or there is no such series.
 func seriesType(option []byte, n int) string {
-	var o struct {
-		Series json.RawMessage `json:"series"`
-	}
-	if json.Unmarshal(option, &o) != nil {
+	types, err := examples.SeriesTypes(option)
+	if err != nil || n >= len(types) {
 		return ""
 	}
-	var list []struct {
-		Type string `json:"type"`
-	}
-	if json.Unmarshal(o.Series, &list) != nil || n >= len(list) {
-		return ""
-	}
-	return list[n].Type
+	return types[n]
 }
 
 // warningsHint follows the warnings of a chart that was checked or drawn

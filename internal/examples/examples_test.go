@@ -46,11 +46,15 @@ func TestEveryExampleIsInTheIndexAndIsJSON(t *testing.T) {
 		if e.Name == "" || e.Width <= 0 || e.Height <= 0 {
 			t.Errorf("%s: %+v", e.Slug, e)
 		}
-		// Of no type only where no series is drawn (number-tile, a title
-		// alone).
-		var drawn struct{ Series []any }
-		if err := json.Unmarshal(option, &drawn); err != nil || (e.Type == "") != (len(drawn.Series) == 0) {
-			t.Errorf("%s: type %q and %d series", e.Slug, e.Type, len(drawn.Series))
+		// Its type is its first series', and it has none only where no
+		// series is drawn (number-tile, a title alone).
+		first := ""
+		types, err := SeriesTypes(option)
+		if len(types) > 0 {
+			first = types[0]
+		}
+		if err != nil || e.Type != first {
+			t.Errorf("%s: type %q, and its series are %q: %v", e.Slug, e.Type, types, err)
 		}
 		if e.Family != "" && e.About == "" {
 			t.Errorf("%s: a type with nothing about it", e.Slug)

@@ -57,6 +57,32 @@ type Example struct {
 	Shows []string `json:"shows"`
 }
 
+// SeriesTypes is the type of each series of a chart's option: its own,
+// or a timeline's, which are under baseOption.
+func SeriesTypes(option []byte) ([]string, error) {
+	type series struct {
+		Series []struct {
+			Type string `json:"type"`
+		} `json:"series"`
+	}
+	var o struct {
+		series
+		BaseOption series `json:"baseOption"`
+	}
+	if err := json.Unmarshal(option, &o); err != nil {
+		return nil, err
+	}
+	list := o.Series
+	if len(list) == 0 {
+		list = o.BaseOption.Series
+	}
+	types := make([]string, len(list))
+	for i, s := range list {
+		types[i] = s.Type
+	}
+	return types, nil
+}
+
 // IsDiagram is whether the example is a diagram in Mermaid, and not a
 // chart's option.
 func (e Example) IsDiagram() bool { return e.Kind == KindDiagram }

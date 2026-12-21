@@ -135,7 +135,8 @@ func write(out string, index examples.Index, options map[string][]byte) error {
 
 // check holds the server's examples to what chartshot needs of them: a
 // slug a file may be named for, once each; for a chart, a size and an
-// option that is JSON whose first series names the type the list gives;
+// option that is JSON whose first series (a timeline's baseOption's) names
+// the type the list gives;
 // for a diagram, a type; and a variant of an example that is there.
 func check(index examples.Index, options map[string][]byte) error {
 	if len(index) == 0 {
@@ -157,21 +158,17 @@ func check(index examples.Index, options map[string][]byte) error {
 		if e.IsDiagram() {
 			continue
 		}
-		var option struct {
-			Series []struct {
-				Type string `json:"type"`
-			} `json:"series"`
-		}
-		if err := json.Unmarshal(options[e.Slug], &option); err != nil {
+		types, err := examples.SeriesTypes(options[e.Slug])
+		if err != nil {
 			return fmt.Errorf("%s: the option is not JSON: %w", e.Slug, err)
 		}
 		// A chart of no series (number-tile, a title alone) is of no
 		// type, and the list says none.
 		switch {
-		case len(option.Series) == 0 && e.Type == "":
-		case len(option.Series) == 0:
+		case len(types) == 0 && e.Type == "":
+		case len(types) == 0:
 			return fmt.Errorf("%s: the list says type %q, and the option has no series", e.Slug, e.Type)
-		case option.Series[0].Type != e.Type:
+		case types[0] != e.Type:
 			return fmt.Errorf("%s: the list says type %q, and the option's first series is not one", e.Slug, e.Type)
 		}
 	}
