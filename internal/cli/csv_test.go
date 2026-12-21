@@ -4838,6 +4838,15 @@ func TestCSVTimeZones(t *testing.T) {
 		at("2026-10-25T00:10:00Z"), at("2026-10-25T00:40:00Z"), at("2026-10-25T01:10:00Z"), at("2026-10-25T01:40:00Z")) || strings.Contains(r.stderr, "drawn in date order") {
 		t.Errorf("the night: %s\n%s", got, r.stderr)
 	}
+	// A change of the clock on no row drawn is not said (t492); one inside
+	// the window is.
+	october := "at,n\n2026-10-24T10:00:00Z,1\n2026-10-26T10:00:00Z,2\n2026-10-28T10:00:00Z,3\n2026-10-28T11:00:00Z,4\n"
+	if r := csvIn(october, "--tz", "Europe/Berlin", "--since", "2026-10-28", "--until", "2026-10-28"); r.code != 0 || strings.Contains(r.stderr, "the clocks of") || !strings.Contains(r.stderr, "labelled on the clock of Europe/Berlin") {
+		t.Errorf("28 October alone: %s", r.stderr)
+	}
+	if r := csvIn(october, "--tz", "Europe/Berlin", "--until", "2026-10-26"); strings.Count(r.stderr, "the clocks of Europe/Berlin went back 1 hour on 25 Oct 2026, at line 3") != 1 {
+		t.Errorf("to 26 October: %s", r.stderr)
+	}
 	spring := "at,n\n2026-03-29T00:30:00+00:00,1\n2026-03-29T01:30:00+00:00,2\n"
 	if r := csvIn(spring, "--tz", "Europe/Berlin"); !strings.Contains(r.stderr, "the clocks of Europe/Berlin went forward 1 hour on 29 Mar 2026, at line 3: 02:00 to 02:59 never came, and the axis runs from 01:59 to 03:00 with nothing between\n") {
 		t.Errorf("spring: %s", r.stderr)

@@ -125,11 +125,7 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 			if p.across {
 				at = []any{r, c, v}
 			}
-			item := obj{{"value", at}}
-			if p.labels {
-				item = append(item, kv{"label", obj{{"formatter", labelText(v, places, mark, unit)}}})
-			}
-			data, cells = append(data, item), append(cells, heatCell{t.header[i], strings.TrimSpace(row[p.xi]), v})
+			data, cells = append(data, obj{{"value", at}}), append(cells, heatCell{t.header[i], strings.TrimSpace(row[p.xi]), v})
 		}
 	}
 	if len(cells) == 0 {
@@ -139,6 +135,16 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 	o := p.frame(nil, p.title, 24)
 	o = setKey(o, "grid", setKey(keyOf(o, "grid").(obj), "bottom", int(56*p.textScale())))
 	plain := obj{{"axisTick", obj{{"show", false}}}, {"axisLine", obj{{"show", false}}}}
+	narrow := ""
+	if p.labels {
+		var texts []string
+		texts, narrow = p.cellTexts(keyOf(o, "grid").(obj), cells, xs, ys, places, func(v float64, places int) string {
+			return strings.Replace(cmp.Or(unit, "{value}"), "{value}", grouped(v, places, mark, true), 1)
+		})
+		for n, text := range texts {
+			data[n] = append(data[n].(obj), kv{"label", obj{{"formatter", text}}})
+		}
+	}
 	x := append(obj{{"type", "category"}, {"data", compact(anys(xs))}}, plain...)
 	if !p.across {
 		// The file's header, along the top as it reads.
@@ -161,7 +167,63 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 		x, y, o = p.cornerNamed(x, y, o, columns, rows, ys)
 	}
 	o = append(o, kv{"xAxis", x}, kv{"yAxis", y}, kv{"visualMap", key}, kv{"series", []any{append(series, kv{"data", data})}})
-	return o, p.heatNotes(s, cells, keyEnds), nil
+	return o, append(p.heatNotes(s, cells, keyEnds), nonEmpty([]string{narrow})...), nil
+}
+
+// cellTexts is what --labels writes in each of cells, in a grid of the
+// columns xs and the rows ys: its number as write has it, to as many
+// decimals in each, places or the most that the cells are wide enough
+// for; and a note of decimals left off, or of numbers wider than their
+// cells still, with the -w that has room. A year's months of changes at
+// 600 wide wrote -27.49% across its cell's edges, and 4.4% beside 4.92%
+// (t492). One decimal is kept, and two where every number is under 1.
+func (p csvPlot) cellTexts(grid obj, cells []heatCell, xs, ys []string, places int, write func(float64, int) string) ([]string, string) {
+	size := 12 * p.textScale()
+	names, most := 0.0, 0.0
+	for _, name := range ys {
+		names = max(names, textWidth(name, size))
+	}
+	for _, c := range cells {
+		most = max(most, math.Abs(c.v))
+	}
+	left, _ := keyOf(grid, "left").(int)
+	right, _ := keyOf(grid, "right").(int)
+	beside := float64(left+right) + names + 8
+	cell := (float64(p.canvasWidth()) - beside) / float64(max(len(xs), 1))
+	// written is each text at n decimals, and the widest of them, with 2
+	// pixels clear either side.
+	written := func(n int) (texts []string, widest string, room float64) {
+		for _, c := range cells {
+			text := write(roundTo(c.v, n)+0, n)
+			if w := textWidth(text, size) + 4; w > room {
+				widest, room = text, w
+			}
+			texts = append(texts, text)
+		}
+		return texts, widest, room
+	}
+	texts, widest, room := written(places)
+	if room <= cell {
+		return texts, ""
+	}
+	wide := int(math.Ceil((room*float64(len(xs))+beside)/50)) * 50
+	note := fmt.Sprintf("the cells are %.0f pixels wide, too narrow for %s", cell, widest)
+	least := 1
+	if most < 1 {
+		least = 2
+	}
+	fewer := places
+	for fewer > least && room > cell {
+		fewer--
+		texts, widest, room = written(fewer)
+	}
+	if fewer < places {
+		note += fmt.Sprintf(", so each number is written to %s", fmt.Sprintf("%d %s", fewer, plural(fewer, "decimal", "decimals")))
+	}
+	if room > cell {
+		note += ", and " + widest + " runs past its cell still"
+	}
+	return texts, fmt.Sprintf("%s: -w %d has room for every decimal", note, wide)
 }
 
 // cellsApart is the pixels of page between a heatmap's cells, columns

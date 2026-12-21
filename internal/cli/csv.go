@@ -312,10 +312,12 @@ var csvCommand = Command{
 		"--by weekday). An x of whole numbers runs from its first to its last,\n" +
 		"those with no row kept; one headed as hours (hour, Stunde) the whole\n" +
 		"day, 0 to 23, and as months the year, 1 to 12. A year by month grid\n" +
-		"of changes from daily prices is -x d:month --by d:year --every month\n" +
-		"--last --change: worked out along the dates, then laid out. A\n" +
-		"blank cell is none. --labels writes each cell's\n" +
-		"number, dark or light by its colour; --share draws each row's as\n" +
+		"of changes from daily prices, in a file of the columns date and close,\n" +
+		"is -x date:month --by date:year -y close --every month --last --change:\n" +
+		"worked out along the dates, then laid out. A blank cell is none.\n" +
+		"--labels writes each cell's number, dark or light by its colour, all\n" +
+		"to as many decimals, fewer where the cells are too narrow for them,\n" +
+		"which stderr says, with the -w that has room; --share draws each row's as\n" +
 		"percents of it, each at its nearest, on a scale to 100%: a row may\n" +
 		"add to a little over or under 100, where a stack's parts are made\n" +
 		"to add to 100 for its axis to end there.\n" +
@@ -961,10 +963,11 @@ type csvTable struct {
 	// read as ISO 8601 or left as labels (readSlashedDates), and of times
 	// written with their zone (onClock); slashOrder the order one was
 	// read in, "" for none; and clock --tz's, which a time with no zone
-	// is read on (when), nil for UTC.
+	// is read on (when), nil for UTC, and tz as it was given.
 	readDates  []string
 	slashOrder string
 	clock      *time.Location
+	tz         string
 	// comma is what the file's cells are divided by: a comma, a semicolon
 	// or a tab.
 	comma rune
@@ -1151,12 +1154,12 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 	if t.readDates, bad = t.readSlashedDates(order); bad != nil {
 		return nil, bad
 	}
-	t.clock = clock
+	t.clock, t.tz = clock, strings.TrimSpace(how.tz)
 	if ownClock(how.tz) {
 		t.readDates = append(t.readDates, t.onOwnClocks()...)
 		return t, nil
 	}
-	t.readDates = append(t.readDates, t.onClock(clock, strings.TrimSpace(how.tz))...)
+	t.readDates = append(t.readDates, t.onClock(clock, t.tz)...)
 	return t, nil
 }
 
@@ -2000,7 +2003,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	if bad != nil {
 		return *bad
 	}
-	readNotes = append(readNotes, scaled...)
+	readNotes = slices.Concat(readNotes, t.clockNotes(), scaled)
 	// A calendar's rows put into days where they are more than one a day.
 	ask = ask.calendarDays(t, xi)
 	switch ask.kind {
@@ -2072,7 +2075,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	}
 	readNotes = append(readNotes, t.localeNote(ys, kind, ask.carried(0).locale != "")...)
 	readNotes = append(readNotes, asRead.wordsNote(asReadX, asReadColumns(long.ms, ys))...)
-	readNotes = append(readNotes, asRead.surveyNotes(asReadX, asReadColumns(long.ms, ys), ask.kind)...)
+	readNotes = append(readNotes, asRead.surveyNotes(asReadX, asReadColumns(long.ms, ys), ask)...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
 	averaged := ask.averagedPlaces(t, ys, ratios != nil)

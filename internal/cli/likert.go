@@ -228,10 +228,10 @@ func (t *csvTable) surveyHint(xi int, ys []int) string {
 		listed(shown), plural(len(names), "holds", "hold"), upperFirst(on[0]), upperFirst(on[len(on)-1]))
 }
 
-// surveyNotes is surveyHint's note, where no --type was given (kind ""):
-// one asked for is the chart wanted.
-func (t *csvTable) surveyNotes(xi int, ys []int, kind string) []string {
-	if kind != "" {
+// surveyNotes is surveyHint's note, where neither a --type nor a column
+// was asked for: what is asked for is the chart wanted.
+func (t *csvTable) surveyNotes(xi int, ys []int, ask csvAsk) []string {
+	if ask.kind != "" || ask.y != "" {
 		return nil
 	}
 	return nonEmpty([]string{t.surveyHint(xi, ys)})

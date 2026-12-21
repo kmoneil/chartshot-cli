@@ -115,8 +115,8 @@ func (t *csvTable) zonedCells(i int) bool {
 
 // onClock says how the times of each column written with their zones
 // are drawn: with no --tz, on a clock of UTC; with it, at their instants
-// and labelled on loc's clock, each change of that clock among them
-// named. A time with no zone is read on loc's clock, or UTC's.
+// and labelled on loc's clock, whose changes among those drawn are
+// clockNotes'. A time with no zone is read on loc's clock, or UTC's.
 func (t *csvTable) onClock(loc *time.Location, given string) []string {
 	var notes []string
 	zoned := false
@@ -129,15 +129,32 @@ func (t *csvTable) onClock(loc *time.Location, given string) []string {
 			notes = append(notes, fmt.Sprintf("%s's times are written with their zone, and drawn on a clock of UTC, as the server writes a time axis: --tz Europe/Berlin, or +02:00, draws them on that clock, and --tz own each on its own, as written", name))
 			continue
 		}
-		for _, note := range t.clockChanges(i, loc, given) {
-			if !slices.Contains(notes, note) {
-				notes = append(notes, note)
-			}
-		}
 		notes = append(notes, fmt.Sprintf("%s's times are drawn at their instants, labelled on the clock of %s (--tz)", name, given))
 	}
 	if loc != nil && !zoned {
 		notes = append(notes, fmt.Sprintf("no column has times written with their zone (Z, +02:00): its times are read on the clock of %s (--tz), and drawn as written", given))
+	}
+	return notes
+}
+
+// clockNotes says each change of --tz's clock among the times of t's
+// rows, once where two columns' times are across it. It is asked once
+// --since and --until have left their rows (windowed): of the file's, a
+// change days before the one day drawn was told (t492).
+func (t *csvTable) clockNotes() []string {
+	if t.clock == nil {
+		return nil
+	}
+	var notes []string
+	for i := range t.header {
+		if !t.zonedCells(i) {
+			continue
+		}
+		for _, note := range t.clockChanges(i, t.clock, t.tz) {
+			if !slices.Contains(notes, note) {
+				notes = append(notes, note)
+			}
+		}
 	}
 	return notes
 }

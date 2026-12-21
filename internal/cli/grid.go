@@ -8,8 +8,8 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
-// A grid of one column of dates by two of its parts, -x d:month --by
-// d:year, of numbers worked out along the dates themselves (t480): the
+// A grid of one column of dates by two of its parts, -x date:month --by
+// date:year, of numbers worked out along the dates themselves (t480): the
 // months' returns by year, from daily prices, are each month's last
 // price and its change from the month before, December's before
 // January's, and then the grid. Laid out first, a row of the grid is one

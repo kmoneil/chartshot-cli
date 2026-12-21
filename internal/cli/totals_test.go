@@ -91,6 +91,10 @@ func TestCSVSaysASurveysAnswersAreForLikert(t *testing.T) {
 	if r := csvIn(survey, "--type", "bar"); strings.Contains(r.stderr, "likert") {
 		t.Errorf("--type asked: %s", r.stderr)
 	}
+	// Nor where -y names what to draw (t492).
+	if r := csvIn(survey, "-y", "age"); r.code != 0 || strings.Contains(r.stderr, "likert") {
+		t.Errorf("-y asked: %s", r.stderr)
+	}
 	if r := csvIn("id,Docs are clear,CI is fast\n1,Agree,Disagree\n2,Strongly agree,Neutral\n3,Disagree,Agree\n"); r.code == 0 || !strings.Contains(r.stderr, hint) {
 		t.Errorf("nothing else to draw: %s", r.stderr)
 	}

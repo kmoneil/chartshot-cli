@@ -33,6 +33,14 @@ notes, and will not publish a version without one (RELEASING.md).
   it. They were written over whatever ran there, which the server warned
   of (W1202), and exit 4. At the first place or the last they run inward,
   where half of them ran past the plot's edge.
+- `chartshot csv --type heatmap --labels` writes each number to as many
+  decimals, 4.40% beside 4.92%, and to fewer where the cells are too
+  narrow for them: -27.49% ran past its cell's edges at 600 wide. stderr
+  says so, with the `-w` that has room.
+- `chartshot csv` says a change of the clock (`--tz`) only where it is
+  among the rows drawn, not of ones `--since` and `--until` left out;
+  leaves out the hint of `--type likert` where `-y` names a column; and
+  its help writes the grid of monthly changes with whole column names.
 - `--labels all` on lines goes by `--min`, `--max` and `--log y` in
   placing each number clear of the other lines, where it went by the axis
   the server would have chosen.

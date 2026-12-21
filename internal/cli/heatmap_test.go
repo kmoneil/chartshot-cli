@@ -56,7 +56,7 @@ func TestCSVHeatmap(t *testing.T) {
 	for _, d := range path(t, o, "series", 0, "data").([]any) {
 		cells = append(cells, jsonOf(d.(map[string]any)["label"].(map[string]any)["formatter"]))
 	}
-	if got := strings.Join(cells, " "); got != `"33.3%" "33.3%" "33.3%" "88.9%" "11.1%" "0%"` {
+	if got := strings.Join(cells, " "); got != `"33.3%" "33.3%" "33.3%" "88.9%" "11.1%" "0.0%"` {
 		t.Errorf("each at its nearest, every place: %s", got)
 	}
 	for _, c := range []struct {
@@ -70,6 +70,40 @@ func TestCSVHeatmap(t *testing.T) {
 	} {
 		if r := csvIn(cohort, append([]string{"--type", "heatmap"}, c.args...)...); r.code != exitUsage || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%v: exit %d\n%s", c.args, r.code, r.stderr)
+		}
+	}
+}
+
+// --labels writes a grid's numbers all to as many decimals, and to fewer
+// where its cells are too narrow for them, down to one, or to two where
+// every number is under 1; stderr says so, with the width that has room
+// (t492). -27.49% ran past its cell's edges, and 4.4% stood by 4.92%.
+func TestCSVHeatmapFitsItsNumbersToTheCells(t *testing.T) {
+	labels := func(r result) string {
+		t.Helper()
+		var texts []string
+		for _, d := range path(t, chartOf(optionOf(t, r)), "series", 0, "data").([]any) {
+			texts = append(texts, d.(map[string]any)["label"].(map[string]any)["formatter"].(string))
+		}
+		return strings.Join(texts, " ")
+	}
+	header, row, small := "year", "2025", "a"
+	for n := range 12 {
+		header += fmt.Sprintf(",m%d", n+1)
+		row += []string{",-27.49%", ",4.4%", ",-0.04%"}[n%3]
+		small += []string{",0.734", ",0.052", ",-0.6"}[n%3]
+	}
+	grid := header + "\n" + row + "\n"
+	for _, c := range []struct{ name, csv, width, labels, note string }{
+		{"room", grid, "900", "-27.49% 4.40% -0.04% -27.49%", ""},
+		{"narrow", grid, "600", "-27.5% 4.4% 0.0% -27.5%", "too narrow for -27.49%, so each number is written to 1 decimal: -w 700 has room for every decimal\n"},
+		{"too narrow", grid, "300", "-27.5% 4.4% 0.0% -27.5%", "so each number is written to 1 decimal, and -27.5% runs past its cell still: -w 700 has room for every decimal\n"},
+		{"under 1", header + "\n" + small + "\n", "400", "0.73 0.05 -0.60 0.73", "so each number is written to 2 decimals"},
+		{"whole", header + "\n2025" + strings.Repeat(",7", 12) + "\n", "600", "7 7 7 7", ""},
+	} {
+		r := csvIn(c.csv, "--type", "heatmap", "--labels", "-w", c.width)
+		if got := labels(r); !strings.HasPrefix(got, c.labels) || !strings.Contains(r.stderr, c.note) || c.note == "" && strings.Contains(r.stderr, "too narrow") {
+			t.Errorf("%s: %s\n%s", c.name, got, r.stderr)
 		}
 	}
 }
