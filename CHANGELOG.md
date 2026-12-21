@@ -6,6 +6,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot skill option` has labels and ticks at values you choose
+  (`customValues`) and a legend whose entries are drawn as their lines
+  are, dashes and marker (`iconAsDrawn`), both new in the server.
+
 ### Changed
 
 - `--check-colors`, on `render`, `validate`, `csv` and `panels`, warns of

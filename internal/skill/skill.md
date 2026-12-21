@@ -834,7 +834,9 @@ An option is a JSON object. Most charts need only these keys:
 - `title`: `{"text": "...", "left": 16, "top": 14}`. A title needs room
   above the plot: `grid.top` of about 64, or 80 with a `subtext`. The
   `bars-and-line` example has a title.
-- `legend`: `{}` to show one, with `top`, `right` or `left` to place it.
+- `legend`: `{}` to show one, with `top`, `right` or `left` to place it;
+  `"iconAsDrawn": true` draws each entry as its line is, dashes, marker
+  and all.
 - `grid`: the space around the plot, `{"left": 48, "right": 20, "top":
   52, "bottom": 44}`, when labels are cut off.
 - `color`: the series colours, in order; one series' own is its
@@ -856,6 +858,9 @@ An option is a JSON object. Most charts need only these keys:
   `"markLine": {"symbol": "none", "lineStyle": {"opacity": 0}, "label":
   {"position": "start", "distance": 8, "formatter": "45%"}, "data":
   [{"yAxis": 45}]}` writes it, where `max` 45 is a tick.
+- Labels at values you choose: `"customValues": [0, 37, 100]` in
+  `axisLabel`, and in `axisTick` for the ticks and grid lines. All draw,
+  even over each other, unless `axisLabel.hideOverlap` is true.
 - A release or an outage (`csv --mark`): on the series,
   `"markLine": {"data": [{"name": "v1.0", "xAxis": X}]}` a line,
   `"markArea": {"data": [[{"name": "outage", "xAxis": X1}, {"xAxis":
