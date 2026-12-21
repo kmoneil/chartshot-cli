@@ -275,3 +275,38 @@ func TestCSVOrderNamesByColumnsNames(t *testing.T) {
 		t.Errorf("Likert groups: %s", got)
 	}
 }
+
+// The page between a heatmap's cells is 2 pixels, and less between small
+// ones: at 2, a year of days by half hours was stripes of page (t472).
+func TestCSVHeatmapOfSmallCellsHasNoGapsBetweenThem(t *testing.T) {
+	grid := func(days, slots int) string {
+		var b strings.Builder
+		b.WriteString("d,slot,v\n")
+		for d := range days {
+			for s := range slots {
+				fmt.Fprintf(&b, "d%d,s%d,%d\n", d, s, d+s)
+			}
+		}
+		return b.String()
+	}
+	for _, c := range []struct {
+		days, slots int
+		size        []string
+		want        any
+	}{
+		{24, 7, nil, 2.0},
+		{52, 7, nil, 1.0},
+		{52, 7, []string{"-w", "1400", "-h", "560"}, 2.0},
+		{30, 48, []string{"-w", "1400", "-h", "400"}, nil},
+		{120, 7, nil, nil},
+	} {
+		r := csvIn(grid(c.days, c.slots), append([]string{"--type", "heatmap", "-x", "d", "--by", "slot"}, c.size...)...)
+		style, _ := path(t, chartOf(optionOf(t, r)), "series", 0).(map[string]any)["itemStyle"].(map[string]any)
+		if got := style["borderWidth"]; got != c.want {
+			t.Errorf("%d by %d %v: %v pixels between cells, want %v", c.days, c.slots, c.size, got, c.want)
+		}
+		if c.slots == 48 && !strings.Contains(r.stderr, "heatmap of s0, s1, s2, s3, s4, s5 and 42 more by d") {
+			t.Errorf("48 names: %.200s", r.stderr)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"regexp"
@@ -146,7 +147,10 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 	// The first row at the top, as the file reads.
 	y := append(obj{{"type", "category"}, {"data", compact(anys(ys))}, {"inverse", true}}, plain...)
 	key, keyEnds := p.heatKey(s, cells, func(v float64) string { return labelText(v, places, mark, unit) })
-	series := obj{{"type", "heatmap"}, {"itemStyle", obj{{"borderColor", "#fff"}, {"borderWidth", 2}}}}
+	series := obj{{"type", "heatmap"}}
+	if apart := p.cellsApart(len(xs), len(ys)); apart > 0 {
+		series = append(series, kv{"itemStyle", obj{{"borderColor", "#fff"}, {"borderWidth", apart}}})
+	}
 	if p.labels {
 		series = append(series, kv{"label", obj{{"show", true}}})
 	}
@@ -158,6 +162,21 @@ func (p csvPlot) heatmapOption() (obj, []string, *report.Report) {
 	}
 	o = append(o, kv{"xAxis", x}, kv{"yAxis", y}, kv{"visualMap", key}, kv{"series", []any{append(series, kv{"data", data})}})
 	return o, p.heatNotes(s, cells, keyEnds), nil
+}
+
+// cellsApart is the pixels of page between a heatmap's cells, columns
+// across by rows down: 2, less where a cell's shorter side is under 16,
+// an eighth of it, and none under 8. A year of days by 48 half hours, 4
+// pixels a cell, was drawn as stripes of page, its colours washed out
+// (t472). Of the size csv is told, or the server's own.
+func (p csvPlot) cellsApart(columns, rows int) int {
+	width, height := p.box()
+	if height == 0 {
+		width, height = cmp.Or(p.wide, 600), 400
+	}
+	// The names up the side, and the title and the key above and below.
+	side := min((width-80)/max(columns, 1), (height-108)/max(rows, 1))
+	return max(0, min(2, side/8))
 }
 
 // cornerNames is the two halves of a grid's corner header, true \

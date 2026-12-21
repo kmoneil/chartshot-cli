@@ -8,6 +8,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --type heatmap` leaves less page between small cells, 1
+  pixel where a side is under 16 and none under 8: at 2 pixels, a year of
+  days by half hours was drawn as stripes. Past twelve series, stderr's
+  first line names six and counts the rest.
 - `chartshot csv --by` draws a long table's names along x in order where a
   later series begins before the first: months 02 to 12 of 2025, then 01
   to 03 of 2026, came out 02, 03, 12, 01. Numbers go by size, days and

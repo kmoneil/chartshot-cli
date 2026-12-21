@@ -2098,7 +2098,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	notes = slices.Concat(notes, more, ask.slideNotes(p.tall()))
 	text, thinned := ask.thinnedToDraw(format(option), lineKind(kind))
 	summary := fmt.Sprintf("%s of %s by %s (%s), %s",
-		kind, strings.Join(p.asWrittenNames(names), ", "), t.asWritten(xi), p.along(), p.countSaid(ask, rows))
+		kind, manyNames(p.asWrittenNames(names)), t.asWritten(xi), p.along(), p.countSaid(ask, rows))
 	notes = slices.Concat([]string{summary}, nonEmpty([]string{around}), readNotes, rowNotes, notes, group.advice(t, ys, kind, split, ask), thinned, ask.sizeNote(text, xKind, lineKind(kind), len(ys)))
 	notes, aside := csvAside(notes, 1)
 	// A column of the file left out is a warning, as render's are, and

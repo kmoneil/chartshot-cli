@@ -702,6 +702,16 @@ func shortList(names []string) string {
 	return strings.Join(names, ", ")
 }
 
+// manyNames is names after commas, whole up to the maxLongNames a chart's
+// series go to by themselves, and past it the first few and how many
+// more: a heatmap's 48 half hours were each named in the summary (t472).
+func manyNames(names []string) string {
+	if len(names) > maxLongNames {
+		return shortList(names)
+	}
+	return strings.Join(names, ", ")
+}
+
 // listedOr is A, B or C.
 func listedOr(items []string) string {
 	if len(items) < 2 {
