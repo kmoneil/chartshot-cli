@@ -50,6 +50,9 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --type dependencies` reads a file of edges written
+  `a -> b`, a line each with no header. Divided by its spaces, it lost
+  its first edge to the header and drew `->` as a name, exit 0.
 - `chartshot csv --type calendar --subtitle` puts the subtitle over the
   months' names, not across them.
 - `chartshot csv --target` and `--limit` write their number in % where

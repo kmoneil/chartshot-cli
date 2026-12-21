@@ -138,3 +138,33 @@ func TestCSVDependencyLegendSaysWhatEachCellIs(t *testing.T) {
 		t.Errorf("--print lists the diagonal: %s", r.stdout)
 	}
 }
+
+// Edges written a -> b, a line each and no header, are read as they are
+// meant (t485): divided by spaces, the first was the header, and -> the
+// name every other depended on.
+func TestCSVReadsEdgesWrittenWithAnArrow(t *testing.T) {
+	const comma = "from,to\n@acme/api,@acme/auth\n@acme/web app,@acme/api\ncli,@acme/api\n"
+	want := path(t, optionOf(t, csvIn(comma, "--type", "dependencies")), "series")
+	for _, sign := range []string{"->", "-->", "=>", "→", "  ->  ", ""} {
+		between := " " + sign + " "
+		if sign == "" {
+			between = "->"
+		}
+		in := strings.NewReplacer(" -> ", between).Replace("@acme/api -> @acme/auth\n\n@acme/web app -> @acme/api\r\ncli -> @acme/api\n")
+		r := csvIn(in, "--type", "dependencies")
+		if r.code != 0 || !strings.Contains(r.stderr, "4 names, 3 edges, 3 rows") ||
+			!strings.Contains(r.stderr, "read as edges, a name -> a name each, 3 rows of 2 columns") {
+			t.Errorf("%s: %+v", sign, r)
+			continue
+		}
+		if got := path(t, optionOf(t, r), "series"); jsonOf(got) != jsonOf(want) {
+			t.Errorf("%s: %s, want %s", sign, jsonOf(got), jsonOf(want))
+		}
+	}
+	// A file one of whose lines is no edge, or two, is read as it was.
+	for _, in := range []string{"a -> b\nb\n", "a -> b -> c\nb -> c -> d\n", "a -> b, 3\nb -> c, 4\n", "step,note\n1,a -> b\n2,b -> c\n"} {
+		if r := csvIn(in, "--columns"); strings.Contains(r.stderr+r.stdout, "read as edges") {
+			t.Errorf("%q: %+v", in, r)
+		}
+	}
+}

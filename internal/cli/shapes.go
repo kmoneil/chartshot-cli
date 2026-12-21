@@ -13,8 +13,8 @@ import (
 // asCSV is data as csv reads it, where it is a table written another
 // way: JSON (a list of objects, a row each; a list of lists, the first
 // its header; an object whose one list is either), a JSON object a line
-// (NDJSON), a Markdown table, or columns lined up with spaces, as a
-// terminal prints one. Each is what a tool or an API gives where a
+// (NDJSON), a Markdown table, edges written a -> b, or columns lined up
+// with spaces, as a terminal prints one. Each is what a tool or an API gives where a
 // spreadsheet gives a CSV, and a script was written to turn it into one
 // (t259). The note says what it was read as; "" and data as it is for a
 // CSV, or anything else, which csv's own reading then judges.
@@ -25,6 +25,9 @@ func asCSV(data []byte) (out []byte, note, bad string) {
 	}
 	if records == nil {
 		records, kind = markdownRecords(data)
+	}
+	if records == nil {
+		records, kind = arrowRecords(data)
 	}
 	if records == nil {
 		records, kind = spacedRecords(data)
@@ -184,6 +187,36 @@ func markdownRecords(data []byte) ([][]string, string) {
 		return nil, ""
 	}
 	return rows, "a Markdown table"
+}
+
+// arrow is what stands between the two names of an edge written as one.
+var arrow = regexp.MustCompile(`\s*(?:-{1,2}>|=>|→)\s*`)
+
+// arrowRecords is data's rows where every line is an edge, a -> b, as a
+// list of what depends on what is often written: a row each, under from
+// and to, as such a list has no header. Divided by its spaces it lost its
+// first edge to one, and the arrow was the name each depended on (t485).
+// A file of commas, semicolons or tabs is a table, whatever its cells.
+func arrowRecords(data []byte) ([][]string, string) {
+	if _, width := delimiter(data); width > 0 {
+		return nil, ""
+	}
+	rows := [][]string{{"from", "to"}}
+	for line := range strings.Lines(strings.TrimPrefix(string(data), "\ufeff")) {
+		if line = strings.TrimSpace(line); line == "" {
+			continue
+		}
+		ends := arrow.Split(line, -1)
+		if len(ends) != 2 {
+			return nil, ""
+		}
+		from, to := strings.TrimSpace(ends[0]), strings.TrimSpace(ends[1])
+		if from == "" || to == "" {
+			return nil, ""
+		}
+		rows = append(rows, []string{from, to})
+	}
+	return rows, "edges, a name -> a name each"
 }
 
 // wideGap is two spaces or more, or a tab: what lies between the columns

@@ -557,7 +557,8 @@ var csvCommand = Command{
 		"both sides, each after what it depends on, so a row's cells lie left\n" +
 		"of the diagonal; those in a cycle, which no order can put there, are\n" +
 		"red, and stderr names each cycle. A cell is how many rows, or -y's\n" +
-		"sum, written in it with -y or --labels.\n" +
+		"sum, written in it with -y or --labels. Lines written a -> b, with\n" +
+		"no header, are read as such rows.\n" +
 		"\n" +
 		"Curves of scores (--type roc, --type pr):\n" +
 		"--type roc reads a row for each case, its label and a score from each\n" +
