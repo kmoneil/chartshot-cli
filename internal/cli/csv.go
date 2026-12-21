@@ -1745,10 +1745,15 @@ func (t *csvTable) xKind(i int) string {
 }
 
 // column is the index of the column named name, or a usage report naming
-// the near misses and every column.
+// the near misses and every column. A column is found by any name it has:
+// the one drawn, the file's own where --name gave another, or either with
+// its underscores as spaces (t470).
 func (t *csvTable) column(flagName, name string) (int, *report.Report) {
-	for i, h := range t.header {
-		if h == name {
+	if i := slices.Index(t.header, name); i >= 0 {
+		return i, nil
+	}
+	for i := range t.header {
+		if t.fileHeader(i) == name {
 			return i, nil
 		}
 	}

@@ -152,9 +152,13 @@ func (t *csvTable) measureColumns(ys []int, name string, group *grouping) []int 
 	if group == nil {
 		return nil
 	}
+	at := group.measureNamed(name)
+	if at < 0 {
+		return nil
+	}
 	var out []int
 	for _, i := range ys {
-		if _, k := group.of(t.header[i]); k >= 0 && group.measures[k] == name {
+		if _, k := group.of(t.header[i]); k == at {
 			out = append(out, i)
 		}
 	}

@@ -156,6 +156,22 @@ func TestCSVRollingInPanels(t *testing.T) {
 	if n := len(path(t, o, "series").([]any)); n != 6 || path(t, o, "series", 4, "name") != "train" || path(t, o, "series", 5, "xAxisIndex") != float64(1) {
 		t.Errorf("train in each panel: %s", jsonOf(path(t, o, "series")))
 	}
+	// By the file's own name where the panels space it, or --name gave
+	// another (t470).
+	for _, c := range [][]string{{"--rolling", "2:train_loss"}, {"--rolling", "2:train loss"}, {"--rolling", "2:train_loss", "--name", "train_loss=T"}, {"--rolling", "2:T", "--name", "train_loss=T"}} {
+		r := csvIn(strings.Replace(runs, "train,val", "train_loss,val", 1), append([]string{"--by", "run", "-y", "train_loss,val"}, c...)...)
+		if r.code != 0 {
+			t.Errorf("%v: %+v", c, r)
+		} else if n := len(path(t, chartOf(optionOf(t, r)), "series").([]any)); n != 6 {
+			t.Errorf("%v: %d series", c, n)
+		}
+	}
+	for _, name := range []string{"train_loss", "train loss", "T"} {
+		r := csvIn("step,train_loss,val\n0,2.0,2.1\n1,1.8,2.0\n2,1.6,1.9\n", "--name", "train_loss=T", "--rolling", "2:"+name)
+		if r.code != 0 && name != "train loss" {
+			t.Errorf("--name and %s: %+v", name, r)
+		}
+	}
 	const wide = "step,train,val\n0,2.0,2.1\n1,1.8,2.0\n2,1.6,1.9\n"
 	o = chartOf(optionOf(t, csvIn(wide, "--split", "--rolling", "2:train")))
 	if n := len(path(t, o, "grid").([]any)); n != 2 || path(t, o, "series", 2, "yAxisIndex") != float64(0) {
