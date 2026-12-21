@@ -22,6 +22,9 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --mark` at a gap in one series writes its words where the
+  line breaks, with no ring there, which read as a number, and the
+  series' name once: `--mark '2026-03=West: no figure'` wrote West twice.
 - `chartshot render --max-width` with `--narrow` sends the narrow
   drawing's width alone: the two went together, which the server refuses.
 - `chartshot csv --type heatmap` leaves less page between small cells, 1

@@ -368,15 +368,24 @@ func TestCSVSaysAMarkWritesWhyAGapIsThere(t *testing.T) {
 
 // A mark at a gap that one series has, of several, is drawn on that one
 // alone (t182): its line across every region read as an event for all,
-// where only West had no figure. On a line chart it is a point where
+// where only West had no figure. On a line chart its words are where
 // West's line breaks, halfway between its numbers either side, named
-// for West; in --split's panels, the line in West's alone.
+// for West once (t473); in --split's panels, the line in West's alone.
 func TestCSVMarksOneSeriesGapOnThatSeries(t *testing.T) {
 	const regions = "Monat,Nord,West,Ost\n2026-01,10,20,30\n2026-02,12,,31\n2026-03,14,24,32\n"
 	r := csvIn(regions, "--mark", "2026-02=no figure")
 	o := optionOf(t, r)
-	if got := jsonOf(path(t, o, "series", 1, "markPoint", "data")); got != `[{"coord":[1769904000000,22],"name":"West: no figure"}]` {
-		t.Errorf("West's point: %s", got)
+	if got := jsonOf(path(t, o, "series", 1, "markPoint", "data")); got != `[{"coord":[1769904000000,22],"name":"West: no figure","symbolSize":0}]` {
+		t.Errorf("West's words: %s", got)
+	}
+	for words, want := range map[string]string{
+		"=west: n/a":    `"name":"west: n/a","symbolSize":0`,
+		"=Western Ltd.": `"name":"West: Western Ltd.","symbolSize":0`,
+		"":              `"name":"West","symbolSize":10`,
+	} {
+		if got := jsonOf(path(t, optionOf(t, csvIn(regions, "--mark", "2026-02"+words)), "series", 1, "markPoint", "data", 0)); !strings.Contains(got, want) {
+			t.Errorf("%q: %s", words, got)
+		}
 	}
 	for _, n := range []int{0, 2} {
 		s := path(t, o, "series", n).(map[string]any)
@@ -384,7 +393,7 @@ func TestCSVMarksOneSeriesGapOnThatSeries(t *testing.T) {
 			t.Errorf("series %d is marked: %s", n, jsonOf(s))
 		}
 	}
-	if !strings.Contains(r.stderr, "chartshot csv: --mark 2026-02 is a gap in West alone: drawn there, a point by its line where it breaks, and not across Nord and Ost\n") {
+	if !strings.Contains(r.stderr, "chartshot csv: --mark 2026-02 is a gap in West alone: drawn there, its words where its line breaks, and not across Nord and Ost\n") {
 		t.Errorf("stderr %q", r.stderr)
 	}
 	// In panels, the line in West's, named there.

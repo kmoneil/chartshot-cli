@@ -6,6 +6,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -517,7 +519,10 @@ func (p csvPlot) scopedMarks(at []placed, dates bool) ([]placed, map[int][]gapMa
 				scoped[c] = append(scoped[c], gapMark{m, level})
 			}
 		}
-		how := "a point by its line where it breaks"
+		how := "its words where its line breaks"
+		if m.label == "" {
+			how = "a point where its line breaks"
+		}
 		if p.split {
 			how = "its line in that panel"
 		}
@@ -594,9 +599,10 @@ func (p csvPlot) gapsAt(at stand, dates bool) map[int]float64 {
 }
 
 // withGapMarks is the series s with marks at its own gaps: under
-// --split its panel's line, named beside it; else a hollow point where
-// its line breaks, in its colour, with the series' name and the mark's,
-// West: no figure, so that whose gap it is reads in any theme.
+// --split its panel's line, named beside it; else the series' name and
+// the mark's where its line breaks, West: no figure, so that whose gap it
+// is reads in any theme, the name once where the words open with it
+// (t473); or a hollow point in its colour for a mark with no words.
 func (p csvPlot) withGapMarks(s obj, at []gapMark, first stand) obj {
 	if p.split {
 		lines := make([]placed, len(at))
@@ -607,14 +613,30 @@ func (p csvPlot) withGapMarks(s obj, at []gapMark, first stand) obj {
 	}
 	var points []any
 	for _, m := range at {
-		name := keyOf(s, "name").(string)
+		name, size := keyOf(s, "name").(string), 10
 		if m.label != "" {
-			name += ": " + m.label
+			// Words alone: the ring in the gap was read as a number there.
+			size = 0
+			if opensWith(m.label, name) {
+				name = m.label
+			} else {
+				name += ": " + m.label
+			}
 		}
-		points = append(points, obj{{"name", name}, {"coord", []any{m.from.x, m.level}}})
+		points = append(points, obj{{"name", name}, {"coord", []any{m.from.x, m.level}}, {"symbolSize", size}})
 	}
-	return append(slices.Clone(s), kv{"markPoint", obj{{"silent", true}, {"symbol", "emptyCircle"}, {"symbolSize", 10},
+	return append(slices.Clone(s), kv{"markPoint", obj{{"silent", true}, {"symbol", "emptyCircle"},
 		{"label", obj{{"show", true}, {"formatter", "{b}"}, {"position", "top"}}}, {"data", points}}})
+}
+
+// opensWith is whether words begin with name, in any case, as a word of
+// its own: West in West: no figure, and not in Western.
+func opensWith(words, name string) bool {
+	if len(words) < len(name) || !strings.EqualFold(words[:len(name)], name) {
+		return false
+	}
+	next, _ := utf8.DecodeRuneInString(words[len(name):])
+	return !unicode.IsLetter(next) && !unicode.IsDigit(next)
 }
 
 // withMarks is the series s with the marks at on it, their names written
