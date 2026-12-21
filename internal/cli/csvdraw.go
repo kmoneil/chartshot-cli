@@ -89,6 +89,18 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 	return strings.Join(given, ", ") + " " + verb + " of a drawing, and " + command + " writes the option here: name -o's file .png, .svg or .gif, or give --txt"
 }
 
+// textCells is how many columns wide csv's drawing is as text, 0 for one
+// that is no text.
+func (d csvDraw) textCells(out string) int {
+	if !d.txt && !d.ansi && !slicesContainsFold([]string{".txt", ".ansi"}, filepath.Ext(out)) {
+		return 0
+	}
+	if d.chart.cols.v != nil {
+		return *d.chart.cols.v
+	}
+	return textColumns
+}
+
 // destination is where csv's drawing of the CSV in input goes, given -o,
 // or what is wrong with how it was asked for. set is what the file
 // carries: --dpi's ratio goes in it, and the image says -w's and -h's

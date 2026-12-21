@@ -6,6 +6,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- `chartshot csv --txt` prints the names along x. Turned to fit, as in a
+  picture, they were left out of the text, all of them. They stay level,
+  each printed where the columns have room; where they do not, bars lie
+  flat, a name beside each, and with `--type` given stderr says the
+  `--cols` that has room.
+
 ## [0.4.8] - 2026-12-21
 
 ### Added

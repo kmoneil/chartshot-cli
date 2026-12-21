@@ -601,7 +601,9 @@ var csvCommand = Command{
 		"does, and writes the image, its path on stdout (-o chart.gif its entry\n" +
 		"played, --plays as render takes it); -o chart.txt, or --txt\n" +
 		"with no -o (stdout), its drawing as text, --ansi in colour, with\n" +
-		"--cols, --rows, --ascii and --comment as render takes them. -w, -h,\n" +
+		"--cols, --rows, --ascii and --comment as render takes them. Names\n" +
+		"along x stay level in text: where the columns have no room for each,\n" +
+		"bars lie flat unless --type says how they stand. -w, -h,\n" +
 		"--dpr and --locale are the size and the language it is drawn in, and\n" +
 		"--theme dark and --bg its theme and ground; --check-colors warns also\n" +
 		"of text under 4.5:1 and of colours alike, as render's does. --dark\n" +
@@ -779,7 +781,7 @@ var csvCommand = Command{
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, positive: *positive, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median || *lowHigh, median: *median, floating: *lowHigh && !*mean && !*median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: logAxes, footnote: *footnote, rolling: rolling.ns.first(), averages: rolling.ns, rollOnly: rolling.columns, rollEMA: rolling.ema, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), rebase: *rebase, drawdown: *drawdown, change: *change, theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
-				window: window{*since, *until}, drawn: drawn}
+				window: window{*since, *until}, drawn: drawn, cells: draw.textCells(*out)}
 			if (ask.floating || ask.change) && ask.kind == "" {
 				// --low-high alone draws bars (floatingOption), and each
 				// row's change stands alone (--change, t444).
@@ -1940,6 +1942,9 @@ type csvAsk struct {
 	// drawn is whether csv draws an image, where it cuts long lines to
 	// fit (thinnedToDraw), or writes the option, whole.
 	drawn bool
+	// cells is how many columns wide the text csv draws is, 0 where it
+	// draws none (textnames.go).
+	cells int
 }
 
 // colours is the palette csv names a colour from (paletteColours).
@@ -2058,7 +2063,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 		gapAt = t.gapPlace(xi, ys)
 	}
 	xKind := t.xKind(xi)
-	kind := ask.kindFor(xKind, len(t.rows))
+	kind := ask.textKind(ask.kindFor(xKind, len(t.rows)), t, xi, ys)
 	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind)})...)
 	// Said here, of the file's own cells: --every's table of periods keeps
 	// their numbers and units, and not how else they were written.
@@ -2088,7 +2093,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	// Set on the table drawn: one put wide, into periods or groups is a
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
-	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), ownScales: ask.ownScales, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count, sides: ask.sides}
+	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), ownScales: ask.ownScales, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", cells: ask.cells, across: ask.acrossX(), shares: ask.share, counts: ask.count, sides: ask.sides}
 	plan.inUnitOf(t, ys)
 	p.markFrom, p.yGiven, p.yOrder, p.averages, p.perRow = ask.markFrom, ask.y != "", splitNames(ask.y), ask.averages, ask.across
 	p.byOrder = ask.byOrder
@@ -2576,7 +2581,9 @@ func (a csvAsk) locale() string {
 // column xi, as kind, along an x that holds xKind, under title; with
 // split, each series in a panel of its own.
 type csvPlot struct {
-	t           *csvTable
+	t *csvTable
+	// cells is csvAsk's: the columns of the text drawn, 0 for none.
+	cells       int
 	xi          int
 	ys          []int
 	kind, xKind string
@@ -3685,7 +3692,7 @@ func (p csvPlot) axisOption() obj {
 		// and the axis's name under them as far as they reach.
 		grid := keyOf(o, "grid").(obj)
 		degrees, reach := p.nameTurn(grid)
-		x := turned(p.yearNamed(category), degrees)
+		x := p.levelNames(turned(p.yearNamed(category), degrees))
 		if p.xName != "" && index(x, "name") < 0 {
 			x = append(x, kv{"name", p.xName}, kv{"nameLocation", "middle"}, kv{"nameGap", max(30, reach+14)})
 		}
@@ -4409,6 +4416,9 @@ func (p csvPlot) panelAxes(l panels) []any {
 				degrees, _ = p.panelTurn(l)
 			}
 			x = turned(x, degrees)
+			if l.cols == 1 {
+				x = p.levelNames(x)
+			}
 		}
 		hidden := n+l.cols < count
 		if p.lying() {

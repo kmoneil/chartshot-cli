@@ -162,8 +162,12 @@ func (p csvPlot) panelTurn(l panels) (degrees, height int) {
 // its labels makes room for the y axis's, and drawn as drawn.
 func (p csvPlot) turnIn(grid obj, flat, drawn int) (degrees, height int) {
 	names := p.xNames()
-	if p.nameShares(true) == 0 || p.timeAxis() || p.xKind != "labels" || allTold(names) {
+	if p.namesLeft() {
 		return 0, flatReach(names)
+	}
+	if p.cells > 0 {
+		// Text prints level words alone (textnames.go).
+		return map[bool]int{false: -1}[p.textFits()], flatReach(names)
 	}
 	scale := p.textScale()
 	widest := 0.0
@@ -198,6 +202,13 @@ func (p csvPlot) turnIn(grid obj, flat, drawn int) (degrees, height int) {
 		}
 	}
 	return -1, 0
+}
+
+// namesLeft is whether the names along x are left as they are, no room
+// reckoned for each: none under bars or a line, dates on a time axis, or
+// names each told by its neighbours (allTold).
+func (p csvPlot) namesLeft() bool {
+	return p.nameShares(true) == 0 || p.timeAxis() || p.xKind != "labels" || allTold(p.xNames())
 }
 
 // nameShares is how many shares of the plot's width the names along x
@@ -250,6 +261,8 @@ func (p csvPlot) turnNote(o obj) string {
 		flat, each = fmt.Sprintf("-w %d has room for them flat", p.widthFlat(grid)), ""
 	}
 	switch {
+	case degrees < 0 && p.cells > 0:
+		return p.textNamesNote()
 	case degrees > 0:
 		return fmt.Sprintf("the names along x are turned %d° for each to be drawn at %d wide: %s", degrees, p.canvasWidth(), flat)
 	case degrees < 0:
