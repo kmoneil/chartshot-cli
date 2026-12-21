@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-21
+
 ### Added
 
 - `chartshot skill option` has labels and ticks at values you choose
