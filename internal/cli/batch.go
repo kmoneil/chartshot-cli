@@ -35,6 +35,9 @@ type batch struct {
 	comment string
 	// diagramOptions are a diagram's: --mermaid and --shape.
 	diagramOptions
+	// sameText is --same-text: every diagram at the one scale the widest
+	// takes to fit --max-width (sameWidths).
+	sameText bool
 	// dir is where the images go, "" for the working directory.
 	dir      string
 	jobs     int
@@ -261,6 +264,10 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	heedTheServer(c, &paced)
 
 	run := &batchRun{ctx: ctx, inv: inv, c: c, chart: chart, b: b, jobs: jobs, pace: pace, rows: rows, drawn: drawn, record: &drawnRecord{}}
+	same := ""
+	if b.sameText {
+		run.widths, same = run.sameWidths(ctx)
+	}
 	work := make(chan int)
 	var wg sync.WaitGroup
 	for range min(b.jobs, len(todo)) {
@@ -275,7 +282,7 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	}
 	close(work)
 	wg.Wait()
-	rep := noted(batchReport(rows, drawn), inv.Command.Name, keptNotes(jobs, run.kept, b.style))
+	rep := noted(batchReport(rows, drawn), inv.Command.Name, append(nonEmpty([]string{same}), keptNotes(jobs, run.kept, b.style)...))
 	if note := run.record.save(); note != "" {
 		rep.Notes = append(rep.Notes, note)
 		rep.Aside += fmt.Sprintf("chartshot %s: %s\n", inv.Command.Name, note)
@@ -355,6 +362,8 @@ type batchRun struct {
 	stop   runStop
 	// record is --changed's, of what drew each image (drawnFile).
 	record *drawnRecord
+	// widths is the width --same-text draws an input at, by its name.
+	widths map[string]int
 }
 
 // draw is one worker's turn at input i: drawn, or not asked when the run
@@ -491,7 +500,7 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 	if bad != nil {
 		return *bad, true, "", ""
 	}
-	chart := r.chart.with(set)
+	chart := r.sized(r.chart.with(set), j)
 	if r.b.changed {
 		kind, body := r.b.sent(chart, j, data)
 		hash = sentHash(kind, body)

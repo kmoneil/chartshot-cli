@@ -167,6 +167,9 @@ var renderCommand = Command{
 		"warning. --max-width 900 draws each at most 900 wide, one wider scaled\n" +
 		"down and one narrower at its own size, where -w scales each to it: one\n" +
 		"value for a README's diagrams (render *.mmd -d DIR --max-width 900).\n" +
+		"--same-text with it draws them all at one scale, the one the widest\n" +
+		"takes to fit, so their text is one size, and names the one that sets\n" +
+		"it; each is asked for twice, once to measure it.\n" +
 		"--wrap lays a long chain wider than -w (or --max-width) out again to\n" +
 		"it, in rows, where it is scaled down whole: stderr says the rows and\n" +
 		"the width reached. --shape wraps a long chain\n" +
@@ -201,6 +204,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	fs.BoolVar(&b.ansi, "ansi", false, "draw a chart as text in 24-bit colour, for a terminal: to stdout, or to -o's file")
 	fs.StringVar(&b.comment, "comment", "", commentFlag)
 	b.bindDiagram(fs)
+	fs.BoolVar(&b.sameText, "same-text", false, "with --max-width and several diagrams, draw all at one scale, the one the widest takes to fit, so their text is one size on a page; stderr names the diagram that sets it")
 	fs.BoolVar(&b.strict, "strict", false, "write nothing, and exit 5, when the server finds a warning")
 	b.accept = &accepts{}
 	bindAccept(fs, b.accept)
@@ -231,7 +235,7 @@ func bindRender(fs *flag.FlagSet) Run {
 		}
 		// --dark-source is --dark's image from a file of its own (t295).
 		b.dark = b.dark || b.darkSource != ""
-		if bad := cmp.Or(chart.dpiRatio(&chart.dpr), b.pairMistake(inv.Args, chart), b.cropMistake(inv.Args)); bad != "" {
+		if bad := cmp.Or(chart.dpiRatio(&chart.dpr), b.pairMistake(inv.Args, chart), b.sameTextMistake(inv.Args), b.cropMistake(inv.Args)); bad != "" {
 			return inv.usagef("%s", bad)
 		}
 		if bad := b.readSets(chart); bad != "" {

@@ -531,7 +531,9 @@ chartshot render: start.mmd: its smallest text shows at 16 CSS pixels
   `redux-dark-color` (Mermaid's newer colours, light and dark), not a
   chart's.
 - For a README's diagrams, `--max-width 900` draws each at its own size
-  up to 900, a wider one scaled down to it, where `-w` scales each.
+  up to 900, a wider one scaled down to it, where `-w` scales each;
+  `--same-text` with it draws all at the one scale the widest takes, so
+  their text is one size, and names the one to wrap, turn or split.
 - For a narrow column or a phone, `-w 360 --wrap` lays a long chain
   out again to the width, in rows, where `-w` alone scales it down
   whole until its text is a few pixels: text shown under 8 px is a

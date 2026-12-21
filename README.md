@@ -197,7 +197,9 @@ charts.littleguy.dev
 
 An image says how large its smallest text shows, in CSS pixels as
 drawn: `-w` scales it, so a diagram drawn narrower than its own width
-says how far its words shrink.
+says how far its words shrink. For the diagrams of one page,
+`render *.mmd -d DIR --max-width 760 --same-text` draws all at one
+scale, the one the widest takes to fit, and names it.
 
 The text form is for where no image shows (a terminal, a commit
 message, a code block), and draws sequence, flowchart and state

@@ -154,7 +154,12 @@ func (o *diagramOptions) request(chart *chartOptions, source []byte, format stri
 	if format == "txt" {
 		r.Columns, r.ASCII = chart.cols.v, chart.ascii
 	} else {
-		r.Shape, r.Page, r.Legend, r.Wrap, r.MaxWidth = o.shape, o.page, o.legend, o.wrap, o.maxWidth
+		r.Shape, r.Page, r.Legend, r.Wrap = o.shape, o.page, o.legend, o.wrap
+		if r.Width == nil {
+			// --narrow's width, or --same-text's, is one, and the server
+			// refuses the two together.
+			r.MaxWidth = o.maxWidth
+		}
 	}
 	return r
 }

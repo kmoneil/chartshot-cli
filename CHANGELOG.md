@@ -6,8 +6,19 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot render *.mmd -d DIR --max-width 760 --same-text` draws every
+  diagram at one scale, the one the widest takes to fit, so that a page's
+  text is one size: `--max-width` alone scales each by itself, and five
+  came out with text of 4.6 to 16 pixels. stderr names the diagram that
+  sets the scale, the one to wrap, turn or split. Each is asked for
+  twice, once to measure it.
+
 ### Fixed
 
+- `chartshot render --max-width` with `--narrow` sends the narrow
+  drawing's width alone: the two went together, which the server refuses.
 - `chartshot csv --type heatmap` leaves less page between small cells, 1
   pixel where a side is under 16 and none under 8: at 2 pixels, a year of
   days by half hours was drawn as stripes. Past twelve series, stderr's
