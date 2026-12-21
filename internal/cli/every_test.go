@@ -207,7 +207,8 @@ func TestCSVEveryTakesRowsAsTheyCome(t *testing.T) {
 	if got := jsonOf(datesOf(path(t, o, "series", 0, "data"))); got != `["2026-01-05","2026-01-12","2026-01-19","2026-01-26"]` {
 		t.Errorf("weeks: %s", got)
 	}
-	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != `[6,9,null,8]` || strings.Contains(r.stderr, "left out") {
+	if got := jsonOf(numbersOf(path(t, o, "series", 0, "data"))); got != `[6,9,null,8]` || strings.Contains(r.stderr, "left out the part") ||
+		!strings.Contains(r.stderr, "n: 3 cells with no number are left out of the sums, the first on line 5\n") {
 		t.Errorf("sums: %s, %q", got, r.stderr)
 	}
 	// Hours into days: a day begun at 08:00 is a part day.
@@ -503,5 +504,43 @@ func TestCSVMeansSayAPartPeriod(t *testing.T) {
 	}
 	if r := csvIn(days("2026-01-01", 95), "--every", "month", "--mean"); !strings.Contains(r.stderr, "the last month, to 2026-04-05, is of 5 rows, where most have 31: --until 2026-03-31 leaves it out") {
 		t.Errorf("a month: %s", r.stderr)
+	}
+}
+
+// Cells with no number are left out where rows are put into one, and
+// said: a total drawn from half of a name's rows looked whole (t488).
+func TestCSVSaysTheBlankCellsLeftOutOfATotal(t *testing.T) {
+	const rows = "service,errors,calls\npay,1,5\npay,,6\npay,,7\ncart,2,8\ncart,n/a,9\nweb,3,1\nweb,4,2\n"
+	for args, want := range map[string]string{
+		"--sum -y errors":    "chartshot csv: errors: 3 cells with no number are left out of the sums: pay (2 of 3) and cart (1 of 2)\n",
+		"--mean -y errors":   "chartshot csv: errors: 3 cells with no number are left out of the means: pay (2 of 3) and cart (1 of 2)\n",
+		"--median -y errors": "left out of the medians: pay (2 of 3) and cart (1 of 2)\n",
+		"--sum -y calls":     "",
+		"--count":            "",
+	} {
+		r := csvIn(rows, strings.Fields(args)...)
+		if r.code != 0 || want != "" && !strings.Contains(r.stderr, want) || want == "" && strings.Contains(r.stderr, "with no number") {
+			t.Errorf("%s: %+v", args, r)
+		}
+	}
+	var b, wide strings.Builder
+	b.WriteString("day,n\n")
+	for d := 1; d <= 28; d++ {
+		fmt.Fprintf(&b, "2026-02-%02d,%s\n", d, map[bool]string{false: "5"}[d == 10])
+	}
+	if r := csvIn(b.String(), "--every", "week"); !strings.Contains(r.stderr, "chartshot csv: n: 1 cell with no number is left out of the sums, the first on line 11\n") {
+		t.Errorf("--every week: %+v", r)
+	}
+	if r := csvIn(b.String(), "--every", "week", "--mean"); strings.Contains(r.stderr, "with no number") {
+		t.Errorf("--every week --mean: %+v", r)
+	}
+	// Three columns are named, and the rest counted; three names likewise.
+	wide.WriteString("k,a,b,c,d,e\n")
+	for _, k := range []string{"p", "q", "r", "s", "t"} {
+		wide.WriteString(k + ",,,,,\n" + k + ",1,1,1,1,1\n")
+	}
+	if r := csvIn(wide.String(), "--sum"); !strings.Contains(r.stderr, "c: 5 cells with no number are left out of the sums: p (1 of 2), q (1 of 2), r (1 of 2) and 2 names more\n") ||
+		!strings.Contains(r.stderr, "2 columns more have cells with no number left out\n") || strings.Contains(r.stderr, "d: 5 cells") {
+		t.Errorf("many: %+v", r)
 	}
 }

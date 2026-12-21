@@ -36,6 +36,9 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv --sum`, `--mean` and `--median` say how many cells with
+  no number they leave out, and under which names, and `--every`'s sums
+  how many and from which line: a total with blank rows looked whole.
 - `chartshot csv` joins a line whose column has a number every so many
   rows, evenly (a validation loss every hundredth step beside a training
   loss at each), which was drawn as lone dots; one that misses a row it

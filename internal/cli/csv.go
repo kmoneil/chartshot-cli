@@ -2221,6 +2221,9 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		if bad := t.nothingToGroup(xi, xKind, ask); bad != nil {
 			return nil, 0, nil, "", nil, bad
 		}
+		if !ask.count {
+			notes = t.blanksSaid(xi, ys, ask.putInto(), false)
+		}
 		var blank int
 		t, blank = t.byNames(xi, ys, ask.averaging())
 		if blank > 0 {
@@ -2542,6 +2545,11 @@ func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 	out, notes, problem := t.every(xi, ys, ask.every, ask.periodHow(), ask.namesMonths(), ask.count, ask.kind == "calendar")
 	if problem != "" {
 		return nil, nil, csvUsage("%s", problem)
+	}
+	// A long table's gaps are its names' rows not there, said as it is
+	// read (measuresRead); a mean is of the numbers there are.
+	if ask.periodHow() == "" && !ask.count && len(ask.held) == 0 {
+		notes = append(notes, t.blanksSaid(xi, ys, "sums", true)...)
 	}
 	return out, notes, nil
 }

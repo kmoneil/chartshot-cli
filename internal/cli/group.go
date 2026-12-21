@@ -215,6 +215,81 @@ func (t *csvTable) byNames(xi int, ys []int, how string) (out *csvTable, blank i
 	return out, blank
 }
 
+// blanks is the cells of one column with no number: how many each name
+// along x has, of how many rows, the names in the order met, and the
+// line of the first.
+type blanks struct {
+	names        []string
+	under, of    map[string]int
+	cells, first int
+}
+
+// blanksIn is column i's, a row with no name in column xi passed over.
+func (t *csvTable) blanksIn(xi, i int) blanks {
+	b := blanks{under: map[string]int{}, of: map[string]int{}}
+	for r, row := range t.rows {
+		name := strings.TrimSpace(row[xi])
+		if name == "" {
+			continue
+		}
+		b.of[name]++
+		if _, gap, _ := t.cell(i, row[i]); !gap {
+			continue
+		}
+		if b.cells == 0 {
+			b.first = t.lines[r]
+		}
+		if b.under[name] == 0 {
+			b.names = append(b.names, name)
+		}
+		b.cells++
+		b.under[name]++
+	}
+	return b
+}
+
+// each is the names and how many of each one's rows are blank, three of
+// them and a count of the rest.
+func (b blanks) each() string {
+	var said []string
+	for _, name := range b.names[:min(len(b.names), 3)] {
+		said = append(said, fmt.Sprintf("%s (%d of %d)", name, b.under[name], b.of[name]))
+	}
+	if more := len(b.names) - 3; more > 0 {
+		said = append(said, count(more, "name")+" more")
+	}
+	return listed(said)
+}
+
+// blanksSaid says which cells of the columns ys hold no number and are
+// left out where rows are put into one, by the name each is under in
+// column xi, or with byLine by the first one's line: a total with four
+// of its rows blank, in the hours of an outage, was drawn as if whole
+// (t488). into is what the rows are put into, "sums". A column a note,
+// three at most.
+func (t *csvTable) blanksSaid(xi int, ys []int, into string, byLine bool) []string {
+	var notes []string
+	columns := 0
+	for _, i := range ys {
+		b := t.blanksIn(xi, i)
+		if b.cells == 0 {
+			continue
+		}
+		if columns++; columns > 3 {
+			continue
+		}
+		where := ": " + b.each()
+		if byLine {
+			where = fmt.Sprintf(", the first on line %d", b.first)
+		}
+		notes = append(notes, doubt(fmt.Sprintf("%s: %s with no number %s left out of the %s%s", t.asWritten(i), count(b.cells, "cell"), plural(b.cells, "is", "are"), into, where)))
+	}
+	if more := columns - 3; more > 0 {
+		notes = append(notes, doubt(fmt.Sprintf("%s more %s cells with no number left out", count(more, "column"), plural(more, "has", "have"))))
+	}
+	return notes
+}
+
 // inNumberOrder puts t's rows in the order of the numbers in column xi,
 // which all its cells are: names that are numbers (a score from 1 to
 // 10) read along an axis in their order, not the file's.
@@ -249,6 +324,19 @@ func (a csvAsk) groupedHow() string {
 		return "averaged"
 	}
 	return "summed"
+}
+
+// putInto is what the rows of one name are put into, in a word.
+func (a csvAsk) putInto() string {
+	switch {
+	case a.median:
+		return "medians"
+	case a.floating:
+		return "bars"
+	case a.mean:
+		return "means"
+	}
+	return "sums"
 }
 
 // nameless is how many of t's rows have nothing along x when rows are
