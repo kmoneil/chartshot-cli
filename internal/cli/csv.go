@@ -406,8 +406,8 @@ var csvCommand = Command{
 		"more after commas, or --mark again; =LABEL may be left off. For a line\n" +
 		"or bars that stand, not --type bar-horizontal, pie or scatter. A mark\n" +
 		"at a gap that some series have and not all is drawn on those alone:\n" +
-		"its words where the line breaks, West: no figure, or the line in their\n" +
-		"panels under --split. Where --labels writes each bar's number, or\n" +
+		"its words by the line's break, West: no figure, over it or under it as\n" +
+		"the lines leave room, or the line in their panels under --split. Where --labels writes each bar's number, or\n" +
 		"--labels all each point's, a mark at one place shades the bar's or\n" +
 		"point's place under them, named over it: a line would cross them.\n" +
 		"--mark-from Kommentar writes each cell of that column that has words\n" +

@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
+	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -408,6 +411,82 @@ func TestCSVMarksOneSeriesGapOnThatSeries(t *testing.T) {
 	}
 	if o := optionOf(t, csvIn(regions, "--mark", "2026-02/2026-03=freeze")); path(t, o, "series", 0, "markArea") == nil {
 		t.Errorf("a band: %s", jsonOf(path(t, o, "series")))
+	}
+}
+
+// The words of a mark at a gap are written clear of every line, their
+// own included, and of the numbers on them: over the gap or under it, as
+// near as they fit; and at the plot's ends they run inward (t493). They
+// were over the gap whatever ran there, which the server warned of.
+func TestCSVMarksAGapClearOfTheLines(t *testing.T) {
+	label := func(table string, args ...string) string {
+		t.Helper()
+		o := chartOf(optionOf(t, csvIn(table, args...)))
+		for n := range path(t, o, "series").([]any) {
+			if point, ok := path(t, o, "series", n).(map[string]any)["markPoint"]; ok {
+				return jsonOf(point.(map[string]any)["data"].([]any)[0].(map[string]any)["label"])
+			}
+		}
+		t.Fatal("no words at the gap")
+		return ""
+	}
+	rows := func(a, b, c string) string {
+		return "day,a,b\n2026-01-01," + a + "\n2026-01-02," + b + "\n2026-01-03," + c + "\n"
+	}
+	for _, c := range []struct{ name, table, mark, want string }{
+		{"clear over the gap", rows("50,10", "50,", "50,10"), "2026-01-02=late", "null"},
+		{"a line just over it", rows("52,50", "52,", "52,50"), "2026-01-02=late", `{"position":"bottom"}`},
+		{"a line through them, the foot below", rows("3,2", "3,", "3,2"), "2026-01-02=late", `{"distance":7}`},
+		{"the first place", rows("90,", "90,10", "90,10"), "2026-01-01=late", `{"offset":[16,0]}`},
+		{"the last place", rows("90,10", "90,10", "90,"), "2026-01-03=late", `{"offset":[-16,0]}`},
+	} {
+		if got := label(c.table, "--type", "line", "--mark", c.mark, "--min", "0", "--max", "100"); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	// By the axis drawn: 4 is 5 pixels over 2 on one from 1 to 100, and 40
+	// on a logarithmic one.
+	low := []string{"--type", "line", "--mark", "2026-01-02=late", "--min", "1", "--max", "100"}
+	table := rows("4,2", "4,", "4,2")
+	if even, log := label(table, low...), label(table, append(low, "--log", "y")...); even == "null" || log != "null" {
+		t.Errorf("over 2 by 4: %s, and with --log y %s", even, log)
+	}
+	// With no room anywhere, they stay over the gap, and stderr says at
+	// what size there is some.
+	full := "day,a,b,c\n2026-01-01,0,100,50\n2026-01-02,100,0,\n2026-01-03,0,100,50\n2026-01-04,100,0,50\n"
+	r := csvIn(full, "--type", "line", "--mark", "2026-01-02=nothing was counted on this day", "-w", "300", "-h", "200")
+	if !strings.Contains(r.stderr, "chartshot csv: --mark 2026-01-02: no place by the gap is clear of the lines for its words at 300 by 200: -w ") {
+		t.Errorf("no room: %s", r.stderr)
+	}
+}
+
+// clearOf's words are never in the way of what is taken, nor outside the
+// plot, and are the nearest that are not, over their level or under it.
+func TestClearOfFindsTheNearestRoom(t *testing.T) {
+	r := rand.New(rand.NewPCG(4, 93))
+	const size, height = 12.0, 300.0
+	fits := func(taken []heights, level float64, distance int, below bool) bool {
+		s := wordsSpan(level, float64(distance), below, size)
+		return s.foot >= 0 && s.head <= height && !slices.ContainsFunc(taken, func(h heights) bool { return h.head+2 > s.foot && h.foot-2 < s.head })
+	}
+	for range 2000 {
+		level := r.Float64() * height
+		var taken []heights
+		for range r.IntN(12) {
+			foot := r.Float64() * height
+			taken = append(taken, heights{foot, foot + r.Float64()*40})
+		}
+		slices.SortFunc(taken, func(a, b heights) int { return cmp.Compare(a.foot, b.foot) })
+		in := slices.Clone(taken)
+		distance, below, ok := clearOf(in, level, size, height)
+		if ok && !fits(taken, level, distance, below) {
+			t.Fatalf("level %.1f among %.1f: %d, below %v is in the way", level, taken, distance, below)
+		}
+		for d := wordsDistance; d < int(height) && (!ok || d < distance); d++ {
+			if fits(taken, level, d, false) || fits(taken, level, d, true) {
+				t.Fatalf("level %.1f among %.1f: %d fits, and was given %d, %v", level, taken, d, distance, ok)
+			}
+		}
 	}
 }
 

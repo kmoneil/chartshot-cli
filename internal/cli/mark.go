@@ -364,6 +364,7 @@ func (p csvPlot) draw() (obj, []string, *report.Report) {
 	notes = append(notes, gapNotes...)
 	at, over := p.markRows(o, at, axis)
 	o = p.roomOver(o, over)
+	notes = append(notes, nonEmpty([]string{p.placeGapWords(o, scoped)})...)
 	series, crossed := p.markedSeries(o, at, scoped, axis.first)
 	if n := len(crossed); n > 0 {
 		notes = append(notes, fmt.Sprintf("--mark-from %s: the %s on %s %s left off, where %s lines would run through %s words wherever on %s they were written: --footnote carries %s under the chart",
@@ -485,11 +486,13 @@ func (p csvPlot) markedSeries(o obj, at []placed, scoped map[int][]gapMark, firs
 	return series, crossed
 }
 
-// gapMark is a mark at a gap in one series: where it stands, and the
-// level the series' line would pass there.
+// gapMark is a mark at a gap in one series: where it stands, the level
+// the series' line would pass there, and how its words are written where
+// that is not just over that level (placeGapWords).
 type gapMark struct {
 	placed
-	level float64
+	level   float64
+	written obj
 }
 
 // scopedMarks is at less the marks drawn on some series alone, those
@@ -516,7 +519,7 @@ func (p csvPlot) scopedMarks(at []placed, dates bool) ([]placed, map[int][]gapMa
 		}
 		for c := range p.ys {
 			if level, gap := gaps[c]; gap {
-				scoped[c] = append(scoped[c], gapMark{m, level})
+				scoped[c] = append(scoped[c], gapMark{placed: m, level: level})
 			}
 		}
 		how := "its words where its line breaks"
@@ -613,20 +616,31 @@ func (p csvPlot) withGapMarks(s obj, at []gapMark, first stand) obj {
 	}
 	var points []any
 	for _, m := range at {
-		name, size := keyOf(s, "name").(string), 10
+		point := obj{{"name", m.wordsOn(s)}, {"coord", []any{m.from.x, m.level}}, {"symbolSize", 10}}
 		if m.label != "" {
 			// Words alone: the ring in the gap was read as a number there.
-			size = 0
-			if opensWith(m.label, name) {
-				name = m.label
-			} else {
-				name += ": " + m.label
-			}
+			point = setKey(point, "symbolSize", 0)
 		}
-		points = append(points, obj{{"name", name}, {"coord", []any{m.from.x, m.level}}, {"symbolSize", size}})
+		if m.written != nil {
+			point = append(point, kv{"label", m.written})
+		}
+		points = append(points, point)
 	}
 	return append(slices.Clone(s), kv{"markPoint", obj{{"silent", true}, {"symbol", "emptyCircle"},
 		{"label", obj{{"show", true}, {"formatter", "{b}"}, {"position", "top"}}}, {"data", points}}})
+}
+
+// wordsOn is what is written at m's gap in the series s: its words after
+// the series' name, once where they open with it, or the name alone.
+func (m gapMark) wordsOn(s obj) string {
+	name := keyOf(s, "name").(string)
+	switch {
+	case m.label == "":
+		return name
+	case opensWith(m.label, name):
+		return m.label
+	}
+	return name + ": " + m.label
 }
 
 // opensWith is whether words begin with name, in any case, as a word of

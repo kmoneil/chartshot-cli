@@ -36,6 +36,28 @@ type linePlot struct {
 	places  []float64
 	levels  [][]float64
 	numbers []lineNumber
+
+	// stands is where each row is on its axis, a date or its order;
+	// along and length are the plot's size, and low and high the values
+	// at its foot and its top, their logarithms where logs.
+	stands        []float64
+	along, length float64
+	low, high     float64
+	logs          bool
+}
+
+// up is how far up the plot the value v is, NaN for a gap.
+func (pl linePlot) up(v float64) float64 {
+	if pl.logs {
+		v = math.Log10(v)
+	}
+	switch {
+	case pl.high > pl.low:
+		return (v - pl.low) / (pl.high - pl.low) * pl.length
+	case math.IsNaN(v):
+		return v
+	}
+	return 0
 }
 
 // numberBand is where, from a number's point, another series' line runs
@@ -93,14 +115,14 @@ func (p csvPlot) lineMarks(o obj, width, height int) (linePlot, bool) {
 	if p.kind == "line-stacked" {
 		levels = stackedLevels(values)
 	}
-	low, high := lineSpan(levels, keyOf(y, "scale") == true)
 	along, length, _ := p.barAxes(grid, width, height)
 	scale := p.textScale()
 	if _, reach := p.nameTurn(grid); float64(reach) > 20*scale {
 		// Names turned reach further down than a line of them.
 		length -= float64(reach) - 20*scale
 	}
-	pl := linePlot{places: make([]float64, len(at)), levels: make([][]float64, len(levels))}
+	pl := linePlot{places: make([]float64, len(at)), levels: make([][]float64, len(levels)), stands: at, along: along, length: length, logs: p.logs("y")}
+	pl.low, pl.high = p.valueSpan(levels, keyOf(y, "scale") == true)
 	lo, hi := slices.Min(at), slices.Max(at)
 	for r := range at {
 		pl.places[r] = along / 2
@@ -111,18 +133,42 @@ func (p csvPlot) lineMarks(o obj, width, height int) (linePlot, bool) {
 	for k, column := range levels {
 		pl.levels[k] = make([]float64, len(column))
 		for r, v := range column {
-			if high > low {
-				v = (v - low) / (high - low) * length
-			} else if !math.IsNaN(v) {
-				v = 0
-			}
-			pl.levels[k][r] = v
+			pl.levels[k][r] = pl.up(v)
 		}
 	}
 	for k := range series {
 		pl.numbers = append(pl.numbers, pl.numbersOf(k, values[k], texts[k], written[k], scale)...)
 	}
 	return pl, true
+}
+
+// valueSpan is the values at the foot of the plot of levels and at its
+// top: --min's and --max's, or else round ones (lineSpan); on a
+// logarithmic axis, the powers of ten either side.
+func (p csvPlot) valueSpan(levels [][]float64, scaled bool) (low, high float64) {
+	if p.logs("y") {
+		low, high = math.Inf(1), math.Inf(-1)
+		for _, column := range levels {
+			for _, v := range column {
+				if v > 0 {
+					low, high = min(low, math.Log10(v)), max(high, math.Log10(v))
+				}
+			}
+		}
+		low, high = math.Floor(low), math.Ceil(high)
+	} else {
+		low, high = lineSpan(levels, scaled)
+	}
+	bound := func(end *float64, or float64) float64 {
+		switch {
+		case end == nil:
+			return or
+		case p.logs("y"):
+			return math.Log10(*end)
+		}
+		return *end
+	}
+	return bound(p.bounds.bottom, low), bound(p.bounds.top, high)
 }
 
 // numbersOf is the numbers written on series k of pl, of values: those
@@ -244,18 +290,25 @@ func (pl linePlot) crossed(n lineNumber, below bool, s float64) bool {
 // head anywhere from left to right along the plot.
 func (pl linePlot) runsAcross(levels []float64, left, right, foot, head float64) bool {
 	for r := 1; r < len(levels); r++ {
-		x0, x1, y0, y1 := pl.places[r-1], pl.places[r], levels[r-1], levels[r]
-		if math.IsNaN(y0) || math.IsNaN(y1) || x1 <= x0 || x1 <= left || x0 >= right {
-			continue
-		}
-		from, to := max(x0, left), min(x1, right)
-		a := y0 + (y1-y0)*(from-x0)/(x1-x0)
-		b := y0 + (y1-y0)*(to-x0)/(x1-x0)
-		if max(a, b) > foot && min(a, b) < head {
+		if low, high, ok := pl.passes(levels, r, left, right); ok && high > foot && low < head {
 			return true
 		}
 	}
 	return false
+}
+
+// passes is the least height and the most of the line through levels
+// between its points r-1 and r, from left to right along the plot; not
+// ok where no line is drawn there.
+func (pl linePlot) passes(levels []float64, r int, left, right float64) (low, high float64, ok bool) {
+	x0, x1, y0, y1 := pl.places[r-1], pl.places[r], levels[r-1], levels[r]
+	if math.IsNaN(y0) || math.IsNaN(y1) || x1 <= x0 || x1 <= left || x0 >= right {
+		return 0, 0, false
+	}
+	from, to := max(x0, left), min(x1, right)
+	a := y0 + (y1-y0)*(from-x0)/(x1-x0)
+	b := y0 + (y1-y0)*(to-x0)/(x1-x0)
+	return min(a, b), max(a, b), true
 }
 
 // placeNumbers is o with each number on its lines written where no

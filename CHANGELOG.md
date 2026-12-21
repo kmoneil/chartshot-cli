@@ -26,6 +26,17 @@ notes, and will not publish a version without one (RELEASING.md).
   a number's format, `{c:$,.0f}`, text in plain ASCII spells its labels
   in it, and `checkColors` looks for a grid line behind a label too.
 
+### Fixed
+
+- `chartshot csv --mark` at a gap in one line writes its words clear of
+  the lines and their numbers, the nearest it can over the gap or under
+  it. They were written over whatever ran there, which the server warned
+  of (W1202), and exit 4. At the first place or the last they run inward,
+  where half of them ran past the plot's edge.
+- `--labels all` on lines goes by `--min`, `--max` and `--log y` in
+  placing each number clear of the other lines, where it went by the axis
+  the server would have chosen.
+
 ## [0.4.9] - 2026-12-21
 
 ### Added
