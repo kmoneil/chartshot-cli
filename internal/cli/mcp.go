@@ -536,7 +536,7 @@ func renderDiagramTool(ctx context.Context, c *api.Client, args json.RawMessage)
 	found := ", with nothing to warn about\n"
 	if len(warnings) > 0 {
 		errs, others := tally(warnings)
-		found = ", with " + findings(errs, others) + ": " + diagramHintFor(warnings) + diagnosticLines(warnings)
+		found = ", with " + findings(errs, others) + ": " + diagramHintFor(warnings) + moveHint(warnings, "validate_diagram") + diagnosticLines(warnings)
 	}
 	found += noteLines(a.Notes)
 	if r.Format == "txt" {

@@ -453,7 +453,7 @@ func batchHint(ws []report.Warning) string {
 	errs, _ := tally(ws)
 	switch {
 	case len(ws) > 0 && !slices.ContainsFunc(ws, func(w report.Warning) bool { return w.Line == 0 && w.File == "" }):
-		return diagramHintFor(ws)
+		return diagramHintFor(ws) + moveHint(ws, "chartshot validate")
 	case errs > 0:
 		return errorsHint
 	case allColours(ws):

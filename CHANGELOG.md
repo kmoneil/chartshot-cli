@@ -124,6 +124,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot validate` of a flowchart names the line to move where an
+  edge passes behind a node or a label (W0126, W0136) and moving one
+  line clears it, as the server now looks for it in a check: `moving the
+  line 'a --> b' below the line 'a --> c' clears it`. A drawing says
+  only that another order may, so `chartshot render`, and `chartshot
+  mcp`'s render_diagram, name the check under such a warning.
 - After a warning of a key the server knows and does not draw (W1006,
   which was W1001 until its renderer of 2026-12-18, so an `--accept
   W1001@PATH` for such a key is now `W1006@PATH`), `chartshot validate`

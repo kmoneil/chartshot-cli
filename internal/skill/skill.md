@@ -565,6 +565,8 @@ chartshot render: start.mmd: its smallest text shows at 16 CSS pixels
   a warning still is. Each error is a line on stderr as a compiler
   writes one, `file:line:column: error: message (code)`, and the exit
   is 3. `validate` says the same and counts toward the minute only.
+- An edge that passes behind a node (W0126) or a label (W0136): `validate`
+  names the line to move, if one move clears it; `render` does not.
 
 ```console
 $ chartshot validate - --mermaid <<'EOF'

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -590,5 +591,43 @@ func TestTooLargeIsSaidOfWhatWasSent(t *testing.T) {
 	if r := srv.chartshot("render", "hello.mmd"); !strings.HasPrefix(r.stderr, "chartshot render: The diagram is too large: the body passes 54096 bytes") ||
 		!strings.Contains(r.stderr, "(option_too_large)\n"+diagramTooLarge+"\n") {
 		t.Errorf("a diagram: %+v", r)
+	}
+}
+
+// Under a drawing's warning that an edge passes behind a node or a label,
+// render, of one and of several, and render_diagram name the check that
+// says which line to move, which the server looks for in a check alone;
+// a check's own report does not, nor a drawing with another warning, or
+// one accepted (t460).
+func TestADrawingsEdgeBehindANodeNamesTheCheckThatSaysTheMove(t *testing.T) {
+	inTempDir(t, map[string]string{"a.mmd": helloDiagram, "b.mmd": helloDiagram})
+	aCacheOfItsOwn(t)
+	warned := func(recording, code string) apitest.Recording {
+		a := apitest.Load(t, recording)
+		a.Body = bytes.Replace(a.Body, []byte(`"warnings":[]`), []byte(`"warnings":[{"severity":"warning","path":"","line":2,"column":5,"message":"the edge passes behind it","code":"`+code+`"}]`), 1)
+		return a
+	}
+	const hint = diagramHint + "chartshot validate names the line of the diagram to move, where moving one clears a warning\n"
+	for _, code := range []string{"W0126", "W0136"} {
+		srv := serveAnswers(t, warned("diagram_png", code))
+		for _, args := range [][]string{{"render", "a.mmd", "-o", "a.png"}, {"render", "a.mmd", "b.mmd", "-d", "out"}} {
+			if r := srv.chartshot(args...); r.code != exitcode.Warnings.Int() || !strings.HasSuffix(r.stderr, hint) {
+				t.Errorf("%s %v: %+v", code, args, r)
+			}
+		}
+		if r := srv.chartshot("render", "a.mmd", "-o", "a.png", "--accept", code); strings.Contains(r.stderr, "to move") {
+			t.Errorf("%s accepted: %+v", code, r)
+		}
+		if r := serveAnswers(t, warned("validate_diagram_clean", code)).chartshot("validate", "a.mmd"); r.code != exitcode.Warnings.Int() || !strings.HasSuffix(r.stderr, diagramHint) {
+			t.Errorf("%s, a check: %+v", code, r)
+		}
+	}
+	if r := serveAnswers(t, warned("diagram_png", "W0135")).chartshot("render", "a.mmd", "-o", "a.png"); strings.Contains(r.stderr, "to move") {
+		t.Errorf("another warning: %+v", r)
+	}
+	c := startMCP(t, serveAnswers(t, warned("diagram_png", "W0126")).url)
+	content, isError := c.call("render_diagram", `{"source":"flowchart TB\n    a-->b\n"}`)
+	if text, _ := content[len(content)-1]["text"].(string); isError || !strings.Contains(text, diagramHint+"validate_diagram names the line of the diagram to move, ") {
+		t.Errorf("render_diagram: %v %v", isError, content[len(content)-1])
 	}
 }

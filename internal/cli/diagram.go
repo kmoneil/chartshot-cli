@@ -359,7 +359,7 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 		noun:     "diagram",
 		// A diagram left whole where a shape was asked (W0133) is at no
 		// line of it, as a text too wide for --cols is.
-		hint:  diagramHintFor(warnings) + wrapHint(r, warnings),
+		hint:  diagramHintFor(warnings) + wrapHint(r, warnings) + moveHint(warnings, "chartshot validate"),
 		label: diagramAlt(r.Source, a.Description),
 	}
 	d.width, d.height, d.pixelRatio = diagramSize(a, r)
@@ -464,6 +464,20 @@ func wrapHint(r api.DiagramRequest, ws []report.Warning) string {
 		return ""
 	}
 	return "--wrap lays a long chain out again to -w, in rows, where it is scaled down whole\n"
+}
+
+// moveHint is a line under the warnings of diagrams drawn, where an edge
+// passes behind a node (W0126) or a label (W0136): the server looks for
+// the line of the text whose move clears one when it checks a diagram,
+// not when it draws it, and then said only that another order may (t460).
+// checker is what checks one: the command, or chartshot mcp's tool.
+func moveHint(ws []report.Warning, checker string) string {
+	if !slices.ContainsFunc(ws, func(w report.Warning) bool {
+		return !w.Accepted && (w.Code == "W0126" || w.Code == "W0136")
+	}) {
+		return ""
+	}
+	return checker + " names the line of the diagram to move, where moving one clears a warning\n"
 }
 
 // checkedDiagram is validate's report of a diagram the server checked:
