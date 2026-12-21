@@ -50,6 +50,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot render --page` writes a diagram that prints at the size it
+  says: a PNG carries the dots to the inch that make it so, `--dpi`'s or
+  finer, and an SVG its width and height in points. At `--dpi 200` one
+  said to print 487 points wide printed 952, past the page's edge.
 - `chartshot csv --type dependencies` reads a file of edges written
   `a -> b`, a line each with no header. Divided by its spaces, it lost
   its first edge to the header and drew `->` as a name, exit 0.

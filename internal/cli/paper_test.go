@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
 )
 
 // -w and -h take a length on paper, at 96 pixels to the inch: 89 mm is
@@ -139,5 +141,40 @@ func TestRenderDrawsForPrint(t *testing.T) {
 		if r := srv.chartshot(strings.Fields(argv)...); r.code != exitUsage || !strings.Contains(r.stderr, want) {
 			t.Errorf("%s: %+v\nwant stderr holding %q", argv, r, want)
 		}
+	}
+}
+
+// A diagram given a page is written to print at the size said of it
+// (t491): a PNG by its dots to the inch, whatever --dpi drew it at, and
+// an SVG by its width and height. Without a page it says --dpi's alone.
+func TestADiagramOnAPagePrintsAtTheSizeSaid(t *testing.T) {
+	half := api.Printed{Width: 180, Height: 90, Percent: 50}
+	d := destination{dpi: 192}.onPage(half, 480)
+	if got := d.pngDPI(2); got != 384 {
+		t.Errorf("960 pixels over 2.5 in: %v dots to the inch", got)
+	}
+	if got := (destination{}).onPage(half, 480).pngDPI(1); got != 192 {
+		t.Errorf("480 pixels over 2.5 in: %v dots to the inch", got)
+	}
+	if got := (destination{dpi: 192}).pngDPI(2); got != 192 {
+		t.Errorf("no page: %v", got)
+	}
+	if got := string(svgOnPaper([]byte(`<svg width="480" height="240">`), d.paper, 480, 240)); got != `<svg width="180pt" height="90pt" viewBox="0 0 480 240">` {
+		t.Errorf("an SVG: %s", got)
+	}
+	// A size of nothing leaves the file as it was.
+	if got := (destination{dpi: 192}).onPage(api.Printed{}, 480); got.pngDPI(2) != 192 || got.paper != [2]string{} {
+		t.Errorf("nothing printed: %+v", got)
+	}
+
+	inTempDir(t, map[string]string{"flow.mmd": chainDiagram})
+	srv := serveRecorded(t, "diagram_page")
+	if r := srv.chartshot("render", "flow.mmd", "--page", "a4-landscape"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	written, _ := os.ReadFile("flow.png")
+	// 476 pixels printed 357 pt wide, its own size: 96 to the inch.
+	if got := physOf(t, written); !slices.Equal(got, []uint32{3780}) {
+		t.Errorf("written in the PNG: %v", got)
 	}
 }

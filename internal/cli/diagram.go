@@ -374,6 +374,7 @@ func renderDiagram(ctx context.Context, inv *Invocation, c *api.Client, r api.Di
 	if a.Printed != nil {
 		p := report.Printed(*a.Printed)
 		d.printed = &p
+		dest = dest.onPage(*a.Printed, d.width)
 	}
 	d.smallestText, d.description = a.SmallestText, a.Description
 	rep := d.write(inv, dest, file, j)

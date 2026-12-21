@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/api"
 )
 
 // Print sizes (t283): -w and -h take a length on paper, laid out at 96
@@ -116,22 +118,40 @@ func (o *chartOptions) dpiRatio(dpr *optFloat) string {
 	return ""
 }
 
-// pngDPI is the dots to the inch a PNG drawn at ratio says it has: --dpi,
-// or at a length on paper 96 to a pixel of the ratio; 0 for nothing said,
-// as the server's PNG says nothing.
-func (d destination) pngDPI(ratio float64) int {
+// pngDPI is the dots to the inch a PNG drawn at ratio says it has: shrunk,
+// where a page shrank it (onPage), what prints it so; --dpi; or at a
+// length on paper 96 to a pixel of the ratio; 0 for nothing said, as the
+// server's PNG says nothing.
+func (d destination) pngDPI(ratio float64) float64 {
 	switch {
+	case d.shrunk > 0:
+		return 96 * cmp.Or(ratio, 1) / d.shrunk
 	case d.dpi > 0:
-		return d.dpi
+		return float64(d.dpi)
 	case d.paper != [2]string{}:
-		return int(math.Round(96 * cmp.Or(ratio, 1)))
+		return math.Round(96 * cmp.Or(ratio, 1))
 	}
 	return 0
 }
 
+// onPage is d for a diagram width pixels wide that prints as p says, on
+// the page asked: the file then carries that size, which was said of it
+// alone, and a PNG at --dpi 200 printed twice as wide, past the page's
+// edge (t491). A PNG keeps its pixels and says them closer together, so
+// it is as fine as --dpi asked or finer; an SVG is as wide and as high.
+func (d destination) onPage(p api.Printed, width int) destination {
+	if p.Width <= 0 || p.Height <= 0 || width <= 0 {
+		return d
+	}
+	pt := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + "pt" }
+	d.shrunk = p.Width / (float64(width) * 0.75)
+	d.paper = [2]string{pt(p.Width), pt(p.Height)}
+	return d
+}
+
 // withDPI is png with a pHYs chunk after its IHDR saying dpi, in place
 // of any it had; png as it was where it is not one.
-func withDPI(png []byte, dpi int) []byte {
+func withDPI(png []byte, dpi float64) []byte {
 	if len(png) < 33 || string(png[:8]) != "\x89PNG\r\n\x1a\n" || string(png[12:16]) != "IHDR" {
 		return png
 	}
@@ -139,7 +159,7 @@ func withDPI(png []byte, dpi int) []byte {
 	if head > len(png) {
 		return png
 	}
-	perMetre := uint32(math.Round(float64(dpi) / 0.0254))
+	perMetre := uint32(math.Round(dpi / 0.0254))
 	phys := binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(nil, perMetre), perMetre)
 	out := appendChunk(slices.Clone(png[:head]), "pHYs", append(phys, 1))
 	for at := head; at < len(png); {

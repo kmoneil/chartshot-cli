@@ -181,7 +181,8 @@ var renderCommand = Command{
 		"a4-landscape prints it on a page (letter, legal, tabloid, a3, a4 or\n" +
 		"a5, each -landscape or -portrait; slide; or a box, as 6.5x9in) at its\n" +
 		"own size or smaller to fit, a long chain wrapped to the page first:\n" +
-		"stderr and --json say the size it prints at, and text printed under\n" +
+		"stderr and --json say the size it prints at, which the file carries (a\n" +
+		"PNG in its dots to the inch, --dpi's or finer), and text printed under\n" +
 		"6 pt is a warning. --legend draws a row under a flowchart of each role\n" +
 		"it names (external, topic, compute, store, broken: api[API]:::compute).\n" +
 		"--txt draws it as text, in box-drawing characters,\n" +
@@ -433,6 +434,9 @@ type destination struct {
 	// paper as asked, an SVG's width and height (pngDPI, svgOnPaper).
 	dpi   int
 	paper [2]string
+	// shrunk is the share of its own size --page prints a diagram at, 0
+	// without one (onPage).
+	shrunk float64
 }
 
 // destinationOf is where the image of the option or the diagram in input
