@@ -520,13 +520,18 @@ func TestCSVSpacesYearsByTime(t *testing.T) {
 	for _, c := range []struct{ csv, want string }{
 		{"m,n\n2025,1\n2026-02,2\n", `{"minInterval":2419200000,"type":"time"}`},
 		{"d,n\n2026-01-05,1\n2026-01-06,2\n", `{"axisLabel":{"formatter":"{ee} {d}"},"minInterval":86400000,"type":"time"}`},
-		{"d,n\n2026-01-05,1\n2026-01-05 08:30,2\n", `{"type":"time"}`},
+		{"d,n\n2026-01-05,1\n2026-01-05 08:30,2\n", timesTicks},
 	} {
 		if got := axisTicks(t, optionOf(t, csvIn(c.csv))); got != c.want {
 			t.Errorf("%q: %s, want %s", c.csv, got, c.want)
 		}
 	}
 }
+
+// timesTicks is the axis of times over less than three days: a midnight
+// on it is its day and its month, 30 Nov, where the server writes 30, or
+// Dec on the first of a month, among the hours (t490).
+const timesTicks = `{"axisLabel":{"formatter":{"day":"{d} {MMM}","month":"{d} {MMM}","year":"{d} {MMM}"}},"type":"time"}`
 
 // A time axis's labels are written so that none is taken for a mistake,
 // as the server's were (t81): a year of months
@@ -562,7 +567,8 @@ func TestCSVLabelsTimeAsItReads(t *testing.T) {
 		{"a first day and a fifth", "d,n\n2026-01-01,1\n2026-01-05,2\n", `{"axisLabel":{"formatter":{"year":"{MMM}"}},"minInterval":86400000,"type":"time"}`},
 		{"a week of hours", hours("2026-11-30 00:00", 168), day},
 		{"three days of hours", hours("2026-11-30 00:00", 73), day},
-		{"two days of hours", hours("2026-11-30 00:00", 48), `{"type":"time"}`},
+		{"a day of hours, a year's first", hours("2026-01-01 00:00", 24), timesTicks},
+		{"two days of hours", hours("2026-11-30 00:00", 48), timesTicks},
 		{"eight days of hours", hours("2026-11-30 00:00", 8*24+1), `{"type":"time"}`},
 		{"a week of hours at midnight", "t,n\n2026-03-28 00:00,1\n2026-04-04 00:00,2\n", day},
 		{"a week of days", days("2026-11-30", 7, 1), day},
@@ -610,7 +616,7 @@ func TestCSVReadsDatesWithDots(t *testing.T) {
 			`{"axisLabel":{"formatter":"{ee} {d}"},"minInterval":86400000,"type":"time"}`,
 			jsonOf([]any{[]any{ms(2026, 1, 31, 0), 1}, []any{ms(2026, 2, 1, 0), 2}})},
 		{"times", "Zeit;n\n31.01.2026 08:00;1\n31.01.2026 09:00;2\n",
-			`{"type":"time"}`,
+			timesTicks,
 			jsonOf([]any{[]any{ms(2026, 1, 31, 8), 1}, []any{ms(2026, 1, 31, 9), 2}})},
 	} {
 		r := csvIn(c.csv)

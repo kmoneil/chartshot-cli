@@ -1671,11 +1671,27 @@ func (t *csvTable) timeAxis(xi int, keys ...kv) obj {
 		x = append(x, kv{"minInterval", step.Milliseconds()})
 	}
 	if labels != "" {
-		x = append(x, kv{"axisLabel", obj{{"formatter", labels}}})
-	} else {
-		x = append(x, kv{"axisLabel", obj{{"hideOverlap", true}}})
+		return append(x, kv{"axisLabel", obj{{"formatter", labels}}})
 	}
-	return x
+	label := obj{{"hideOverlap", true}}
+	if t.fewDays(xi) {
+		label = append(label, kv{"formatter", obj{{"year", dayMonth}, {"month", dayMonth}, {"day", dayMonth}}})
+	}
+	return append(x, kv{"axisLabel", label})
+}
+
+// fewDays is whether column xi is times over less than the three days
+// that are labelled by their weekdays (ticks). A midnight among them is
+// written with its month, 8 Dec: the server's own label for it, a lone 8
+// beside 04:00 and 08:00, read as a mistake, and so did Dec at a month's
+// first and 2026 at a year's (t490).
+func (t *csvTable) fewDays(xi int) bool {
+	stamps := t.stamps(xi)
+	if len(stamps) == 0 || t.dateStep(xi) != 0 {
+		return false
+	}
+	first, last := span(stamps)
+	return last.Sub(first) < 3*24*time.Hour
 }
 
 // ticks is the least step between the labels of a time axis along column
@@ -3439,7 +3455,7 @@ func (p csvPlot) fromMonth(x obj) obj {
 	if start, ok := monthStart(first, last); ok {
 		x, first = append(x, kv{"min", start.UnixMilli()}), start
 	}
-	if first.Year() == last.Year() && first.YearDay() == 1 && midnight(first) {
+	if first.Year() == last.Year() && first.YearDay() == 1 && midnight(first) && !p.t.fewDays(p.xi) {
 		x = setKey(x, "axisLabel", setKey(objOf(keyOf(x, "axisLabel")), "formatter", obj{{"year", "{MMM}"}}))
 	}
 	return x
@@ -3490,15 +3506,19 @@ func (p csvPlot) yearNamed(x obj) obj {
 	gap := 30
 	if p.sideways() {
 		// Beside the labels up the side, past the widest: Jan, Mon 30,
-		// or the server's own (Feb, 15).
+		// 31 Dec among times, or the server's own (Feb, 15).
 		_, labels := p.t.ticks(p.xi)
-		gap = 7*cmp.Or(map[string]int{"{MMM}": 3, weekdays: 6}[labels], 4) + 16
+		if p.t.fewDays(p.xi) {
+			labels = dayMonth
+		}
+		gap = 7*cmp.Or(map[string]int{"{MMM}": 3, weekdays: 6, dayMonth: 6}[labels], 4) + 16
 	}
 	return append(x, kv{"name", year}, kv{"nameLocation", "middle"}, kv{"nameGap", gap})
 }
 
 // weekdays is the template of a week's labels, Mon 30 (ticks); and
-// dayMonth a week's in panels, 30 Nov (labelsAs).
+// dayMonth a week's in panels, 30 Nov (labelsAs), and a midnight's among
+// times (fewDays).
 const weekdays, dayMonth = "{ee} {d}", "{d} {MMM}"
 
 // labelsAs is the template p's time axis writes its labels in, where

@@ -41,6 +41,9 @@ notes, and will not publish a version without one (RELEASING.md).
   among the rows drawn, not of ones `--since` and `--until` left out;
   leaves out the hint of `--type likert` where `-y` names a column; and
   its help writes the grid of monthly changes with whole column names.
+- `chartshot csv` writes a midnight on an axis of times as its day, 8 Dec,
+  where the times run over less than three days: it was a lone 8 beside
+  04:00 and 08:00, or Dec on the first of a month.
 - `--labels all` on lines goes by `--min`, `--max` and `--log y` in
   placing each number clear of the other lines, where it went by the axis
   the server would have chosen.
