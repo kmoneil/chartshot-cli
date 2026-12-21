@@ -33,6 +33,7 @@ var diagramKinds = map[string]string{
 	"architecture":       "Architecture diagram",
 	"ishikawa":           "Ishikawa diagram",
 	"venn":               "Venn diagram",
+	"eventmodeling":      "Event model",
 	"C4Context":          "C4 diagram",
 	"C4Container":        "C4 diagram",
 	"C4Component":        "C4 diagram",

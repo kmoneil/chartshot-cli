@@ -2,8 +2,10 @@
   "title": {"text": "Each release drew faster, until 0.6 grew the binary", "subtext": "Median render time against binary size, release by release",
             "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
   "grid": {"left": 56, "right": 32, "top": 72, "bottom": 52},
-  "xAxis": {"type": "value", "name": "Median render time, ms", "nameLocation": "middle", "nameGap": 30, "min": 4, "max": 13, "inverse": true},
-  "yAxis": {"type": "value", "name": "Binary, MB", "min": 7, "max": 14, "nameLocation": "middle", "nameGap": 36},
+  "xAxis": {"type": "value", "name": "Median render time, ms", "nameLocation": "middle", "nameGap": 30, "min": 4, "max": 13, "inverse": true,
+            "splitLine": {"show": false}},
+  "yAxis": {"type": "value", "name": "Binary, MB", "min": 7, "max": 14, "nameLocation": "middle", "nameGap": 36,
+            "splitLine": {"show": false}},
   "series": [
     {"type": "line",
      "symbolSize": 8,

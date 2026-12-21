@@ -4,7 +4,7 @@
   "baseOption": {
     "title": {"text": "Charts drawn a day, by type (thousands)", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
     "grid": {"left": 72, "right": 48, "top": 48, "bottom": 24},
-    "xAxis": {"type": "value", "max": 100, "splitLine": {"lineStyle": {"type": "dashed"}}},
+    "xAxis": {"type": "value", "max": 100, "splitLine": {"show": false}},
     "yAxis": {"type": "category", "inverse": true, "data": ["Bar", "Line", "Pie", "Scatter", "Sankey", "Heatmap"], "animationDurationUpdate": 300},
     "series": [{"type": "bar", "realtimeSort": true, "colorBy": "data", "label": {"show": true, "position": "right"}}],
     "animationDurationUpdate": 600, "animationEasingUpdate": "linear"

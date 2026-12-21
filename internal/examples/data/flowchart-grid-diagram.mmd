@@ -1,0 +1,18 @@
+---
+config:
+  layout: grid
+---
+flowchart LR
+    link@{ row: 1, column: 1, label: "A link" }
+    post@{ row: 2, column: 1, label: "A POST" }
+    agent@{ row: 3, column: 1, label: "An agent" }
+    cache@{ row: 1, column: 2, label: "Cache" }
+    api@{ row: 2, column: 2, label: "API" }
+    count@{ row: 3, column: 2, label: "Daily count" }
+    draw@{ row: 2, column: 3, label: "Render" }
+    link --> cache
+    cache -->|not held| api
+    post --> api
+    agent --> api
+    api --> count
+    api --> draw

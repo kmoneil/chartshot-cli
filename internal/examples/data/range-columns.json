@@ -1,0 +1,11 @@
+{
+  "title": {"text": "Each day swings 7 to 11 °C, all year round", "subtext": "Usual low to high by month, °C", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "grid": {"left": 40, "right": 20, "top": 76, "bottom": 32},
+  "xAxis": {"type": "category", "axisTick": {"show": false}, "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]},
+  "yAxis": {"type": "value", "splitLine": {"show": false}},
+  "series": [{
+    "type": "range", "barWidth": 18, "itemStyle": {"color": "#075fc9", "borderRadius": 9},
+    "label": {"show": true, "fontSize": 11},
+    "data": [[-8, 0], [-6, 2], [-1, 8], [4, 15], [10, 21], [16, 27], [19, 29], [19, 28], [14, 24], [7, 17], [3, 10], [-5, 2]]
+  }]
+}

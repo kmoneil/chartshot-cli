@@ -247,10 +247,10 @@ func chartSchemaWith(more string) json.RawMessage {
 		"background": {"type": "string", "description": "The background where the option sets no backgroundColor: a CSS colour, or transparent; it wins over a theme's ground. Theme dark with transparent is the dark theme's light text and no ground, for a dark page."},
 		"locale": {"type": "string", "enum": %s, "description": "The language of month and weekday names, and how a value axis's numbers are written: %s; en when not given. de, es and pt-br write 1.234,5 and fr 1 234,5, where en, ja and zh write 1,234.5. A label's own value and {c} take the decimal mark and no grouping (1234,5 for de, beside an axis's 1.234,5), and a point's two values part with \"; \" where the mark is a comma (1500; 0,5). A category axis's labels are written as the option writes them: put dates on a time axis for month names."},
 		"timeZone": {"type": "string", "description": "The clock a time axis puts its ticks on and labels in, and reads a date written with no zone on: an IANA name such as Europe/Berlin or America/New_York (in any case), UTC, or an offset from UTC such as +02:00, -0530 or +2, to 14 hours; UTC when not given. A zone labels each side of a daylight saving change in its own time. An option's useUTC labels in UTC whatever this is."},
-		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader: worth asking before a chart is shipped. false when not given, when only text under 3:1, close to unreadable, is warned of."},
+		"checkColors": {"type": "boolean", "description": "true to warn also of text under WCAG AA contrast (4.5:1), of series colours that look alike, plainly or to a colour-blind reader, and of labels a grid line shows through: worth asking before a chart is shipped. false when not given, when only text under 3:1, close to unreadable, is warned of."},
 		"columns": {"type": "integer", "description": "As text: its width in columns, 40 to 200: %d when not given."},
 		"rows": {"type": "integer", "description": "As text: its height in rows, 8 to 100. When not given, as many as keep the aspect of width by height, a row being twice as tall as a column is wide."},
-		"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (# %% = + for fills, - | + for axes, ~ / \\ for lines) in place of shading, braille and box-drawing characters."}%s
+		"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (# %% = + for fills, - | + for axes, ~ / \\ for lines) in place of shading, braille and box-drawing characters, its labels spelled in ASCII (é as e, € as EUR)."}%s
 	},
 	"required": ["option"],
 	"additionalProperties": false
@@ -264,7 +264,7 @@ func chartSchemaWith(more string) json.RawMessage {
 var (
 	chartThemes   = []string{"default", "dark", "paper", "pastel", "cool", "soft", "mint", "crimson", "vivid", "bold"}
 	chartLocales  = []string{"en", "de", "es", "fr", "ja", "pt-br", "zh"}
-	diagramThemes = []string{"default", "neutral", "dark", "forest", "base", "redux-color", "redux-dark-color"}
+	diagramThemes = []string{"default", "neutral", "dark", "forest", "base", "neo", "neo-dark", "redux", "redux-dark", "redux-color", "redux-dark-color"}
 )
 
 // enumOf is a JSON array of names, for a schema's enum.
@@ -287,18 +287,20 @@ var referenceSchema = json.RawMessage(`{
 const (
 	diagramSourceArg = `"source": {"type": "string", "description": "The diagram, in Mermaid: its first word names its type, as sequenceDiagram or flowchart."}`
 	diagramFormatArg = `"format": {"type": "string", "enum": ["png", "txt"], "description": "png, the default, for an image; or txt for the diagram as text, which shows where no image does (a terminal, a code block) and can be read back. As text, only sequence, flowchart and state diagrams are drawn so far."}`
-	diagramSizeArgs  = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given. The answer says the size its smallest text shows at, in CSS pixels, and a warning says text shown under 8 px (W0135); wrap lays a long chain out to the width in place of scaling it."},
+	diagramTextArgs  = `"columns": {"type": "integer", "description": "As text: the width to fit, in columns, 20 to 200: 80 when not given. Labels wrap to fit."},
+	"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (+-|<>) in place of box-drawing characters."}`
+)
+
+// diagramSizeArgs is the arguments both take for how it is drawn.
+var diagramSizeArgs = `"width": {"type": "integer", "description": "The width to scale it to, in pixels: its layout's own when not given. The answer says the size its smallest text shows at, in CSS pixels, and a warning says text shown under 8 px (W0135); wrap lays a long chain out to the width in place of scaling it."},
 	"maxWidth": {"type": "integer", "description": "The most width, in pixels, in place of width: a diagram wider than it is scaled down to it, one as wide or narrower drawn at its own width, so one value serves diagrams of any width. The answer says the width drawn; wrap lays a long chain out to it as to a width."},
 	"pixelRatio": {"type": "number", "description": "The pixel ratio, 1 to 8: 2 for a PNG that is sharp on a high-density screen, with twice the pixels each way."},
-	"theme": {"type": "string", "enum": ["default", "neutral", "dark", "forest", "base", "redux-color", "redux-dark-color"], "description": "The theme: default, neutral, dark, forest, base, redux-color or redux-dark-color; default when not given."},
+	"theme": {"type": "string", "enum": ` + enumOf(diagramThemes) + `, "description": "The theme: ` + listedOr(diagramThemes) + `; default when not given."},
 	"background": {"type": "string", "description": "The background: a CSS colour, or transparent; it wins over the theme's ground."},
 	"shape": {"type": "string", "description": "A shape to wrap a long chain toward, its width to its height: \"16:9\" for a slide, \"11:8.5\" for a letter page on its side, or one number, 0.01 to 100. A flowchart, class, state, ER or requirement diagram whose ranks run long is cut into rows (or columns) to come near it; a note after the answer says the shape reached (W0132), with nothing to fix, and a warning why it was left whole (W0133). Laid out whole when not given; not read as text."},
 	"legend": {"type": "boolean", "description": "true for a row under a flowchart of each role it names, a swatch and what it is. The roles are classes that need no classDef: external (outside the system), topic (a message topic or queue), compute (a service, function or job), store (a database, bucket or cache) and broken (failing or unwatched), as in ` + "`api[API]:::compute` or `class db store`" + `. Not read as text."},
 	"page": {"type": "string", "description": "A page to print it on: letter, legal, tabloid, a3, a4 or a5, each -landscape or -portrait, slide or slide-4:3 (within 1 inch margins; a slide's half an inch), or a size, 6.5x9in or 160x100mm. It prints at its own size (a pixel to 0.75 pt) or smaller to fit, never larger, and one too long for the page is wrapped to its shape first (a note, W0132); the answer says the size it prints at and its smallest text's, and a warning says text printed under 6 pt (W0134). Not read as text."},
 	"wrap": {"type": "boolean", "description": "true to lay a long chain wider than width out again to it, in rows, in place of scaling the whole diagram down: a flowchart, class, state, ER or requirement diagram whose ranks run across, so its text stays readable. A note after the answer says the width reached (W0132). Needs width; a shape asked wins over it. Not read as text."}`
-	diagramTextArgs = `"columns": {"type": "integer", "description": "As text: the width to fit, in columns, 20 to 200: 80 when not given. Labels wrap to fit."},
-	"ascii": {"type": "boolean", "description": "As text: true for plain ASCII (+-|<>) in place of box-drawing characters."}`
-)
 
 var (
 	renderDiagramSchema = json.RawMessage(`{
@@ -360,7 +362,7 @@ func chartTools(c *api.Client, now func() time.Time) []mcp.Tool {
 				// drop (t213).
 				optionDialect +
 				"For another type, start from chart_reference's working option for it. " +
-				"It holds no functions: a formatter is a template string, such as \"{b}: {c}\". " +
+				"It holds no functions: a formatter is a template string, such as \"{b}: {c}\", or with a format, \"{c:$,.0f}\". " +
 				"A PNG's fonts draw no emoji, Arabic or Hebrew, and an option past 64 KB is refused without an account. " +
 				sentToServer,
 			InputSchema: renderChartSchema,

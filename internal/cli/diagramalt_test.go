@@ -32,6 +32,7 @@ func TestADiagramsAltIsItsTitleOrItsKind(t *testing.T) {
 		{"venn-beta\n    title Who drew a chart\n    set A:3\n", "Who drew a chart"},
 		// An Ishikawa diagram's first line under it is its problem, not a title.
 		{"ishikawa\n    Charts load slowly\n    The data\n", "Ishikawa diagram"},
+		{"eventmodeling\n    tf 01 ui Checkout\n", "Event model"},
 		// accTitle is written to be this, and wins over a title.
 		{"---\ntitle: Sign in\n---\nsequenceDiagram\n    accTitle: A browser signs in through the API\n    A->>B: hi\n", "A browser signs in through the API"},
 		{"sequenceDiagram\r\n    accTitle: Sign in\r\n", "Sign in"},

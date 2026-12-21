@@ -160,8 +160,8 @@ var renderCommand = Command{
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
 		"with --mermaid (stdin, another name): the server draws it as a PNG or an\n" +
 		"SVG at its layout's own size, or at -w's width; --dpr, --theme (default,\n" +
-		"neutral, dark, forest, base, redux-color, redux-dark-color) and --bg\n" +
-		"work as they do for a chart, and\n" +
+		"neutral, dark, forest, base, neo, neo-dark, redux, redux-dark,\n" +
+		"redux-color, redux-dark-color) and --bg work as they do for a chart, and\n" +
 		"-h is a chart's alone. stderr and --json say the size its smallest text\n" +
 		"shows at, in CSS pixels, which -w scales, and text shown under 8 px is a\n" +
 		"warning. --max-width 900 draws each at most 900 wide, one wider scaled\n" +

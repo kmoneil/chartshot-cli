@@ -528,9 +528,11 @@ chartshot render: start.mmd: its smallest text shows at 16 CSS pixels
 - A PNG or an SVG is drawn at the layout's own size: `-w` scales it to
   a width, and its height follows (`-h` is a usage error), and its
   text with it: stderr says the smallest's size. `--theme` is
-  `default`, `neutral`, `dark`, `forest`, `base`, `redux-color` or
-  `redux-dark-color` (Mermaid's newer colours, light and dark), not a
-  chart's.
+  `default`, `neutral`, `dark`, `forest`, `base`, or one of Mermaid's
+  newer: `neo`, `redux`, `redux-color`, and for a dark page `neo-dark`,
+  `redux-dark`, `redux-dark-color`; not a chart's.
+- To place a flowchart's boxes yourself, each in a row and a column,
+  start from `chartshot examples flowchart-grid-diagram`.
 - For a README's diagrams, `--max-width 900` draws each at its own size
   up to 900, a wider one scaled down to it, where `-w` scales each;
   `--same-text` with it draws all at the one scale the widest takes, so
@@ -751,7 +753,7 @@ example to start from.
 | The reader must see | Draw | Start from |
 |---|---|---|
 | how something changed over time | a line; steps for a value that jumps; a bump chart for ranks | `line`, `line-steps`, `line-bump` |
-| two times compared, item by item | a slope, or dumbbells | `line-slope`, `scatter-dumbbell` |
+| two times compared, item by item | a slope, or dumbbells | `line-slope`, `range-dumbbell` |
 | a trend in a table cell or a line of text | a sparkline (`csv --type sparkline -d DIR`: one a column); its total as a tile, `--type number` (200 wide to its 240: `-w 240` on both) | `sparkline` |
 | amounts compared | bars, sorted largest first unless the order means something (sideways, `inverse: true` on the category axis puts the first on top) | `bar`, `bar-horizontal` for long names |
 | above or below zero, or a target | bars both ways from the line; a bullet for one value | `bar-diverging`, `bar-bullet` |

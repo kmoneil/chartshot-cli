@@ -4,7 +4,7 @@
   "grid": {"left": 48, "right": 84, "top": 72, "bottom": 44},
   "xAxis": {"type": "category", "boundaryGap": false,
             "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]},
-  "yAxis": {"type": "value"},
+  "yAxis": {"type": "value", "splitLine": {"show": false}},
   "series": [
     {"name": "Search", "type": "line", "symbol": "none", "data": [310, 320, 305, 330, 318, 325, 310, 322, 315, 330, 320, 328],
      "lineStyle": {"color": "rgba(138, 147, 163, 0.75)", "width": 1.5}, "itemStyle": {"color": "rgba(138, 147, 163, 0.75)"},

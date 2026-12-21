@@ -6,6 +6,26 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- Four more diagram themes, as the server draws them: `neo`, `neo-dark`,
+  `redux` and `redux-dark`. `render`'s help and the guide list them, and
+  `chartshot mcp`'s tools take them by name.
+- An event model (`eventmodeling`) has a name of its own in a page's alt
+  text, where it was Diagram.
+
+### Changed
+
+- The built-in examples follow the server of 2026-12-21: `range`,
+  `range-dumbbell`, `range-arrows` and `range-columns` draw spans from
+  one value to another, `line-multiples` is one small chart a region from
+  a single table, and `eventmodeling-diagram` and `flowchart-grid-diagram`
+  join the diagrams. `scatter-dumbbell` is gone, as it is on the server:
+  the guide starts two times compared from `range-dumbbell`.
+- `chartshot mcp`'s tools say what the server's now do: a formatter takes
+  a number's format, `{c:$,.0f}`, text in plain ASCII spells its labels
+  in it, and `checkColors` looks for a grid line behind a label too.
+
 ## [0.4.9] - 2026-12-21
 
 ### Added

@@ -21,6 +21,7 @@ func TestEveryExampleIsInTheIndexAndIsJSON(t *testing.T) {
 	if len(all) == 0 || len(files)+len(sources) != len(all)+1 || len(sources) != len(diagrams) || len(diagrams) == 0 {
 		t.Fatalf("%d options and %d sources for %d examples, %d of them diagrams, and the index", len(files), len(sources), len(all), len(diagrams))
 	}
+	first := map[string]bool{}
 	for _, e := range diagrams {
 		source := string(Option(e))
 		// A diagram's source is text whose first word names its type, and
@@ -28,7 +29,15 @@ func TestEveryExampleIsInTheIndexAndIsJSON(t *testing.T) {
 		if strings.TrimSpace(source) == "" || strings.HasPrefix(source, "{") || !strings.HasSuffix(source, "\n") || strings.HasSuffix(source, "\n\n") {
 			t.Errorf("%s: the source is not text ending in one newline: %q", e.Slug, source)
 		}
-		if e.Name == "" || e.Type == "" || e.About == "" || e.Slug != e.Type+"-diagram" {
+		// A type's first is the one its name alone finds (Find), and is
+		// named for it; another of the type says what is its own
+		// (flowchart-grid-diagram).
+		named := e.Slug == e.Type+"-diagram"
+		if first[e.Type] {
+			named = strings.HasPrefix(e.Slug, e.Type+"-") && strings.HasSuffix(e.Slug, "-diagram")
+		}
+		first[e.Type] = true
+		if e.Name == "" || e.Type == "" || e.About == "" || !named {
 			t.Errorf("%s: %+v", e.Slug, e)
 		}
 	}

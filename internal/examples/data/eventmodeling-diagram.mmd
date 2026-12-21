@@ -1,0 +1,12 @@
+---
+config:
+  theme: base
+---
+eventmodeling
+tf 01 ui Checkout
+tf 02 cmd PlaceOrder { total: 42.50 }
+tf 03 evt OrderPlaced
+tf 04 rmo OrdersToShip
+tf 05 pcr Shipping
+tf 06 cmd ShipOrder
+tf 07 evt OrderShipped

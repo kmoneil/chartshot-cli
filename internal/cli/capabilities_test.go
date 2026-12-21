@@ -176,7 +176,7 @@ func TestCapabilitiesLaysOutANestedField(t *testing.T) {
 	// whether one draws as text.
 	// Where it draws otherwise than Mermaid, a sentence each, is a line
 	// each and not one line joined with commas (t249).
-	for _, want := range []string{"\n  diagrams\n", "sequence      sequenceDiagram     png, svg, txt\n", "themes    default, neutral, dark, forest, base, redux-color, redux-dark-color\n",
+	for _, want := range []string{"\n  diagrams\n", "sequence       sequenceDiagram     png, svg, txt\n", "themes    default, neutral, dark, forest, base, neo, neo-dark, redux, redux-dark, redux-color, redux-dark-color\n",
 		"    mermaid   12.4.1\n", "\n    differences\n      - Text is measured, not rendered:", " fonts.\n      - Labels are plain text:"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in:\n%s", want, text)
@@ -380,7 +380,7 @@ func TestCapabilitiesKeysListsAnObjectsKeys(t *testing.T) {
 	s := &recorded{url: srv.URL}
 	r := s.chartshot("capabilities", "--keys", "series[type=line].markLine")
 	want := "series[type=line].markLine reads 8 keys:\n  symbol, symbolSize, precision, silent, z, label, lineStyle, data\n" +
-		"objects with keys of their own, each a PATH for --keys:\n  series[type=line].markLine.label series[type=line].markLine.lineStyle\n"
+		"objects with keys of their own, each a PATH for --keys:\n  series[type=line].markLine.label series[type=line].markLine.lineStyle\n  series[type=line].markLine.data\n"
 	if r.code != 0 || r.stdout != want {
 		t.Errorf("exit %d:\n%s%s\nwant\n%s", r.code, r.stdout, r.stderr, want)
 	}

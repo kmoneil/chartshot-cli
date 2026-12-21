@@ -170,6 +170,69 @@
     ]
   },
   {
+    "slug": "range",
+    "name": "Range",
+    "kind": "chart",
+    "type": "range",
+    "family": "axes",
+    "about": "Spans from one value to another: a plan's tasks, a low to a high, a before and an after.",
+    "of": "",
+    "variant": "Plan",
+    "width": 600,
+    "height": 400,
+    "shows": [
+      "time",
+      "comparison"
+    ]
+  },
+  {
+    "slug": "range-dumbbell",
+    "name": "Dumbbell",
+    "kind": "chart",
+    "type": "range",
+    "family": "",
+    "about": "",
+    "of": "range",
+    "variant": "Dumbbell",
+    "width": 600,
+    "height": 400,
+    "shows": [
+      "comparison"
+    ]
+  },
+  {
+    "slug": "range-arrows",
+    "name": "Arrows",
+    "kind": "chart",
+    "type": "range",
+    "family": "",
+    "about": "",
+    "of": "range",
+    "variant": "Arrows",
+    "width": 600,
+    "height": 400,
+    "shows": [
+      "comparison",
+      "time"
+    ]
+  },
+  {
+    "slug": "range-columns",
+    "name": "Low to high",
+    "kind": "chart",
+    "type": "range",
+    "family": "",
+    "about": "",
+    "of": "range",
+    "variant": "Low to high",
+    "width": 600,
+    "height": 400,
+    "shows": [
+      "comparison",
+      "time"
+    ]
+  },
+  {
     "slug": "heatmap",
     "name": "Heatmap",
     "kind": "chart",
@@ -1079,21 +1142,6 @@
     ]
   },
   {
-    "slug": "scatter-dumbbell",
-    "name": "Dumbbell",
-    "kind": "chart",
-    "type": "bar",
-    "family": "",
-    "about": "",
-    "of": "scatter",
-    "variant": "Dumbbell",
-    "width": 600,
-    "height": 400,
-    "shows": [
-      "comparison"
-    ]
-  },
-  {
     "slug": "bar-patterns",
     "name": "Patterned bars",
     "kind": "chart",
@@ -1553,6 +1601,22 @@
     ]
   },
   {
+    "slug": "flowchart-grid-diagram",
+    "name": "Flowchart on a grid",
+    "kind": "diagram",
+    "type": "flowchart",
+    "family": "",
+    "about": "Each box in the row and column you give it, and the lines routed between them.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0,
+    "shows": [
+      "flow",
+      "structure"
+    ]
+  },
+  {
     "slug": "class-diagram",
     "name": "Class",
     "kind": "diagram",
@@ -1875,6 +1939,22 @@
     "height": 0,
     "shows": [
       "relationship"
+    ]
+  },
+  {
+    "slug": "eventmodeling-diagram",
+    "name": "Event model",
+    "kind": "diagram",
+    "type": "eventmodeling",
+    "family": "",
+    "about": "A system's story in time: screens, commands, events and read models, each in its lane and fed by the one before.",
+    "of": "",
+    "variant": "",
+    "width": 0,
+    "height": 0,
+    "shows": [
+      "flow",
+      "time"
     ]
   }
 ]

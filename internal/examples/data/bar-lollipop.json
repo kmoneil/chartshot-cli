@@ -1,6 +1,6 @@
 {
   "grid": {"left": 64, "right": 40, "top": 24, "bottom": 44},
-  "xAxis": {"type": "value", "max": 100, "name": "%"},
+  "xAxis": {"type": "value", "max": 100, "name": "%", "splitLine": {"show": false}},
   "yAxis": {"type": "category", "inverse": true, "data": ["parse", "render", "layout", "fonts", "svg", "png", "cli"],
             "axisTick": {"show": false}},
   "series": [

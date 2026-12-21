@@ -1,0 +1,16 @@
+{
+  "color": ["#075fc9"],
+  "title": {"text": "The docs got 300 ms faster, the most of any page", "subtext": "Median response before and after the cache, ms", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "legend": {"top": 14, "right": 16},
+  "grid": {"left": 72, "right": 40, "top": 76, "bottom": 36},
+  "xAxis": {"type": "value", "splitLine": {"show": false}},
+  "yAxis": {"type": "category", "inverse": true, "axisTick": {"show": false},
+            "data": ["/search", "/docs", "/home", "/pricing", "/api", "/login"]},
+  "series": [{
+    "type": "range", "shape": "dot", "symbolSize": 12, "sort": "gap", "sortOrder": "asc",
+    "from": {"name": "Before"}, "to": {"name": "After"},
+    "lineStyle": {"width": 3},
+    "label": {"show": true},
+    "data": [[610, 350], [420, 120], [380, 180], [330, 140], [290, 210], [240, 190]]
+  }]
+}

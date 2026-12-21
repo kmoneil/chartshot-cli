@@ -1,0 +1,13 @@
+{
+  "title": {"text": "Asia alone sold less than a year ago", "subtext": "Revenue, 2025 to 2026", "left": 16, "top": 12, "textStyle": {"fontSize": 14}},
+  "grid": {"left": 72, "right": 48, "top": 72, "bottom": 36},
+  "xAxis": {"type": "value", "splitLine": {"show": false}, "axisLabel": {"show": false}, "axisLine": {"show": false}},
+  "yAxis": {"type": "category", "inverse": true, "axisTick": {"show": false},
+            "data": ["Americas", "Europe", "Asia", "Oceania", "Africa"]},
+  "series": [{
+    "type": "range", "shape": "arrow", "symbolSize": 12, "itemStyle": {"color": "#075fc9"},
+    "label": {"show": true, "formatter": {"style": "currency", "currency": "USD", "notation": "compact"}},
+    "data": [[312000, 450000], [205000, 300000], {"value": [240000, 200000], "itemStyle": {"color": "#d8312e"}},
+             [96000, 150000], [61000, 88000]]
+  }]
+}
