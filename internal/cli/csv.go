@@ -230,7 +230,8 @@ var csvCommand = Command{
 		"period of the dates along x, leaving out a part period at either end;\n" +
 		"--last takes each period's last row by date instead (a price at each\n" +
 		"month's end, though the file runs newest first), keeping a part\n" +
-		"period. --mean averages instead, keeping a part period, and with\n" +
+		"period. --mean averages instead, keeping a part period (stderr names\n" +
+		"one of far fewer rows, and what leaves it out), and with\n" +
 		"--mean (or --median) --low-high draws each period's lowest and\n" +
 		"highest row about it: a faint band about a line in its colour,\n" +
 		"whiskers on bars (a day's coldest and warmest about its average);\n" +

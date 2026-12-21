@@ -127,8 +127,13 @@ func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs, 
 	}
 	// A date written no finer than the period (2026-03 for a month) is a
 	// whole one, never part of one.
-	if how == "" && !whole && step > 0 && t.dateStep(xi) < shortest[period] {
-		buckets, notes = partPeriods(buckets, stamps, step, period)
+	if !whole && step > 0 && t.dateStep(xi) < shortest[period] {
+		switch how {
+		case "":
+			buckets, notes = partPeriods(buckets, stamps, step, period)
+		case "mean", "median":
+			notes = partKept(buckets, stamps, step, period)
+		}
 	}
 	if counted {
 		buckets = withZeros(buckets, period, len(ys))
@@ -247,6 +252,42 @@ func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, peri
 	}
 	return buckets, []string{doubt(fmt.Sprintf("left out the part %s %s, as a sum of part of one reads as a dip: --mean averages each %s instead, and keeps them",
 		plural(len(parts), period, period+"s"), strings.Join(parts, " and "), period))}
+}
+
+// partKept says which period at either end a mean, a median or --low-high
+// draws of far fewer rows than the others, the dates beginning or ending
+// inside it, and the --since and --until that leave it out (t474): an
+// hour after midnight was drawn as a file's last day, its coldest and
+// warmest beside those of whole days, and nothing said so. Far fewer is
+// under four fifths of what the others mostly have, so that a February,
+// or a day of office hours, is not one.
+func partKept(buckets []*bucket, stamps []time.Time, step time.Duration, period string) []string {
+	if len(buckets) < 3 {
+		return nil
+	}
+	rows := make([]int, len(buckets))
+	for i, b := range buckets {
+		rows[i] = slices.Max(b.counts)
+	}
+	sorted := slices.Sorted(slices.Values(rows))
+	usual := sorted[len(sorted)/2]
+	first, last := span(stamps)
+	layout := map[bool]string{true: "2006-01-02 15:04", false: "2006-01-02"}[period == "day"]
+	end := len(buckets) - 1
+	few := func(i int) bool { return rows[i]*5 < usual*4 }
+	var parts, flags []string
+	if few(0) && first.Sub(buckets[0].start) >= step {
+		parts = append(parts, fmt.Sprintf("the first %s, from %s, is of %s", period, first.Format(layout), count(rows[0], "row")))
+		flags = append(flags, "--since "+buckets[1].start.Format(time.DateOnly))
+	}
+	if few(end) && nextPeriod(period, buckets[end].start).Sub(last) > step {
+		parts = append(parts, fmt.Sprintf("the last %s, to %s, is of %s", period, last.Format(layout), count(rows[end], "row")))
+		flags = append(flags, "--until "+buckets[end].start.AddDate(0, 0, -1).Format(time.DateOnly))
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return []string{doubt(fmt.Sprintf("%s, where most have %d: %s %s", strings.Join(parts, ", and "), usual, strings.Join(flags, " "), plural(len(parts), "leaves it out", "leave them out")))}
 }
 
 // periodTable is the table every makes of its periods: each period as

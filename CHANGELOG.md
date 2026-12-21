@@ -20,6 +20,13 @@ notes, and will not publish a version without one (RELEASING.md).
   sets the scale, the one to wrap, turn or split. Each is asked for
   twice, once to measure it.
 
+### Changed
+
+- `chartshot csv --every` with `--mean`, `--median` or `--low-high` says
+  when the first or the last period is of far fewer rows than the others
+  (a log's last hour, drawn as a day), and the `--since` and `--until`
+  that leave it out.
+
 ### Fixed
 
 - `chartshot csv --mark` at a gap in one series writes its words where the

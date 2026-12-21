@@ -466,3 +466,42 @@ func TestCSVCountsAFileOfOneColumn(t *testing.T) {
 		t.Errorf("--by: %+v", r)
 	}
 }
+
+// A mean, a median and --low-high keep a part period at either end, as a
+// sum does not, and say one of far fewer rows than the others, with the
+// window that leaves it out (t474).
+func TestCSVMeansSayAPartPeriod(t *testing.T) {
+	readings := func(from, to string, skip func(time.Time) bool) string {
+		at, _ := time.Parse(time.DateTime, from)
+		end, _ := time.Parse(time.DateTime, to)
+		b := strings.Builder{}
+		b.WriteString("time,temp\n")
+		for ; !at.After(end); at = at.Add(time.Hour) {
+			if skip == nil || !skip(at) {
+				fmt.Fprintf(&b, "%s,%d\n", at.Format("2006-01-02 15:04"), at.Hour()%5)
+			}
+		}
+		return b.String()
+	}
+	file := readings("2026-10-18 13:00:00", "2026-11-02 00:00:00", nil)
+	const both = "the first day, from 2026-10-18 13:00, is of 11 rows, and the last day, to 2026-11-02 00:00, is of 1 row, where most have 24: --since 2026-10-19 --until 2026-11-01 leave them out"
+	for _, how := range []string{"--mean", "--median", "--low-high", "--mean --low-high"} {
+		if r := csvIn(file, append([]string{"--every", "day"}, strings.Fields(how)...)...); r.code != 0 || !strings.Contains(r.stderr, both) {
+			t.Errorf("%s: %+v", how, r)
+		}
+	}
+	for name, r := range map[string]result{
+		"the window it names":   csvIn(file, "--every", "day", "--mean", "--since", "2026-10-19", "--until", "2026-11-01"),
+		"each day's last":       csvIn(file, "--every", "day", "--last"),
+		"most of a day":         csvIn(readings("2026-10-18 02:00:00", "2026-10-25 22:00:00", nil), "--every", "day", "--mean"),
+		"days of office hours":  csvIn(readings("2026-10-18 09:00:00", "2026-10-25 16:00:00", func(at time.Time) bool { return at.Hour() < 9 || at.Hour() > 16 }), "--every", "day", "--mean"),
+		"a February at the end": csvIn(days("2025-11-01", 120), "--every", "month", "--mean"),
+	} {
+		if r.code != 0 || strings.Contains(r.stderr, "where most have") {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+	if r := csvIn(days("2026-01-01", 95), "--every", "month", "--mean"); !strings.Contains(r.stderr, "the last month, to 2026-04-05, is of 5 rows, where most have 31: --until 2026-03-31 leaves it out") {
+		t.Errorf("a month: %s", r.stderr)
+	}
+}
