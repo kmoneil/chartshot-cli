@@ -194,23 +194,42 @@ func (p csvPlot) cornerNamed(x, y, o obj, along, up string, sideNames []string) 
 // year where each is named for a day (Mon, Monday) or a month (Jan,
 // January), in English; else as they are.
 func calendarOrdered(t *csvTable, ys []int) []int {
-	for _, names := range [][]string{
+	names := make([]string, len(ys))
+	for n, i := range ys {
+		names[n] = t.header[i]
+	}
+	places := calendarPlaces(names)
+	if places == nil {
+		return ys
+	}
+	at := make(map[int]int, len(ys))
+	for n, i := range ys {
+		at[i] = places[n]
+	}
+	return slices.SortedStableFunc(slices.Values(ys), func(a, b int) int { return at[a] - at[b] })
+}
+
+// calendarPlaces is each of names' place in the week or the year where
+// they are all days by name (Mon, Monday), or all months, in English;
+// nil where they are not.
+func calendarPlaces(names []string) []int {
+	for _, calendar := range [][]string{
 		{"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"},
 		{"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"},
 	} {
-		at := make(map[int]int, len(ys))
-		for _, i := range ys {
-			n := slices.IndexFunc(names, func(full string) bool { return calendarName(t.header[i], full) })
+		var places []int
+		for _, name := range names {
+			n := slices.IndexFunc(calendar, func(full string) bool { return calendarName(name, full) })
 			if n < 0 {
 				break
 			}
-			at[i] = n
+			places = append(places, n)
 		}
-		if len(at) == len(ys) {
-			return slices.SortedStableFunc(slices.Values(ys), func(a, b int) int { return at[a] - at[b] })
+		if len(places) == len(names) && len(names) > 0 {
+			return places
 		}
 	}
-	return ys
+	return nil
 }
 
 // calendarName is whether name is full, a day's or a month's name, or
@@ -463,7 +482,7 @@ func (p csvPlot) countSaid(ask csvAsk, rows int) string {
 
 // A column of a day's hours, headed so, runs the whole day, 0 to 23:
 // one with no row before 06 began there, and the night read as no part
-// of it (t358). A number filled in is written as the file writes its
+// of it (t358); and one of a year's months, 1 to 12 (t471). A number filled in is written as the file writes its
 // own, 08 among 07 and 09, where it was 8.
 func (t *csvTable) wholeRun(xi int, fill string) *csvTable {
 	var at []int
@@ -478,9 +497,7 @@ func (t *csvTable) wholeRun(xi int, fill string) *csvTable {
 		return t
 	}
 	low, high := at[0], at[len(at)-1]
-	if t.dayHours(xi, low, high) {
-		low, high = 0, 23
-	}
+	low, high = t.wholeCycle(xi, low, high)
 	if len(at) < 2 && high == low || high-low+1 == len(at) || high-low >= 100 {
 		return t
 	}
@@ -507,10 +524,20 @@ func (t *csvTable) wholeRun(xi int, fill string) *csvTable {
 // hourWord is a header that names a day's hours: hour, Stunde, heure.
 var hourWord = regexp.MustCompile(`(?i)^\s*(hours?|hr|hour of (the )?day|stunde|uhrzeit|heure|hora)\s*$`)
 
-// dayHours is whether column xi is a day's hours: headed so, its numbers
-// from low to high all within 0 to 23.
-func (t *csvTable) dayHours(xi, low, high int) bool {
-	return low >= 0 && high <= 23 && hourWord.MatchString(t.header[xi])
+// monthWord is a header that names a year's months: month, Monat, mois.
+var monthWord = regexp.MustCompile(`(?i)^\s*(months?|month of (the )?year|monat|mois|mes|mese)\s*$`)
+
+// wholeCycle is the ends column xi's numbers, from low to high, run
+// between: a day's 0 to 23 where it is headed as hours and they lie
+// within, a year's 1 to 12 where as months (t471); else low and high.
+func (t *csvTable) wholeCycle(xi, low, high int) (from, to int) {
+	switch {
+	case low >= 0 && high <= 23 && hourWord.MatchString(t.header[xi]):
+		return 0, 23
+	case low >= 1 && high <= 12 && monthWord.MatchString(t.header[xi]):
+		return 1, 12
+	}
+	return low, high
 }
 
 // zeroPadded is the width column xi writes its numbers to with zeros in

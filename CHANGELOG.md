@@ -8,6 +8,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --by` draws a long table's names along x in order where a
+  later series begins before the first: months 02 to 12 of 2025, then 01
+  to 03 of 2026, came out 02, 03, 12, 01. Numbers go by size, days and
+  months as the calendar has them, any others so that each series keeps
+  its own order, and stderr says so. `--order` and `--sort` win.
+- `chartshot csv --type heatmap` draws a year's months whole, 1 to 12, as
+  it does a day's hours.
 - `chartshot csv --rolling 15:train_loss` on a long table's panels finds
   the column as the file writes it, where a name with an underscore was
   refused as no column of the file. Any option given a column's name now

@@ -40,6 +40,14 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 	if bad != nil {
 		return nil, nil, nil, nil, bad
 	}
+	var placed string
+	// --order names an order, and --sort is one.
+	if len(ask.order) == 0 && ask.sort == "" && t.xKind(xi) != "dates" {
+		if order := t.alongOrder(xi, bi, ask.grouped()); order != nil {
+			wide = wide.inOrder(0, inLower(order))
+			placed = fmt.Sprintf("%s's names are put in order, %s to %s, where the file has another first: --order names another", t.header[xi], order[0], order[len(order)-1])
+		}
+	}
 	absent := t.absentNotes(xi, bi, wide, names)
 	measures := make([]string, len(ms))
 	for k, m := range ms {
@@ -79,7 +87,7 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 			plural(len(nameless), "line "+lineList(nameless)+" has", "lines "+lineList(nameless)+" have"),
 			t.header[bi], plural(len(nameless), "it is", "they are"))))
 	}
-	return wide, ms, group, append(notes, absent...), nil
+	return wide, ms, group, slices.Concat(notes, nonEmpty([]string{placed}), absent), nil
 }
 
 // absentNotes say of each of names, the names in t's column bi, where it

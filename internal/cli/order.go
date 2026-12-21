@@ -130,10 +130,7 @@ func (t *csvTable) nameOrder(xi int, xKind string, ask csvAsk) (*csvTable, []str
 				n, t.header[xi], didYouMean(nearest(n, have)), listed(have))
 		}
 	}
-	lower := make([]string, len(ask.order))
-	for i, n := range ask.order {
-		lower[i] = strings.ToLower(n)
-	}
+	lower := inLower(ask.order)
 	var notes []string
 	left := 0
 	for _, h := range have {
@@ -159,6 +156,15 @@ func distinct(names []string) []string {
 	return out
 }
 
+// inLower is each of names in lower case.
+func inLower(names []string) []string {
+	lower := make([]string, len(names))
+	for i, n := range names {
+		lower[i] = strings.ToLower(n)
+	}
+	return lower
+}
+
 // xNames is the name along x of each row of t: column xi's cells, trimmed.
 func (t *csvTable) xNames(xi int) []string {
 	names := make([]string, len(t.rows))
@@ -172,8 +178,14 @@ func (t *csvTable) xNames(xi int) []string {
 // case, by the name in column xi; rows whose name it does not hold come
 // after, as they were.
 func (t *csvTable) inOrder(xi int, order []string) *csvTable {
+	places := make(map[string]int, len(order))
+	for i, name := range order {
+		if _, twice := places[name]; !twice {
+			places[name] = i
+		}
+	}
 	place := func(r int) int {
-		if i := slices.Index(order, strings.ToLower(strings.TrimSpace(t.rows[r][xi]))); i >= 0 {
+		if i, ok := places[strings.ToLower(strings.TrimSpace(t.rows[r][xi]))]; ok {
 			return i
 		}
 		return len(order)
@@ -189,4 +201,120 @@ func (t *csvTable) inOrder(xi int, order []string) *csvTable {
 		out.rows[n], out.lines[n] = t.rows[r], t.lines[r]
 	}
 	return &out
+}
+
+// A long table's rows give an x for each name, and one name's may begin
+// after another's: 2025's months 02 to 12, then 2026's 01 to 03, met in
+// the order 02, 03, 12, 01, drew January 2026 right of December, on a
+// heatmap whose rows are the years, with nothing said (t471).
+
+// alongOrder is the names along x, column xi, of a long table by column
+// bi in an order that keeps each name's own: by number, or as a week or
+// a year runs, where every name's rows rise so; else each x after those
+// that come before it in any name's rows, in the order met where that
+// leaves a choice. nil where that is the order met, or where two names
+// put them in orders that cannot both be kept. With records, rows not in
+// any order (--mean), numbers alone are put in theirs.
+func (t *csvTable) alongOrder(xi, bi int, records bool) []string {
+	var met []string
+	place := map[string]int{}
+	last := map[string]string{}
+	before := map[string][]string{}
+	for _, row := range t.rows {
+		x, name := strings.TrimSpace(row[xi]), strings.TrimSpace(row[bi])
+		if name == "" {
+			continue
+		}
+		if _, seen := place[x]; !seen {
+			place[x] = len(met)
+			met = append(met, x)
+		}
+		if was, some := last[name]; some && was != x {
+			before[x] = append(before[x], was)
+		}
+		last[name] = x
+	}
+	order := met
+	if rank := rankOf(met); rank != nil && (records && isNumber(met[0]) || risesIn(rank, before)) {
+		order = slices.Clone(met)
+		slices.SortStableFunc(order, func(a, b string) int { return cmp.Compare(rank[a], rank[b]) })
+	} else if !records {
+		order = afterThose(met, before)
+	}
+	if slices.Equal(order, met) {
+		return nil
+	}
+	return order
+}
+
+// isNumber is whether s is a number.
+func isNumber(s string) bool {
+	_, ok := finiteNumber(s)
+	return ok
+}
+
+// rankOf is each of names' place where they are all numbers, or all days
+// or months by name (calendarPlaces); nil where they are not.
+func rankOf(names []string) map[string]float64 {
+	rank := make(map[string]float64, len(names))
+	if places := calendarPlaces(names); places != nil {
+		for i, name := range names {
+			rank[name] = float64(places[i])
+		}
+		return rank
+	}
+	for _, name := range names {
+		v, ok := finiteNumber(name)
+		if !ok {
+			return nil
+		}
+		rank[name] = v
+	}
+	return rank
+}
+
+// risesIn is whether each x comes after those before it by its rank.
+func risesIn(rank map[string]float64, before map[string][]string) bool {
+	for x, those := range before {
+		for _, was := range those {
+			if rank[was] >= rank[x] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// afterThose is met with each x after those before holds of it, and
+// else in the order met; met itself where they go in a circle.
+func afterThose(met []string, before map[string][]string) []string {
+	const open, done = 1, 2
+	state := make(map[string]int, len(met))
+	// next is how many of those before a name are done, so that each is
+	// looked at once.
+	next := make(map[string]int, len(met))
+	out := make([]string, 0, len(met))
+	for _, x := range met {
+		for stack := []string{x}; len(stack) > 0; {
+			top := stack[len(stack)-1]
+			if state[top] == done {
+				stack = stack[:len(stack)-1]
+				continue
+			}
+			state[top] = open
+			for next[top] < len(before[top]) && state[before[top][next[top]]] == done {
+				next[top]++
+			}
+			switch at := next[top]; {
+			case at == len(before[top]):
+				state[top] = done
+				out = append(out, top)
+			case state[before[top][at]] == open:
+				return met
+			default:
+				stack = append(stack, before[top][at])
+			}
+		}
+	}
+	return out
 }
