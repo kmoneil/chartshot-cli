@@ -581,6 +581,15 @@ func matching(list []string, name string) []int {
 	return at
 }
 
+// matchingEither is matching in drawn, the names as --name gave them, or
+// else in asRead, the same ones as the file has them (t486).
+func matchingEither(drawn, asRead []string, name string) []int {
+	if at := matching(drawn, name); at != nil {
+		return at
+	}
+	return matching(asRead, name)
+}
+
 // picksRows is whether --highlight may pick out names along x: the bars
 // or slices of one series; or the bars of each panel, where --split puts
 // one series in each (t286).
@@ -658,11 +667,31 @@ func (p csvPlot) highlightable() []string {
 	return p.names()
 }
 
+// highlightableAsRead is highlightable's names as the file has them,
+// before --name gave any another.
+func (p csvPlot) highlightableAsRead() []string {
+	t := p.t
+	if p.groups == nil && t.unrolled != nil {
+		t = t.unrolled
+	}
+	asRead := make([]string, len(p.ys))
+	for c, i := range p.ys {
+		asRead[c] = t.fileHeader(i)
+		if p.groups == nil {
+			continue
+		}
+		if _, k := p.groups.of(p.groupHeader(i)); k >= 0 && k < len(p.groups.measuresAsRead) {
+			asRead[c] = p.groups.measuresAsRead[k]
+		}
+	}
+	return asRead
+}
+
 // litSeriesOf picks out in l the series name names among drawn, or in a
 // long table's panels the panel of a name of --by's, each measure in
 // it (t286); false where it names none.
 func (p csvPlot) litSeriesOf(l *lit, drawn []string, name string) bool {
-	if at := matching(drawn, name); at != nil && p.kind != "pie" {
+	if at := matchingEither(drawn, p.highlightableAsRead(), name); at != nil && p.kind != "pie" {
 		for _, c := range at {
 			l.series[c] = true
 		}
@@ -671,7 +700,7 @@ func (p csvPlot) litSeriesOf(l *lit, drawn []string, name string) bool {
 	if p.groups == nil {
 		return false
 	}
-	at := matching(p.groups.names, name)
+	at := matchingEither(p.groups.names, p.groups.asRead, name)
 	for c := range p.ys {
 		if at != nil && p.panelOf(c) == at[0] {
 			l.series[c] = true

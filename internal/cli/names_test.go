@@ -121,3 +121,41 @@ func TestCSVHeatmapNamesItsAxesFromItsCorner(t *testing.T) {
 		}
 	}
 }
+
+// --unit and --highlight find a column by the file's own name once
+// --name gave it another, as --rolling does, and by the new one still
+// (t486): temp_c=°C beside --name temp_c=Temperature was refused.
+func TestCSVFindsARenamedColumnByItsOwnName(t *testing.T) {
+	const wide = "day,temp_c,damp\n2026-01-01,4,60\n2026-01-02,5,61\n2026-01-03,6,63\n"
+	const long = "day,site,temp_c\n2026-01-01,N,4\n2026-01-01,S,5\n2026-01-02,N,6\n2026-01-02,S,7\n"
+	for _, c := range []struct {
+		csv, by string
+		args    []string
+	}{
+		{wide, "temp_c", []string{"--name", "temp_c=Warmth"}},
+		{wide, "Warmth", []string{"--name", "temp_c=Warmth"}},
+		{long, "N", []string{"--by", "site", "--name", "N=North"}},
+		{long, "N", []string{"--by", "site", "--split", "--name", "N=North"}},
+	} {
+		lit := csvIn(c.csv, append([]string{"--highlight", c.by}, c.args...)...)
+		if lit.code != 0 {
+			t.Errorf("--highlight %s: %+v", c.by, lit)
+			continue
+		}
+		if got := path(t, chartOf(optionOf(t, lit)), "series", 1, "itemStyle", "color"); got == nil {
+			t.Errorf("--highlight %s: the other is not faded: %s", c.by, lit.stdout)
+		}
+	}
+	for _, by := range []string{"temp_c", "temp c", "Warmth"} {
+		r := csvIn(wide, "--name", "temp_c=Warmth", "--unit", by+"=°C", "--split")
+		if r.code != 0 || !strings.Contains(r.stdout, "°C") {
+			t.Errorf("--unit %s=°C: %+v", by, r)
+		}
+	}
+	// A name drawn is found before one of the file: swapped, each is the
+	// one the chart shows.
+	r := csvIn(wide, "--name", "temp_c=damp,damp=temp_c", "--highlight", "damp")
+	if r.code != 0 || path(t, chartOf(optionOf(t, r)), "series", 1, "itemStyle", "color") == nil {
+		t.Errorf("swapped: %+v", r)
+	}
+}

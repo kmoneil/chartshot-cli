@@ -76,7 +76,8 @@ notes, and will not publish a version without one (RELEASING.md).
   the column as the file writes it, where a name with an underscore was
   refused as no column of the file. Any option given a column's name now
   finds it by the file's own after `--name` gave it another
-  (`--name p50_ms=Median --rolling 7:p50_ms`).
+  (`--name p50_ms=Median --rolling 7:p50_ms`), `--unit` and
+  `--highlight` among them.
 - `chartshot csv --limit` and `--target` on a line refuse two columns of
   numbers (`-y temp,humidity --limit 8`), as they do on bars: the
   first was drawn alone, exit 0, where stderr named both.

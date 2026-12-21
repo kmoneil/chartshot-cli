@@ -45,7 +45,7 @@ func unitPairs(given []string) ([]unitPair, string) {
 
 // withUnits is t with --unit as the unit of the columns drawn, ys: one
 // for all of them, or each pair's for its column, found by its name as
-// drawn. Under --split, one unit on more than one panel is said, with
+// drawn or as the file has it (t486). Under --split, one unit on more than one panel is said, with
 // the panels it went on, as the run that put Mio. € on a headcount was
 // told only that all were in it.
 //
@@ -65,14 +65,14 @@ func (t *csvTable) withUnits(ys []int, ask csvAsk, split bool) (*csvTable, []str
 		}
 		return t.withAskedUnit(ys, template), notes, nil
 	}
-	drawn := make([]string, len(ys))
+	drawn, asRead := make([]string, len(ys)), make([]string, len(ys))
 	for n, i := range ys {
-		drawn[n] = t.header[i]
+		drawn[n], asRead[n] = t.header[i], t.fileHeader(i)
 	}
 	given := map[int]bool{}
 	var notes []string
 	for _, p := range ask.units {
-		at := matching(drawn, p.column)
+		at := matchingEither(drawn, asRead, p.column)
 		if at == nil {
 			rep := csvUsage("--unit names `%s`, and no column drawn is called that%s", p.column, didYouMean(nearest(p.column, drawn)))
 			rep.Error.Hint = "the columns drawn are " + strings.Join(drawn, ", ")
