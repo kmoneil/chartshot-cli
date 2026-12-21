@@ -790,7 +790,7 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, j judgi
 func warningsOf(ws []api.Warning) []report.Warning {
 	out := make([]report.Warning, len(ws))
 	for i, w := range ws {
-		out[i] = report.Warning{Severity: w.Severity, Path: w.Path, Message: w.Message, Code: w.Code}
+		out[i] = report.Warning{Severity: w.Severity, Path: w.Path, Series: w.Series, Message: w.Message, Code: w.Code}
 	}
 	return out
 }

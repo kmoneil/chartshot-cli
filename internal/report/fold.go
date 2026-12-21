@@ -152,7 +152,9 @@ func diagramWarning(w Warning) bool {
 
 // foldedLine is the one line of a chart's warnings alike but for the
 // indexes in their paths: each index that differs said as the ones it
-// takes, xAxis[0-11], and how many warnings the line stands for.
+// takes, xAxis[0-11], and how many warnings the line stands for. A
+// series' name is said where they are all in it; of several series the
+// indexes say which, and --json names each.
 func foldedLine(ws []Warning) string {
 	parts := pathIndex.Split(ws[0].Path, -1)
 	slots := make([][]int, len(parts)-1)
@@ -172,6 +174,9 @@ func foldedLine(ws []Warning) string {
 	}
 	w := ws[0]
 	w.Path = path.String()
+	if slices.ContainsFunc(ws, func(o Warning) bool { return o.Series != w.Series }) {
+		w.Series = ""
+	}
 	w.Message += fmt.Sprintf(", %d times", len(ws))
 	return WarningLine(w)
 }

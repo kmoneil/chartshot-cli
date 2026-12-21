@@ -318,21 +318,29 @@ func validate(ctx context.Context, c *api.Client, r api.Request, j judging) repo
 	return rep
 }
 
-// codeUnknownKey is the server's warning of a key it reads none of.
-const codeUnknownKey = "W1001"
+// The codes of the server's warnings of a key it does not read:
+// codeUnknownKey of one no chart has, a slip, and codeKeyNotDrawn of one
+// known elsewhere that it draws nothing for, W1001 too until its renderer
+// 3552982 (t464).
+const (
+	codeUnknownKey  = "W1001"
+	codeKeyNotDrawn = "W1006"
+)
 
 // keysHint is the line, after a chart's warnings, that names the command
-// listing the keys of the object where the first unknown key stands
-// (W1001), as the server names that object: its indices left out, a
+// listing the keys of the object where the first key not read stands
+// (W1001, W1006), as the server names that object: its indices left out, a
 // series by its type (t440). An unknown key on a nested object was
 // mended by trial. "" where there is none, or the object is a data
 // item's, whose keys the server does not list; at the option's top,
 // whose keys are the reference's best known; and where the server named
-// the key meant (did you mean). Quoted where it holds brackets, which a
-// shell would read as a pattern.
+// the key meant (did you mean) or the one to write in its place. Quoted
+// where it holds brackets, which a shell would read as a pattern.
 func keysHint(ws []report.Warning, option []byte) string {
 	at := slices.IndexFunc(ws, func(w report.Warning) bool {
-		return w.Code == codeUnknownKey && !w.Accepted && strings.Contains(w.Path, ".") && !strings.Contains(w.Message, "did you mean")
+		unread := w.Code == codeUnknownKey && !strings.Contains(w.Message, "did you mean") ||
+			w.Code == codeKeyNotDrawn && !strings.Contains(w.Message, "; write ")
+		return unread && !w.Accepted && strings.Contains(w.Path, ".")
 	})
 	if at < 0 {
 		return ""

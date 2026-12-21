@@ -428,3 +428,36 @@ func FuzzWarningLine(f *testing.F) {
 		}
 	})
 }
+
+// A warning in a named series says the name after its path, on one line
+// whatever the name holds, and in --json as series; one line for several
+// says it where they are all in that series (t464). series[10] alone left
+// the series to be counted out of the option.
+func TestAWarningNamesItsSeries(t *testing.T) {
+	in := func(path, series string) Warning {
+		return Warning{Severity: "warning", Path: path, Series: series, Message: "unknown key ignored", Code: "W1001"}
+	}
+	r := Report{Command: "validate", Warnings: []Warning{
+		in("series[1].lable", "Boise"),
+		in("series[2].lable", "two\nlines"),
+		in("series[3].data[0].x", "Rent"), in("series[3].data[1].x", "Rent"),
+		in("series[4].y", "Food"), in("series[5].y", "Fuel"),
+		in("bogus", ""),
+	}}
+	r.Warnings[1].Input = "a.json"
+	_, stderr := write(false, r)
+	want := "warning series[1].lable (Boise): unknown key ignored (W1001)\n" +
+		"warning a.json series[2].lable (two\\nlines): unknown key ignored (W1001)\n" +
+		"warning series[3].data[0,1].x (Rent): unknown key ignored, 2 times (W1001)\n" +
+		"warning series[4,5].y: unknown key ignored, 2 times (W1001)\n" +
+		"warning bogus: unknown key ignored (W1001)\n"
+	if stderr != want {
+		t.Errorf("stderr:\n%s\nwant:\n%s", stderr, want)
+	}
+	stdout, _ := write(true, r)
+	for _, part := range []string{`"path":"series[1].lable","series":"Boise","message"`, `"path":"bogus","message"`} {
+		if !strings.Contains(stdout, part) {
+			t.Errorf("--json lacks %s: %s", part, stdout)
+		}
+	}
+}

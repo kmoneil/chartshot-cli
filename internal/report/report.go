@@ -214,7 +214,10 @@ type Warning struct {
 	Input    string `json:"input,omitempty"`
 	Severity string `json:"severity"`
 	Path     string `json:"path"`
-	Message  string `json:"message"`
+	// Series is the name of the series Path is in, which series[10] alone
+	// left to be counted out; absent where it has none (t464).
+	Series  string `json:"series,omitempty"`
+	Message string `json:"message"`
 	// Line and Column are where in a diagram's source, from 1, and Code
 	// the kind of finding: a diagram's ("E0100"), and a chart's
 	// ("W1001") from a server since chartshot/t166.
@@ -523,7 +526,8 @@ func (s said) Write(p []byte) (int, error) {
 
 // WarningLine is a warning as stderr carries it, in the shape the server's
 // own tools use: `severity path: message (code)`, or with several inputs
-// `severity input path: message (code)`, always one line. A diagram's is
+// `severity input path: message (code)`, always one line, the path of a
+// named series followed by its name, `series[1].lable (Rent)`. A diagram's is
 // as a compiler writes one, which an editor reads and jumps to:
 // `file:line:column: severity: message (code)`; and one of the whole
 // diagram, at no line (its text too wide for the columns asked, t212),
@@ -540,7 +544,11 @@ func WarningLine(w Warning) string {
 	if w.Path == "" {
 		return head + ": " + oneLine(w.Message) + codeOf(w)
 	}
-	return head + " " + oneLine(w.Path) + ": " + oneLine(w.Message) + codeOf(w)
+	head += " " + oneLine(w.Path)
+	if w.Series != "" {
+		head += " (" + oneLine(w.Series) + ")"
+	}
+	return head + ": " + oneLine(w.Message) + codeOf(w)
 }
 
 // severityOf is how a warning's line begins: its severity, or accepted.

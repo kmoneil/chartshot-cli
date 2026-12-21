@@ -115,9 +115,20 @@ notes, and will not publish a version without one (RELEASING.md).
   they draw (`-o chart.png`, `--txt`), as `render` does: the server
   warns also of text under 4.5:1 and of series colours that look alike.
   Where they write the option alone it is refused, as `--theme` is.
+- A chart's warning names the series it is in, after its path:
+  `warning series[10].lable (Boise): unknown key ignored`, where the
+  series had to be counted out of the option. `--json` has it as
+  `series`, `render --sheet`'s page and `chartshot mcp`'s tools say it
+  too, and one line that stands for several series' warnings leaves it
+  out.
 
 ### Changed
 
+- After a warning of a key the server knows and does not draw (W1006,
+  which was W1001 until its renderer of 2026-12-18, so an `--accept
+  W1001@PATH` for such a key is now `W1006@PATH`), `chartshot validate`
+  names the command that lists what the object reads, as after an
+  unknown key, unless the warning says what to write.
 - `chartshot csv`'s description of a chart, the alt text, writes its
   numbers and dates as the axis does, in the chart's language: €156,733.16
   and Jan to Mar 2026 on an English chart, 156.733,16 € and Jan to Mrz

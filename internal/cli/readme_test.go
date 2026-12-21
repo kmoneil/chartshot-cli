@@ -130,7 +130,7 @@ func TestTheREADMEsJSONFieldsAreTheReports(t *testing.T) {
 	var full, minimal bytes.Buffer
 	report.Write(&full, nil, true, report.Report{
 		Outputs:  []report.Output{{Columns: 1, Rows: 1}},
-		Warnings: []report.Warning{{Line: 1, Column: 1, Code: "E0100"}},
+		Warnings: []report.Warning{{Series: "Rent", Line: 1, Column: 1, Code: "E0100"}},
 		Error:    &report.Error{},
 	})
 	report.Write(&minimal, nil, true, report.Report{})

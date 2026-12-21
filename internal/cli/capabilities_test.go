@@ -405,7 +405,8 @@ func TestCapabilitiesKeysListsAnObjectsKeys(t *testing.T) {
 	}
 }
 
-// After a key the server reads none of (W1001), validate names the
+// After a key the server does not read, unknown (W1001) or known and not
+// drawn (W1006), validate names the
 // command that lists what its object reads, a series by its type and
 // quoted for a shell; none for a data item's, which it does not list
 // (t440).
@@ -418,9 +419,11 @@ func TestKeysHintFollowsAnUnknownKey(t *testing.T) {
 		"series[0].markLine.data[1].label.offset": "",
 		"series[4].label.x":                       "",
 	} {
-		ws := []report.Warning{{Path: "title.text", Code: "W1002"}, {Path: path, Code: "W1001"}}
-		if got := keysHint(ws, option); got != want {
-			t.Errorf("%s: %q, want %q", path, got, want)
+		for _, code := range []string{"W1001", "W1006"} {
+			ws := []report.Warning{{Path: "title.text", Code: "W1002"}, {Path: path, Code: code}}
+			if got := keysHint(ws, option); got != want {
+				t.Errorf("%s %s: %q, want %q", path, code, got, want)
+			}
 		}
 	}
 	if got := keysHint([]report.Warning{{Path: "bogus", Code: "W1001", Accepted: true}}, option); got != "" {
@@ -431,8 +434,12 @@ func TestKeysHintFollowsAnUnknownKey(t *testing.T) {
 // Where the server names the key meant, its words are the fix, and no
 // command follows them.
 func TestKeysHintLeavesANearMissToTheServer(t *testing.T) {
-	ws := []report.Warning{{Path: "xAxis.axisLabel.rotat", Code: "W1001", Message: "unknown key ignored; did you mean rotate?"}}
-	if got := keysHint(ws, nil); got != "" {
-		t.Errorf("%q", got)
+	for _, w := range []report.Warning{
+		{Path: "xAxis.axisLabel.rotat", Code: "W1001", Message: "unknown key ignored; did you mean rotate?"},
+		{Path: "xAxis.axisLabel.color2", Code: "W1006", Message: "known key, not drawn: chartshot does not read it here; write color"},
+	} {
+		if got := keysHint([]report.Warning{w}, nil); got != "" {
+			t.Errorf("%s: %q", w.Code, got)
+		}
 	}
 }

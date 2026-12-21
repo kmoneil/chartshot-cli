@@ -323,7 +323,11 @@ func (r Request) body() []byte {
 type Warning struct {
 	Severity string `json:"severity"`
 	Path     string `json:"path"`
-	Message  string `json:"message"`
+	// Series is the name of the series Path is in, cut to 40 bytes by the
+	// server: "" where the series has none, elsewhere in an option, and in
+	// a diagram (chartshot/t233).
+	Series  string `json:"series"`
+	Message string `json:"message"`
 	// Line and Column are a diagram's, from 1; 0 in a chart's warning.
 	Line   int `json:"line"`
 	Column int `json:"column"`

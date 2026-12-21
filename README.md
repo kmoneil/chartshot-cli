@@ -296,7 +296,7 @@ nothing on stderr. Seven fields are always there:
 - `chartshot`: the object's version, 1. A field may be added under it; none is renamed or removed.
 - `command` and `exit`.
 - `outputs`: each file written, with `path`, `format`, `bytes`, `width`, `height` and `pixelRatio`; a chart as text has `columns` and `rows` too.
-- `warnings`: each with `severity`, `path` and `message`; a diagram's has `line`, `column` and `code` too.
+- `warnings`: each with `severity`, `path`, `message` and `code`, and `series`, the name of the series it is in, where that has one; a diagram's has `line` and `column` too.
 - `renderMs`: how long the server took to draw, or null.
 - `error`: null, or `code`, `title`, `detail`, `hint`, `status`, `retryAfter`, `docs` and `requestId`.
 

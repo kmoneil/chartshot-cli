@@ -378,3 +378,30 @@ func TestValidateOfSeveralStopsWhereTheDayIsSpent(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+// The name the server gives a warning's series is on its line, in --json
+// and on --sheet's page, from a check and from a drawing (t464).
+func TestAWarningSaysItsSeriesName(t *testing.T) {
+	inTempDir(t, map[string]string{"option.json": bars})
+	aCacheOfItsOwn(t)
+	named := func(recording string) apitest.Recording {
+		a := apitest.Load(t, recording)
+		a.Body = bytes.Replace(a.Body, []byte(`"path":"series[0].itemStyle.color",`), []byte(`"path":"series[0].itemStyle.color","series":"Q&A",`), 1)
+		return a
+	}
+	line := "warning series[0].itemStyle.color (Q&A): '#zz' is not a recognised colour (W1003)\n"
+	if r := serveAnswers(t, named("validate_warnings")).chartshot("validate", "option.json"); !strings.HasPrefix(r.stderr, line) {
+		t.Errorf("validate: %q", r.stderr)
+	}
+	o := parseObject(t, "--json", serveAnswers(t, named("validate_warnings")).chartshot("validate", "option.json", "--json"))
+	if len(o.Warnings) != 2 || !strings.Contains(string(o.Warnings[0]), `"series":"Q&A"`) || strings.Contains(string(o.Warnings[1]), `"series"`) {
+		t.Errorf("--json: %s", o.raw)
+	}
+	r := serveAnswers(t, named("render_warnings")).chartshot("render", "option.json", "-d", "out", "--sheet")
+	if !strings.Contains(r.stderr, "series[0].itemStyle.color (Q&A): ") {
+		t.Errorf("render: %+v", r)
+	}
+	if page := read(t, "out/index.html"); !strings.Contains(page, `<code>series[0].itemStyle.color</code> (Q&amp;A): `) {
+		t.Errorf("the sheet:\n%s", page)
+	}
+}

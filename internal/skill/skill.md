@@ -109,7 +109,7 @@ another command prints:
 The server reads the whole option and says what is wrong, one warning
 a line on stderr, `severity path: message`. The path is where in the
 JSON to look: `series[0].itemStyle.color` is the `color` in the
-`itemStyle` of the first series.
+`itemStyle` of the first series, whose name, if any, follows: `(Rent)`.
 
 ```console
 $ chartshot validate - <<'EOF'
@@ -126,8 +126,9 @@ $ echo $?
 ```
 
 A warning is a part of the option not drawn as asked: a key or value
-left out, text over text, on a series' line or under a mark, labels cut
-short or left out for want of room (a pie's, a treemap's), a mark's
+left out (W1001 an unknown key, a slip; W1006 one known, not drawn
+here, and what to write if any), text over text, on a series' line or
+under a mark, labels cut short or left out for want of room (a pie's, a treemap's), a mark's
 label wider than its pin, text or a shape (a pie, a
 radar) past an edge, a bar or an error bar its axis's `min` or `max`
 cuts short,
@@ -983,8 +984,9 @@ Seven fields are always there:
   `description`, the server's words for what was drawn.
   Empty when none was. The option `csv -o` writes has the format
   `json`, and 0 for its size.
-- `warnings`: each with `severity`, `path` and `message`; a diagram's
-  has `line`, `column` and `code` too, and an empty `path`.
+- `warnings`: each with `severity`, `path`, `message` and `code`, and
+  `series`, the name of the one it is in; a diagram's has `line` and
+  `column`, and an empty `path`.
 - `renderMs`: how long the server took to draw, or null.
 - `error`: null, or `code`, `title`, `detail`, `hint` (what to do next),
   `status` (the HTTP status, 0 when no answer came), `retryAfter`

@@ -319,7 +319,7 @@ figure.failed figcaption { border-top: 0; }
 {{- if or .Warnings .Errors (eq .Mark "unchanged")}}
 <ul>
 {{- range .Warnings}}
-<li class="{{.Severity}}"><b>{{.Severity}}</b>{{with .Theme}} ({{.}}){{end}} <code>{{.Path}}</code>: {{.Message}}</li>
+<li class="{{.Severity}}"><b>{{.Severity}}</b>{{with .Theme}} ({{.}}){{end}} <code>{{.Path}}</code>{{with .Series}} ({{.}}){{end}}: {{.Message}}</li>
 {{- end}}
 {{- range .Errors}}
 <li class="error"><b>{{.Title}}</b>{{with .Theme}} ({{.}}){{end}}: {{.Detail}}</li>
