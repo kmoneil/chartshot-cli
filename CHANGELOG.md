@@ -6,6 +6,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- `--check-colors`, on `render`, `validate`, `csv` and `panels`, warns of
+  a grid line that shows through a label (W1217), as the server now
+  does, and the line under its warnings and the help say so.
+- The built-in examples follow the server of 2026-12-21: the annotated
+  line's two labels stand clear of its band.
+
 ### Fixed
 
 - `chartshot csv --txt` prints the names along x. Turned to fit, as in a

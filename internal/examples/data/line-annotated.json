@@ -24,10 +24,10 @@
      "markArea": {"itemStyle": {"color": "rgba(138, 147, 163, 0.14)"}, "label": {"color": "#6b7480", "position": "insideBottom"},
                   "data": [[{"name": "Launch", "xAxis": "Apr"}, {"xAxis": "Jun"}]]},
      "markLine": {"symbol": "none", "lineStyle": {"color": "#8a93a3", "type": "dashed"},
-                  "label": {"formatter": "Goal: 500 a month", "position": "insideStartTop", "color": "#8a93a3"},
+                  "label": {"formatter": "Goal: 500", "position": "insideStartTop", "color": "#8a93a3"},
                   "data": [{"yAxis": 500}]},
      "markPoint": {"symbol": "circle", "symbolSize": 9, "itemStyle": {"color": "#075fc9"},
-                   "label": {"show": true, "position": "left", "offset": [0, -12], "formatter": "Passes search", "color": "#075fc9"},
+                   "label": {"show": true, "position": "left", "offset": [0, -12], "formatter": "Passes\nsearch", "color": "#075fc9"},
                    "data": [{"coord": ["Sep", 345]}]}}
   ]
 }

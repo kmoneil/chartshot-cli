@@ -56,8 +56,9 @@ var validateCommand = Command{
 		"Every chart is checked for text close to unreadable: a colour that\n" +
 		"contrasts under 3:1 with what it is drawn on is a warning, asked for or\n" +
 		"not. --check-colors also warns of text under WCAG AA's 4.5:1 and of\n" +
-		"series colours that look alike, to anyone or to a colour-blind reader:\n" +
-		"worth asking before a chart is shipped.\n" +
+		"series colours that look alike, to anyone or to a colour-blind reader,\n" +
+		"and of a grid line that shows through a label: worth asking before a\n" +
+		"chart is shipped.\n" +
 		"\n" +
 		"A diagram in Mermaid (--mermaid, --txt, --wrap, --shape, --page, --legend):\n" +
 		"A FILE named .mmd or .mermaid is a diagram in Mermaid, and so is any FILE\n" +
@@ -412,13 +413,15 @@ const (
 const roomHint = "the chart draws none of its series, as it leaves them no room: make it taller or wider, or its grid's sides smaller, where each warning points\n"
 
 // colourHint stands for warningsHint where each warning is of colours,
-// text under contrast or series that look alike (W1212, W1211): the
+// text under contrast, series that look alike, or a grid line through a
+// label (W1212, W1211, W1217), all that --check-colors asks for: the
 // chart is drawn as asked, and "not as asked" read as wrong under every
 // render that checked its colours (t364).
-const colourHint = "the chart draws as asked; each warning is of colours hard to read or to tell apart: change them where it points\n"
+const colourHint = "the chart draws as asked; each warning is of what is hard to read or to tell apart: change it where it points\n"
 
-// colourCodes are the codes of the warnings of colours.
-var colourCodes = []string{"W1211", "W1212"}
+// colourCodes are the codes of the warnings of colours, and of a line
+// through a label, asked for with them (t467).
+var colourCodes = []string{"W1211", "W1212", "W1217"}
 
 // chartHint is the line that follows the warnings of option, a chart.
 func chartHint(ws []report.Warning, option []byte) string {

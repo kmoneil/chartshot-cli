@@ -138,7 +138,7 @@ func (o *chartOptions) bindStyle(fs *flag.FlagSet) {
 
 // checkColorsHelp is --check-colors' line in the help, and the MCP tools'
 // checkColors says the same.
-const checkColorsHelp = "warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader; without it only text under 3:1 is warned of"
+const checkColorsHelp = "warn also of text under WCAG AA contrast (4.5:1) and of series colours that look alike, plainly or to a colour-blind reader, and of a grid line through a label; without it only text under 3:1 is warned of"
 
 // bindCheckColors declares --check-colors, for the commands whose
 // warnings someone reads: render and validate. csv and panels declare

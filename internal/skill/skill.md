@@ -148,8 +148,8 @@ It still prints, begun `accepted`, and does not count for exit 4 or
 `--strict`, so `--strict --accept ...` stops on anything new. Every chart warns of text under 3:1
 on its ground. `--check-colors`, on render, validate, csv and
 panels, adds text under 4.5:1 and series colours that look alike, as
-drawn, or a palette come round again (an eighth series on seven): ask
-before shipping.
+drawn, or a palette come round again (an eighth series on seven), and
+a grid line through a label: ask before shipping.
 
 ## Exit status
 

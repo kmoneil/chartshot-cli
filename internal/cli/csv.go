@@ -606,7 +606,7 @@ var csvCommand = Command{
 		"bars lie flat unless --type says how they stand. -w, -h,\n" +
 		"--dpr and --locale are the size and the language it is drawn in, and\n" +
 		"--theme dark and --bg its theme and ground; --check-colors warns also\n" +
-		"of text under 4.5:1 and of colours alike, as render's does. --dark\n" +
+		"of text under 4.5:1, colours alike and a line through a label. --dark\n" +
 		"with -o chart.png draws chart-dark.png too, under the dark theme (on\n" +
 		"--dark-bg), and --html prints the tag of the image, a <picture> of\n" +
 		"the two, --src where the page finds them: a README's chart in one\n" +

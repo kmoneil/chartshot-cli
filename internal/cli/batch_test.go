@@ -1104,7 +1104,8 @@ func TestSizeOnDiskIsTheSizeAnImageShowsAt(t *testing.T) {
 func TestWarningsOfColoursAloneSayTheChartDrawsAsAsked(t *testing.T) {
 	inTempDir(t, map[string]string{"a.json": bars, "b.json": bars})
 	colours := `"warnings":[{"severity":"warning","path":"title[0].text","message":"'Hi' in #dddddd on #ffffff contrasts 1.36:1, under 4.5:1","code":"W1212"},` +
-		`{"severity":"warning","path":"series[1]","message":"#2ca02c looks like series[0]'s #d62728 under deuteranopia (green-blind)","code":"W1211"}]`
+		`{"severity":"warning","path":"series[1]","message":"#2ca02c looks like series[0]'s #d62728 under deuteranopia (green-blind)","code":"W1211"},` +
+		`{"severity":"warning","path":"series[0].label","message":"xAxis[0]'s split line shows through '38'; set label.backgroundColor to cover it, or xAxis[0].splitLine.show to false","code":"W1217"}]`
 	warned := apitest.Load(t, "render_warnings")
 	coloured := warned
 	coloured.Body = bytes.Replace(warned.Body, []byte(`"warnings":[{"severity":"warning","path":"series[0].itemStyle.color","message":"'#zz' is not a recognised colour","code":"W1003"},{"severity":"warning","path":"bogus","message":"unknown key ignored","code":"W1001"}]`), []byte(colours), 1)
