@@ -65,3 +65,22 @@ func TestCSVLimitOfALongTable(t *testing.T) {
 		}
 	}
 }
+
+// The panels of a ratio, narrow enough to share a scale as small
+// multiples, are said to share it and not to have each its own; and the
+// limit is written in the percent the axis is in (t489).
+func TestCSVLimitOfARatioInSmallPanels(t *testing.T) {
+	args := []string{"--by", "service", "--ratio", "errors/requests", "--limit", "1.5", "--split", "--across", "2"}
+	const own = "each panel has its own y scale"
+	r := csvIn(byService, append(args, "-w", "400", "-h", "300")...)
+	if r.code != 0 || !strings.Contains(r.stderr, "small multiples, on one y scale") || strings.Contains(r.stderr, own) {
+		t.Errorf("small: %+v", r)
+	}
+	if !strings.Contains(r.stdout, `"formatter": "limit 1.5%"`) || !strings.Contains(r.stderr, "over the limit of 1.5%") {
+		t.Errorf("the limit in percent: %+v", r)
+	}
+	// A limit of numbers in no percent is written as it was.
+	if r := csvIn(byService, "--by", "service", "-y", "errors", "--limit", "20", "--split"); !strings.Contains(r.stdout, `"formatter": "limit 20"`) {
+		t.Errorf("in no percent: %s", r.stdout)
+	}
+}

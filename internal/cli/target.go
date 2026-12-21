@@ -31,6 +31,26 @@ type target struct {
 	// reference is whether the line is what a forest plot's intervals are
 	// read against, written as its number and not as a target.
 	reference bool
+	// percent is whether the numbers held against it are drawn in %, and
+	// it is written so (t489).
+	percent bool
+}
+
+// inUnitOf has the target, where there is one, written in % where the
+// first of t's columns ys, the one held against it, is.
+func (g *target) inUnitOf(t *csvTable, ys []int) {
+	if g != nil && len(ys) > 0 {
+		g.percent = unitNamed(t.unit(ys[0])) == "%"
+	}
+}
+
+// written is the target's number at level as the axis writes its own:
+// "limit 1" stood on an axis of 0% to 40%.
+func (g target) written(level float64) string {
+	if g.percent {
+		return formatNumber(level) + "%"
+	}
+	return formatNumber(level)
 }
 
 // lineText is what the line at level is labelled: its name, with its
@@ -40,13 +60,13 @@ type target struct {
 func (g target) lineText(level float64) string {
 	switch {
 	case g.named && g.name != "" && g.ranged:
-		return g.name + " " + formatNumber(level)
+		return g.name + " " + g.written(level)
 	case g.named:
 		return g.name
 	case g.reference:
-		return formatNumber(level)
+		return g.written(level)
 	}
-	return g.word() + " " + formatNumber(level)
+	return g.word() + " " + g.written(level)
 }
 
 // maxTargetBars is the most dates drawn as bars against a target: a
@@ -640,11 +660,11 @@ func (g target) missWords(column string) (how, what string) {
 	how = map[bool]string{false: "under", true: "over"}[g.atMost]
 	switch {
 	case g.ranged:
-		return "outside", formatNumber(g.low) + " to " + formatNumber(g.level)
+		return "outside", g.written(g.low) + " to " + g.written(g.level)
 	case g.column:
 		return how, column
 	}
-	return how, "the " + g.word() + " of " + strconv.FormatFloat(g.level, 'f', -1, 64)
+	return how, "the " + g.word() + " of " + strconv.FormatFloat(g.level, 'f', -1, 64) + map[bool]string{true: "%"}[g.percent]
 }
 
 // word is what the target is called: a target, or a limit.

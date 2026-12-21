@@ -47,6 +47,9 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --target` and `--limit` write their number in % where
+  the axis is in % (`limit 1%`), and stderr with them; and panels small
+  enough to share one y scale are no longer said to have each its own.
 - `chartshot csv` draws every number of a long line that stands alone
   between gaps: along an axis of labels, a long table's panels among
   them, only the dots at a label drawn showed, two of 26.

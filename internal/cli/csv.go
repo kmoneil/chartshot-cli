@@ -2088,6 +2088,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), ownScales: ask.ownScales, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", across: ask.acrossX(), shares: ask.share, counts: ask.count, sides: ask.sides}
+	plan.inUnitOf(t, ys)
 	p.markFrom, p.yGiven, p.yOrder, p.averages, p.perRow = ask.markFrom, ask.y != "", splitNames(ask.y), ask.averages, ask.across
 	p.byOrder = ask.byOrder
 	p.ys = p.drawnOrder()
@@ -2921,7 +2922,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		}
 		notes = append(notes, note+p.acrossHint())
 	}
-	if unit := unitNamed(p.t.unit(p.ys[0])); !p.sameScale && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return unitNamed(p.t.unit(i)) != unit }) {
+	if unit := unitNamed(p.t.unit(p.ys[0])); !p.sameScale && !layout.compact && unit != "" && !slices.ContainsFunc(p.ys, func(i int) bool { return unitNamed(p.t.unit(i)) != unit }) {
 		notes = append(notes, fmt.Sprintf("each panel has its own %s scale, though all are in %s: --same-scale gives them one, so their sizes compare", p.scaleAxis(), unit))
 	}
 	if note := p.flatPanelsNote(); note != "" {
