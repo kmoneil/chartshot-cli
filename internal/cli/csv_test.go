@@ -3418,7 +3418,7 @@ func TestCSVDrawsAColumnAgainstItsTarget(t *testing.T) {
 		"a target's range":    {spend, []string{"--target", "2,8", "-y", "spend"}, "--target 2,8 is a range, which the numbers are to stay within: --limit 2,8"},
 		"a range upside down": {spend, []string{"--limit", "8,2", "-y", "spend"}, "--limit 8,2 is LOW,HIGH, the range the numbers are to stay within, and 8 is not under 2"},
 		"with --split":        {spend, []string{"--target", "plan", "--split"}, "--target plan with --split: a column of targets holds one column against it, and --split draws a panel each; a NUMBER is drawn in every panel: --target 8, or draw plan without --split"},
-		"with --by":           {spend, []string{"--target", "80", "--by", "month"}, "leave out --ratio, --by and --count"},
+		"with --count":        {spend, []string{"--target", "80", "--count"}, "leave out --count"},
 	} {
 		if r := csvIn(c.csv, c.args...); r.code != exitUsage || r.stdout != "" || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%s: %+v\nwant stderr holding %q", name, r, c.want)

@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --by service --ratio errors/requests` draws the ratio for
+  each name of a long table, of the sums under `--every`; and `--limit`
+  and `--target` take a number with `--ratio`, and with `--by` and
+  `--split`, its line across each panel and the misses in red. The three
+  together are a panel for each service's failures against 1%.
 - `chartshot csv data.csv -o img.png --dark --html` draws a page's pair in
   the one call, img.png and img-dark.png (on `--dark-bg`), and prints the
   `<picture>` of the two, `--src` where the page finds them, as `render`

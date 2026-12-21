@@ -65,6 +65,12 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 		note = fmt.Sprintf("a row for each %s and %s, and %s holds one, %s: %s of it", t.header[xi], t.header[bi], t.header[bi], names[0], listed(measures))
 	default:
 		group = &grouping{by: t.header[bi], names: names, measures: measures, asRead: names, measuresAsRead: measures}
+		if ask.ratio != "" {
+			// A series a name, the two measures made one (ratioTable).
+			note = fmt.Sprintf("a row for each %s and %s, so a series for each %s (%s), of %s as a percent of %s",
+				t.header[xi], t.header[bi], t.header[bi], shortList(names), measures[0], measures[1])
+			break
+		}
 		if bad := group.mistake(ask); bad != nil {
 			return nil, nil, nil, nil, bad
 		}
@@ -386,6 +392,52 @@ func (g *grouping) mistake(ask csvAsk) *report.Report {
 		return csvUsage("%s, as lines or bars, and --type is %s: give -y one of them, for a series each", asked, ask.kind)
 	}
 	return nil
+}
+
+// longRead is what fromTable goes on with of a long table put wide: the
+// columns its series hold, ms, and their names, of; its panels, or its
+// ratios; what is said of it; and where along x its first gap lies.
+type longRead struct {
+	ms     []int
+	of     []string
+	group  *grouping
+	ratios []ratio
+	notes  []string
+	gapAt  string
+}
+
+// readLong is t put wide where it is long, with ask as it goes on from
+// there; a nil table, and ask as it is, where it is not.
+func (t *csvTable) readLong(xi int, ask csvAsk) (wide *csvTable, laid csvAsk, long longRead, bad *report.Report) {
+	if ask.ratio != "" {
+		wide, long.ms, long.ratios, long.notes, bad = t.ratioTable(xi, ask)
+	} else {
+		wide, long.ms, long.group, long.notes, bad = t.longTable(xi, ask)
+	}
+	if bad != nil || wide == nil {
+		return nil, ask, long, bad
+	}
+	var more []string
+	more, long.gapAt, long.of = t.measuresRead(xi, long.ms, long.group)
+	long.notes = append(long.notes, more...)
+	ask.y = ""
+	if long.ratios != nil {
+		// The columns are the ratios' now, by place, and what the series
+		// hold is the ratio.
+		long.of = []string{long.of[0] + " / " + long.of[1]}
+		ask.ratio, ask.y = "", wide.allColumns()
+	}
+	ask.held = long.of
+	return wide, ask, long, nil
+}
+
+// allColumns names every column of t but its first, x, as -y names them.
+func (t *csvTable) allColumns() string {
+	names := make([]string, 0, len(t.header))
+	for _, h := range t.header[1:] {
+		names = append(names, keepCommas(h))
+	}
+	return strings.Join(names, ",")
 }
 
 // measuresRead is what is said of a long table's columns of numbers ms,

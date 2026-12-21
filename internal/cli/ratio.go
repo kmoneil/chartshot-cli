@@ -37,8 +37,8 @@ func (a csvAsk) derivedMistake() string {
 		return "--sort orders rows along x, and a sankey's rows are flows"
 	case a.target != "" && a.limit != "":
 		return "--target is what the numbers should reach and --limit what they should stay under: give one"
-	case (a.target != "" || a.limit != "") && (a.ratio != "" || a.by != "" || a.count):
-		return "--target and --limit hold one column of numbers against another or a number: leave out --ratio, --by and --count"
+	case (a.target != "" || a.limit != "") && a.count:
+		return "--target and --limit hold a column of numbers against another or a number: leave out --count"
 	case (a.target != "" || a.limit != "") && a.kind != "" && a.kind != "bar" && a.kind != "bar-horizontal" && a.kind != "line":
 		return "--target and --limit draw bars against a line, or points when the numbers lie close together, or a line along dates: --type bar, bar-horizontal or line, or none"
 	case a.ratio == "":
@@ -46,8 +46,6 @@ func (a csvAsk) derivedMistake() string {
 		return "--ratio names the columns it draws, one as a percent of another: leave out -y"
 	case a.count:
 		return "--ratio is of two columns of numbers, and --count counts rows: --sum adds the columns up, and --ratio is then of the sums"
-	case a.by != "":
-		return "--ratio is of two columns, and --by draws one column for each name: give one"
 	case a.kind == "sankey":
 		return "--ratio draws a column as a percent of another, and a sankey's rows are flows"
 	}
@@ -55,8 +53,46 @@ func (a csvAsk) derivedMistake() string {
 }
 
 // ratio is one of --ratio's pairs: the places, among the columns read
-// for them, of the column drawn and of the one it is a percent of.
-type ratio struct{ of, per int }
+// for them, of the column drawn and of the one it is a percent of;
+// name is the series' where it is not A / B: the name in --by's column
+// whose rows it is of (grouping.ratios).
+type ratio struct {
+	of, per int
+	name    string
+}
+
+// ratios is pair, a ratio of g's two measures, for each of its names, as
+// a wide table's columns hold them: a share of requests that failed for
+// each service, against one limit, was worked out in a script (t479).
+func (g *grouping) ratios(pair ratio) []ratio {
+	out := make([]ratio, len(g.names))
+	for n, name := range g.names {
+		out[n] = ratio{n*len(g.measures) + pair.of, n*len(g.measures) + pair.per, name}
+	}
+	return out
+}
+
+// ratioTable is t, a long one, put wide for --ratio's one pair: a column
+// of each of the two for each name, and the ratios of them, with what
+// longTable says of it. A nil table where t is not long, or --ratio is
+// not given.
+func (t *csvTable) ratioTable(xi int, ask csvAsk) (wide *csvTable, ms []int, ratios []ratio, notes []string, bad *report.Report) {
+	pairs, y, bad := t.ratioColumns(ask.ratio)
+	if bad != nil || pairs == nil {
+		return nil, nil, nil, nil, bad
+	}
+	ask.y = y
+	wide, ms, group, notes, bad := t.longTable(xi, ask)
+	switch {
+	case bad != nil || wide == nil:
+		return nil, nil, nil, notes, bad
+	case len(pairs) > 1:
+		return nil, nil, nil, nil, csvUsage("--ratio draws one ratio for each name of a long table, and was given %d: give one A/B", len(pairs))
+	case group != nil:
+		pairs = group.ratios(pairs[0])
+	}
+	return wide, ms, pairs, notes, nil
+}
 
 // ratioColumns is --ratio's pairs, A/B and more after commas, and the
 // columns they name as -y names columns, each once: those are read
@@ -89,7 +125,7 @@ func (t *csvTable) ratioColumns(pairs string) ([]ratio, string, *report.Report) 
 				return nil, "", bad
 			}
 		}
-		ratios = append(ratios, ratio{place(of), place(per)})
+		ratios = append(ratios, ratio{of: place(of), per: place(per)})
 	}
 	for i, name := range names {
 		names[i] = keepCommas(name)
@@ -138,7 +174,7 @@ func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []str
 			}
 			out.rows[r] = append(out.rows[r], text)
 		}
-		name := t.header[of] + " / " + t.header[per]
+		name := cmp.Or(pair.name, t.header[of]+" / "+t.header[per])
 		out.header = append(out.header, name)
 		out.numbers = append(out.numbers, columnNumbers{mark: '.', percent: true, fixed: true})
 		drawn = append(drawn, len(out.header)-1)
@@ -148,7 +184,10 @@ func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []str
 				name, zeros, plural(zeros, "row has", "rows have"), t.header[per], plural(zeros, "a gap", "gaps"))))
 		}
 	}
-	if len(ratios) > 1 {
+	if len(ratios) > 0 && ratios[0].name != "" {
+		// Said of the long table already.
+		notes = nil
+	} else if len(ratios) > 1 {
 		// One line for them all: twelve ratios said twelve lines alike,
 		// and buried the rest (t301).
 		notes = []string{fmt.Sprintf("each of the %d ratios, A / B, is A as a percent of B", len(ratios))}

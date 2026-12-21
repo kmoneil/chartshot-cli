@@ -279,7 +279,8 @@ var csvCommand = Command{
 		"A percent of another column (--ratio), and --sort:\n" +
 		"--ratio errors/requests draws errors as a percent of requests, in\n" +
 		"place of the columns themselves: with --sum, --mean or --every it is\n" +
-		"the ratio of the sums, not the sum of each row's. --sort desc puts\n" +
+		"the ratio of the sums, not the sum of each row's. Of a long table\n" +
+		"(--by service) it is a series for each name. --sort desc puts\n" +
 		"the rows in the order of the first series drawn, largest first.\n" +
 		"\n" +
 		"The largest, and the rest as Other (--top):\n" +
@@ -375,6 +376,8 @@ var csvCommand = Command{
 		"names each with when it began and ended and how long it lasted.\n" +
 		"With --split, a number's line is drawn in every panel, each panel's\n" +
 		"misses red; a column of targets is one column's, drawn without it.\n" +
+		"--by service --ratio errors/requests --limit 1 --split is a panel for\n" +
+		"each service's share of requests that failed, against 1%.\n" +
 		"\n" +
 		"Intervals (--low, --high):\n" +
 		"--low lo95 --high hi95 names the columns of each row's interval about\n" +
@@ -2009,32 +2012,28 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	if t, xi, ask.by, drawnRanges, rangeNotes, bad = t.toGroup(xi, ask); bad != nil {
 		return *bad
 	}
-	wide, ms, group, longNotes, bad := t.longTable(xi, ask)
+	wide, ask, long, bad := t.readLong(xi, ask)
 	if bad != nil {
 		return *bad
 	}
+	group := long.group
 	if group == nil {
 		ask.marks = unpanelled(ask.marks)
 	}
-	readNotes = append(readNotes, longNotes...)
-	// gapAt is where along x the first gap the notes speak of lies; of is
-	// the columns a long table's series hold.
-	var gapAt string
-	var of []string
+	readNotes = append(readNotes, long.notes...)
+	// gapAt is where along x the first gap the notes speak of lies.
+	gapAt := long.gapAt
 	// A column of comments left out is said of the table as read: a long
 	// one turned wide keeps x and a column a name, and its comments went
 	// unsaid (t184).
 	asRead, asReadX := t, xi
 	if wide != nil {
-		var more []string
-		more, gapAt, of = t.measuresRead(xi, ms, group)
-		readNotes = append(readNotes, more...)
-		t, xi, ask.y, ask.held = wide, 0, "", of
+		t, xi = wide, 0
 	}
 	// A long table's measures in a panel for each name are panels as
 	// --split's are (t179).
 	split := ask.split || group != nil
-	ratios, plan, y, bad := t.askedColumns(xi, ask)
+	ratios, plan, y, bad := t.askedColumns(xi, ask, long.ratios)
 	if bad != nil {
 		return *bad
 	}
@@ -2058,8 +2057,8 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 		readNotes = append(readNotes, note)
 	}
 	readNotes = append(readNotes, t.localeNote(ys, kind, ask.carried(0).locale != "")...)
-	readNotes = append(readNotes, asRead.wordsNote(asReadX, asReadColumns(ms, ys))...)
-	readNotes = append(readNotes, asRead.surveyNotes(asReadX, asReadColumns(ms, ys), ask.kind)...)
+	readNotes = append(readNotes, asRead.wordsNote(asReadX, asReadColumns(long.ms, ys))...)
+	readNotes = append(readNotes, asRead.surveyNotes(asReadX, asReadColumns(long.ms, ys), ask.kind)...)
 	// rowNotes say what was done to the rows: put in date order, into
 	// --every's periods, or into a row a name.
 	averaged := ask.averagedPlaces(t, ys, ratios != nil)
@@ -2095,7 +2094,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 		read := slices.Concat(nonEmpty([]string{around}), readNotes, rowNotes)
 		return p.eachAlone(ask, ask.arranging(kind).counted(len(t.rows), rows), read, leftOut)
 	}
-	titled, names := group.titled(names, of)
+	titled, names := group.titled(names, long.of)
 	p.title = ask.titleFor(kind, titled, t.header[xi])
 	p.xName, p.yName = ask.axisNames(kind, titled, t.header[xi])
 	option, notes, bad := p.draw()
@@ -2873,7 +2872,7 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		option, more, bad := p.floatingOption()
 		return option, append(notes, more...), bad
 	}
-	if p.target != nil && !p.split {
+	if p.target != nil && (!p.split || p.groups != nil) {
 		if bad := p.oneHeld(); bad != nil {
 			return nil, nil, bad
 		}

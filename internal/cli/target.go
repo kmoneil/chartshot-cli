@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -82,13 +83,17 @@ const (
 // askedColumns is what --ratio, --target and --limit ask to be read:
 // the ratios or the target, and the columns they need as -y names
 // them, "" when it is -y's own or every column of numbers.
-func (t *csvTable) askedColumns(xi int, ask csvAsk) ([]ratio, *target, string, *report.Report) {
+func (t *csvTable) askedColumns(xi int, ask csvAsk, made []ratio) ([]ratio, *target, string, *report.Report) {
 	ratios, y, bad := t.ratioColumns(ask.ratio)
-	if bad != nil || ratios != nil {
-		return ratios, nil, y, bad
+	if bad != nil {
+		return nil, nil, "", bad
 	}
-	plan, y, bad := t.targetColumns(xi, ask)
-	return nil, plan, y, bad
+	plan, held, bad := t.targetColumns(xi, ask)
+	if ratios == nil {
+		// A long table's, a name each, by the places of its columns.
+		ratios = made
+	}
+	return ratios, plan, cmp.Or(y, held), bad
 }
 
 // targetColumns is --target's or --limit's target, and the two columns
@@ -123,6 +128,9 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 			plan.ranged, plan.low, plan.level = true, low, high
 			return plan, "", nil
 		}
+	}
+	if of := map[bool]string{true: "--ratio's percents", false: "a long table's series"}[ask.ratio != ""]; ask.ratio != "" || len(ask.held) > 0 {
+		return nil, "", csvUsage("%s holds %s against a NUMBER, %s 5, and was given `%s`", plan.flag(), of, plan.flag(), given)
 	}
 	ti, bad := t.column(plan.flag(), given)
 	if bad != nil {
@@ -655,10 +663,15 @@ func (p csvPlot) oneHeld() *report.Report {
 	if p.target.column {
 		n--
 	}
-	if n == 1 {
+	switch {
+	case p.groups != nil:
+		return csvUsage("%s holds one series in each panel, and -y names %d: give -y one of them, and --split for a panel each", p.target.flag(), len(p.groups.measures))
+	case n == 1:
 		return nil
+	case p.target.column:
+		return csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y", p.target.flag(), n)
 	}
-	return csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y", p.target.flag(), n)
+	return csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y, or give --split for a panel each", p.target.flag(), n)
 }
 
 // targetOption is the chart of one column against its target: bars,
