@@ -14,6 +14,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv` leaves out the grid lines where every bar, or every
+  point of a line, has its number written (`--labels`, and horizontal
+  bars of one column): one ran behind a number, which `--check-colors`
+  warns of. They stay for a stack, for a target's misses alone, and
+  where numbers are so close that some are left out. `--set
+  yAxis.splitLine.show=true` draws them.
 - `--check-colors`, on `render`, `validate`, `csv` and `panels`, warns of
   a grid line that shows through a label (W1217), as the server now
   does, and the line under its warnings and the help say so.

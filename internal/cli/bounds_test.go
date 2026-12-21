@@ -21,7 +21,7 @@ func TestCSVSetsTheValueAxissEnds(t *testing.T) {
 	}
 	// Horizontal bars' value axis is x; a scatter's x is a column's, and
 	// keeps its own.
-	if x := path(t, optionOf(t, csvIn(scores, "--type", "bar-horizontal", "--max", "10")), "xAxis"); jsonOf(x) != `{"max":10,"type":"value"}` {
+	if x := path(t, optionOf(t, csvIn(scores, "--type", "bar-horizontal", "--max", "10")), "xAxis"); jsonOf(x) != `{"max":10,"splitLine":{"show":false},"type":"value"}` {
 		t.Errorf("horizontal: %s", jsonOf(x))
 	}
 	o := optionOf(t, csvIn("a,b\n1,2\n3,5\n4,4\n", "--type", "scatter", "--max", "10"))
