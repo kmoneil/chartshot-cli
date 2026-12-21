@@ -65,7 +65,7 @@ var csvTasks = []Task{
 	{"curves", "how well scores tell two labels apart", "--type roc, --type pr, --positive"},
 	{"parallel", "each row a line across many columns, a sweep", "--type parallel, --log"},
 	{"treemap", "paths and their sizes, as boxes in boxes (du)", "--type treemap"},
-	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg, --check-colors, --plays"},
+	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg, --dark, --html, --plays"},
 }
 
 var csvCommand = Command{
@@ -587,7 +587,7 @@ var csvCommand = Command{
 		"A path's rows are added up, so a table of spending by\n" +
 		"food/groceries is one too.\n" +
 		"\n" +
-		"Drawn in the one call (-o, --txt, --ansi, --theme, --bg, --plays):\n" +
+		"Drawn in the one call (-o, --txt, --ansi, --theme, --bg, --dark, --html, --plays):\n" +
 		"-o chart.png or chart.svg sends the option to the server, as render\n" +
 		"does, and writes the image, its path on stdout (-o chart.gif its entry\n" +
 		"played, --plays as render takes it); -o chart.txt, or --txt\n" +
@@ -595,7 +595,11 @@ var csvCommand = Command{
 		"--cols, --rows, --ascii and --comment as render takes them. -w, -h,\n" +
 		"--dpr and --locale are the size and the language it is drawn in, and\n" +
 		"--theme dark and --bg its theme and ground; --check-colors warns also\n" +
-		"of text under 4.5:1 and of colours alike, as render's does. The\n" +
+		"of text under 4.5:1 and of colours alike, as render's does. --dark\n" +
+		"with -o chart.png draws chart-dark.png too, under the dark theme (on\n" +
+		"--dark-bg), and --html prints the tag of the image, a <picture> of\n" +
+		"the two, --src where the page finds them: a README's chart in one\n" +
+		"call. The\n" +
 		"server's warnings follow csv's notes on stderr, and the exit is\n" +
 		"render's: 4 with a warning, 5 and nothing written under --strict.\n" +
 		"Lines past the 64 KB the server takes without an account are cut to\n" +

@@ -93,6 +93,9 @@ type job struct {
 	// at its width, which with dark is the fourth. Each follows its
 	// input's first drawing: the first, dark, narrow, narrow and dark.
 	dark, narrow bool
+	// made is the option csv or panels made, drawn in place of a file's
+	// (csvDraw.pair), or nil.
+	made []byte
 }
 
 // twin is the image file of --dark's or --narrow's drawing, which its
@@ -171,7 +174,7 @@ func withDarkTwins(jobs []job, source string) ([]job, string) {
 		if first, ok := taken[strings.ToLower(filepath.Clean(twin.path))]; ok {
 			return nil, fmt.Sprintf("%s under --dark and %s would both be drawn to %s: rename one", j.input, first, twin.path)
 		}
-		out = append(out, j, job{input: cmp.Or(source, j.input), dest: twin, dark: true})
+		out = append(out, j, job{input: cmp.Or(source, j.input), dest: twin, dark: true, made: j.made})
 	}
 	return out, ""
 }

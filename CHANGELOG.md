@@ -8,6 +8,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv data.csv -o img.png --dark --html` draws a page's pair in
+  the one call, img.png and img-dark.png (on `--dark-bg`), and prints the
+  `<picture>` of the two, `--src` where the page finds them, as `render`
+  does of an option's file. `chartshot panels` takes them too.
 - `chartshot render --gif` (`--apng`, and `validate` and `url` with
   either) says when a timeline has no `autoPlay`, and so plays its first
   step alone, or when a second timeline inside `baseOption` is the one

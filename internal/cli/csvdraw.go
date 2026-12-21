@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -22,6 +23,9 @@ type csvDraw struct {
 	net               *netOptions
 	// accept is --accept's, weighed with the server's warnings (t298).
 	accept *accepts
+	// page is --dark, --dark-bg, --html and --src: the image as render
+	// draws a page's, by render's own code (pair).
+	page batch
 }
 
 // bindCSVDraw declares them on csv's options.
@@ -31,6 +35,10 @@ func bindCSVDraw(fs *flag.FlagSet) *csvDraw {
 	fs.BoolVar(&d.ansi, "ansi", false, "draw the chart as text in 24-bit colour, for a terminal: to stdout, or to -o's file")
 	fs.BoolVar(&d.strict, "strict", false, "drawing, write nothing, and exit 5, when the server finds a warning")
 	bindAccept(fs, d.accept)
+	fs.BoolVar(&d.page.dark, "dark", false, "drawing, draw the chart under the dark theme too, into NAME-dark beside -o's NAME: a pair for a page with two themes")
+	fs.StringVar(&d.page.darkBg, "dark-bg", "", "with --dark, the dark one's background `COLOUR`, to match the page's (GitHub's is #0d1117)")
+	fs.BoolVar(&d.page.html, "html", false, "drawing, print the image as an HTML <img> with its width and height; with --dark, a <picture> of the two")
+	fs.Var(&d.page.src, "src", "with --html, where the page finds the image: the tag's src is `DIR` and the image's file name, in place of the path it was written to")
 	fs.StringVar(&d.comment, "comment", "", commentFlag)
 	fs.StringVar(&d.chart.theme, "theme", "", "drawing, the `name` of a theme, such as dark; the server's default when not given")
 	fs.StringVar(&d.chart.bg, "bg", "", "drawing, the background `colour`: a CSS colour, or transparent; it wins over a theme's ground")
@@ -67,7 +75,7 @@ func (d *csvDraw) optionOnly(fs *flag.FlagSet, command string) string {
 	var given []string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "strict", "accept", "theme", "bg", "check-colors", "cols", "rows", "ascii", "comment", "timeout", "no-retry", "dpi", "plays":
+		case "strict", "accept", "theme", "bg", "check-colors", "cols", "rows", "ascii", "comment", "timeout", "no-retry", "dpi", "plays", "dark", "dark-bg", "html", "src":
 			given = append(given, "--"+f.Name)
 		}
 	})
@@ -93,12 +101,32 @@ func (d *csvDraw) destination(input, out, dir string, asJSON bool, set *settings
 		return destination{}, bad
 	}
 	d.chart.width.length, d.chart.height.length = set.width.length, set.height.length
-	b := batch{out: out, txt: d.txt, ansi: d.ansi, comment: d.comment}
+	b := d.page
+	b.out, b.txt, b.ansi, b.comment = out, d.txt, d.ansi, d.comment
 	if b.out == "" {
 		// Text with nowhere named goes to stdout, as render's does.
 		b.out = "-"
 	}
+	// The option is csv's, made once and drawn twice: stdin too may be.
+	if bad := b.pairMistake(nil, d.chart); bad != "" {
+		return destination{}, bad
+	}
 	return destinationOf(input, b, d.chart, asJSON)
+}
+
+// pair draws made, the option csv made of input, as render --dark and
+// --html do a file's: under both themes, stdout the tag of the two.
+// A README's pair took csv -o x.json and then render (t478).
+func (d *csvDraw) pair(ctx context.Context, inv *Invocation, c *api.Client, made []byte, input string, dest destination) report.Report {
+	b := d.page
+	b.strict, b.accept, b.jobs, b.out = d.strict, d.accept, 1, ""
+	jobs, bad := []job{{input: input, dest: dest, made: made}}, ""
+	if b.dark {
+		if jobs, bad = withDarkTwins(jobs, ""); bad != "" {
+			return inv.usagef("%s", bad)
+		}
+	}
+	return noted(renderAll(ctx, inv, c, d.chart, jobs, b), inv.Command.Name, nonEmpty([]string{darkGroundNote(b.dark, d.chart.bg, b.darkBg)}))
 }
 
 // csvTooLarge is the hint where the server refuses the option csv drew as
@@ -121,7 +149,12 @@ func (d *csvDraw) draw(ctx context.Context, inv *Invocation, made report.Report,
 	if bad != nil {
 		return *bad
 	}
-	rep := render(ctx, inv, c, d.chart.with(f.set).request(f.option, dest.format), dest, judging{d.strict, d.accept})
+	var rep report.Report
+	if d.page.dark || d.page.html {
+		rep = d.pair(ctx, inv, c, []byte(made.Text), inv.Args[0], dest)
+	} else {
+		rep = render(ctx, inv, c, d.chart.with(f.set).request(f.option, dest.format), dest, judging{d.strict, d.accept})
+	}
 	if rep.Error != nil && rep.Error.Code == "option_too_large" {
 		rep.Error.Hint = csvTooLarge
 	}

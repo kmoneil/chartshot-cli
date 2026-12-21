@@ -297,7 +297,12 @@ func (j job) read(ctx context.Context, inv *Invocation, style *overlay, sets []s
 		source, bad := readSource(ctx, inv, j.input)
 		return source, settings{}, nil, bad
 	}
-	f, bad := readChart(ctx, inv, j.input)
+	var f chartFile
+	if j.made != nil {
+		f, bad = asBody(j.made, inv.Command.Name+"'s option")
+	} else {
+		f, bad = readChart(ctx, inv, j.input)
+	}
 	if bad != nil {
 		return nil, settings{}, nil, bad
 	}
@@ -518,6 +523,8 @@ func (b batch) checked(d destination, chart *chartOptions, input string) (destin
 		return destination{}, bad
 	}
 	switch {
+	case (b.dark || b.html || b.narrow[0] > 0) && api.IsText(d.format):
+		return destination{}, "--dark, --narrow and --html are of images, and " + aFormat(d.format) + " is drawn here"
 	case b.comment != "" && d.format != "txt":
 		return destination{}, fmt.Sprintf("--comment begins each line of text with PREFIX, for a comment in source code, and %s is drawn here: give --txt", aFormat(d.format))
 	case b.grey && d.format != "png":

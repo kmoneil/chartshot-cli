@@ -300,7 +300,7 @@ $ chartshot render option.json -o - > copy.png
   "#0d1117"` prints both links in a `<picture>` (GitHub's dark page is
   #0d1117, and the dark theme's own #100c2a a box on it). As files,
   `render chart.json -d img --dark --dark-bg "#0d1117" --html` draws
-  both and prints their `<picture>`.
+  both and prints their `<picture>`; `csv data.csv -o chart.png` does too.
 
 `--txt` draws the chart as text, to stdout with no `-o` or to `-o`'s
 `.txt`: to paste in a reply, a commit message or a code block where no
