@@ -136,12 +136,16 @@ func (p csvPlot) calendarCell(years [][]calendarDay) int {
 	return min(max(cell, calendarCellMin), calendarCellMax)
 }
 
-// calendarTop is the top of the first calendar's days: under the title,
-// with the months' names over them.
+// calendarTop is the top of the first calendar's days: under the title
+// and the line under it, whose words the months' names were drawn over
+// (t487), with the months' names over them.
 func (p csvPlot) calendarTop() int {
 	top := 12
 	if p.title != "" {
 		top = 44
+	}
+	if p.subtitle != "" {
+		top += int(subtitleRoom * p.textScale())
 	}
 	return top + int(float64(calendarMonths)*p.textScale())
 }

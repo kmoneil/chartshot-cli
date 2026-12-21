@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -75,6 +76,25 @@ func TestCSVDrawsACalendarOfDays(t *testing.T) {
 	} {
 		if r := csvIn(c.csv, append([]string{"--type", "calendar"}, c.args...)...); r.code == 0 || !strings.Contains(r.stderr, c.want) {
 			t.Errorf("%v: %+v\nwant %q", c.args, r, c.want)
+		}
+	}
+}
+
+// A calendar stands lower by a line where it has a subtitle, as any plot
+// does, and is as much taller: the months' names were drawn over the
+// subtitle's words (t487).
+func TestCSVCalendarMakesRoomForASubtitle(t *testing.T) {
+	const days = "day,n\n2026-01-05,1\n2026-02-11,2\n"
+	for _, slide := range [][]string{nil, {"--slide"}} {
+		at := func(args ...string) (top, height float64) {
+			o := optionOf(t, csvIn(days, slices.Concat([]string{"--type", "calendar", "--title", "Days"}, slide, args)...))
+			height, _ = o["height"].(float64)
+			return path(t, chartOf(o), "calendar", 0, "top").(float64), height
+		}
+		top, height := at()
+		lower, taller := at("--subtitle", "Counted by day")
+		if lower-top < subtitleRoom || slide == nil && taller-height != lower-top {
+			t.Errorf("%v: top %v and %v, height %v and %v", slide, top, lower, height, taller)
 		}
 	}
 }

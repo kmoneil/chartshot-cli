@@ -47,6 +47,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --type calendar --subtitle` puts the subtitle over the
+  months' names, not across them.
 - `chartshot csv --target` and `--limit` write their number in % where
   the axis is in % (`limit 1%`), and stderr with them; and panels small
   enough to share one y scale are no longer said to have each its own.
