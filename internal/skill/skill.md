@@ -316,7 +316,8 @@ says so first.
 bars grow and lines draw in, in a README, a chat or an email, where no
 script runs. `--apng` is an animated PNG, full colour, which browsers
 play. `--plays 1` stops it on the finished chart. A frame may have a
-quarter of a still's pixels. A diagram does not play.
+quarter of a still's pixels. A diagram does not play. A chart that
+plays through steps, a race, is a `timeline` (`skill option`).
 
 The file is written whole or not at all: a failure never leaves half
 an image or replaces a good one. The file is opened before the server
@@ -879,6 +880,15 @@ An option is a JSON object. Most charts need only these keys:
   text, `{"type": "text", "left": 150, "top": 300, "style": {"text":
   "1,204", "fontSize": 44}}`. Draw it at the screen's size; the
   `dashboard` example is one.
+
+A chart that plays through steps (`--gif`: a bar race, a season round
+by round) is `{"timeline": {"show": false, "axisType": "category",
+"autoPlay": true, "loop": false, "playInterval": 650, "data": [...]},
+"baseOption": {...}, "options": [{...}, ...]}`: the chart in
+`baseOption`, and what changes at each step (a series' `data`, a
+`graphic`'s text) in `options`, one a name in `data`. Without
+`autoPlay` the first step alone plays; the last option given again
+holds the end longer. Start from `chartshot examples bar-race`.
 
 A theme is not a key of the option: it is `--theme NAME` on render,
 validate and url (`dark` among ten; `chartshot capabilities` lists

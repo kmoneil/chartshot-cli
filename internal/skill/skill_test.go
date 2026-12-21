@@ -143,9 +143,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// --dark's --bg transparent (t463), 56,950 since a warning's series
 	// by name, and W1006 beside W1001 (t464), 57,100 since validate names
 	// a flowchart's line to move (t460), 57,250 since diagrams at one
-	// scale, --same-text (t476).
-	if len(Text) > 57_250 {
-		t.Errorf("the guide is %d bytes, past its 57,250", len(Text))
+	// scale, --same-text (t476), 57,850 since a chart that plays through
+	// steps, a timeline (t477).
+	if len(Text) > 57_850 {
+		t.Errorf("the guide is %d bytes, past its 57,850", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

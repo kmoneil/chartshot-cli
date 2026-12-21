@@ -179,7 +179,8 @@ func (v validation) one(ctx context.Context, inv *Invocation, c *api.Client, inp
 		return *rep
 	}
 	format := cmp.Or(v.asked, f.set.format)
-	return noted(validate(ctx, c, v.chart.with(f.set).request(f.option, format), j), inv.Command.Name, kept)
+	return noted(validate(ctx, c, v.chart.with(f.set).request(f.option, format), j), inv.Command.Name,
+		append(slices.Clone(kept), timelineNote(input, f.option, format)...))
 }
 
 // several is each of inv's inputs checked in turn, paced to the plan as

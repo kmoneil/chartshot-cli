@@ -242,7 +242,7 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	chart.checkColors = false
 	r := chart.request(f.option, format)
 	linked := ask.opened(ctx, c, chartURL(ctx, c, r, ask, input), format, ratioOf(r.PixelRatio))
-	return noted(linked, inv.Command.Name, slices.Concat(said, kept, nonEmpty([]string{darkGroundNote(ask.dark, r.Background, ask.darkBg)})))
+	return noted(linked, inv.Command.Name, slices.Concat(said, kept, timelineNote(input, f.option, format), nonEmpty([]string{darkGroundNote(ask.dark, r.Background, ask.darkBg)})))
 }
 
 // ratioOf is a request's pixel ratio, the server's 1 where it asks none.

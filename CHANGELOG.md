@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot render --gif` (`--apng`, and `validate` and `url` with
+  either) says when a timeline has no `autoPlay`, and so plays its first
+  step alone, or when a second timeline inside `baseOption` is the one
+  read. `chartshot skill option` has the shape of a chart that plays
+  through steps, a race.
 - `chartshot render *.mmd -d DIR --max-width 760 --same-text` draws every
   diagram at one scale, the one the widest takes to fit, so that a page's
   text is one size: `--max-width` alone scales each by itself, and five

@@ -317,7 +317,8 @@ func (b batch) draw(ctx context.Context, inv *Invocation, c *api.Client, chart *
 	if j.dest.diagram {
 		return renderDiagram(ctx, inv, c, b.diagramOptions.request(chart, data, j.dest.format), j.input, j.dest, judging{b.strict, b.accept}, b.twinSaid(j))
 	}
-	return render(ctx, inv, c, chart.request(data, j.dest.format), j.dest, judging{b.strict, b.accept})
+	return noted(render(ctx, inv, c, chart.request(data, j.dest.format), j.dest, judging{b.strict, b.accept}),
+		inv.Command.Name, timelineNote(j.input, data, j.dest.format))
 }
 
 // commentCols is chart with --cols less the columns --comment's prefix
