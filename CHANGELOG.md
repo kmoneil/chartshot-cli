@@ -6,6 +6,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- `chartshot csv --limit` and `--target` on a line refuse two columns of
+  numbers (`-y temp,humidity --limit 8`), as they do on bars: the
+  first was drawn alone, exit 0, where stderr named both.
+
 ## [0.4.7] - 2026-12-21
 
 ### Added

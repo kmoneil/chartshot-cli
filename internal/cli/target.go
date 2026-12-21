@@ -647,6 +647,20 @@ func (g target) word() string {
 	return "target"
 }
 
+// oneHeld refuses a target with more than one column of numbers drawn: a
+// line's was asked nothing, and drew the first alone, while stderr named
+// both (t469).
+func (p csvPlot) oneHeld() *report.Report {
+	n := len(p.ys)
+	if p.target.column {
+		n--
+	}
+	if n == 1 {
+		return nil
+	}
+	return csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y", p.target.flag(), n)
+}
+
 // targetOption is the chart of one column against its target: bars,
 // with the target a dashed line (stepped, when it is a column) and the
 // bars that miss it in red; or, when the numbers and the target lie
@@ -655,13 +669,6 @@ func (g target) word() string {
 func (p csvPlot) targetOption() (obj, []string, *report.Report) {
 	g := *p.target
 	g.reference = p.t.interval != nil
-	want := 1
-	if g.column {
-		want = 2
-	}
-	if len(p.ys) != want {
-		return nil, nil, csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y", g.flag(), len(p.ys)-want+1)
-	}
 	data, missed, low, high, labelled := p.held()
 	notes := []string{p.missNote(missed)}
 

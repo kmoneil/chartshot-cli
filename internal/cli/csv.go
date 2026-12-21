@@ -2854,6 +2854,11 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 		option, more, bad := p.floatingOption()
 		return option, append(notes, more...), bad
 	}
+	if p.target != nil && !p.split {
+		if bad := p.oneHeld(); bad != nil {
+			return nil, nil, bad
+		}
+	}
 	if p.target != nil && !p.split && lineKind(p.kind) {
 		option, more := p.targetLine()
 		return option, append(fromZeroAfterAll(option, notes), more...), nil
