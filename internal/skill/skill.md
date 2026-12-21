@@ -691,7 +691,9 @@ render does; the option is then not kept.
   or `--dates month-first`; zoned times in UTC or `--tz Europe/Berlin`) put a
   line or bars on a time axis, in date order. Else x is labels, in
   the file's order. `-x when:hour` (`weekday`, `month`, `year`; `--by`
-  too) is a part of each time: when people work, `--count --type heatmap`.
+  too) is a part of each time: when people work, `--count --type heatmap`;
+  months' returns by year, `-x d:month --by d:year --every month --last
+  --change --type heatmap`.
 - A long table, a row for each x and name, draws a series for each
   name: `--by` names that column (found by itself when one fits), `-y`
   the column drawn, or 2 to 4 in a panel for each name, on one scale

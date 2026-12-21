@@ -309,7 +309,10 @@ var csvCommand = Command{
 		"-y the number, or --count how many rows each pair has (--count -x hour\n" +
 		"--by weekday). An x of whole numbers runs from its first to its last,\n" +
 		"those with no row kept; one headed as hours (hour, Stunde) the whole\n" +
-		"day, 0 to 23. A blank cell is none. --labels writes each cell's\n" +
+		"day, 0 to 23, and as months the year, 1 to 12. A year by month grid\n" +
+		"of changes from daily prices is -x d:month --by d:year --every month\n" +
+		"--last --change: worked out along the dates, then laid out. A\n" +
+		"blank cell is none. --labels writes each cell's\n" +
 		"number, dark or light by its colour; --share draws each row's as\n" +
 		"percents of it, each at its nearest, on a scale to 100%: a row may\n" +
 		"add to a little over or under 100, where a stack's parts are made\n" +
@@ -1954,7 +1957,10 @@ func csvUsage(format string, a ...any) *report.Report {
 // cannot be drawn. Each step returns no more than its report. A time's
 // part that -x or --by names as a column is made one first (t445).
 func fromCSV(t *csvTable, ask csvAsk) report.Report {
-	t, ask, bad := t.withParts(ask)
+	t, ask, bad := t.workedAlong(ask)
+	if bad == nil {
+		t, ask, bad = t.withParts(ask)
+	}
 	if bad != nil {
 		return *bad
 	}

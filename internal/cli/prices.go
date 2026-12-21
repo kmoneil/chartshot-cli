@@ -43,6 +43,9 @@ func (a csvAsk) changeMistake() string {
 	switch {
 	case !a.change:
 		return ""
+	case a.kind == "heatmap" && a.alongDates() != "":
+		// Changes along the dates, laid out after (workedAlong).
+		return ""
 	case a.drawdown:
 		other = "--drawdown its fall from its highest so far"
 	case a.rebase != 0:

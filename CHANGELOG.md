@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv prices.csv -x d:month --by d:year --every month --last
+  --change --type heatmap` draws the months' returns as a grid, a row a
+  year: `--every` and `--change` are worked out along the dates first,
+  January from the December before it, and then laid out by `-x` and
+  `--by`'s parts of the date. The two were refused together.
 - `chartshot csv --by service --ratio errors/requests` draws the ratio for
   each name of a long table, of the sums under `--every`; and `--limit`
   and `--target` take a number with `--ratio`, and with `--by` and
