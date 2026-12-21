@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-21
+
 ### Added
 
 - `chartshot render`, `validate` and `url` take `--max-width` for a
