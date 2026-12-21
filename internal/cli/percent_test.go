@@ -23,7 +23,8 @@ func TestCSVDrawsAColumnNamedForPercentsInPercent(t *testing.T) {
 		}
 	}
 	// A name is read for its words: a computed column is not a percent.
-	for name, says := range map[string]bool{"uptime_pct": true, "Share (%)": true, "pct_done": true, "Percentage": true, "computed": false, "spectrum": false} {
+	for name, says := range map[string]bool{"uptime_pct": true, "Share (%)": true, "pct_done": true, "Percentage": true, "computed": false, "spectrum": false,
+		"slowest 1% (p99)": false, "top 10 %": false, "Anteil 2026 %": true, "slowest 1%, in %": true, "langsamste 0,1%": false, "%": true} {
 		if saysPercent(name) != says {
 			t.Errorf("saysPercent(%q) is %v", name, !says)
 		}

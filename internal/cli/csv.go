@@ -617,7 +617,16 @@ var csvCommand = Command{
 		last := fs.Bool("last", false, "with --type number, the number is each column's newest, its last row's (by date where x holds dates), in place of its sum; with --every, each period's last row (a price at each month's end)")
 		fromZero := fs.Bool("from-zero", false, "a line's y axis from 0, where its numbers lie far from 0 and it is drawn about them")
 		footnote := fs.String("footnote", "", "write `TEXT` small at the chart's bottom left, its source or a note (Fiscal year starts in April); --over's file carries it")
-		logAxes := fs.String("log", "", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01); with --type parallel, the columns of the axes so drawn (--log lr,decay)")
+		var logAxes string
+		fs.Func("log", "draw an `AXIS` on a log scale, y, x or xy: a line's or a scatter's numbers that span powers of ten (a loss of 2.3 to 0.01); with --type parallel, the columns of the axes so drawn (--log lr,decay)", func(s string) error {
+			// --log -o x.png took -o for the axis, and x.png for a second
+			// file (t475).
+			if strings.HasPrefix(s, "-") {
+				return errors.New("it takes the axis, y, x or xy, or with --type parallel its columns")
+			}
+			logAxes = s
+			return nil
+		})
 		largest := fs.Int("top", 0, "keep the `N` largest series by their sum, and add the rest into one, Other (in the chart's language); with one series of bars or a pie, its N largest names along x")
 		var rolling rollingFlag
 		fs.Var(&rolling, "rolling", "draw each series as the mean of its row and the `N`-1 before it, a line, the numbers themselves faint behind: 7 for a week of days; N:COLUMN those columns alone, 15:train_loss; ema:N an exponential moving average; over candles, the close's, and 20,50 draws two")
@@ -755,7 +764,7 @@ var csvCommand = Command{
 			names := func(l listFlag) string { return withNameCommas(l, commas, false) }
 			pairs := func(l listFlag) string { return withNameCommas(l, commas, true) }
 			ask := csvAsk{x: *x, y: names(y), by: *by, to: *to, positive: *positive, kind: *kind, title: *title, split: *split, sameScale: *sameScale, ownScales: givenFalse(fs, "same-scale"), across: *across, order: splitNames(names(order)), name: pairs(name), subtitle: *subtitle, ratio: pairs(ratio), sort: *sortBy, target: *target, limit: *limit, every: *every, mean: *mean || *median || *lowHigh, median: *median, floating: *lowHigh && !*mean && !*median, sum: *sum, count: *count, decimal: mark, gaps: *gaps,
-				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: *logAxes, footnote: *footnote, rolling: rolling.ns.first(), averages: rolling.ns, rollOnly: rolling.columns, rollEMA: rolling.ema, top: *largest,
+				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: logAxes, footnote: *footnote, rolling: rolling.ns.first(), averages: rolling.ns, rollOnly: rolling.columns, rollEMA: rolling.ema, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), rebase: *rebase, drawdown: *drawdown, change: *change, theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
 				window: window{*since, *until}, drawn: drawn}
 			if (ask.floating || ask.change) && ask.kind == "" {

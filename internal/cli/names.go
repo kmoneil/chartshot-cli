@@ -98,7 +98,7 @@ func (t *csvTable) namedAs(x int, ys []int, pairs string) (*csvTable, map[int]st
 		ys = append(slices.Clone(ys), x)
 	}
 	given := map[int]string{}
-	for _, pair := range splitList(pairs) {
+	for _, pair := range namePairs(pairs, t.header) {
 		column, name, ok := strings.Cut(pair, "=")
 		column, name = strings.TrimSpace(column), strings.TrimSpace(name)
 		if !ok || column == "" || name == "" {
@@ -131,6 +131,23 @@ func (t *csvTable) namedAs(x int, ys []int, pairs string) (*csvTable, map[int]st
 	named := t.headed(out.header)
 	named.asRead = out.asRead
 	return named, given, nil
+}
+
+// namePairs is --name's pairs. A piece with no = is more of the name
+// before it, whose comma split it off, temp=Cold, room, and not a pair of
+// its own (t475), but where it is one of columns, given no name.
+func namePairs(pairs string, columns []string) []string {
+	var out []string
+	for _, piece := range splitList(pairs) {
+		word := strings.TrimSpace(piece)
+		if len(out) == 0 || word == "" || strings.Contains(piece, "=") || !strings.Contains(out[len(out)-1], "=") ||
+			slices.ContainsFunc(columns, func(c string) bool { return strings.EqualFold(c, word) }) {
+			out = append(out, piece)
+			continue
+		}
+		out[len(out)-1] += "," + piece
+	}
+	return out
 }
 
 // spaced is a column's name as a chart draws it: its underscores as

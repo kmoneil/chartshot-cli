@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -140,10 +141,21 @@ func (t *csvTable) percentNamed(ys []int, held []string) (*csvTable, string) {
 	return t.withAskedUnit(named, "{value}%"), fmt.Sprintf("%s %s drawn in %%, as %s: --unit names another", listing, plural(len(names), "is", "are"), whose)
 }
 
+// partPercent is a number with a % after it, top 10%.
+var partPercent = regexp.MustCompile(`[0-9]+(?:[.,][0-9]+)?\s?%`)
+
 // saysPercent is whether a column's name says its numbers are percents:
-// a word of it pct, percent or percentage, or a % in it.
+// a word of it pct, percent or percentage, or a % in it, but one that is
+// part of a quantity: slowest 1% (p99) is of milliseconds (t475), where
+// Anteil 2026 % is of percents.
 func saysPercent(name string) bool {
-	if strings.Contains(name, "%") {
+	rest := partPercent.ReplaceAllStringFunc(name, func(s string) string {
+		if v, err := strconv.ParseFloat(strings.Replace(strings.TrimRight(s, "% "), ",", ".", 1), 64); err == nil && v <= 100 {
+			return ""
+		}
+		return s
+	})
+	if strings.Contains(rest, "%") {
 		return true
 	}
 	for _, word := range strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) }) {

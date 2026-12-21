@@ -270,7 +270,7 @@ func (g *grouping) renamed(t *csvTable, xi int, pairs string) (*grouping, *csvTa
 	if strings.TrimSpace(pairs) == "" {
 		rest = []string{pairs}
 	} else {
-		for _, pair := range splitList(pairs) {
+		for _, pair := range namePairs(pairs, slices.Concat(g.measures, g.names, []string{t.header[xi]})) {
 			column, name, _ := strings.Cut(pair, "=")
 			column, name = strings.TrimSpace(column), strings.TrimSpace(name)
 			k, n := slices.Index(g.measures, column), slices.Index(g.names, column)

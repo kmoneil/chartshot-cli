@@ -29,6 +29,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Fixed
 
+- `chartshot csv --name 'temp=Cold, room'` takes the comma as the name's,
+  where it was refused for a second pair.
+- `chartshot csv --log -o x.png` says `--log` wants an axis, where it took
+  `-o` for one and refused x.png as a second file.
+- `chartshot csv` reads a % that is part of a quantity in a column's name
+  (`slowest 1% (p99)`) as no unit: its milliseconds were drawn in %.
 - `chartshot csv --mark` at a gap in one series writes its words where the
   line breaks, with no ring there, which read as a number, and the
   series' name once: `--mark '2026-03=West: no figure'` wrote West twice.
