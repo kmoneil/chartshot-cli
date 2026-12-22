@@ -16,6 +16,9 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot capabilities --keys` says whose the keys are where they are
+  not the object's own: `label.rich`'s are those of each object under a
+  name you make up, and a series' `data`'s are an item's.
 - `chartshot csv` draws more than 100 numbers in order along x, as a
   training's steps, as a line on an axis of numbers where no `--type` is
   given: 2,500 steps were 2,500 bars. `--type bar` draws the bars.

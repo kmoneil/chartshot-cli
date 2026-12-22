@@ -365,6 +365,23 @@ func TestMaxAgeIsKeptByTheClient(t *testing.T) {
 	}
 }
 
+// Whose the keys are is said: an object's own, those of each object under
+// a name the option makes up, or those of a list's items (t507).
+func TestKeysTextSaysWhoseTheKeysAre(t *testing.T) {
+	for _, c := range []struct{ raw, want string }{
+		{`{"path":"title","keys":["text"],"objects":[],"sameAs":null,"byName":false}`, "title reads 1 key:\n  text\n"},
+		{`{"path":"","keys":["title","xAxis"],"objects":[],"sameAs":null}`, "an option's top reads 2 keys:\n  title, xAxis\n"},
+		{`{"path":"series[type=bar].label.rich","keys":["color","fontSize"],"objects":[],"sameAs":null,"byName":true}`,
+			"series[type=bar].label.rich holds objects under names of your own, and each reads 2 keys:\n  color, fontSize\n"},
+		{`{"path":"series[type=pie].data","keys":["name","value"],"objects":[],"sameAs":null,"byName":false}`,
+			"an item of series[type=pie].data, where it is an object, reads 2 keys:\n  name, value\n"},
+	} {
+		if got, err := keysText(json.RawMessage(c.raw)); err != nil || got != c.want {
+			t.Errorf("%s:\n%q, %v\nwant\n%q", c.raw, got, err, c.want)
+		}
+	}
+}
+
 // capabilities --keys PATH lists the keys the object at PATH reads, and
 // those of them that are objects, the paths to ask next (t440): a nested
 // object's keys were found by trial. Its indices are left out, as the

@@ -123,16 +123,26 @@ func keysText(raw json.RawMessage) (string, error) {
 		Keys    []string `json:"keys"`
 		Objects []string `json:"objects"`
 		SameAs  string   `json:"sameAs"`
+		ByName  bool     `json:"byName"`
 	}
 	if err := json.Unmarshal(raw, &k); err != nil {
 		return "", err
 	}
 	var b strings.Builder
-	what := "an option's top"
-	if k.Path != "" {
-		what = k.Path
+	// Whose the keys are: the object's own; or those of each object it
+	// holds under a name the option makes up (rich: {"big": {...}}), or
+	// of each item of a list. Said alike, rich read as an object with a
+	// fontSize of its own (t507).
+	what := k.Path + " reads"
+	switch {
+	case k.Path == "":
+		what = "an option's top reads"
+	case k.ByName:
+		what = k.Path + " holds objects under names of your own, and each reads"
+	case strings.HasSuffix(k.Path, ".data"):
+		what = "an item of " + k.Path + ", where it is an object, reads"
 	}
-	fmt.Fprintf(&b, "%s reads %d %s", what, len(k.Keys), plural(len(k.Keys), "key", "keys"))
+	fmt.Fprintf(&b, "%s %d %s", what, len(k.Keys), plural(len(k.Keys), "key", "keys"))
 	if k.SameAs != "" {
 		fmt.Fprintf(&b, ", %s's", k.SameAs)
 	}
