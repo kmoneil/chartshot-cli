@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.10] - 2026-12-21
+
 ### Added
 
 - Four more diagram themes, as the server draws them: `neo`, `neo-dark`,
