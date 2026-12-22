@@ -12,6 +12,12 @@ notes, and will not publish a version without one (RELEASING.md).
   (`{c:$,.0f}`, `{b:MMM d}`), draw spans from one value to another
   (`"type": "range"`) and draw a chart once for each value of a column
   (`facet`), and which chart suits a plan's tasks or several groups.
+- `chartshot csv --type range` draws each row from one column to another:
+  two of dates as a plan's bars along a time axis, two of numbers as a
+  before and an after, a dot at each and a line between. A table of
+  tasks, starts and ends, with no column of numbers, is drawn as a plan
+  with no `--type` given: csv had nothing to draw of it. `--labels`
+  writes both ends.
 
 ## [0.4.10] - 2026-12-21
 

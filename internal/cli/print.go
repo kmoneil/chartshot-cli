@@ -30,8 +30,9 @@ type printedTable struct {
 	cols []string
 	rows []printedRow
 	// shares is whether its numbers are a likert's, each a share of its
-	// row, which a column's sum, mean, first and last are not of (t302).
-	shares bool
+	// row, which a column's sum, mean, first and last are not of (t302);
+	// dates whether its cells are a plan's dates, which have none (t515).
+	shares, dates bool
 }
 
 type printedRow struct {
@@ -120,6 +121,8 @@ func drawnTable(o obj, x string, loc *time.Location) printedTable {
 			b.boxes(s)
 		case "parallel":
 			b.lines(o, s)
+		case rangeKind:
+			b.spans(o, s)
 		case "heatmap":
 			if keyOf(s, "coordinateSystem") == "calendar" {
 				b.days(s)
@@ -431,6 +434,33 @@ func (b *tableBuilder) lines(o, s obj) {
 			cell, named := v.(string)
 			if !named {
 				cell = cellText(v)
+			}
+			b.put(name, nth, 0, first+c, cell)
+		}
+	}
+}
+
+// spans are a range's: a row for each, under its name up the side, and a
+// column for each end, a date or a number (t515).
+func (b *tableBuilder) spans(o, s obj) {
+	first := len(b.t.cols)
+	for _, end := range []string{"from", "to"} {
+		name, _ := keyOf(objOf(keyOf(s, end)), "name").(string)
+		b.t.cols = append(b.t.cols, cmp.Or(name, end))
+	}
+	names := anyList(keyOf(objOf(keyOf(o, "yAxis")), "data"))
+	timed := keyOf(objOf(keyOf(o, "xAxis")), "type") == "time"
+	b.t.dates = timed
+	for i, e := range anyList(keyOf(s, "data")) {
+		name := strconv.Itoa(i + 1)
+		if i < len(names) {
+			name = fmt.Sprint(names[i])
+		}
+		nth := b.next(name)
+		for c, v := range anyList(valueOf(e)) {
+			cell := cellText(v)
+			if ms, err := strconv.ParseFloat(cell, 64); err == nil && timed {
+				cell = timeLabel(ms, b.loc)
 			}
 			b.put(name, nth, 0, first+c, cell)
 		}
@@ -880,6 +910,9 @@ func (t printedTable) text() string {
 		if cut > 0 && i == printRows/2 {
 			fmt.Fprintf(&b, "... %s more rows, which --json has ...\n", thousands(cut))
 		}
+	}
+	if t.dates {
+		return b.String()
 	}
 	b.WriteString("\n")
 	sum := [][]string{{"", "n", "min", "at", "max", "at", "sum", "mean", "first", "last"}}

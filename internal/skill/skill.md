@@ -631,7 +631,7 @@ render does; the option is then not kept.
   warning, and exit 4; `--gaps` draws such cells as gaps, and
   `--missing -999` a logger's fault values.
 - `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
-  `bar-horizontal`, `scatter`, `pie`, `sankey`, `dependencies`, `roc`, `pr`, `parallel`, `likert`, `waterfall`, `candlestick`, `treemap`, `sparkline` or `number`: `line` along
+  `bar-horizontal`, `scatter`, `pie`, `sankey`, `dependencies`, `roc`, `pr`, `parallel`, `range`, `likert`, `waterfall`, `candlestick`, `treemap`, `sparkline` or `number`: `line` along
   dates, months, years, quarters or times of day; else `bar`. A scatter
   needs numbers along x, and a pie draws one column. A sankey reads a
   row a flow: from, to, value (`-x`, `--to`, `-y`); a colour is a
@@ -640,7 +640,10 @@ render does; the option is then not kept.
   `pr` read a label (`-x`) and a score a model (`-y`), AUC or AP by
   each; `--positive NAME` where labels are not 0/1 or true/false.
   `parallel` draws a row a line across `-y`'s columns, coloured by the
-  last; `--log lr,decay` names its log axes.
+  last; `--log lr,decay` names its log axes. `range` draws each row
+  from one column to another: a table of tasks, starts and ends is a
+  plan's bars along the dates, with no `--type` too; `-y before,after`
+  of numbers is dots joined. `--labels` writes both ends.
 - A row a thing (an answer, an order): `--count` draws how many rows
   each name along x has (`--by COLUMN`, a series for each name in a
   second column); `--sum` adds up each name's rows, `--mean` averages,
@@ -755,8 +758,8 @@ example to start from.
 | The reader must see | Draw | Start from |
 |---|---|---|
 | how something changed over time | a line; steps for a value that jumps; a bump chart for ranks | `line`, `line-steps`, `line-bump` |
-| two times compared, item by item | a slope, or dumbbells; arrows for the change alone | `line-slope`, `range-dumbbell`, `range-arrows` |
-| a plan's tasks, each from a day to a day | bars along a time axis | `range` |
+| two times compared, item by item | a slope, or dumbbells (`csv --type range`); arrows for the change alone | `line-slope`, `range-dumbbell`, `range-arrows` |
+| a plan's tasks, each from a day to a day | bars along a time axis (`csv plan.csv`) | `range` |
 | the same measure for each of several groups | small multiples on one scale (`csv --split`) | `line-multiples` |
 | a trend in a table cell or a line of text | a sparkline (`csv --type sparkline -d DIR`: one a column); its total as a tile, `--type number` (200 wide to its 240: `-w 240` on both) | `sparkline` |
 | amounts compared | bars, sorted largest first unless the order means something (sideways, `inverse: true` on the category axis puts the first on top) | `bar`, `bar-horizontal` for long names |

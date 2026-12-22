@@ -44,6 +44,7 @@ var kindNames = map[string]string{
 	"sankey":         "Sankey chart",
 	"treemap":        "Treemap",
 	"likert":         "Likert chart",
+	rangeKind:        "Range chart",
 }
 
 // describe is what p's chart shows, its series named names as drawn:

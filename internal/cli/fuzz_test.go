@@ -95,6 +95,10 @@ func FuzzCSV(f *testing.F) {
 	f.Add([]byte("years,role,score\n0,a,4\n2,b,5\n7,a,6\n12,b,9\n"), uint32(1<<7|1<<21|1<<10|1<<16), "-1,3", "score", "")
 	// A file of tabs whose first column has no name and nothing in it.
 	f.Add([]byte("\t0\n\t0"), uint32(8192), "0", "0", "0")
+	// A plan, drawn with no --type; and one with a blank end (t515).
+	f.Add([]byte(plan), uint32(0), "", "", "")
+	f.Add([]byte("start,end,task\n2026-01-05,,A\n2026-01-19,2026-02-09,B\n"), uint32(1<<16), "", "", "")
+	f.Add([]byte("page,before,after\n/docs,$420,$120\n/home,$1380,$180\n"), uint32(1<<23|1<<16), "", "", "")
 	// A mark on panels along numbers (t482).
 	f.Add([]byte(",0,0\n0,,0\n0,0,"), uint32(4194425), "", "", "0")
 	f.Fuzz(func(t *testing.T, data []byte, opts uint32, x, y, title string) {
@@ -114,6 +118,10 @@ func FuzzCSV(f *testing.F) {
 		// label may be a period's, and a time a period's start. --by
 		// once wrote a value in among them (t90).
 		labels, times := xValues(t, option)
+		if fuzzSpans(t, args, option, dates) {
+			// A name cut short is no cell.
+			labels = slices.DeleteFunc(labels, func(l string) bool { return strings.HasSuffix(l, "…") })
+		}
 		fuzzMarks(t, args, option, labels, times)
 		if n := int(opts>>4) & 7; n > 0 && n <= len(periods) {
 			labels = slices.DeleteFunc(labels, periodLabel.MatchString)
@@ -147,6 +155,37 @@ func FuzzCSV(f *testing.F) {
 			t.Errorf("csv %q says %q of the rows around the table, and csv %q says %q", args, around, plain, aroundOf(n))
 		}
 	})
+}
+
+// fuzzSpans is whether option is a range (t515), whose starts along a
+// time axis are then one column's dates, and its ends one's.
+func fuzzSpans(t *testing.T, args []string, option []byte, dates []map[float64]bool) bool {
+	t.Helper()
+	var o struct {
+		XAxis  json.RawMessage
+		Series []struct {
+			Type string
+			Data [][2]*float64
+		}
+	}
+	if json.Unmarshal(option, &o) != nil || len(o.Series) != 1 || o.Series[0].Type != rangeKind {
+		return false
+	}
+	if xs := axesOf(t, o.XAxis); len(xs) != 1 || xs[0].Type != "time" {
+		return true
+	}
+	for end := range 2 {
+		var at []float64
+		for _, pair := range o.Series[0].Data {
+			if pair[end] != nil {
+				at = append(at, *pair[end])
+			}
+		}
+		if !oneColumnHolds(dates, at) {
+			t.Errorf("csv %q: a range's ends %v are not one column's dates", args, at)
+		}
+	}
+	return true
 }
 
 // fuzzMarks checks --mark's marks in option (t144): each stands at a
@@ -249,6 +288,9 @@ var fuzzCSVFlags = []struct {
 	{"--ranges", 21, 1, nil, "x"},
 	// --mark takes the title's string, which seeds give as marks (t144).
 	{"--mark", 22, 1, nil, "title"},
+	// The last --type given wins, and the first's field has no room for
+	// this one (t515).
+	{"--type", 23, 1, []string{rangeKind}, ""},
 }
 
 // rangeLabel is a label --ranges writes: 0–2, 11+, under 3, 1 to 5, 5
@@ -426,6 +468,10 @@ func xValues(t *testing.T, option []byte) (labels []string, times []float64) {
 		}
 	}
 	for _, s := range o.Series {
+		if s.Type == rangeKind {
+			// Its points are its two ends, of two columns (fuzzSpans).
+			continue
+		}
 		for _, item := range s.Data {
 			var x struct{ Name string }
 			var point []any

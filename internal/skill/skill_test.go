@@ -149,9 +149,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// labels at chosen values and a legend's entries as drawn (t484),
 	// 58,500 since a flowchart on a grid and four diagram themes (t510),
 	// 58,650 since a run of numbers is a line (t482), 59,900 since a
-	// label's formats, spans (range) and a chart a group (facet) (t511).
-	if len(Text) > 59_900 {
-		t.Errorf("the guide is %d bytes, past its 59,900", len(Text))
+	// label's formats, spans (range) and a chart a group (facet) (t511),
+	// 60,200 since csv --type range (t515).
+	if len(Text) > 60_200 {
+		t.Errorf("the guide is %d bytes, past its 60,200", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

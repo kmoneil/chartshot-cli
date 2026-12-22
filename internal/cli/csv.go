@@ -38,16 +38,16 @@ var csvTasks = []Task{
 	{"dates", "dates and labels along x, a time's zone, a window", "--dates, --tz, --since, --until"},
 	{"numbers", "numbers as a spreadsheet writes them", "--decimal"},
 	{"numbers", "the value axis's ends, as a score's scale", "--max, --min, --from-zero, --log"},
-	{"numbers", "a column multiplied, a rate made a count, an index", "--scale, --rebase, --drawdown, --change"},
+	{"numbers", "a column multiplied, a rate as a count, an index", "--scale, --rebase, --drawdown, --change"},
 	{"gaps", "cells that are not numbers, or a fault's, as gaps", "--gaps, --missing"},
 	{"long", "a series for each name in a long table", "--by"},
 	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, --median, -n, --ranges, --spread, --points"},
-	{"every", "dates put into months, weeks or days, lows and highs", "--every, --last, --low-high"},
+	{"every", "dates put into months, weeks, days; lows, highs", "--every, --last, --low-high"},
 	{"every", "a noisy series as its rolling mean", "--rolling"},
-	{"names", "a series named, a title and a subtitle, the alt text", "--name, --title, --subtitle, --footnote"},
+	{"names", "a series named, a title, a subtitle, the alt text", "--name, --title, --subtitle, --footnote"},
 	{"ratio", "one column as a percent of another, an order", "--ratio, --sort"},
 	{"top", "the largest kept, the rest added into Other", "--top"},
-	{"heatmap", "cells coloured by their numbers, a calendar of days", "--type heatmap, --type calendar, --colors"},
+	{"heatmap", "cells coloured by number, a calendar of days", "--type heatmap, --type calendar, --colors"},
 	{"likert", "a survey's answers as shares", "--type likert, --totals"},
 	{"waterfall", "steps up and down from a start to a total", "--type waterfall"},
 	{"candles", "a broker's prices as candles, volume under them", "--type candlestick"},
@@ -64,6 +64,7 @@ var csvTasks = []Task{
 	{"sankey", "flows from name to name, or what depends on what", "--type sankey, dependencies"},
 	{"curves", "how well scores tell two labels apart", "--type roc, --type pr, --positive"},
 	{"parallel", "each row a line across many columns, a sweep", "--type parallel, --log"},
+	{"range", "a plan's tasks, start to end; a before and after", "--type range"},
 	{"treemap", "paths and their sizes, as boxes in boxes (du)", "--type treemap"},
 	{"draw", "the image or its text, in the one call", "-o, --txt, --ansi, --theme, --bg, --dark, --html, --plays"},
 }
@@ -88,7 +89,7 @@ var csvCommand = Command{
 		"numbers (a total that does not match, a gap), then how the file was\n" +
 		"read. Unless it draws, nothing is sent: it needs no network.",
 	Tasks: csvTasks,
-	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "candles", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "curves", "parallel", "treemap", "draw"},
+	Parts: []string{"file", "dates", "numbers", "gaps", "long", "count", "every", "names", "ratio", "top", "heatmap", "likert", "waterfall", "candles", "target", "interval", "mark", "emphasis", "over", "settings", "columns", "print", "tiles", "split", "sankey", "curves", "parallel", "range", "treemap", "draw"},
 	More: "The file:\n" +
 		"A table written another way is read too, and stderr says as what:\n" +
 		"JSON, a list of objects (a row each, their keys the columns), a list\n" +
@@ -582,6 +583,23 @@ var csvCommand = Command{
 		"runs about its own numbers; --log lr,decay draws those on a log scale.\n" +
 		"A row with a blank cell is left out, and stderr names it by its x.\n" +
 		"\n" +
+		"Starts and ends (--type range):\n" +
+		"--type range draws each row from one column to another, a line each,\n" +
+		"the first at the top. Two columns of dates are a plan: a bar from\n" +
+		"each task's start to its end along the dates, drawn with no --type\n" +
+		"too where the file has no column of numbers:\n" +
+		"\n" +
+		"    chartshot csv plan.csv --title 'The rollout waits on billing' -o plan.png\n" +
+		"\n" +
+		"Two columns of numbers are a before and an after: a dot at each, a\n" +
+		"line between. -y names the two, the start first (-y start,end), where\n" +
+		"the file has more; --labels writes the dates past each bar, or the\n" +
+		"numbers beside the dots. A row with a blank end keeps its name and\n" +
+		"draws no bar, and stderr names it, and the line of an end before its\n" +
+		"start. An arrow from the one to the other is --set\n" +
+		"'series[0].shape=arrow'; the widest first is --set\n" +
+		"'series[0].sort=gap' --set 'series[0].sortOrder=asc'.\n" +
+		"\n" +
 		"Paths and sizes (--type treemap):\n" +
 		"--type treemap reads a row for each path, split at /, and its size:\n" +
 		"-x is the paths (the first column with a / in it), -y the sizes (the\n" +
@@ -624,7 +642,7 @@ var csvCommand = Command{
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given); COLUMN:PART a part of its times, hour, weekday, month or year")
 		var y, name, ratio, highlight, order, ranges listFlag
 		fs.Var(&y, "y", "the `COLUMNS` to draw, comma-separated, or -y again (every one but x that holds numbers when not given)")
-		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day, and for more than 100 numbers in order, as steps; bar otherwise; line-stacked is filled areas, one on another)")
+		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day, and for more than 100 numbers in order, as steps; range for two columns of dates and none of numbers, a plan; bar otherwise; line-stacked is filled areas, one on another)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, played as .gif or .apng, or as text .txt (.ansi in colour)")
 		draw := bindCSVDraw(fs)
@@ -830,7 +848,7 @@ var csvCommand = Command{
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.dependenciesMistake(), ask.curvesMistake(), ask.parallelMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
+			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.dependenciesMistake(), ask.curvesMistake(), ask.parallelMistake(), ask.rangeMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.sparklineMistake(); bad != "" {
@@ -845,7 +863,7 @@ var csvCommand = Command{
 			}
 			switch {
 			case *print:
-				return table.looked(printed(rep, printedX(*kind, *by, *x, table.header[0])))
+				return table.looked(printed(rep, printedX(*kind, *by, *x, cmp.Or(table.xAsked(ask.planned(table)), table.header[0]))))
 			case rep.Error != nil:
 				return rep
 			case drawn:
@@ -913,7 +931,7 @@ func writeOption(out string, rep report.Report) report.Report {
 
 // csvTypes is what --type takes: the forms a table of columns draws as,
 // each the style of the example of its name.
-var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "calendar", "sankey", dependencyKind, rocKind, prKind, parallelKind, "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
+var csvTypes = []string{"line", "bar", "stacked-bars", "line-stacked", "bar-horizontal", "scatter", "pie", "heatmap", "calendar", "sankey", dependencyKind, rocKind, prKind, parallelKind, rangeKind, "likert", "waterfall", "candlestick", "treemap", "sparkline", "number"}
 
 // palette is the site's series colours, in order: the guide's (`chartshot
 // skill choose`), checked to stay apart for colour-blind readers. The
@@ -1992,7 +2010,22 @@ func fromCSV(t *csvTable, ask csvAsk) report.Report {
 	if bad != nil {
 		return *bad
 	}
-	return fromTable(t, ask)
+	return fromTable(t, ask.planned(t))
+}
+
+// ownForm is t drawn as a type whose rows are not numbers along x, each
+// made by a function of its own, and whether ask's is one.
+func (t *csvTable) ownForm(xi int, ask csvAsk, around string, readNotes []string) (report.Report, bool) {
+	if ask.kind == rangeKind {
+		return t.span(xi, ask, around, readNotes), true
+	}
+	draw, ok := map[string]func(int, csvAsk, string, []string) report.Report{
+		"sankey": t.sankey, dependencyKind: t.dependencies, rocKind: t.curves, prKind: t.curves, parallelKind: t.parallel, "treemap": t.treemap,
+	}[ask.kind]
+	if !ok {
+		return report.Report{}, false
+	}
+	return draw(xi, ask, around, append(readNotes, unlocalised(ask)...)), true
 }
 
 // fromTable is fromCSV of a table whose columns ask names.
@@ -2023,17 +2056,8 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	readNotes = slices.Concat(readNotes, t.clockNotes(), scaled)
 	// A calendar's rows put into days where they are more than one a day.
 	ask = ask.calendarDays(t, xi)
-	switch ask.kind {
-	case "sankey":
-		return t.sankey(xi, ask, around, append(readNotes, unlocalised(ask)...))
-	case dependencyKind:
-		return t.dependencies(xi, ask, around, append(readNotes, unlocalised(ask)...))
-	case rocKind, prKind:
-		return t.curves(xi, ask, around, append(readNotes, unlocalised(ask)...))
-	case parallelKind:
-		return t.parallel(xi, ask, around, append(readNotes, unlocalised(ask)...))
-	case "treemap":
-		return t.treemap(xi, ask, around, append(readNotes, unlocalised(ask)...))
+	if rep, ok := t.ownForm(xi, ask, around, readNotes); ok {
+		return rep
 	}
 	// All the rows there were, whatever they are put into below; less
 	// those with no name to be counted under.

@@ -733,6 +733,8 @@ func (t *csvTable) sizeColumn(xi int, ask csvAsk) (int, []report.Warning, *repor
 // column of paths: as du writes them, after the sizes.
 func (t *csvTable) xAsked(ask csvAsk) string {
 	switch {
+	case ask.kind == rangeKind && ask.x == "":
+		return t.planNames()
 	case ask.kind == "treemap" && ask.x == "":
 		return t.pathColumn()
 	case curveKind(ask.kind) && ask.x == "":

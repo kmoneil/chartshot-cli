@@ -124,3 +124,7 @@ four|steps-runs|steps.csv --by run -y train_loss
 four|steps-panels|steps.csv --by run -y train_loss,val_loss
 four|steps-panels-mark|steps.csv --by run -y train_loss,val_loss --mark 600=warm
 four|steps-panels-log|steps.csv --by run -y train_loss,val_loss --log y
+four|plan|plan.csv
+four|plan-labels|plan.csv --labels --title Plan
+four|plan-pages|pages.csv --type range
+four|plan-pages-labels|pages.csv --type range --labels --title Pages
