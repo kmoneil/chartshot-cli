@@ -308,7 +308,8 @@ image shows, and it reads back. Bars fill with a pattern a series and
 lines draw in braille, told apart in the legend; the last line is the
 mark. `--cols` is its width, 40 to 200 (80); `--rows` its height (kept
 to `-w` by `-h` when not given); `--ascii` keeps to ASCII. `--ansi` is
-it in colour, for a terminal (`.ansi`). Text leaves turned labels out,
+it in colour, for a terminal (`.ansi`). Text leaves out turned labels,
+and those that fall past its rows (more `--rows`, or `grid.bottom`),
 with a warning, so a chart clean as a PNG may exit 4: `validate --txt`
 says so first.
 
@@ -754,7 +755,9 @@ example to start from.
 | The reader must see | Draw | Start from |
 |---|---|---|
 | how something changed over time | a line; steps for a value that jumps; a bump chart for ranks | `line`, `line-steps`, `line-bump` |
-| two times compared, item by item | a slope, or dumbbells | `line-slope`, `range-dumbbell` |
+| two times compared, item by item | a slope, or dumbbells; arrows for the change alone | `line-slope`, `range-dumbbell`, `range-arrows` |
+| a plan's tasks, each from a day to a day | bars along a time axis | `range` |
+| the same measure for each of several groups | small multiples on one scale (`csv --split`) | `line-multiples` |
 | a trend in a table cell or a line of text | a sparkline (`csv --type sparkline -d DIR`: one a column); its total as a tile, `--type number` (200 wide to its 240: `-w 240` on both) | `sparkline` |
 | amounts compared | bars, sorted largest first unless the order means something (sideways, `inverse: true` on the category axis puts the first on top) | `bar`, `bar-horizontal` for long names |
 | above or below zero, or a target | bars both ways from the line; a bullet for one value | `bar-diverging`, `bar-bullet` |
@@ -764,7 +767,7 @@ example to start from.
 | answers on a scale, agree to disagree | bars stacked both ways from the middle | `bar-likert` |
 | how two measures go together | a scatter; bubbles for a third | `scatter`, `scatter-groups`, `scatter-bubbles` |
 | how values spread | a histogram for one set; boxplots or violins to compare sets; a beeswarm to show every point | `bar-histogram`, `boxplot`, `violin`, `scatter-beeswarm` |
-| a value and the range around it | bars with error bars; a forest plot | `bar-error`, csv's --low |
+| a value and the range around it | bars with error bars; a forest plot; from the low to the high alone | `bar-error`, csv's --low, `range-columns` |
 | a value for each cell of a grid, or each day | a heatmap with its scale, or a calendar (`csv --type calendar`) | `heatmap-scale`, `calendar` |
 | a value for each country or state | a shaded map (world, USA, europe); a tile map, a square each | `map`, `heatmap-tiles` |
 | routes between places | lines, on a map or not | `map-routes`, `lines` |
@@ -851,6 +854,20 @@ An option is a JSON object. Most charts need only these keys:
   leaves them out.
 - A label on one point: write that point's value as an object,
   `{"value": 872, "label": {"show": true}}`, among the plain numbers.
+- A number or a date in a label takes a format after a colon:
+  `"formatter": "{c:$,.0f}"` writes 1240.5 as $1,241, `{c:.1%}` 0.125
+  as 12.5%, `{c:.2s}` 1.2k, `{b:MMM d}` a date as Jan 5, and an axis's
+  `{value:$,.2s}` $1.2k. Or an object: `{"style": "currency",
+  "currency": "EUR"}`. `--locale de` writes them its way, 1.240,50 €.
+  The label then follows its value, where text written out does not.
+- `"type": "range"` draws spans, each item `[from, to]` on a category
+  axis: `"shape"` `bar` (a plan's tasks, the other axis a time axis),
+  `dot` (before and after) or `arrow`. A label's `{@from:MMM d}` and
+  `{@to:MMM d}` are its ends.
+- `"facet": {"by": "region"}` beside a `dataset` draws the chart once
+  for each of that column's values, on one scale: write one x axis, one
+  y axis and the series as for one panel. `"columns": 3` is the most
+  side by side, `"scales": "free"` a scale each.
 - Text of two lines (`"North\nregion"` in a name, label or title) sets
   them as close as its size, 12 px apart at 12 px type, tight in CJK:
   `"lineHeight": 17` beside it (an `axisLabel`, a `label`, a title's
@@ -924,7 +941,7 @@ An option written as JavaScript for the reference: make it JSON
 functions), and its keys carry as they are. `validate` names each key
 not read by its path, which is also how to learn what a series, a
 label or a `markPoint` takes. A formatter function becomes a template
-(`"{b}: {c}"`; an axis's `"${value}"`, a time axis's `"{d} {MMM}"`), or
+(`"{b}: {c:,}"`; an axis's `"${value}"`, a time axis's `"{d} {MMM}"`), or
 on one point its text: `{"value": 1200, "label": {"show": true,
 "formatter": "1,200"}}`. A custom series becomes `graphic` shapes
 (`rect`, `circle`, `line`, `polygon`) or a `markArea`; a map of its

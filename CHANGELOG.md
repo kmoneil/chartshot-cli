@@ -6,6 +6,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- The guide says how to write a label's number or date to a format
+  (`{c:$,.0f}`, `{b:MMM d}`), draw spans from one value to another
+  (`"type": "range"`) and draw a chart once for each value of a column
+  (`facet`), and which chart suits a plan's tasks or several groups.
+
 ## [0.4.10] - 2026-12-21
 
 ### Added

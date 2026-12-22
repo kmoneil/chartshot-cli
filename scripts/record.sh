@@ -139,8 +139,12 @@ record render_warnings /v1/chart    "{\"option\":$flawed,\"width\":160,\"height\
 record render_svg      /v1/chart    "{\"option\":$bars,\"width\":160,\"height\":100,\"format\":\"svg\",\"pixelRatio\":2,\"theme\":\"dark\",\"background\":\"transparent\"}"
 # The chart as text, plain and in colour, at the default size: 40
 # columns, and the rows that keep 600 by 400's aspect, or 10 asked.
-record render_txt      /v1/chart    "{\"option\":$bars,\"format\":\"txt\",\"columns\":40}"
-record render_ansi     /v1/chart    "{\"option\":$bars,\"format\":\"ansi\",\"columns\":40,\"rows\":10}"
+# A row is 30 pixels or more there, so the grid leaves 60 under the plot:
+# in 20 the labels under the bars fell past the last row, which the
+# server warns of (W1308).
+printed='{"grid":{"top":30,"bottom":60},"xAxis":{"type":"category","data":["a","b","c"]},"yAxis":{"splitNumber":2},"series":[{"type":"bar","data":[3,1,2]}]}'
+record render_txt      /v1/chart    "{\"option\":$printed,\"format\":\"txt\",\"columns\":40}"
+record render_ansi     /v1/chart    "{\"option\":$printed,\"format\":\"ansi\",\"columns\":40,\"rows\":10}"
 # The chart's entry played, as a GIF that plays once and as an animated
 # PNG; and checked as a GIF on a transparent ground, which warns that
 # its soft edges are cut hard.
