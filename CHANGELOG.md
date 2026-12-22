@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.11] - 2026-12-22
+
 ### Added
 
 - The guide says how to write a label's number or date to a format
