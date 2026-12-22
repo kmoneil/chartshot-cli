@@ -691,8 +691,9 @@ render does; the option is then not kept.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
   day first, `05.01.2026`, `01.2026`, with slashes as a day past 12 says
   or `--dates month-first`; zoned times in UTC or `--tz Europe/Berlin`) put a
-  line or bars on a time axis, in date order. Else x is labels, in
-  the file's order. `-x when:hour` (`weekday`, `month`, `year`; `--by`
+  line or bars on a time axis, in date order. Past 100 numbers in order
+  (a training's steps) are a line on an axis of numbers, as with `--type
+  line`. Else x is labels, in the file's order. `-x when:hour` (`weekday`, `month`, `year`; `--by`
   too) is a part of each time: when people work, `--count --type heatmap`;
   months' returns by year, of columns date and close, `-x date:month --by
   date:year -y close --every month --last --change --type heatmap`.

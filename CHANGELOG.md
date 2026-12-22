@@ -16,6 +16,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv` draws more than 100 numbers in order along x, as a
+  training's steps, as a line on an axis of numbers where no `--type` is
+  given: 2,500 steps were 2,500 bars. `--type bar` draws the bars.
+- `--split`'s panels, and a panel for each name of a long table, draw a
+  line along numbers on an axis of numbers, as one plot does, and take
+  `--log x`. They were along names, most of which had no room.
 - The built-in examples follow the server of 2026-12-21: `range`,
   `range-dumbbell`, `range-arrows` and `range-columns` draw spans from
   one value to another, `line-multiples` is one small chart a region from

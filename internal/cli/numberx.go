@@ -18,9 +18,65 @@ import (
 // an axis on a log scale, for a loss that falls from 2.3 to 0.01.
 
 // valueX is whether x is an axis of numbers: a line along a column of
-// numbers, not --split's panels, which are drawn along names.
+// numbers, in one plot or in panels. Panels of 1,575 steps were along
+// their names, 1,551 of which the server said it left out (t482).
 func (p csvPlot) valueX() bool {
-	return p.xKind == "numbers" && p.kind == "line" && !p.split && p.groups == nil
+	return p.xKind == "numbers" && p.kind == "line"
+}
+
+// maxNumberBars is the most numbers in order along x that csv draws as
+// bars where no --type is given: past it a bar is a few pixels at 600
+// wide, and the numbers are a run, a training's steps.
+const maxNumberBars = 100
+
+// runKind is kind, or a line for bars that csv chose along more than
+// maxNumberBars numbers, each over the one before: 2,500 steps of a loss
+// were 2,500 bars (t482). Not where what was asked for is of bars, a
+// name picked out or the rows in their numbers' order, nor for ids out
+// of order, along which a line says nothing.
+func (a csvAsk) runKind(kind string, t *csvTable, xi int) string {
+	if kind != "bar" || a.kind != "" || len(t.rows) <= maxNumberBars || t.xKind(xi) != "numbers" ||
+		a.grouped() || a.target+a.limit+a.sort != "" || len(a.highlight) > 0 || a.top != 0 {
+		return kind
+	}
+	before := math.Inf(-1)
+	for _, row := range t.rows {
+		x, gap, ok := t.cell(xi, strings.TrimSpace(row[xi]))
+		if !ok || gap || x <= before {
+			return kind
+		}
+		before = x
+	}
+	return "line"
+}
+
+// numbersSpan is where the axis of numbers of --split's panels begins
+// and ends, the same in each: round numbers about x's, or on a
+// logarithmic one the powers of ten either side.
+func (p csvPlot) numbersSpan() (low, high float64) {
+	if p.logs("x") {
+		return p.t.logScale([]int{p.xi})
+	}
+	xs := make([]float64, len(p.t.rows))
+	for r, row := range p.t.rows {
+		xs[r], _, _ = p.t.cell(p.xi, strings.TrimSpace(row[p.xi]))
+	}
+	return lineSpan([][]float64{xs}, true)
+}
+
+// panelNumbers is panel n's axis of numbers along x, of panels laid out
+// as l, from low to high: side by side, about one label for every 60
+// pixels of a panel.
+func (p csvPlot) panelNumbers(n int, l panels, low, high float64) obj {
+	x := obj{{"type", "value"}, {"gridIndex", n}}
+	if low < high {
+		x = append(x, kv{"min", low}, kv{"max", high})
+	}
+	x = append(x, kv{"splitLine", obj{{"show", false}}})
+	if l.cols > 1 {
+		x = append(x, kv{"splitNumber", max(2, l.wide/60)}, kv{"axisLabel", obj{{"hideOverlap", true}}})
+	}
+	return x
 }
 
 // numberPairs is column i's numbers beside x's, each point [x, y].

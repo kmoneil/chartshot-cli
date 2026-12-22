@@ -120,3 +120,7 @@ four|evals-joined|evals.csv --type line
 four|evals-split|evals.csv --type line --split
 four|failures-hours|failures.csv -x time --by service -y requests --type heatmap
 four|prices-grid|prices.csv -x date:month --by date:year -y close --every month --last --change --type heatmap --labels
+four|steps-runs|steps.csv --by run -y train_loss
+four|steps-panels|steps.csv --by run -y train_loss,val_loss
+four|steps-panels-mark|steps.csv --by run -y train_loss,val_loss --mark 600=warm
+four|steps-panels-log|steps.csv --by run -y train_loss,val_loss --log y

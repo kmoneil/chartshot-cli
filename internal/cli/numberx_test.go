@@ -123,3 +123,88 @@ func TestCSVLogAxesOnPanels(t *testing.T) {
 		t.Errorf("small multiples: %s", jsonOf(y))
 	}
 }
+
+// More than 100 numbers in order along x are a line on an axis of
+// numbers where no --type is given (t482), and bars where there are
+// fewer, where they are out of order, as ids are, and where what is
+// asked for is of bars.
+func TestCSVDrawsARunOfNumbersAsALine(t *testing.T) {
+	steps := func(n int, at func(int) int) string {
+		var b strings.Builder
+		b.WriteString("step,loss,val\n")
+		for i := range n {
+			fmt.Fprintf(&b, "%d,%d,%d\n", at(i), i%9+1, i%7+1)
+		}
+		return b.String()
+	}
+	tens := func(i int) int { return 10 * i }
+	for _, c := range []struct {
+		name, csv string
+		args      []string
+		kind, x   string
+	}{
+		{"101 steps", steps(101, tens), nil, "line", "value"},
+		{"100 steps", steps(100, tens), nil, "bar", "category"},
+		{"--type bar", steps(101, tens), []string{"--type", "bar"}, "bar", "category"},
+		{"ids", steps(101, func(i int) int { return i * 7919 % 10007 }), nil, "bar", "category"},
+		{"a step twice", steps(101, func(i int) int { return i / 2 }), nil, "bar", "category"},
+		{"--sort", steps(101, tens), []string{"-y", "loss", "--sort", "desc"}, "bar", "category"},
+		{"--highlight", steps(101, tens), []string{"-y", "loss", "--highlight", "500"}, "bar", "category"},
+	} {
+		o := chartOf(optionOf(t, csvIn(c.csv, c.args...)))
+		if kind, x := path(t, o, "series", 0, "type"), path(t, o, "xAxis", "type"); kind != c.kind || x != c.x {
+			t.Errorf("%s: %v along %v, want %s along %s", c.name, kind, x, c.kind, c.x)
+		}
+	}
+}
+
+// Panels of lines along numbers are on axes of numbers, all from and to
+// the same round ones, their data pairs, a mark at its number; and --log
+// x has them on powers of ten (t482). They were along names, and the
+// server left out 1,551 of 1,575 (W1210).
+func TestCSVPanelsAlongNumbersHaveAnAxisOfThem(t *testing.T) {
+	long := "step,run,loss,val\n"
+	for _, run := range []string{"a", "b"} {
+		for i := range 30 {
+			// b stops short: its panel's axis is a's all the same.
+			if run == "a" || i < 20 {
+				long += fmt.Sprintf("%d,%s,%d,%d\n", 100*i+1, run, i%9+1, i%7+1)
+			}
+		}
+	}
+	wide := "step,a,b\n1,2,3\n30,3,4\n900,4,5\n"
+	for _, c := range []struct {
+		name, csv string
+		args      []string
+		axis      string
+	}{
+		{"--by, two measures", long, []string{"--by", "run", "-y", "loss,val", "--type", "line"}, `"max":3000,"min":0,"splitLine":{"show":false},"type":"value"}`},
+		{"--split", wide, []string{"--split", "--type", "line"}, `"max":1000,"min":0,"splitLine":{"show":false},"type":"value"}`},
+		{"--log x", wide, []string{"--split", "--type", "line", "--log", "x"}, `"max":1000,"min":1,"splitLine":{"show":false},"type":"log"}`},
+	} {
+		r := csvIn(c.csv, c.args...)
+		o := chartOf(optionOf(t, r))
+		for n := range 2 {
+			if got := jsonOf(path(t, o, "xAxis", n)); !strings.HasSuffix(got, c.axis) {
+				t.Errorf("%s: panel %d's axis %s, want %s", c.name, n, got, c.axis)
+			}
+		}
+		if first := jsonOf(path(t, o, "series", 0, "data", 0)); !strings.HasPrefix(first, "[1,") {
+			t.Errorf("%s: a point %s, want [step, number]", c.name, first)
+		}
+		if !strings.Contains(r.stderr, "by step (numbers, each at its place; a panel ") {
+			t.Errorf("%s: %s", c.name, r.stderr)
+		}
+	}
+	o := chartOf(optionOf(t, csvIn(wide, "--split", "--type", "line", "--mark", "30=warm")))
+	for n := range 2 {
+		if got := path(t, o, "series", n, "markLine", "data", 0, "xAxis"); got != 30.0 {
+			t.Errorf("panel %d's mark at %v, want 30", n, got)
+		}
+	}
+	// Out of the file's order, the points are put in the numbers'.
+	o = chartOf(optionOf(t, csvIn("step,a,b\n30,3,4\n1,2,3\n900,4,5\n", "--split", "--type", "line")))
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != "[[1,2],[30,3],[900,4]]" {
+		t.Errorf("out of order: %s", got)
+	}
+}

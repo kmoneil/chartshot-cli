@@ -93,6 +93,10 @@ func FuzzCSV(f *testing.F) {
 	f.Add([]byte("years,role,score\n0,a,4\n2,b,5\n7,a,6\n12,b,9\n,a,3\n"), uint32(1<<15|1<<20|1<<21), "3,6,11", "", "")
 	f.Add([]byte("years,role,score\n0,a,4\n2,b,5\n7,a,6\n12,b,9\n2.5,a,3\n"), uint32(1<<15|1<<20|1<<21|1<<14|3), "1,2.5", "", "role")
 	f.Add([]byte("years,role,score\n0,a,4\n2,b,5\n7,a,6\n12,b,9\n"), uint32(1<<7|1<<21|1<<10|1<<16), "-1,3", "score", "")
+	// A file of tabs whose first column has no name and nothing in it.
+	f.Add([]byte("\t0\n\t0"), uint32(8192), "0", "0", "0")
+	// A mark on panels along numbers (t482).
+	f.Add([]byte(",0,0\n0,,0\n0,0,"), uint32(4194425), "", "", "0")
 	f.Fuzz(func(t *testing.T, data []byte, opts uint32, x, y, title string) {
 		args := fuzzCSVArgs(opts, map[string]string{"x": x, "y": y, "title": title})
 		asJSON := opts&(1<<8) != 0
@@ -155,13 +159,29 @@ func fuzzMarks(t *testing.T, args []string, option []byte, labels []string, time
 		XAxis any `json:"xAxis"`
 	}
 	var o struct {
+		XAxis  json.RawMessage
 		Series []struct {
+			Data     []json.RawMessage
 			MarkLine struct{ Data []place }   `json:"markLine"`
 			MarkArea struct{ Data [][]place } `json:"markArea"`
 		} `json:"series"`
 	}
 	if err := json.Unmarshal(option, &o); err != nil {
 		t.Fatalf("csv %q: its marks: %v\n%s", args, err, option)
+	}
+	// On an axis of numbers, the places are the numbers of its points, in
+	// one plot and in panels (t482).
+	if xs := axesOf(t, o.XAxis); len(xs) > 0 && (xs[0].Type == "value" || xs[0].Type == "log") {
+		for _, s := range o.Series {
+			for _, item := range s.Data {
+				var point []any
+				if json.Unmarshal(item, &point) == nil && len(point) == 2 {
+					if x, ok := point[0].(float64); ok {
+						times = append(slices.Clone(times), x)
+					}
+				}
+			}
+		}
 	}
 	first, last := 0.0, -1.0
 	if len(times) > 0 {
@@ -335,13 +355,16 @@ func csvCells(data []byte) (cols []map[string]bool, dates []map[float64]bool, re
 	}
 	r := csv.NewReader(bytes.NewReader(data))
 	r.Comma, _ = delimiter(data)
-	r.TrimLeadingSpace = true
+	// A tab that divides cells is not white space before one, as csv reads
+	// it: an empty first cell was trimmed away with its tab.
+	r.TrimLeadingSpace = r.Comma != '\t'
 	r.FieldsPerRecord = -1
 	records, err := r.ReadAll()
 	if err != nil {
 		return nil, nil, nil
 	}
 	for _, record := range records {
+		leadingTrimmed(record)
 		for c, cell := range record {
 			if c == len(cols) {
 				cols, dates = append(cols, map[string]bool{}), append(dates, map[float64]bool{})

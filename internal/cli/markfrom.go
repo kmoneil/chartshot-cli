@@ -511,7 +511,7 @@ func (p csvPlot) nearMark(o obj, m placed, panel int, beside, wide float64) (lin
 			if !gap {
 				low, top = min(low, v), max(top, v)
 			}
-			if p.timeAxis() && x == m.from.x || !p.timeAxis() && int64(r) == m.from.order {
+			if placed := p.timeAxis() || p.valueX(); placed && x == m.from.x || !placed && int64(r) == m.from.order {
 				here = r
 			}
 		}

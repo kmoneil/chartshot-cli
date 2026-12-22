@@ -153,7 +153,8 @@ var csvCommand = Command{
 		"under --split, --same-scale's from one power of ten to another; --log\n" +
 		"x or xy its x, where that holds numbers. A line along a column of\n" +
 		"numbers (a step, a size) draws each at its place on an axis of\n" +
-		"numbers.\n" +
+		"numbers, every panel's alike; more than 100 of them in order are a\n" +
+		"line with no --type given, and --type bar draws the bars.\n" +
 		"--scale requests_per_min=5 multiplies a column as it is read: a rate\n" +
 		"a minute in rows 5 minutes apart, added up, is then the requests.\n" +
 		"--scale 0.001 alone multiplies every column but x, ms to seconds.\n" +
@@ -623,7 +624,7 @@ var csvCommand = Command{
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given); COLUMN:PART a part of its times, hour, weekday, month or year")
 		var y, name, ratio, highlight, order, ranges listFlag
 		fs.Var(&y, "y", "the `COLUMNS` to draw, comma-separated, or -y again (every one but x that holds numbers when not given)")
-		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day; bar otherwise; line-stacked is filled areas, one on another)")
+		kind := fs.String("type", "", "the chart's `TYPE`: "+strings.Join(csvTypes, ", ")+" (line for dates, months, years or times of day, and for more than 100 numbers in order, as steps; bar otherwise; line-stacked is filled areas, one on another)")
 		title := fs.String("title", "", "the chart's `TITLE` (one series' name when not given)")
 		out := fs.String("o", "", "write the option to `FILE`, .json, in place of stdout (-o - is stdout); or draw it, to a FILE named .png or .svg, played as .gif or .apng, or as text .txt (.ansi in colour)")
 		draw := bindCSVDraw(fs)
@@ -2082,7 +2083,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 		gapAt = t.gapPlace(xi, ys)
 	}
 	xKind := t.xKind(xi)
-	kind := ask.textKind(ask.kindFor(xKind, len(t.rows)), t, xi, ys)
+	kind := ask.textKind(ask.runKind(ask.kindFor(xKind, len(t.rows)), t, xi), t, xi, ys)
 	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind)})...)
 	// Said here, of the file's own cells: --every's table of periods keeps
 	// their numbers and units, and not how else they were written.
@@ -2264,7 +2265,7 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		t, more = t.inDateOrder(xi)
 		notes = append(notes, more...)
 	}
-	if xKind == "numbers" && ask.kind == "line" && !ask.split && ask.sort == "" && !ask.grouped() {
+	if xKind == "numbers" && ask.kind == "line" && ask.sort == "" && !ask.grouped() {
 		var more []string
 		t, more = t.inLineOrder(xi)
 		notes = append(notes, more...)
@@ -4412,7 +4413,7 @@ func roundUp(v float64) float64 {
 }
 
 // panelAxes is each panel's x axis: all alike, on a time axis from the
-// first date to the last, but that the bottom ones alone show their
+// first date to the last, and on one of numbers from and to round ones, but that the bottom ones alone show their
 // labels. Side by side, a time axis's labels are fewer, for the room a
 // panel's width has. Bars lying along x have it up the side, as their y
 // axis (splitOption).
@@ -4423,6 +4424,10 @@ func (p csvPlot) panelAxes(l panels) []any {
 		f, l := span(t.stamps(xi))
 		first, last = f.UnixMilli(), l.UnixMilli()
 	}
+	var low, high float64
+	if p.valueX() {
+		low, high = p.numbersSpan()
+	}
 	labels := t.labels(xi)
 	var xs []any
 	for n := range count {
@@ -4430,10 +4435,12 @@ func (p csvPlot) panelAxes(l panels) []any {
 		switch {
 		case p.timeAxis():
 			x = p.panelTime(n, l, first, last)
+		case p.valueX():
+			x = p.panelNumbers(n, l, low, high)
 		case p.kind == "line":
 			x = append(x, kv{"boundaryGap", false})
 		}
-		if !p.timeAxis() {
+		if !p.timeAxis() && !p.valueX() {
 			degrees, _ := p.nameTurn(nil)
 			if l.cols > 1 {
 				degrees, _ = p.panelTurn(l)
@@ -4451,7 +4458,7 @@ func (p csvPlot) panelAxes(l panels) []any {
 			// In place of a time axis's template: a key once.
 			x = append(x.without("axisLabel"), kv{"axisLabel", obj{{"show", false}}})
 		}
-		if !p.timeAxis() {
+		if !p.timeAxis() && !p.valueX() {
 			x = append(x, kv{"data", labels})
 		}
 		xs = append(xs, x)
