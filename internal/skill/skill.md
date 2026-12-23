@@ -776,7 +776,7 @@ example to start from.
 | how values spread | a histogram for one set; boxplots or violins to compare sets; a beeswarm to show every point | `bar-histogram`, `boxplot`, `violin`, `scatter-beeswarm` |
 | a value and the range around it | bars with error bars; a forest plot; from the low to the high alone | `bar-error`, csv's --low, `range-columns` |
 | a value for each cell of a grid, or each day | a heatmap with its scale, or a calendar (`csv --type calendar`) | `heatmap-scale`, `calendar` |
-| a value for each country or state | a shaded map (world, USA, europe); a tile map, a square each | `map`, `heatmap-tiles` |
+| a value for each country or state | a shaded map (world, USA, europe; `itemStyle.areaColor` grey for no figure, with a `graphic` key); a tile map, a square each | `map`, `heatmap-tiles` |
 | routes between places | lines, on a map or not | `map-routes`, `lines` |
 | stages that narrow | a funnel | `funnel` |
 | one number against its scale | a gauge; rings for a few goals side by side | `gauge`, `bar-rings` |

@@ -8,6 +8,9 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- The guide says how a map shows a region with no figure: grey, by the
+  series' `itemStyle.areaColor`, with a `graphic` key that says so. In
+  the default fill beside a pale low end, none read as a low figure.
 - `chartshot csv --type parallel --highlight 'val_acc >= 0.9'` draws the
   rows past a number on an axis in colour over the rest in grey, the key
   counting each (`>`, `<=` and `<` too): 59 lines on one blue scale hid
