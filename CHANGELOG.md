@@ -8,6 +8,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --type parallel --highlight 'val_acc >= 0.9'` draws the
+  rows past a number on an axis in colour over the rest in grey, the key
+  counting each (`>`, `<=` and `<` too): 59 lines on one blue scale hid
+  the best runs of a sweep.
 - `chartshot csv --every hour` puts a day's log into its hours, 24 bars
   of a row every five minutes: the periods were a day and longer. The
   hours are those of `--tz`'s clock, and where it is set back the hour

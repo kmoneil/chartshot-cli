@@ -68,3 +68,51 @@ func TestCSVParallelMistakes(t *testing.T) {
 		t.Errorf("--log of 0: %+v", r)
 	}
 }
+
+// --highlight picks a parallel chart's rows out by a number on an axis
+// (t503): those at or past it in colour, drawn over the rest in grey,
+// the key counting each. 59 lines on one blue scale hid the runs at
+// 0.90 or better.
+func TestCSVParallelHighlightPicksRowsOut(t *testing.T) {
+	const sweep = "run,lr,depth,score\na,0.1,2,0.95\nb,0.01,4,0.6\nc,0.001,8,0.91\nd,0.01,2,0.7\ne,0.1,8,0.5\n"
+	r := csvIn(sweep, "--type", "parallel", "--highlight", "score >= 0.9")
+	if r.code != 0 || !strings.Contains(r.stderr, "each row a line: the 2 with score >= 0.9 in colour, drawn over the 3 others in grey\n") {
+		t.Fatalf("%+v", r.stderr)
+	}
+	o := chartOf(optionOf(t, r))
+	key := path(t, o, "visualMap").(map[string]any)
+	pieces := key["pieces"].([]any)
+	lit, rest := pieces[0].(map[string]any), pieces[1].(map[string]any)
+	if key["type"] != "piecewise" || key["dimension"] != 2.0 || lit["gte"] != 0.9 || lit["label"] != "score ≥ 0.9 (2)" || lit["color"] != parallelScale[1] ||
+		rest["lt"] != 0.9 || rest["label"] != "the rest (3)" || rest["color"] != parallelRest {
+		t.Errorf("the key: %v", key)
+	}
+	// Those picked out are last, drawn over the rest.
+	data := path(t, o, "series", 0, "data").([]any)
+	var order []string
+	for _, d := range data {
+		order = append(order, d.(map[string]any)["name"].(string))
+	}
+	if got := strings.Join(order, ""); got != "ebdca" {
+		t.Errorf("the rows are drawn in the order %s", got)
+	}
+	// On another axis, and under a value.
+	r = csvIn(sweep, "--type", "parallel", "--highlight", "depth<4")
+	if rest := path(t, chartOf(optionOf(t, r)), "visualMap", "pieces", 1).(map[string]any); rest["gte"] != 4.0 || !strings.Contains(r.stderr, "the 2 with depth < 4 in colour") {
+		t.Errorf("depth < 4: %v\n%s", rest, r.stderr)
+	}
+	for arg, want := range map[string]string{
+		"score >= 2":    "--highlight's score >= 2 picks out none of the 5 rows, and leaves no line apart from the rest: score runs from 0.5 to 0.95",
+		"score > 0":     "picks out every one of the 5 rows",
+		"acc >= 0.9":    "--highlight names `acc`, and it is none of the axes: lr, depth and score",
+		"score is good": "--highlight picks a parallel chart's rows out by a number on an axis, COLUMN >= NUMBER (val_acc >= 0.9; or >, <= or <), and was given `score is good`",
+		"score >= high": "and `high` is no number",
+	} {
+		if r := csvIn(sweep, "--type", "parallel", "--highlight", arg); r.code != exitUsage || !strings.Contains(r.stderr, want) {
+			t.Errorf("%s: exit %d\n%s", arg, r.code, r.stderr)
+		}
+	}
+	if r := csvIn("run,opt,score\na,adam,0.9\nb,sgd,0.5\n", "--type", "parallel", "-y", "opt,score", "--highlight", "opt > 1"); r.code != exitUsage || !strings.Contains(r.stderr, "--highlight compares numbers, and opt is an axis of names") {
+		t.Errorf("an axis of names: %+v", r)
+	}
+}

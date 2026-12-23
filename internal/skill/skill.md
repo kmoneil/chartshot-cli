@@ -643,7 +643,8 @@ render does; the option is then not kept.
   `pr` read a label (`-x`) and a score a model (`-y`), AUC or AP by
   each; `--positive NAME` where labels are not 0/1 or true/false.
   `parallel` draws a row a line across `-y`'s columns, coloured by the
-  last; `--log lr,decay` names its log axes. `range` draws each row
+  last; `--log lr,decay` names its log axes, and `--highlight 'acc >= 0.9'`
+  colours those rows over the rest in grey. `range` draws each row
   from one column to another: a table of tasks, starts and ends is a
   plan's bars along the dates, with no `--type` too; `-y before,after`
   of numbers is dots joined. `--labels` writes both ends.

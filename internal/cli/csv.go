@@ -587,6 +587,9 @@ var csvCommand = Command{
 		"sweep's score: the highest dark and drawn over the rest. Each axis\n" +
 		"runs about its own numbers; --log lr,decay draws those on a log scale.\n" +
 		"A row with a blank cell is left out, and stderr names it by its x.\n" +
+		"--highlight 'val_acc >= 0.9' (or >, <= or <, on any axis of numbers)\n" +
+		"draws the rows past it in colour over the rest in grey, the key\n" +
+		"counting each: the best runs of a sweep, picked out.\n" +
 		"\n" +
 		"Starts and ends (--type range):\n" +
 		"--type range draws each row from one column to another, a line each,\n" +

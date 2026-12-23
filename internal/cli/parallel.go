@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
@@ -43,7 +45,7 @@ func (a csvAsk) parallelMistake() string {
 		flag  string
 	}{
 		{a.split, "--split"}, {a.every != "", "--every"}, {a.name != "", "--name"}, {a.to != "", "--to"},
-		{a.ranges != "" || a.share, "--ranges and --share"}, {a.labels, "--labels"}, {len(a.highlight) > 0, "--highlight"},
+		{a.ranges != "" || a.share, "--ranges and --share"}, {a.labels, "--labels"},
 		{a.target != "" || a.limit != "", "--target and --limit"}, {a.ratio != "", "--ratio"}, {a.sort != "" || a.order != nil, "--sort and --order"},
 		{a.rolling > 0, "--rolling"}, {a.low != "" || a.high != "" || a.lowHigh || a.spread != "" || a.points, "--low, --high, --low-high, --spread and --points"},
 		{a.fromZero, "--from-zero"}, {a.top > 0, "--top"}, {a.everyPoint, "--labels all"}, {a.bounds.given(), "--max and --min"},
@@ -222,7 +224,11 @@ func (t *csvTable) parallel(xi int, ask csvAsk, around string, readNotes []strin
 	if len(rows) == 0 {
 		return *invalidCSV(fmt.Sprintf("%s has no row with a cell on every axis", t.shown), "-y names the columns, each an axis; a row missing one is left out")
 	}
-	o := parallelOption(t, axes, rows, names, ends, ask)
+	pick, bad := t.parallelPicked(axes, rows, ends, ask.highlight)
+	if bad != nil {
+		return *bad
+	}
+	o := parallelOption(t, axes, rows, names, ends, ask, pick)
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
 		return *bad
@@ -238,6 +244,10 @@ func (t *csvTable) parallel(xi int, ask csvAsk, around string, readNotes []strin
 	}
 	summary := fmt.Sprintf("parallel coordinates of %d %s across %d axes (%s), each row a line coloured by its %s, from %s pale to %s dark, the highest drawn over the rest",
 		len(rows), plural(len(rows), "row", "rows"), len(axes), listed(axisNames), last, formatNumber(low), formatNumber(high))
+	if pick != nil {
+		summary = fmt.Sprintf("parallel coordinates of %d %s across %d axes (%s), each row a line: the %d with %s in colour, drawn over the %d others in grey",
+			len(rows), plural(len(rows), "row", "rows"), len(axes), listed(axisNames), pick.lit, pick.said, len(rows)-pick.lit)
+	}
 	notes := nonEmpty([]string{gaps.note(t, xi, axes)})
 	if len(logged) > 0 {
 		notes = append(notes, fmt.Sprintf("%s on a log scale (--log)", listed(logged)))
@@ -279,7 +289,7 @@ func (g parallelGaps) note(t *csvTable, xi int, axes []parallelAxis) string {
 // parallelOption is the option of rows across axes: each axis its
 // column's name, from its numbers' least to their most, or its names;
 // the lines coloured by the last on parallelScale, its key at the right.
-func parallelOption(t *csvTable, axes []parallelAxis, rows []parallelRow, names [][]string, ends [][2]float64, ask csvAsk) obj {
+func parallelOption(t *csvTable, axes []parallelAxis, rows []parallelRow, names [][]string, ends [][2]float64, ask csvAsk, pick *parallelPick) obj {
 	var list []any
 	for k, a := range axes {
 		axis := obj{{"dim", k}, {"name", t.header[a.column]}}
@@ -327,13 +337,119 @@ func parallelOption(t *csvTable, axes []parallelAxis, rows []parallelRow, names 
 	key := obj{{"type", "continuous"}, {"dimension", len(axes) - 1}, {"min", low}, {"max", high},
 		{"right", 12}, {"top", "middle"}, {"calculable", false}, {"text", []any{formatNumber(high), formatNumber(low)}},
 		{"inRange", obj{{"color", parallelScale}}}}
+	right := 110
+	if pick != nil {
+		// --highlight's rows in colour and the rest grey, each counted.
+		key, right = pick.key(len(rows))
+		right = max(right, 110)
+	}
 	if ask.slide {
 		key = append(key, kv{"textStyle", obj{{"fontSize", slideLabel}}})
 	}
 	return append(o,
-		kv{"parallel", obj{{"left", 48}, {"right", 110}, {"top", top}, {"bottom", 28}}},
+		kv{"parallel", obj{{"left", 48}, {"right", right}, {"top", top}, {"bottom", 28}}},
 		kv{"parallelAxis", list},
 		kv{"visualMap", key},
 		kv{"series", []any{obj{{"type", "parallel"}, {"lineStyle", obj{{"width", 1.5}, {"opacity", opacity}}}, {"data", data}}}},
 	)
+}
+
+// parallelPick is --highlight's on a parallel chart (t503): the rows
+// whose number on one axis is past a value, in colour over the rest in
+// grey, COLUMN >= NUMBER. 59 lines on one blue scale hid the 15 runs at
+// 0.90 or better, which a sweep is drawn to find.
+type parallelPick struct {
+	// axis is the axis's place among the axes, op one of >=, >, <= and
+	// <, and said the condition as stderr and the key write it.
+	axis  int
+	op    string
+	value float64
+	said  string
+	// lit is how many rows it picks out.
+	lit int
+}
+
+// parallelRest is the grey of the rows --highlight does not pick out:
+// paler than fadedColour, which is one series' beside a few, where these
+// are most of the lines and lie under the rest.
+const parallelRest = "#c4c8cf"
+
+// pickForm is a condition: a column, a comparison and a number.
+var pickForm = regexp.MustCompile(`^(.+?)\s*(>=|<=|>|<)\s*(\S+)$`)
+
+// pickKeys are, for each comparison, a visual map's piece that holds
+// the rows it picks out, and the one that holds the rest.
+var pickKeys = map[string][2]string{">=": {"gte", "lt"}, ">": {"gt", "lte"}, "<=": {"lte", "gt"}, "<": {"lt", "gte"}}
+
+// has is whether v is picked out.
+func (p *parallelPick) has(v float64) bool {
+	switch p.op {
+	case ">=":
+		return v >= p.value
+	case ">":
+		return v > p.value
+	case "<=":
+		return v <= p.value
+	}
+	return v < p.value
+}
+
+// parallelPicked is what --highlight's condition, given, picks out of
+// rows on axes, the rows it picks put last so that they are drawn over
+// the rest; nil for none given, and the report of one that cannot be
+// read or picks out no row, or every one.
+func (t *csvTable) parallelPicked(axes []parallelAxis, rows []parallelRow, ends [][2]float64, given []string) (*parallelPick, *report.Report) {
+	if len(given) == 0 {
+		return nil, nil
+	}
+	const form = "--highlight picks a parallel chart's rows out by a number on an axis, COLUMN >= NUMBER (val_acc >= 0.9; or >, <= or <)"
+	m := pickForm.FindStringSubmatch(strings.TrimSpace(strings.Join(given, ",")))
+	if m == nil {
+		return nil, csvUsage("%s, and was given `%s`", form, strings.Join(given, ","))
+	}
+	value, err := strconv.ParseFloat(m[3], 64)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+		return nil, csvUsage("%s, and `%s` is no number", form, m[3])
+	}
+	var known []string
+	for _, a := range axes {
+		known = append(known, t.header[a.column])
+	}
+	at := slices.IndexFunc(known, func(h string) bool { return h == m[1] || strings.EqualFold(spaced(h), spaced(m[1])) })
+	switch {
+	case at < 0:
+		return nil, csvUsage("--highlight names `%s`, and it is none of the axes: %s%s", m[1], listed(known), didYouMean(nearest(m[1], known)))
+	case axes[at].names:
+		return nil, csvUsage("--highlight compares numbers, and %s is an axis of names", known[at])
+	}
+	pick := &parallelPick{axis: at, op: m[2], value: value, said: known[at] + " " + m[2] + " " + formatNumber(value)}
+	for _, r := range rows {
+		if pick.has(r.values[at].(float64)) {
+			pick.lit++
+		}
+	}
+	if pick.lit == 0 || pick.lit == len(rows) {
+		return nil, csvUsage("--highlight's %s picks out %s of the %d rows, and leaves no line apart from the rest: %s runs from %s to %s",
+			pick.said, map[bool]string{true: "none", false: "every one"}[pick.lit == 0], len(rows), known[at], formatNumber(ends[at][0]), formatNumber(ends[at][1]))
+	}
+	slices.SortStableFunc(rows, func(a, b parallelRow) int {
+		return cmp.Compare(btoi(pick.has(a.values[at].(float64))), btoi(pick.has(b.values[at].(float64))))
+	})
+	return pick, nil
+}
+
+// key is the visual map that colours the rows pick has and greys the
+// rest, of rows in all, each named in it with how many it is; and the
+// room at the right its names need.
+func (p *parallelPick) key(rows int) (obj, int) {
+	sign := strings.NewReplacer(">=", "≥", "<=", "≤").Replace(p.said)
+	lit, rest := fmt.Sprintf("%s (%d)", sign, p.lit), fmt.Sprintf("the rest (%d)", rows-p.lit)
+	keys := pickKeys[p.op]
+	pieces := []any{
+		obj{{keys[0], p.value}, {"label", lit}, {"color", parallelScale[1]}},
+		obj{{keys[1], p.value}, {"label", rest}, {"color", parallelRest}},
+	}
+	// The swatch and its name, and the last axis's numbers beside it.
+	room := 12 + 24 + int(math.Ceil(max(textWidth(lit, 12), textWidth(rest, 12)))) + 64
+	return obj{{"type", "piecewise"}, {"dimension", p.axis}, {"right", 12}, {"top", "middle"}, {"pieces", pieces}}, room
 }
