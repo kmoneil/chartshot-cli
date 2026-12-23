@@ -234,8 +234,9 @@ var csvCommand = Command{
 		"series' rows, and with --type stacked-bars, of each bar's.\n" +
 		"\n" +
 		"Periods and rolling means (--every, --low-high, --rolling):\n" +
-		"--every week (or day, month, quarter, year) sums each column over each\n" +
-		"period of the dates along x, leaving out a part period at either end;\n" +
+		"--every week (or hour, day, month, quarter, year) sums each column over\n" +
+		"each period of the dates along x, leaving out a part period at either\n" +
+		"end (an hour is --tz's clock's, and one that comes twice is two);\n" +
 		"--last takes each period's last row by date instead (a price at each\n" +
 		"month's end, though the file runs newest first), keeping a part\n" +
 		"period. --mean averages instead, keeping a part period (stderr names\n" +

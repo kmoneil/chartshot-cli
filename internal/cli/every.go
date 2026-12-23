@@ -11,7 +11,7 @@ import (
 )
 
 // periods is what csv --every takes, shortest first.
-var periods = []string{"day", "week", "month", "quarter", "year"}
+var periods = []string{"hour", "day", "week", "month", "quarter", "year"}
 
 // periodStart is the first instant of the period that holds t, on t's
 // clock: UTC's, or --tz's, whose days the periods are (t323). A week
@@ -20,6 +20,10 @@ func periodStart(period string, t time.Time) time.Time {
 	y, m, d := t.Date()
 	loc := t.Location()
 	switch period {
+	case "hour":
+		// The hour of the clock t is in, by what it is past it: where a
+		// clock is set back, the hour that comes twice is two (t504).
+		return t.Add(-time.Duration(t.Minute())*time.Minute - time.Duration(t.Second())*time.Second - time.Duration(t.Nanosecond()))
 	case "day":
 		return time.Date(y, m, d, 0, 0, 0, 0, loc)
 	case "week":
@@ -37,6 +41,8 @@ func periodStart(period string, t time.Time) time.Time {
 // nextPeriod is the start of the period after the one that starts at start.
 func nextPeriod(period string, start time.Time) time.Time {
 	switch period {
+	case "hour":
+		return start.Add(time.Hour)
 	case "day":
 		return start.AddDate(0, 0, 1)
 	case "week":
@@ -52,7 +58,7 @@ func nextPeriod(period string, start time.Time) time.Time {
 // shortest is the least a period lasts: dates already this far apart
 // have nothing to put together.
 var shortest = map[string]time.Duration{
-	"day": 24 * time.Hour, "week": 7 * 24 * time.Hour, "month": 28 * 24 * time.Hour,
+	"hour": time.Hour, "day": 24 * time.Hour, "week": 7 * 24 * time.Hour, "month": 28 * 24 * time.Hour,
 	"quarter": 89 * 24 * time.Hour, "year": 365 * 24 * time.Hour,
 }
 
@@ -76,6 +82,13 @@ func periodX(period string, start time.Time, months monthsAs, years bool) string
 		return fmt.Sprintf("Q%d %d", (int(start.Month())-1)/3+1, start.Year())
 	case "year":
 		return start.Format("2006")
+	case "hour":
+		// With its zone off UTC, which tells an hour that comes twice
+		// from its twin and is read back at its instant.
+		if _, off := start.Zone(); off != 0 {
+			return start.Format("2006-01-02T15:04:05Z07:00")
+		}
+		return start.Format("2006-01-02T15:04")
 	}
 	return start.Format("2006-01-02")
 }

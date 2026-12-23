@@ -399,7 +399,7 @@ func (t *csvTable) nothingToGroup(xi int, xKind string, ask csvAsk) *report.Repo
 	}
 	hint := ""
 	if xKind == "dates" {
-		hint = ": --every week (or day, month, quarter, year) puts dates into periods"
+		hint = ": --every week (or hour, day, month, quarter, year) puts dates into periods"
 	}
 	return csvUsage("%s %s the rows of one name along x, and no cell of %s is on two rows%s", flag, does, t.header[xi], hint)
 }

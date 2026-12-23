@@ -195,6 +195,8 @@ func (t *csvTable) leadFrom(stamps []time.Time, since time.Time, okSince bool, a
 // start.
 func periodBack(period string, start time.Time, n int) time.Time {
 	switch period {
+	case "hour":
+		return start.Add(-time.Duration(n) * time.Hour)
 	case "day":
 		return start.AddDate(0, 0, -n)
 	case "week":

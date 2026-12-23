@@ -8,6 +8,10 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --every hour` puts a day's log into its hours, 24 bars
+  of a row every five minutes: the periods were a day and longer. The
+  hours are those of `--tz`'s clock, and where it is set back the hour
+  that comes twice is two, as stderr says.
 - `chartshot csv` says where a column holds one number far longer than
   any other, a sensor stuck at 4.2 for 180 rows, with its dates and
   lines; and `--missing START/END` reads the rows within two dates as

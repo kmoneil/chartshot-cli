@@ -723,7 +723,7 @@ render does; the option is then not kept.
   past four in rows, `--across N` to a row, small multiples if narrow
   (one scale; `--same-scale=false` keeps each its own); `--same-scale`
   gives them one scale.
-- `--every week` (`day`, `month`, `quarter`, `year`) sums each column
+- `--every week` (`hour`, `day`, `month`, `quarter`, `year`) sums each column
   over each period, a part one at either end left out;
   `--mean` averages. `--rolling 7` draws a 7-day mean, the numbers
   faint behind it (`15:train_loss` that column alone; in panels too;

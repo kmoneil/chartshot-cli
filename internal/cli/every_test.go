@@ -263,8 +263,8 @@ func TestCSVEveryMistakes(t *testing.T) {
 		want string
 	}{
 		{days("2026-01-01", 10), []string{"--every", "wek"}, exitUsage, "--every takes a period, and was given `wek`; did you mean `week`?"},
-		{days("2026-01-01", 10), []string{"--every", "fortnight"}, exitUsage, "the periods are day, week, month, quarter, year"},
-		{days("2026-01-01", 10), []string{"--mean"}, exitUsage, "--mean averages the rows of one name along x, and no cell of date is on two rows: --every week (or day, month, quarter, year) puts dates into periods"},
+		{days("2026-01-01", 10), []string{"--every", "fortnight"}, exitUsage, "the periods are hour, day, week, month, quarter, year"},
+		{days("2026-01-01", 10), []string{"--mean"}, exitUsage, "--mean averages the rows of one name along x, and no cell of date is on two rows: --every week (or hour, day, month, quarter, year) puts dates into periods"},
 		{days("2026-01-01", 10), []string{"--every", "day"}, exitUsage, "--every day puts the dates into days, and they are 1 day apart already"},
 		{"month,n\n2026-01,1\n2026-02,2\n2026-03,3\n", []string{"--every", "month"}, exitUsage, "--every month puts the dates into months, and they are 31 days apart already"},
 		{signupsCSV, []string{"--every", "month"}, malformed, "--every puts dates into periods, and stdin's month holds months, years, quarters or times of day (invalid_csv)"},
@@ -542,5 +542,51 @@ func TestCSVSaysTheBlankCellsLeftOutOfATotal(t *testing.T) {
 	if r := csvIn(wide.String(), "--sum"); !strings.Contains(r.stderr, "c: 5 cells with no number are left out of the sums: p (1 of 2), q (1 of 2), r (1 of 2) and 2 names more\n") ||
 		!strings.Contains(r.stderr, "2 columns more have cells with no number left out\n") || strings.Contains(r.stderr, "d: 5 cells") {
 		t.Errorf("many: %+v", r)
+	}
+}
+
+// fiveMinutes is a row every five minutes from start, in UTC, each with
+// 1 in n: rows of them.
+func fiveMinutes(start time.Time, rows int) string {
+	var b strings.Builder
+	b.WriteString("ts,n\n")
+	for r := range rows {
+		fmt.Fprintf(&b, "%s,1\n", start.Add(time.Duration(5*r)*time.Minute).Format("2006-01-02T15:04:05Z"))
+	}
+	return b.String()
+}
+
+// --every hour puts a day's log into its hours (t504): 24 bars of a
+// row every five minutes, which was summed in a script, the periods
+// being a day and longer. The hours are those of --tz's clock, each
+// written with its zone, and where the clock is set back the hour that
+// comes twice is two, as stderr says.
+func TestCSVEveryHour(t *testing.T) {
+	r := csvIn(fiveMinutes(time.Date(2026, 10, 24, 0, 0, 0, 0, time.UTC), 288), "--every", "hour", "--type", "bar")
+	if r.code != 0 || !strings.Contains(r.stderr, "chartshot csv: bar of n by hour (dates, on a time axis), 24 hours summed from 288 rows\n") {
+		t.Fatalf("a day: %+v", r.stderr)
+	}
+	data := path(t, chartOf(optionOf(t, r)), "series", 0, "data").([]any)
+	first, last := data[0].([]any), data[23].([]any)
+	if len(data) != 24 || first[1] != 12.0 || last[0].(float64)-first[0].(float64) != 23*3600e3 {
+		t.Errorf("a day's bars: %v to %v of %d", first, last, len(data))
+	}
+	// Six hours of UTC about the night Berlin's clocks went back: 00:00,
+	// 01:00, 02:00 in summer time, then 02:00 again, 03:00 and 04:00.
+	r = csvIn(fiveMinutes(time.Date(2026, 10, 24, 22, 0, 0, 0, time.UTC), 72), "--every", "hour", "--tz", "Europe/Berlin", "--print")
+	if !strings.Contains(r.stderr, "6 hours summed from 72 rows") || !strings.Contains(r.stderr, "02:00 to 02:59 came twice") || strings.Count(r.stdout, "2026-10-25 02:00  12\n") != 2 {
+		t.Errorf("across the change:\n%s%s", r.stdout, r.stderr)
+	}
+	if got := periodX("hour", time.Date(2026, 10, 25, 1, 0, 0, 0, time.UTC).In(time.FixedZone("", 3600)), monthsAs{}, false); got != "2026-10-25T02:00:00+01:00" {
+		t.Errorf("an hour off UTC is written %s", got)
+	}
+	data = path(t, chartOf(optionOf(t, csvIn(fiveMinutes(time.Date(2026, 10, 24, 22, 0, 0, 0, time.UTC), 72), "--every", "hour", "--tz", "Europe/Berlin"))), "series", 0, "data").([]any)
+	if len(data) != 6 || data[3].([]any)[0].(float64)-data[2].([]any)[0].(float64) != 3600e3 {
+		t.Errorf("across the change: %v", data)
+	}
+	// Rows already an hour apart have nothing to put together.
+	hourly := "ts,n\n2026-10-24T00:00:00Z,1\n2026-10-24T01:00:00Z,2\n2026-10-24T02:00:00Z,3\n"
+	if r := csvIn(hourly, "--every", "hour"); r.code != exitUsage || !strings.Contains(r.stderr, "--every hour puts the dates into hours, and they are") {
+		t.Errorf("hourly rows: %+v", r)
 	}
 }
