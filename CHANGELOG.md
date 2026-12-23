@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `--check-colors` says when it ran and found nothing, on `render`,
+  `validate` and a drawing `csv`: "colours checked: no text under 4.5:1,
+  no series colours alike and no grid line through a label". A clean
+  chart printed nothing, and the option read as one that did nothing. A
+  render of several says it once, with how many where not all are clean.
 - `chartshot csv --name` names the column a long table's series hold,
   `--name Umsatz=Revenue` where the series are the regions: it was
   refused as naming no series drawn, and nothing renamed the title or

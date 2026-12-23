@@ -636,8 +636,28 @@ func batchReport(rows []report.Input, drawn []report.Report) report.Report {
 	if rep.Exit == exitcode.Warnings {
 		rep.Aside = batchHint(rep.Warnings)
 	}
+	rep.Aside += batchColours(drawn)
 	rep.Ahead = smallestFolded(rep.Ahead)
 	return rep
+}
+
+// batchColours is coloursChecked's line for a render of several, said
+// once for the charts --check-colors found nothing in, with how many
+// where they are not all.
+func batchColours(drawn []report.Report) string {
+	clean := 0
+	for _, d := range drawn {
+		if strings.HasSuffix(d.Aside, coloursClean) {
+			clean++
+		}
+	}
+	switch {
+	case clean == 0:
+		return ""
+	case clean == len(drawn):
+		return coloursClean
+	}
+	return fmt.Sprintf("colours checked: %d of %d have%s", clean, len(drawn), strings.TrimPrefix(coloursClean, "colours checked:"))
 }
 
 // smallestLine is a line of stderr that says how small a diagram's text

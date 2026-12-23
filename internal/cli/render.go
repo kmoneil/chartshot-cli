@@ -666,6 +666,7 @@ func render(ctx context.Context, inv *Invocation, c *api.Client, r api.Request, 
 		renderMs:    a.RenderMs,
 		noun:        "option",
 		hint:        chartHint(warningsOf(a.Warnings), r.Option) + keysHint(warningsOf(a.Warnings), r.Option),
+		checked:     coloursChecked(r.CheckColors, warningsOf(a.Warnings)),
 		description: a.Description,
 		label:       altText("", r.Option, a.Description),
 	}
@@ -703,6 +704,9 @@ type drawing struct {
 	// noun is what the warnings point into, "option" or "diagram", and
 	// hint the line that follows them.
 	noun, hint string
+	// checked says the colours were checked and none found wanting
+	// (coloursChecked), "" where it does not apply.
+	checked string
 	// smallestText is the size a diagram's smallest text shows at, in
 	// CSS pixels, or nil.
 	smallestText *float64
@@ -764,6 +768,7 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, j judgi
 		rep.Exit = exitcode.Warnings
 		rep.Aside = d.hint
 	}
+	rep.Aside += d.checked
 	output := report.Output{
 		Path:         dest.path,
 		Format:       dest.format,

@@ -89,7 +89,9 @@ func TestValidateSendsTheChartOptionsAndReadsStdin(t *testing.T) {
 	inTempDir(t, nil)
 	srv := serveRecorded(t, "validate_clean")
 	r := srv.chartshotAt(context.Background(), bars, "validate", "-", "-w", "160", "-h", "100", "--dpr", "2", "--theme", "dark", "--bg", "transparent", "--svg", "--check-colors")
-	if r != (result{0, "ok\n", ""}) {
+	// Clean, it says the colours were checked (t502): silence read as an
+	// option that did nothing.
+	if r != (result{0, "ok\n", coloursClean}) {
 		t.Fatalf("%+v", r)
 	}
 	want := `{"option":` + bars + `,"width":160,"height":100,"pixelRatio":2,"format":"svg","theme":"dark","background":"transparent","checkColors":true}`
@@ -403,5 +405,31 @@ func TestAWarningSaysItsSeriesName(t *testing.T) {
 	}
 	if page := read(t, "out/index.html"); !strings.Contains(page, `<code>series[0].itemStyle.color</code> (Q&amp;A): `) {
 		t.Errorf("the sheet:\n%s", page)
+	}
+}
+
+// --check-colors says it ran where it found nothing (t502): with other
+// warnings too, not where one is of colours, and once for a render of
+// several, with how many where not all are clean.
+func TestACleanColourCheckIsSaid(t *testing.T) {
+	other, colour := report.Warning{Code: "W1001"}, report.Warning{Code: "W1212"}
+	for _, c := range []struct {
+		asked bool
+		ws    []report.Warning
+		want  string
+	}{{true, nil, coloursClean}, {true, []report.Warning{other}, coloursClean}, {true, []report.Warning{other, colour}, ""}, {false, nil, ""}} {
+		if got := coloursChecked(c.asked, c.ws); got != c.want {
+			t.Errorf("%v %v: %q", c.asked, c.ws, got)
+		}
+	}
+	rows := []report.Input{{Input: "a.json"}, {Input: "b.json"}}
+	if got := batchReport(rows, []report.Report{{Aside: coloursClean}, {Aside: coloursClean}}).Aside; got != coloursClean {
+		t.Errorf("both clean: %q", got)
+	}
+	if got := batchReport(rows, []report.Report{{Aside: coloursClean}, {}}).Aside; got != "colours checked: 1 of 2 have no text under 4.5:1, no series colours alike and no grid line through a label\n" {
+		t.Errorf("one clean: %q", got)
+	}
+	if got := batchReport(rows, []report.Report{{}, {}}).Aside; got != "" {
+		t.Errorf("not asked: %q", got)
 	}
 }

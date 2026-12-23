@@ -319,6 +319,9 @@ func validate(ctx context.Context, c *api.Client, r api.Request, j judging) repo
 		rep.Exit = exitcode.Warnings
 		rep.Aside = chartHint(warnings, r.Option) + keysHint(warnings, r.Option)
 	}
+	if rep.Error == nil {
+		rep.Aside += coloursChecked(r.CheckColors, warnings)
+	}
 	return rep
 }
 
@@ -422,6 +425,20 @@ const colourHint = "the chart draws as asked; each warning is of what is hard to
 // colourCodes are the codes of the warnings of colours, and of a line
 // through a label, asked for with them (t467).
 var colourCodes = []string{"W1211", "W1212", "W1217"}
+
+// coloursChecked is the line that says --check-colors ran and found
+// nothing, where asked is so and ws has no warning of colours: with
+// nothing wrong it printed nothing, exit 0, and read as an option that
+// did nothing (t502).
+func coloursChecked(asked bool, ws []report.Warning) string {
+	if !asked || slices.ContainsFunc(ws, func(w report.Warning) bool { return slices.Contains(colourCodes, w.Code) }) {
+		return ""
+	}
+	return coloursClean
+}
+
+// coloursClean is coloursChecked's line.
+const coloursClean = "colours checked: no text under 4.5:1, no series colours alike and no grid line through a label\n"
 
 // chartHint is the line that follows the warnings of option, a chart.
 func chartHint(ws []report.Warning, option []byte) string {
