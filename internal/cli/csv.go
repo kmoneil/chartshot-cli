@@ -671,7 +671,7 @@ var csvCommand = Command{
 		fs.Var(&bottom, "min", "the value axis's bottom, a `NUMBER`: under bars, 0 or under, as a bar's length is its number from 0")
 		colors := fs.String("colors", "", "a heatmap's or a calendar's two `COLOURS`, the one under 0 and the one over it, LOW,HIGH: red,green for gains in green (red and blue when not given)")
 		full := fs.Bool("full", false, "with --type number, write the number whole (2,646,517) where past a million it is written short (2.6M)")
-		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again; x's column too, for the title and an axis that names it")
+		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again; x's column too, and the column a long table's series hold (revenue, where the series are the regions), for the title and an axis that names it")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
 		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget), or LOW,HIGH to stay within: those past it are marked")
 		fs.Var(&ratio, "ratio", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests), or --ratio again")
@@ -1968,6 +1968,8 @@ type csvAsk struct {
 	// held is the columns of numbers a long table's series hold, its
 	// measures, once it is wide: uptime_pct, drawn as Nord and Sued.
 	held []string
+	// heldNamed is whether --name named one of them (measuresNamed).
+	heldNamed bool
 	// theme is --theme, the theme csv draws the option in, or "" where
 	// it writes the option alone: what its colours are named by
 	// (paletteColours).
@@ -3659,7 +3661,7 @@ func (p csvPlot) axesNote(ask csvAsk, titled []string) []string {
 		given = ask.over.shown + "'s title"
 	}
 	how := ": --name COLUMN=NAME renames either"
-	if ask.name != "" {
+	if ask.name != "" || ask.heldNamed {
 		// Said to a run that had given --name, it was noise (t301).
 		how = ""
 	}

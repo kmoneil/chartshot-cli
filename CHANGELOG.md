@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv --name` names the column a long table's series hold,
+  `--name Umsatz=Revenue` where the series are the regions: it was
+  refused as naming no series drawn, and nothing renamed the title or
+  the axis. Under `--title`, such a chart's y axis says what the series
+  hold, which only the title had said.
 - `chartshot csv` says on stderr where the JSON it writes is the server's
   body, the chart under `option` with its width, height or locale beside
   it: `-w` alone moved the series from `.series` to `.option.series`,

@@ -266,3 +266,35 @@ func loweredBy(v any, by int) any {
 	}
 	return v
 }
+
+// measuresNamed is --name's pairs less those that name what a long
+// table's series hold, of, and of so named: Umsatz=Revenue where the
+// series are the regions and Umsatz is in the title and on the axis
+// (t494). It named no series drawn and was refused, so nothing renamed
+// the measure. A pair that names a series drawn, one of drawn, is left
+// for it.
+func measuresNamed(pairs string, of, drawn []string) (rest string, named []string, bad *report.Report) {
+	if strings.TrimSpace(pairs) == "" || len(of) == 0 {
+		return pairs, of, nil
+	}
+	named = slices.Clone(of)
+	given := map[int]string{}
+	var left []string
+	for _, pair := range namePairs(pairs, slices.Concat(of, drawn)) {
+		column, name, _ := strings.Cut(pair, "=")
+		column, name = strings.TrimSpace(column), strings.TrimSpace(name)
+		k := slices.Index(of, column)
+		if k < 0 {
+			k = slices.IndexFunc(of, func(m string) bool { return strings.EqualFold(spaced(m), spaced(column)) })
+		}
+		if name == "" || k < 0 || slices.Contains(drawn, column) {
+			left = append(left, keepCommas(pair))
+			continue
+		}
+		if was, twice := given[k]; twice {
+			return "", nil, csvUsage("--name names `%s` twice, %s and %s: give it one name", of[k], was, name)
+		}
+		given[k], named[k] = name, name
+	}
+	return strings.Join(left, ","), named, nil
+}

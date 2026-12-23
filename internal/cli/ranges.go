@@ -486,6 +486,11 @@ func saysMean(name string) bool {
 // lost with it (t181). "" where csv's own title says them.
 func (a csvAsk) axisNames(kind string, names []string, x string) (along, of string) {
 	what := a.aggregated(kind, names)
+	if what == "" && len(a.held) == 1 && len(names) == 1 && kind != "scatter" {
+		// What a long table's series hold, each named for its group:
+		// only the title said it (t494).
+		what = names[0]
+	}
 	if a.title == "" || what == "" {
 		return "", ""
 	}

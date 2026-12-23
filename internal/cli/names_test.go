@@ -159,3 +159,36 @@ func TestCSVFindsARenamedColumnByItsOwnName(t *testing.T) {
 		t.Errorf("swapped: %+v", r)
 	}
 }
+
+// --name names what a long table's series hold (t494): Umsatz=Revenue,
+// where the regions are the series, was refused as naming no series
+// drawn, and nothing renamed the title's Umsatz or the axis's mean
+// Umsatz. Under --title, which takes the title's place, the axis says
+// it.
+func TestNameNamesALongTablesMeasure(t *testing.T) {
+	const file = "Monat,Region,Umsatz\n2026-01,Nord,10\n2026-01,Sued,12\n2026-02,Nord,11\n2026-02,Sued,15\n"
+	title := func(r result) any { return path(t, chartOf(optionOf(t, r)), "title", "text") }
+	if got := title(csvIn(file, "--name", "Umsatz=Revenue,Nord=North")); got != "Revenue" {
+		t.Errorf("title %v", got)
+	}
+	r := csvIn(file, "--name", "umsatz=Revenue", "--title", "Sales")
+	o := chartOf(optionOf(t, r))
+	if got := path(t, o, "yAxis", "name"); got != "Revenue" || strings.Contains(r.stderr, "--name COLUMN=NAME") ||
+		!strings.Contains(r.stderr, "--title takes the place of csv's own, Revenue, so the axes are named\n") {
+		t.Errorf("under --title: y axis %v\n%s", got, r.stderr)
+	}
+	if got := path(t, chartOf(optionOf(t, csvIn(file, "--title", "Sales"))), "yAxis", "name"); got != "Umsatz" {
+		t.Errorf("unnamed, under --title: y axis %v", got)
+	}
+	if got := path(t, chartOf(optionOf(t, csvIn(file, "--mean", "--every", "year", "--name", "Umsatz=Revenue", "--title", "Sales", "--type", "bar"))), "yAxis", "name"); got != "mean Revenue" {
+		t.Errorf("a mean: y axis %v", got)
+	}
+	for args, want := range map[string]string{
+		"Umsatz=A,Umsatz=B": "--name names `Umsatz` twice, A and B: give it one name",
+		"Kosten=A":          "--name names `Kosten`, and neither a series drawn (Nord and Sued) nor x (Monat) is of that column",
+	} {
+		if r := csvIn(file, "--name", args); r.code != 1 || !strings.Contains(r.stderr, want) {
+			t.Errorf("--name %s: exit %d\n%s", args, r.code, r.stderr)
+		}
+	}
+}

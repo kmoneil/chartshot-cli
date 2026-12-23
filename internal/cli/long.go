@@ -427,6 +427,15 @@ func (t *csvTable) readLong(xi int, ask csvAsk) (wide *csvTable, laid csvAsk, lo
 		long.of = []string{long.of[0] + " / " + long.of[1]}
 		ask.ratio, ask.y = "", wide.allColumns()
 	}
+	if long.group == nil && long.ratios == nil {
+		// What the series hold, named; a panel's measures are the
+		// group's to name, and a ratio is a series.
+		was := long.of
+		if ask.name, long.of, bad = measuresNamed(ask.name, long.of, wide.header); bad != nil {
+			return nil, ask, long, bad
+		}
+		ask.heldNamed = !slices.Equal(was, long.of)
+	}
 	ask.held = long.of
 	return wide, ask, long, nil
 }
