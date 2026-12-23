@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.12] - 2026-12-23
+
 ### Added
 
 - `chartshot csv shares.csv --join market.csv` puts a second file's
