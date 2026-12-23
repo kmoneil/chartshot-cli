@@ -75,8 +75,8 @@ func (t *csvTable) stuckNotes(xi int, ys []int) []string {
 		}
 		last := longest.first + longest.rows - 1
 		from, to := strings.TrimSpace(t.rows[longest.first][xi]), strings.TrimSpace(t.rows[last][xi])
-		notes = append(notes, doubt(fmt.Sprintf("%s is %s on %d rows running, %s to %s (lines %d to %d), where no other number holds for more than %d: if its sensor was stuck, --missing %s=%s/%s reads them as gaps",
-			t.header[i], longest.text, longest.rows, from, to, t.lines[longest.first], t.lines[last], next, t.header[i], from, to)))
+		notes = append(notes, doubt(fmt.Sprintf("%s is %s on %d rows running, %s to %s%s, where no other number holds for more than %d: if its sensor was stuck, --missing %s=%s/%s reads them as gaps",
+			t.header[i], longest.text, longest.rows, from, to, t.lineSaid(" (lines %d to %d)", t.lines[longest.first], t.lines[last]), next, t.header[i], from, to)))
 	}
 	return notes
 }

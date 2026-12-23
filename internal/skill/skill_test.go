@@ -154,9 +154,10 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// as stills (t495), 60,400 since a window of dates as gaps (t497),
 	// 60,500 since a parallel chart's rows picked out (t503), 60,550
 	// since a limit for one panel (t523), 60,700 since a ratio of each
-	// column and of the row before (t501).
-	if len(Text) > 60_700 {
-		t.Errorf("the guide is %d bytes, past its 60,700", len(Text))
+	// column and of the row before (t501), 61,000 since a second file
+	// joined on x (t498).
+	if len(Text) > 61_000 {
+		t.Errorf("the guide is %d bytes, past its 61,000", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {

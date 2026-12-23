@@ -113,7 +113,7 @@ func (p csvPlot) holesNote(holes []hole, step time.Duration) string {
 	}
 	said := make([]string, 0, 3)
 	for _, h := range holes[:min(3, len(holes))] {
-		said = append(said, fmt.Sprintf("%s missing after %s (line %d)", plural(h.rows, "1 row", fmt.Sprintf("%d rows", h.rows)), strings.TrimSpace(p.t.rows[h.after][p.xi]), p.t.lines[h.after]))
+		said = append(said, fmt.Sprintf("%s missing after %s%s", plural(h.rows, "1 row", fmt.Sprintf("%d rows", h.rows)), strings.TrimSpace(p.t.rows[h.after][p.xi]), p.t.lineSaid(" (line %d)", p.t.lines[h.after])))
 	}
 	if more := len(holes) - len(said); more > 0 {
 		said = append(said, fmt.Sprintf("%d more", more))

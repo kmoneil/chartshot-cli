@@ -8,6 +8,17 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv shares.csv --join market.csv` puts a second file's
+  columns of numbers beside the first's, their rows matched on x, a
+  date's instant, a number or a name: a share against an index, in two
+  files of two forms, was merged in a script before `--rebase 100`
+  could compare them. Each file is read as it writes its dates and
+  numbers, a row either has is a row, and a line runs through a date
+  its file has none for. stderr says how many matched and how many
+  only one file has; none in common, or two rows for one x in the
+  joined file, is refused. A name both files have is each's, named for
+  its file, and `-y val_loss` draws them all; `--join` again joins a
+  third file. `csv a.csv b.csv` names it.
 - `chartshot csv --ratio /signups` draws each column of numbers but x
   (or `-y`'s) as a percent of signups, under its own name: a cohort
   table's weeks as shares of its signups, a grid with `--type heatmap

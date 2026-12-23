@@ -40,7 +40,7 @@ var csvTasks = []Task{
 	{"numbers", "the value axis's ends, as a score's scale", "--max, --min, --from-zero, --log"},
 	{"numbers", "a column multiplied, a rate as a count, an index", "--scale, --rebase, --drawdown, --change"},
 	{"gaps", "cells that are not numbers, or a fault's, as gaps", "--gaps, --missing"},
-	{"long", "a series for each name in a long table", "--by"},
+	{"long", "a long table's names as series; a second file", "--by, --join"},
 	{"count", "rows of one thing, counted or added by name", "--count, --sum, --mean, --median, -n, --ranges, --spread, --points"},
 	{"every", "dates put into months, weeks, days; lows, highs", "--every, --last, --low-high"},
 	{"every", "a noisy series as its rolling mean", "--rolling"},
@@ -192,7 +192,7 @@ var csvCommand = Command{
 		"number every so many rows, evenly (a validation loss each hundredth\n" +
 		"step), has no gaps between: its line is joined across them.\n" +
 		"\n" +
-		"A long table (--by):\n" +
+		"A long table (--by), and a second file (--join):\n" +
 		"A long table, a row for each x and name (2026-01,Nord,12), draws a\n" +
 		"series for each name: --by names the column of names, found by itself\n" +
 		"when one column fits (not with --sum or --mean, which put a name's\n" +
@@ -203,6 +203,19 @@ var csvCommand = Command{
 		"stderr says one that reads flat on it, and --same-scale=false gives\n" +
 		"each its own. --name Umsatz=Revenue renames a column in every panel\n" +
 		"and the legend, and --name Nord=North a panel.\n" +
+		"--join FILE puts a second file's columns of numbers beside the first\n" +
+		"file's, their rows matched on x: a share's prices and an index's (-y\n" +
+		"Close,close --rebase 100), a run's log beside another's. Each file is\n" +
+		"read as it writes its dates and numbers, 11/30/2026 and $86.75 in\n" +
+		"one, 2026-11-30 and 86,75 in the other; FILE's x is its column named\n" +
+		"as the first file's, in any case, or its first. A date, a number or\n" +
+		"a name either file has is a row, dates and numbers in order, and a\n" +
+		"line runs through a row its file has none for. stderr says how many\n" +
+		"matched; where none does, or FILE has two rows for one x, it is\n" +
+		"refused. A name both files have is each's, named for its file\n" +
+		"(run1 val_loss, run2 val_loss), and -y val_loss draws them\n" +
+		"all. --join again joins a third file, up to 11; --decimal and --dates\n" +
+		"read every file their way. Not with --by or --count.\n" +
 		"\n" +
 		"A row a thing (--count, --sum, --mean, --median):\n" +
 		"A table of a row a thing (a row an answer, an order, an error) is put\n" +
@@ -699,6 +712,8 @@ var csvCommand = Command{
 		fs.Var(&highlight, "highlight", "draw the series `NAMES` names in colour and the rest grey, comma-separated, or --highlight again; with one series drawn, the bars or slices of those names along x; on a sankey, those names and their flows")
 		var marked marks
 		fs.Var(&marked, "mark", "a line at a place along x and a name by it, `WHEN=LABEL`: a date as the file writes one, or a name; START/END=LABEL is a band; more after commas, or --mark again")
+		var joins listFlag
+		fs.Var(&joins, "join", "put the columns of numbers of a second `FILE` beside the first's, their rows matched on x: a date's instant, a number or a name, each file read as it writes them, a row for each x either has; --join again for a third; a name both have is each's, named for its file")
 		markFrom := fs.String("mark-from", "", "a mark at each row whose cell in `COLUMN` has words, the words by it: a column of comments, which is not drawn")
 		var labels labelsFlag
 		fs.Var(&labels, "labels", "write each bar's number on it, and a line's last number at its end; with --target or --limit, each miss's number and how far it is past it; --labels all, every point's number too, up to 24 along a line")
@@ -752,7 +767,12 @@ var csvCommand = Command{
 			case 0:
 				return inv.usagef("needs the CSV file, or - for stdin")
 			default:
-				return inv.usagef("reads one CSV a call, and was given %d: %s%s", len(inv.Args), strings.Join(inv.Args, " "), inv.looseSaid(inv.Args))
+				loose := inv.looseSaid(inv.Args)
+				if loose == "" {
+					// Two files to put on one chart are typed so (t498).
+					loose = fmt.Sprintf("; --join %s puts a second file's columns of numbers beside the first's, their rows matched on x", inv.Args[1])
+				}
+				return inv.usagef("reads one CSV a call, and was given %d: %s%s", len(inv.Args), strings.Join(inv.Args, " "), loose)
 			}
 			if *columns {
 				return csvColumns(ctx, inv, fs, *decimal, *dates, *gaps)
@@ -804,11 +824,23 @@ var csvCommand = Command{
 			if tz == "" && over != nil {
 				tz = over.set.timeZone
 			}
-			table, bad := readCSV(ctx, inv, inv.Args[0], csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps, counted: *count, looking: *print})
+			if bad := (csvAsk{by: *by, count: *count, kind: *kind}).joinMistake(joins, inv.Args[0]); bad != "" {
+				return inv.usagef("%s", bad)
+			}
+			for _, name := range joins {
+				if rep := csvOutput(inv, name, *out); rep != nil {
+					return *rep
+				}
+			}
+			reading := csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps, counted: *count, looking: *print}
+			table, bad := readCSV(ctx, inv, inv.Args[0], reading)
 			if ownClock(set.timeZone) {
 				// Each time is its own clock's, written so: the file
 				// carries no zone to label the axis on.
 				set.timeZone = ""
+			}
+			if bad == nil {
+				table, bad = table.joinedWith(ctx, inv, joins, *x, reading)
 			}
 			if bad != nil {
 				return *bad
@@ -822,6 +854,7 @@ var csvCommand = Command{
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: logAxes, footnote: *footnote, rolling: rolling.ns.first(), averages: rolling.ns, rollOnly: rolling.columns, rollEMA: rolling.ema, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), rebase: *rebase, drawdown: *drawdown, change: *change, theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
 				window: window{*since, *until}, drawn: drawn, cells: draw.textCells(*out)}
+			ask.y = table.ofEach(ask.y)
 			ask, bad = ask.overPrevious(table)
 			if bad != nil {
 				return *bad
@@ -1072,6 +1105,9 @@ type csvTable struct {
 	// counted is how many numbers each name along x was put into one
 	// from (byNames), by the name and then by column: -n's.
 	counted map[string][]int
+	// joined is what a table of two files or more keeps of them
+	// (--join); nil for one file's.
+	joined *joinedFiles
 }
 
 // csvReading is how a CSV's cells are read, as the options say: the

@@ -713,6 +713,11 @@ render does; the option is then not kept.
   the column drawn, or 2 to 4 in a panel for each name, on one scale
   (`--same-scale=false`: each its own). Rows above the
   header, and a total or source under it, are left out and named.
+- `--join FILE` (again for more) puts a second file's columns of numbers
+  beside the first's, rows matched on x, each file read by its own date
+  and number forms: `csv shares.csv --join market.csv -y Close,close
+  --rebase 100`. A name both have is each's (`-y val_loss` draws all);
+  stderr counts the matches.
 - Cells part at commas, semicolons or tabs; a number may be
   written `1.234,5`, `$1,234.50`, `(12)` or `45%`. Its decimal mark is
   the file's (a comma between semicolons, else a point), or `--decimal

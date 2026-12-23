@@ -492,12 +492,15 @@ func (t *csvTable) readNumbers(forced rune, xi int) []string {
 	}
 	if forced != 0 {
 		t.setMarks(func(columnNumbers) rune { return forced })
-		return nil
+		return t.joinSaid()
 	}
 	notes := t.fileMark(xi)
 	x := &t.numbers[xi]
 	x.mark = x.own(x.mark)
-	return notes
+	// A joined file's columns are read with its own mark, as it was
+	// read alone (joinedTo), and said nothing of the first file's.
+	t.joinedMarks()
+	return slices.Concat(t.joinSaid(), notes)
 }
 
 // fileMark sets each column's mark from what the cells of every column
@@ -569,7 +572,7 @@ func (t *csvTable) firstEvidence(xi int) (point, comma, ambiguous evidence) {
 		}
 	}
 	for i, c := range t.numbers {
-		if i == xi {
+		if i == xi || t.joinedColumn(i) {
 			continue
 		}
 		earlier(&point, c.point)

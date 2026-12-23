@@ -60,7 +60,14 @@ func (p csvPlot) lineData(s obj, i int, data compact) (obj, compact) {
 // numbers. A short line's is not, whose few gaps are seen for what they
 // are; nor one against a target, whose stretches are of rows.
 func (p csvPlot) joins(i int) bool {
-	if p.kind != "line" || p.holds(i) || len(p.t.rows) <= shortLine {
+	if p.kind != "line" || p.holds(i) {
+		return false
+	}
+	if p.t.runsThrough(p.xi, i) {
+		// A joined file's line, through the rows only another has.
+		return true
+	}
+	if len(p.t.rows) <= shortLine {
 		return false
 	}
 	every, _ := p.t.loggedEvery(i)
@@ -72,7 +79,7 @@ func (p csvPlot) joins(i int) bool {
 func (p csvPlot) joinedNote() string {
 	var said []string
 	for c, i := range p.ys {
-		if every, numbers := p.t.loggedEvery(i); p.joins(i) {
+		if every, numbers := p.t.loggedEvery(i); every > 0 && p.joins(i) && !p.t.runsThrough(p.xi, i) {
 			name := p.t.asWritten(i)
 			if p.groups != nil {
 				name = p.seriesName(c) + " in " + p.panelWritten(p.panelOf(c))
