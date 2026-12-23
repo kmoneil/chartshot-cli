@@ -247,7 +247,7 @@ calls above:
 
 ```
 chartshot render FILE [-o OUT] [--svg | --gif | --apng | --txt | --ansi] [-w PIXELS] [-h PIXELS] [--dpr RATIO]
-                      [--theme NAME] [--bg COLOUR] [--strict] [--check-colors] [--grey] [--plays N]
+                      [--theme NAME] [--bg COLOUR] [--strict] [--check-colors] [--grey] [--plays N] [--frames N]
                       [--cols COLUMNS] [--rows ROWS] [--ascii]
 chartshot render FILE... [-d DIR] [--changed] [--sheet] [--fail-fast] [--jobs 2] [...]
 ```
@@ -316,7 +316,9 @@ says so first.
 `--gif` draws the chart's entry played, as its own `animation` runs:
 bars grow and lines draw in, in a README, a chat or an email, where no
 script runs. `--apng` is an animated PNG, full colour, which browsers
-play. `--plays 1` stops it on the finished chart. A frame may have a
+play. `--plays 1` stops it on the finished chart. `--frames 4` writes
+four of a GIF's frames to `NAME-frames.png`, to look at it where only
+a still shows. A frame may have a
 quarter of a still's pixels. A diagram does not play. A chart that
 plays through steps, a race, is a `timeline` (`skill option`).
 

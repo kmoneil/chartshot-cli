@@ -6,6 +6,14 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- `chartshot render --gif --frames N` also writes `NAME-frames.png`
+  beside the GIF: N of its frames, 2 to 12, from the first to the last
+  and evenly apart, in rows, made here from the GIF drawn. An animation
+  made where only a still shows was seen as its first frame alone, an
+  empty chart. stderr says which frames they are.
+
 ### Changed
 
 - `--check-colors` says when it ran and found nothing, on `render`,

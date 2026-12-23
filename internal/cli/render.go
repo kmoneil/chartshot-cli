@@ -33,9 +33,10 @@ var renderCommand = Command{
 		"from stdin needs -o. stdout is the path written, one line. -w and -h\n" +
 		"are its size in pixels, --dpr 2 makes a PNG sharp on a high-density\n" +
 		"screen, and --theme dark draws it dark. --gif plays the chart's entry,\n" +
-		"bars growing and lines drawing in. --grey writes NAME-grey.png beside\n" +
-		"a PNG, its greys made here, to see before print that no colour carries\n" +
-		"a meaning alone.\n" +
+		"bars growing and lines drawing in, and --frames 4 writes four of its\n" +
+		"frames to NAME-frames.png, to see it where only a still shows. --grey\n" +
+		"writes NAME-grey.png beside a PNG, its greys made here, to see before\n" +
+		"print that no colour carries a meaning alone.\n" +
 		"\n" +
 		"Each warning the server finds is a line on stderr,\n" +
 		"`severity path: message (code)`, those alike but for an index one line\n" +
@@ -219,6 +220,7 @@ func bindRender(fs *flag.FlagSet) Run {
 	b.bindPage(fs)
 	fs.Var(&b.crop, "crop", cropHelp)
 	fs.BoolVar(&b.grey, "grey", false, greyHelp)
+	fs.IntVar(&b.frames, "frames", 0, framesHelp)
 	fs.BoolVar(&b.sheet, "sheet", false, "also write index.html in -d's directory: every image, its input and its warnings, on one page")
 	chart := bindChart(fs)
 	chart.bindDPI(fs)
@@ -430,6 +432,8 @@ type destination struct {
 	comment string
 	// grey is --grey: a PNG in greys beside the one drawn.
 	grey bool
+	// frames is --frames: so many of a GIF's frames in a PNG beside it.
+	frames int
 	// dpi is --dpi, written in a PNG, and paper -w's and -h's lengths on
 	// paper as asked, an SVG's width and height (pngDPI, svgOnPaper).
 	dpi   int
@@ -535,10 +539,12 @@ func (b batch) checked(d destination, chart *chartOptions, input string) (destin
 		return destination{}, fmt.Sprintf("--grey writes a PNG's greys beside it, and %s is drawn here: draw a .png", aFormat(d.format))
 	case b.grey && d.path == "-":
 		return destination{}, "--grey writes NAME-grey.png beside the image, and `-o -` writes the image to stdout: name a file"
+	case framesMistake(b.frames, d.format, d.path) != "":
+		return destination{}, framesMistake(b.frames, d.format, d.path)
 	case chart.dpi > 0 && d.format != "png":
 		return destination{}, fmt.Sprintf("--dpi is how fine a PNG is, and %s is drawn here: an SVG prints sharp at any size, -w 89mm its size on paper", aFormat(d.format))
 	}
-	d.comment, d.grey = b.comment, b.grey
+	d.comment, d.grey, d.frames = b.comment, b.grey, b.frames
 	d.dpi, d.paper = chart.dpi, [2]string{chart.width.length, chart.height.length}
 	return d, ""
 }
@@ -802,6 +808,9 @@ func (d drawing) write(inv *Invocation, dest destination, file *pending, j judgi
 		rep.Text = dest.path + "\n"
 		if dest.grey {
 			return writeGrey(rep, dest, d.bytes, output)
+		}
+		if dest.frames > 0 {
+			return writeFrames(rep, dest, d.bytes, output)
 		}
 	}
 	return rep

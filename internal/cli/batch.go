@@ -76,6 +76,9 @@ type batch struct {
 	crop cropFlag
 	// grey is --grey: each PNG in greys too, beside it.
 	grey bool
+	// frames is --frames: so many of each GIF's frames in a PNG beside
+	// it, 0 for none.
+	frames int
 	// sets is --set's settings, put into each chart's option;
 	// narrowSets --narrow-set's, put into --narrow's drawing alone, after
 	// them (t374), with narrowSetsGiven as they were given.
