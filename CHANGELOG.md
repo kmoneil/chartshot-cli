@@ -32,6 +32,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Changed
 
+- `chartshot csv --labels` writes a series' numbers as one format,
+  `"formatter": "{c:,.1f}"`, where it prints what each bar's own text
+  did: a value edited in the JSON keeps its label right, and the data
+  are plain numbers. Each bar keeps its own text along dates, in a file
+  or a locale that writes 1.234,5, and for a number that rounds from
+  halfway.
 - `--check-colors` says when it ran and found nothing, on `render`,
   `validate` and a drawing `csv`: "colours checked: no text under 4.5:1,
   no series colours alike and no grid line through a label". A clean

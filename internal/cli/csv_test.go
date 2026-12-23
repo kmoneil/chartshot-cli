@@ -1435,7 +1435,7 @@ func TestCSVThinsNumbersThatRunTogether(t *testing.T) {
 		s := path(t, o, "series", 0).(map[string]any)
 		return jsonOf(s["label"]) + " " + jsonOf(s["labelLayout"])
 	}
-	const on, thinned, off = `{"position":"right","show":true} null`, `{"position":"right","show":true} {"hideOverlap":true}`, `{"position":"right","show":false} null`
+	const on, thinned, off = `{"formatter":"{c:,.0f}","position":"right","show":true} null`, `{"formatter":"{c:,.0f}","position":"right","show":true} {"hideOverlap":true}`, `{"formatter":"{c:,.0f}","position":"right","show":false} null`
 	for _, c := range []struct {
 		rows int
 		args []string
@@ -1461,7 +1461,8 @@ func TestCSVThinsNumbersThatRunTogether(t *testing.T) {
 	for i := range 20 {
 		fmt.Fprintf(&weeks, "%s,%d\n", time.Date(2026, 1, 5+7*i, 0, 0, 0, 0, time.UTC).Format("2006-01-02"), 1000+i+1000*(i/10))
 	}
-	if r := csvIn(weeks.String(), "--type", "bar-horizontal"); shown(chartOf(optionOf(t, r))) != on {
+	// Along dates each bar's number is its own text, and the series has no format.
+	if r := csvIn(weeks.String(), "--type", "bar-horizontal"); shown(chartOf(optionOf(t, r))) != `{"position":"right","show":true} null` {
 		t.Errorf("weeks: %s\n%s", shown(chartOf(optionOf(t, r))), r.stderr)
 	}
 	// Bars that stand, along x: a number is wider than a bar's place.
@@ -3282,8 +3283,10 @@ func TestARatiosPercentsShareTheirDecimals(t *testing.T) {
 	// Its labels are written to every one of them, 0.450% beside 0.104%,
 	// where {c} dropped the 0 and drew one chart in two precisions (t180).
 	o = optionOf(t, csvIn("s,req,err\na,10000,45\nb,100000,104\nc,100000,16.9\n", "--ratio", "err/req", "--labels"))
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"label":{"formatter":"0.450%"},"value":0.45},{"label":{"formatter":"0.104%"},"value":0.104},{"label":{"formatter":"0.017%"},"value":0.017}]` {
-		t.Errorf("labels: %s", got)
+	// One format for the series says so (t516).
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[0.45,0.104,0.017]` || path(t, o, "series", 0, "label", "formatter") != "{c:,.3f}%" ||
+		templateText("{c:,.3f}%", 0.45) != "0.450%" {
+		t.Errorf("labels: %s, %v", got, path(t, o, "series", 0, "label"))
 	}
 }
 
@@ -3751,10 +3754,17 @@ func TestCSVLabelsAreOfOnePrecision(t *testing.T) {
 	labels := func(csv string) string {
 		t.Helper()
 		var out []string
-		for _, d := range path(t, optionOf(t, csvIn(csv, "--labels")), "series", 0, "data").([]any) {
-			if o, ok := d.(map[string]any); ok {
+		s := path(t, optionOf(t, csvIn(csv, "--labels")), "series", 0).(map[string]any)
+		// The series' format where it has one (t516), a bar's own text
+		// where it has, and else the number as {c} prints it.
+		format, _ := s["label"].(map[string]any)["formatter"].(string)
+		for _, d := range s["data"].([]any) {
+			switch o, ok := d.(map[string]any); {
+			case ok:
 				out = append(out, o["label"].(map[string]any)["formatter"].(string))
-			} else {
+			case format != "":
+				out = append(out, templateText(format, d.(float64)))
+			default:
 				out = append(out, jsonOf(d))
 			}
 		}
@@ -3777,8 +3787,9 @@ func TestCSVLabelsAreOfOnePrecision(t *testing.T) {
 
 func TestCSVLabelsWriteTheNumbersAsTheFileDoes(t *testing.T) {
 	o := optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--labels"))
-	if jsonOf(path(t, o, "series", 0, "label")) != `{"position":"top","show":true}` ||
-		jsonOf(path(t, o, "series", 0, "data", 0)) != `{"label":{"formatter":"1,210"},"value":1210}` {
+	// Once for the series, as a format that groups them (t516).
+	if jsonOf(path(t, o, "series", 0, "label")) != `{"formatter":"{c:,.0f}","position":"top","show":true}` ||
+		jsonOf(path(t, o, "series", 0, "data", 0)) != `1210` || templateText("{c:,.0f}", 1210) != "1,210" {
 		t.Errorf("grouped: %s", jsonOf(path(t, o, "series", 0)))
 	}
 	// Written as {c} prints them, once for the series, in the unit.
@@ -3838,11 +3849,10 @@ func TestCSVLabelsWriteTheNumbersAsTheFileDoes(t *testing.T) {
 func TestCSVLabelsAllWritesEveryPoint(t *testing.T) {
 	o := optionOf(t, csvIn(signupsCSV, "-y", "free", "--labels", "all"))
 	s := path(t, o, "series", 0).(map[string]any)
-	if s["endLabel"] != nil || jsonOf(s["label"]) != `{"position":"top","show":true}` || path(t, o, "grid", "right") == 7.0*5+12 {
+	if s["endLabel"] != nil || jsonOf(s["label"]) != `{"formatter":"{c:,.0f}","position":"top","show":true}` || path(t, o, "grid", "right") == 7.0*5+12 {
 		t.Errorf("a line: %s", jsonOf(o))
 	}
-	if got := jsonOf(s["data"]); got != `[{"label":{"align":"left","formatter":"1,210"},"value":1210},{"label":{"formatter":"1,342"},"value":1342},`+
-		`{"label":{"align":"right","formatter":"1,503"},"value":1503}]` {
+	if got := jsonOf(s["data"]); got != `[{"label":{"align":"left"},"value":1210},1342,{"label":{"align":"right"},"value":1503}]` {
 		t.Errorf("a line's points: %s", got)
 	}
 	// Written as {c} prints them, the ends alone are objects.
@@ -4032,7 +4042,7 @@ func TestCSVSlideMakesTheTextLarger(t *testing.T) {
 		t.Errorf("a sankey: %s", jsonOf(o))
 	}
 	o = chartOf(optionOf(t, csvIn(signupsCSV, "-y", "free", "--type", "bar", "--labels", "--slide")))
-	if path(t, o, "series", 0, "data", 0, "label", "fontSize") != 15.0 || path(t, o, "series", 0, "barMaxWidth") != 53.0 {
+	if path(t, o, "series", 0, "label", "fontSize") != 15.0 || path(t, o, "series", 0, "barMaxWidth") != 53.0 {
 		t.Errorf("labels: %s", jsonOf(path(t, o, "series", 0)))
 	}
 }
@@ -4501,12 +4511,12 @@ func TestCSVLabelsAnAverageToAPlaceMoreThanItsCells(t *testing.T) {
 		"data,7,7\ndata,8,6\ndata,9,6\n"
 	r := csvIn(scores, "-x", "role", "-y", "score", "--mean", "--labels")
 	if got := jsonOf(path(t, optionOf(t, r), "series", 0, "data")); r.code != 0 ||
-		got != `[{"label":{"formatter":"6.0"},"value":6},{"label":{"formatter":"5.8"},"value":5.778},{"label":{"formatter":"6.3"},"value":6.333}]` {
+		got != `[6,5.778,6.333]` || path(t, optionOf(t, r), "series", 0, "label", "formatter") != "{c:,.1f}" || templateText("{c:,.1f}", 5.778) != "5.8" {
 		t.Errorf("bars by name: exit %d, %s", r.code, got)
 	}
 	// A range's, a pie's, a line's last and each of two columns' own.
 	o := optionOf(t, csvIn(scores, "-x", "years", "-y", "score", "--ranges", "4,7", "--mean", "--labels"))
-	if got := jsonOf(path(t, o, "series", 0, "data", 0, "label")); got != `{"formatter":"5.9"}` {
+	if got := path(t, o, "series", 0, "label", "formatter"); got != "{c:,.1f}" || templateText("{c:,.1f}", path(t, o, "series", 0, "data", 0).(float64)) != "5.9" {
 		t.Errorf("ranges: %s", jsonOf(path(t, o, "series", 0, "data")))
 	}
 	o = optionOf(t, csvIn(scores, "-x", "role", "-y", "score", "--mean", "--type", "pie", "--labels"))
@@ -4520,7 +4530,8 @@ func TestCSVLabelsAnAverageToAPlaceMoreThanItsCells(t *testing.T) {
 	}
 	// Two figures of the least, where a place more than the cells is none of it.
 	o = optionOf(t, csvIn("team,won\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,0\na,1\nb,1\nb,0\n", "--mean", "--labels"))
-	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[{"label":{"formatter":"0.034"},"value":0.03448},{"label":{"formatter":"0.500"},"value":0.5}]` {
+	if got := jsonOf(path(t, o, "series", 0, "data")); got != `[0.03448,0.5]` || path(t, o, "series", 0, "label", "formatter") != "{c:,.3f}" ||
+		templateText("{c:,.3f}", 0.03448) != "0.034" || templateText("{c:,.3f}", 0.5) != "0.500" {
 		t.Errorf("two figures: %s", got)
 	}
 	// A sum is the file's numbers, and is written as they are.

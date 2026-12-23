@@ -243,7 +243,7 @@ func (p csvPlot) itemNumber(item any, template string) (float64, string) {
 	if text == "" && !math.IsNaN(v) {
 		text = formatNumber(v)
 		if template != "" {
-			text = strings.Replace(template, "{c}", text, 1)
+			text = templateText(template, v)
 		}
 	}
 	return v, text

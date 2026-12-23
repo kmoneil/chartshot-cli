@@ -284,6 +284,11 @@ func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact
 			label = append(label, kv{"formatter", strings.Replace(unit, "{value}", "{c}", 1)})
 		}
 		texts = make([]string, len(data))
+	} else if format := p.labelFormat(i, data, places, whole); format != "" {
+		// One format for the series where it prints what each text does
+		// (t516): a value edited in the JSON keeps its label right.
+		label = append(label, kv{"formatter", strings.Replace(cmp.Or(unit, "{value}"), "{value}", format, 1)})
+		texts = make([]string, len(data))
 	}
 	return append(s, kv{"label", label}), p.edged(p.ownLabels(data, texts, under))
 }
@@ -1188,4 +1193,48 @@ func eachPair(v any, f func(obj) obj) any {
 		}
 	}
 	return out
+}
+
+// formatted is a label's format as the server reads one, {c:,.2f}: the
+// number to so many places, a comma between each three digits, and with
+// ~ the zeros its decimals end in left off.
+var formatted = regexp.MustCompile(`\{c:,\.(\d+)(~?)f\}`)
+
+// labelFormat is the format that prints each of column i's numbers in
+// data as written does, to places and whole or not, {c:,.1f}; "" where
+// the server's would not print the same: along dates or numbers, where
+// {c} is a pair; in a locale or a file that writes 1.234,5, which a
+// format follows the chart in and csv's text the file; and for a number
+// that rounds from halfway, past 15 figures, or to a 0 under 0, which
+// two ways of rounding may write apart.
+func (p csvPlot) labelFormat(i int, data compact, places int, whole bool) string {
+	if p.timeAxis() || p.valueX() || p.t.mark(i) != '.' || !slices.Contains([]string{"", "en", "ja", "zh"}, strings.ToLower(strings.TrimSpace(p.locale))) {
+		return ""
+	}
+	scale := math.Pow10(max(places, 0))
+	for _, v := range data {
+		f, ok := v.(float64)
+		if !ok {
+			continue
+		}
+		at := math.Abs(f) * scale
+		if math.IsInf(at, 0) || math.IsNaN(at) || at >= 1e15 || math.Abs(at-math.Floor(at)-0.5) < 1e-6 || f < 0 && roundTo(f, places) == 0 {
+			return ""
+		}
+	}
+	trim := "~"
+	if whole || places <= 0 {
+		trim = ""
+	}
+	return fmt.Sprintf("{c:,.%d%sf}", max(places, 0), trim)
+}
+
+// templateText is what the server writes of v by a label's template:
+// {c} the number as the JSON has it, or a format's (labelFormat).
+func templateText(template string, v float64) string {
+	if m := formatted.FindStringSubmatch(template); m != nil {
+		places, _ := strconv.Atoi(m[1])
+		return strings.Replace(template, m[0], grouped(roundTo(v, places), places, '.', m[2] == ""), 1)
+	}
+	return strings.Replace(template, "{c}", formatNumber(v), 1)
 }
