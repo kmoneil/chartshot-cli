@@ -22,9 +22,9 @@ import (
 func TestTheMCPToolsMatchTheServers(t *testing.T) {
 	// Where the CLI's words lead the server's, and the card that asks the
 	// server to follow: none since /mcp said where the four tools that
-	// send something send it (t400, chartshot/t216, t413), but a comma.
-	const comma = "a comma after (4.5:1), which the server's lacks (chartshot/t243)"
-	ahead := map[string]string{"render_chart.checkColors": comma, "validate_chart.checkColors": comma}
+	// send something send it (t400, chartshot/t216, t413), and took
+	// checkColors' comma after (4.5:1) (t514).
+	ahead := map[string]string{}
 	// Where the server's words lead the CLI's, and the card here that
 	// follows them: none since t387 took the chart tools' apng and t390
 	// the diagram themes.
