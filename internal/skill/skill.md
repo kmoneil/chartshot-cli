@@ -631,7 +631,8 @@ render does; the option is then not kept.
   comma-separated: when not given, every one but x that holds numbers.
   A column of numbers left out for a cell that is not one (`1O`) is a
   warning, and exit 4; `--gaps` draws such cells as gaps, and
-  `--missing -999` a logger's fault values.
+  `--missing -999` a logger's fault values, `--missing COL=START/END`
+  the rows within two dates (a stuck sensor, which stderr names).
 - `--type` is `line`, `bar`, `stacked-bars`, `line-stacked`,
   `bar-horizontal`, `scatter`, `pie`, `sankey`, `dependencies`, `roc`, `pr`, `parallel`, `range`, `likert`, `waterfall`, `candlestick`, `treemap`, `sparkline` or `number`: `line` along
   dates, months, years, quarters or times of day; else `bar`. A scatter

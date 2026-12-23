@@ -27,10 +27,16 @@ func (t *csvTable) prepared(xi int, ask csvAsk) (int, []string, *report.Report) 
 	if ask.gaps {
 		t.gapBadCells(xi)
 	}
+	// --missing's windows of dates, their rows read as gaps (t497).
+	spans, bad := t.withoutSpans(xi, ask.missing)
+	if bad != nil {
+		return xi, nil, bad
+	}
 	notes, bad := t.scaled(xi, ask.scale)
 	if bad != nil {
 		return xi, nil, bad
 	}
+	notes = append(spans, notes...)
 	notes = append(notes, t.unscaledUnits(ask.unit == "")...)
 	if ask.rebase != 0 {
 		more, bad := t.rebased(xi, ask.rebase)

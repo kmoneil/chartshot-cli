@@ -8,6 +8,11 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv` says where a column holds one number far longer than
+  any other, a sensor stuck at 4.2 for 180 rows, with its dates and
+  lines; and `--missing START/END` reads the rows within two dates as
+  gaps, in every column but x or in `COLUMN=START/END`'s alone, where
+  a value would blank each true 4.2 too.
 - `chartshot render --gif --frames N` also writes `NAME-frames.png`
   beside the GIF: N of its frames, 2 to 12, from the first to the last
   and evenly apart, in rows, made here from the GIF drawn. An animation

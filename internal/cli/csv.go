@@ -179,6 +179,10 @@ var csvCommand = Command{
 		"-999,85.0 reads each cell of those numbers as a gap, in every column\n" +
 		"but x: the values a logger writes for a fault, which are numbers and\n" +
 		"would be drawn as readings; stderr counts them in each column.\n" +
+		"--missing temp=2026-10-24T09:00/2026-10-24T12:00 reads the rows within\n" +
+		"two dates as gaps, in the column named or in every one with no name:\n" +
+		"a sensor stuck at one reading, which stderr says where it finds one\n" +
+		"number far longer in a column than any other.\n" +
 		"Rows missing from a line along a time axis whose rows come at one step\n" +
 		"(a reading a minute, a row a day or a month) are a gap too: the line\n" +
 		"breaks there, and stderr says where. Weekdays alone, a market's or an\n" +
@@ -724,7 +728,7 @@ var csvCommand = Command{
 		columns := fs.Bool("columns", false, "print each column as csv reads it, what it holds (dates, numbers and their unit, labels, answers on a scale) and its blanks, and draw nothing")
 		gaps := fs.Bool("gaps", false, "in a column mostly of numbers, read a cell that is not one as a gap, and name it on stderr")
 		var missing listFlag
-		fs.Var(&missing, "missing", "read each cell of these `NUMBERS` as a gap, after commas (-999,85.0): the values a logger writes for a fault, compared as numbers in every column but x, and counted on stderr")
+		fs.Var(&missing, "missing", "read each cell of these `NUMBERS` as a gap, after commas (-999,85.0): the values a logger writes for a fault, compared as numbers in every column but x, and counted on stderr; or the rows within two dates, START/END, in every column or in COLUMN=START/END's: a sensor stuck at one reading")
 		dates := fs.String("dates", "", "how dates written with slashes are read where no cell says (a number past 12 does): `ORDER` is month-first, 11/30/2026 as the US writes it, or day-first, 30/11/2026")
 		fs.StringVar(&set.timeZone, "tz", "", "label a time axis on the clock of `ZONE`, Europe/Berlin or +02:00, which the file carries likewise: a time written with its zone (Z, +02:00) is drawn at its instant, and one without, and --mark's, read on this clock; UTC when not given; own reads each time on its own clock, as written, its zone left off")
 		return func(ctx context.Context, inv *Invocation) report.Report {
@@ -2105,7 +2109,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	if wide == nil {
-		readNotes = slices.Concat(readNotes, t.numberNotes(ys), t.summedNotes(xi, ys, ask))
+		readNotes = slices.Concat(readNotes, t.numberNotes(ys), t.summedNotes(xi, ys, ask), t.stuckNotes(xi, ys))
 		gapAt = t.gapPlace(xi, ys)
 	}
 	xKind := t.xKind(xi)

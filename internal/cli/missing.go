@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
 // --missing VALUES (t289): the numbers a logger writes for a fault
@@ -15,10 +18,16 @@ import (
 // not touch one that is.
 
 // missingValue is one of --missing's numbers, as it was given and as a
-// number, which a cell is compared with.
+// number, which a cell is compared with; or a window of dates, START/END
+// or COLUMN=START/END, whose rows are read as gaps (t497): a sensor stuck
+// at 4.2 for three hours writes a number no value tells from a true 4.2.
 type missingValue struct {
 	text string
 	v    float64
+	// span is whether it is a window, column the one column it is of, ""
+	// for every one but x, and dates its START/END.
+	span          bool
+	column, dates string
 }
 
 // missingValues is --missing's numbers, or what is wrong with one.
@@ -27,9 +36,18 @@ func missingValues(given []string) ([]missingValue, string) {
 	for _, v := range given {
 		for _, part := range splitList(v) {
 			part = strings.TrimSpace(part)
+			// A window has dates about its slash; n/a is a word.
+			if strings.Contains(part, "/") && strings.ContainsAny(part, "0123456789") {
+				column, dates, named := strings.Cut(part, "=")
+				if !named {
+					column, dates = "", part
+				}
+				out = append(out, missingValue{text: part, v: math.NaN(), span: true, column: strings.TrimSpace(column), dates: strings.TrimSpace(dates)})
+				continue
+			}
 			n, err := strconv.ParseFloat(part, 64)
 			if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
-				return nil, fmt.Sprintf("--missing takes numbers after commas, the values a logger writes for a fault (--missing -999,85.0), and was given `%s`", part)
+				return nil, fmt.Sprintf("--missing takes numbers after commas, the values a logger writes for a fault (--missing -999,85.0), or the rows within two dates, START/END, and was given `%s`", part)
 			}
 			out = append(out, missingValue{text: part, v: n})
 		}
@@ -45,6 +63,8 @@ func missingValues(given []string) ([]missingValue, string) {
 // numbers are read with, and compared as the file writes it, before
 // --scale.
 func (t *csvTable) withoutMissing(values []missingValue, decimal rune, xi int) (*csvTable, []string) {
+	// The windows of dates are withoutSpans'.
+	values = slices.DeleteFunc(slices.Clone(values), func(m missingValue) bool { return m.span })
 	if len(values) == 0 {
 		return t, nil
 	}
@@ -119,4 +139,78 @@ func missingNote(column string, values []missingValue, lines [][]string) string 
 		parts = append(parts, values[at].text+" on "+linesSaid(found))
 	}
 	return fmt.Sprintf("--missing read %d %s of %s as %s: %s", n, plural(n, "cell", "cells"), column, plural(n, "a gap", "gaps"), strings.Join(parts, ", "))
+}
+
+// withoutSpans is t with the rows --missing's windows date read as gaps,
+// each cell but x's emptied, or the one column's a window names, and a
+// note of how many for each; or the report of a window that cannot be
+// read. A row's date is column xi's, and a window's are read as --since
+// and --until are: a day whole, a time to that instant.
+func (t *csvTable) withoutSpans(xi int, values []missingValue) ([]string, *report.Report) {
+	var notes []string
+	var stamps []time.Time
+	for _, m := range values {
+		if !m.span {
+			continue
+		}
+		if stamps == nil {
+			if t.xKind(xi) != "dates" {
+				return nil, csvUsage("--missing %s reads the rows within two dates as gaps, and %s's %s holds no dates: -x names a column of dates", m.text, t.shown, t.header[xi])
+			}
+			stamps = t.stamps(xi)
+		}
+		note, bad := t.withoutSpan(xi, m, stamps)
+		if bad != nil {
+			return nil, bad
+		}
+		notes = append(notes, note)
+	}
+	return notes, nil
+}
+
+// withoutSpan is withoutSpans for the one window m, the rows dated
+// stamps: its note, or why it cannot be read.
+func (t *csvTable) withoutSpan(xi int, m missingValue, stamps []time.Time) (string, *report.Report) {
+	start, end, _ := strings.Cut(isoMark(m.dates, t.slashOrder), "/")
+	from, _, ok := t.dateSpan(start)
+	_, to, also := t.dateSpan(end)
+	if !ok || !also || !from.Before(to) {
+		return "", csvUsage("--missing takes a window as START/END, two dates as the file writes them, the first before the second (2026-10-24T09:00/2026-10-24T12:00), and was given `%s`", m.text)
+	}
+	only, of := -1, "every column"
+	if m.column != "" {
+		i, bad := t.column("--missing", m.column)
+		if bad != nil {
+			return "", bad
+		}
+		only, of = i, t.header[i]
+	}
+	var lines []int
+	for r := range t.rows {
+		if !stamps[r].Before(from) && stamps[r].Before(to) && t.emptied(r, xi, only) {
+			lines = append(lines, t.lines[r])
+		}
+	}
+	if len(lines) == 0 {
+		return fmt.Sprintf("--missing's %s holds no row with a number to read as a gap", m.text), nil
+	}
+	return doubt(fmt.Sprintf("--missing read %s of %s as %s, %s to %s (lines %d to %d)", plural(len(lines), "1 row", fmt.Sprintf("%d rows", len(lines))), of,
+		plural(len(lines), "a gap", "gaps"), strings.TrimSpace(start), strings.TrimSpace(end), slices.Min(lines), slices.Max(lines))), nil
+}
+
+// emptied empties row r's cells but x's, or column only's alone where it
+// is one, on a copy of the row, and is whether any held something.
+func (t *csvTable) emptied(r, xi, only int) bool {
+	row, copied := t.rows[r], false
+	for i, s := range row {
+		if i == xi || i >= len(t.header) || only >= 0 && i != only || strings.TrimSpace(s) == "" {
+			continue
+		}
+		if !copied {
+			row, copied = slices.Clone(row), true
+			t.rows[r] = row
+		}
+		row[i] = ""
+	}
+	return copied
 }

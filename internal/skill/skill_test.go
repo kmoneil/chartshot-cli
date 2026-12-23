@@ -151,9 +151,9 @@ func TestTheShortGuideFitsAndHoldsWhatEveryCommandNeeds(t *testing.T) {
 	// 58,650 since a run of numbers is a line (t482), 59,900 since a
 	// label's formats, spans (range) and a chart a group (facet) (t511),
 	// 60,200 since csv --type range (t515), 60,300 since a GIF's frames
-	// as stills (t495).
-	if len(Text) > 60_300 {
-		t.Errorf("the guide is %d bytes, past its 60,300", len(Text))
+	// as stills (t495), 60,400 since a window of dates as gaps (t497).
+	if len(Text) > 60_400 {
+		t.Errorf("the guide is %d bytes, past its 60,400", len(Text))
 	}
 	for _, part := range []string{"## The loop", "## Warnings", "## Exit status", "## Limits", "## Every command"} {
 		if !strings.Contains(short, "\n"+part+"\n") {
