@@ -243,9 +243,9 @@ func (p csvPlot) labelPosition() string {
 // as a bar's are. A chart against a target labels its misses only, or
 // with --labels all every point (held).
 func (p csvPlot) labelled(s obj, data compact, i int, unit string) (obj, compact) {
-	asked := p.labels && p.target == nil
+	asked := p.labels && !p.holds(i)
 	if lineKind(p.kind) && (!asked || !p.everyPoint) {
-		if name, _ := keyOf(s, "name").(string); asked || p.endsAsked[name] && p.target == nil {
+		if name, _ := keyOf(s, "name").(string); asked || p.endsAsked[name] && !p.holds(i) {
 			s = append(s, kv{"endLabel", obj{{"show", true}, {"formatter", p.lastText(i, unit)}}})
 		}
 		return s, data
@@ -323,7 +323,7 @@ func (p csvPlot) ownLabels(data compact, texts []string, under []bool) compact {
 // inside the bars, of a stack, or are a target's misses.
 func (p csvPlot) underEnd() string {
 	switch {
-	case p.target != nil:
+	case p.holdsEach():
 		return ""
 	case p.kind == "bar":
 		return "bottom"
@@ -525,7 +525,7 @@ func (p csvPlot) endPlaces(i int, v float64) (int, bool) {
 // ends of lines take, 0 when there are none: --labels all writes the
 // last one leftward to its point (edged).
 func (p csvPlot) endRoom() int {
-	if !p.ended() || p.everyPoint || p.target != nil || !lineKind(p.kind) {
+	if !p.ended() || p.everyPoint || p.holdsEach() || !lineKind(p.kind) {
 		return 0
 	}
 	most := 0

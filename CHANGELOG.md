@@ -8,6 +8,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --split --limit temp_c=2,8` holds that column's panel
+  against the limit and draws the rest plain (`COLUMN=NUMBER`, and
+  `--target` likewise): a room's temperature in its range, its
+  compressor's current in a panel under it. A number alone is drawn in
+  every panel, and 2 to 8 marked the current red on half its rows. The
+  refusal for a limit over two columns on one plot names the form.
 - The guide says how a map shows a region with no figure: grey, by the
   series' `itemStyle.areaColor`, with a `graphic` key that says so. In
   the default fill beside a pale low end, none read as a low figure.

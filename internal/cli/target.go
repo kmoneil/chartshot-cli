@@ -34,14 +34,80 @@ type target struct {
 	// percent is whether the numbers held against it are drawn in %, and
 	// it is written so (t489).
 	percent bool
+	// only is COLUMN=NUMBER's column, the one panel of --split's held
+	// against the number, as it was given, and at its place in the table
+	// drawn (heldAmong); "" where every panel is, or the one column drawn.
+	only string
+	at   int
 }
 
-// inUnitOf has the target, where there is one, written in % where the
-// first of t's columns ys, the one held against it, is.
-func (g *target) inUnitOf(t *csvTable, ys []int) {
-	if g != nil && len(ys) > 0 {
-		g.percent = unitNamed(t.unit(ys[0])) == "%"
+// heldAmong has the target, where there is one, written in % where the
+// column of t held against it is: the first of ys, those drawn, or the
+// one COLUMN=NUMBER names, which it finds among them. One of several is
+// a panel of --split's (t523): a cold room's 2 to 8 C was drawn across
+// its compressor's current too, half of whose rows it marked red.
+func (g *target) heldAmong(t *csvTable, ys []int, split bool) *report.Report {
+	if g == nil || len(ys) == 0 {
+		return nil
 	}
+	held := ys[0]
+	if g.only != "" {
+		i, bad := t.column(g.flag(), g.only)
+		switch {
+		case bad != nil:
+			return bad
+		case !slices.Contains(ys, i):
+			return csvUsage("%s %s=%s holds %s against it, which is not drawn: -y names the columns drawn", g.flag(), g.only, g.levelText(), t.asWritten(i))
+		case len(ys) == 1:
+			// The one drawn, as the number alone holds it.
+			g.only = ""
+		case !split:
+			return csvUsage("%s %s=%s holds %s alone of the %d columns drawn, and one plot is one scale for them all: give --split for a panel each",
+				g.flag(), g.only, g.levelText(), t.asWritten(i), len(ys))
+		}
+		held, g.at = i, i
+	}
+	g.percent = unitNamed(t.unit(held)) == "%"
+	return nil
+}
+
+// levelText is the target's number as an option takes it: 8, or a
+// range's 2,8.
+func (g target) levelText() string {
+	level := strconv.FormatFloat(g.level, 'f', -1, 64)
+	if g.ranged {
+		return strconv.FormatFloat(g.low, 'f', -1, 64) + "," + level
+	}
+	return level
+}
+
+// holds is whether column i is held against p's target: each column
+// drawn, or the one COLUMN=NUMBER names.
+func (p csvPlot) holds(i int) bool {
+	return p.target != nil && (p.target.only == "" || p.target.at == i)
+}
+
+// holdsEach is whether every column drawn is held against p's target,
+// and none is a panel drawn plain beside the one that is.
+func (p csvPlot) holdsEach() bool {
+	return p.target != nil && p.target.only == ""
+}
+
+// heldY is the column a description says the misses of: the first
+// drawn, or the one COLUMN=NUMBER names.
+func (p csvPlot) heldY() int {
+	if p.target != nil && p.target.only != "" {
+		return p.target.at
+	}
+	return p.ys[0]
+}
+
+// isLevel is whether s is what a target of no column is given as: a
+// number, or a range's LOW,HIGH.
+func isLevel(s string) bool {
+	_, number := finiteNumber(s)
+	_, _, ranged := numberRange(s)
+	return number || ranged
 }
 
 // written is the target's number at level as the axis writes its own:
@@ -126,27 +192,8 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 		return nil, "", nil
 	}
 	if !slices.Contains(t.header, given) {
-		// NUMBER=NAME names the line, as --mark names its marks.
-		if number, name, named := strings.Cut(given, "="); named {
-			if _, ok := finiteNumber(number); ok {
-				given, plan.name, plan.named = number, strings.TrimSpace(name), true
-			} else if _, _, ok := numberRange(number); ok {
-				given, plan.name, plan.named = number, strings.TrimSpace(name), true
-			}
-		}
-		if level, ok := finiteNumber(given); ok {
-			plan.level = level
-			return plan, "", nil
-		}
-		if low, high, ok := numberRange(given); ok {
-			switch {
-			case !plan.atMost:
-				return nil, "", csvUsage("--target %s is a range, which the numbers are to stay within: --limit %s", given, given)
-			case low >= high:
-				return nil, "", csvUsage("--limit %s is LOW,HIGH, the range the numbers are to stay within, and %s is not under %s", given, formatNumber(low), formatNumber(high))
-			}
-			plan.ranged, plan.low, plan.level = true, low, high
-			return plan, "", nil
+		if numbered, bad := plan.numbered(t, given, ask); numbered || bad != nil {
+			return plan, "", bad
 		}
 	}
 	if of := map[bool]string{true: "--ratio's percents", false: "a long table's series"}[ask.ratio != ""]; ask.ratio != "" || len(ask.held) > 0 {
@@ -177,6 +224,47 @@ func (t *csvTable) targetColumns(xi int, ask csvAsk) (*target, string, *report.R
 			plan.flag(), given, t.shown, len(others))
 	}
 	return plan, others[0] + "," + given, nil
+}
+
+// numbered reads given, which names no column, as the target's number,
+// and is whether it is one: NUMBER, or --limit's LOW,HIGH, with =NAME
+// after it for its line's name, and COLUMN= before it for the one
+// column held.
+func (g *target) numbered(t *csvTable, given string, ask csvAsk) (bool, *report.Report) {
+	// COLUMN=NUMBER holds that column alone, as --unit COLUMN=UNIT gives
+	// one its unit; the number is then read as any is.
+	if column, rest, cut := strings.Cut(given, "="); cut && !isLevel(column) {
+		if level, _, _ := strings.Cut(rest, "="); isLevel(level) {
+			g.only, given = strings.TrimSpace(column), rest
+		}
+	}
+	if g.only != "" && ask.ratio == "" && len(ask.held) == 0 {
+		// Said of the file's own columns, by their names in it; a
+		// ratio's or a long table's series is found once it is made
+		// (heldAmong).
+		if _, bad := t.column(g.flag(), g.only); bad != nil {
+			return false, bad
+		}
+	}
+	// NUMBER=NAME names the line, as --mark names its marks.
+	if number, name, named := strings.Cut(given, "="); named && isLevel(number) {
+		given, g.name, g.named = number, strings.TrimSpace(name), true
+	}
+	if level, ok := finiteNumber(given); ok {
+		g.level = level
+		return true, nil
+	}
+	low, high, ok := numberRange(given)
+	switch {
+	case !ok:
+		return false, nil
+	case !g.atMost:
+		return false, csvUsage("--target %s is a range, which the numbers are to stay within: --limit %s", given, given)
+	case low >= high:
+		return false, csvUsage("--limit %s is LOW,HIGH, the range the numbers are to stay within, and %s is not under %s", given, formatNumber(low), formatNumber(high))
+	}
+	g.ranged, g.low, g.level = true, low, high
+	return true, nil
 }
 
 // finiteNumber is s as a number, and false for what is none, or not a
@@ -346,7 +434,7 @@ func (p csvPlot) aimOf(row []string) (float64, bool) {
 // draws them in red.
 func (p csvPlot) missedRows() []int {
 	var rows []int
-	vi := p.ys[0]
+	vi := p.heldY()
 	for r, row := range p.t.rows {
 		v, gap, _ := p.t.cell(vi, row[vi])
 		if gap {
@@ -691,7 +779,8 @@ func (p csvPlot) oneHeld() *report.Report {
 	case p.target.column:
 		return csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y", p.target.flag(), n)
 	}
-	return csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y, or give --split for a panel each", p.target.flag(), n)
+	return csvUsage("%s holds one column of numbers against its target, and %d are drawn: name the one with -y, or give --split for a panel each, where %s %s=%s holds that one's alone",
+		p.target.flag(), n, p.target.flag(), p.t.asWritten(p.ys[0]), p.target.levelText())
 }
 
 // targetOption is the chart of one column against its target: bars,

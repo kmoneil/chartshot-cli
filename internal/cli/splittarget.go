@@ -10,7 +10,8 @@ import (
 // cold room's temperature against its limit of 2 to 8, its compressor's
 // current in a panel under it, had the limit's lines and bands added to
 // the option by hand. A column of targets stays one series': it would
-// need pairing with each panel's.
+// need pairing with each panel's. COLUMN=NUMBER is one panel's alone
+// (t523): 2 to 8 C says nothing of a current in amps.
 
 // targetPanels is o, split's option, with the target's number across
 // each panel: its bars and a short line's points red where they miss
@@ -28,6 +29,10 @@ func (p csvPlot) targetPanels(o obj, l panels) (obj, []string) {
 	var maps []any
 	var notes []string
 	for c, i := range p.ys {
+		if !p.holds(i) {
+			// A panel beside the one COLUMN=NUMBER holds is drawn plain.
+			continue
+		}
 		one := p
 		one.ys, one.split = []int{i}, false
 		n := p.panelOf(c)

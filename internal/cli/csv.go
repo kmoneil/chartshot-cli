@@ -390,6 +390,9 @@ var csvCommand = Command{
 		"names each with when it began and ended and how long it lasted.\n" +
 		"With --split, a number's line is drawn in every panel, each panel's\n" +
 		"misses red; a column of targets is one column's, drawn without it.\n" +
+		"--limit temp_c=2,8 holds that column's panel alone and draws the rest\n" +
+		"plain: a room's temperature in its range, its compressor's current\n" +
+		"under it (COLUMN=NUMBER, and --target likewise).\n" +
 		"--by service --ratio errors/requests --limit 1 --split is a panel for\n" +
 		"each service's share of requests that failed, against 1%.\n" +
 		"\n" +
@@ -680,7 +683,7 @@ var csvCommand = Command{
 		colors := fs.String("colors", "", "a heatmap's or a calendar's two `COLOURS`, the one under 0 and the one over it, LOW,HIGH: red,green for gains in green (red and blue when not given)")
 		full := fs.Bool("full", false, "with --type number, write the number whole (2,646,517) where past a million it is written short (2.6M)")
 		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again; x's column too, and the column a long table's series hold (revenue, where the series are the regions), for the title and an axis that names it")
-		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked")
+		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked; COLUMN=NUMBER holds that one of --split's panels alone")
 		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget), or LOW,HIGH to stay within: those past it are marked")
 		fs.Var(&ratio, "ratio", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests), or --ratio again")
 		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc; a Likert chart's bars also for or against, the most of that side first")
@@ -2148,7 +2151,6 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	// table of its own.
 	t.lang, t.typedUnit = ask.locale(), strings.Contains(ask.unit, "{value}")
 	p := csvPlot{t: t, xi: xi, ys: ys, kind: kind, xKind: xKind, split: split, groups: group, sameScale: ask.scaleShared(group), sharedByDefault: ask.sharedByDefault(group), ownScales: ask.ownScales, target: plan, labels: ask.labels, endsAsked: ask.over.endsAsked(), everyPoint: ask.everyPoint, locale: ask.locale(), colours: ask.colours(), marks: ask.marks, averaged: averaged, subtitle: ask.subtitle, fromZero: ask.fromZero, bounds: ask.bounds, log: ask.log, wholes: stackedShares(ys, kind, ask), n: ask.n, sized: ask.slideSized(), given: ask.givenHeight(), slide: ask.slide, wide: ask.givenWidth(), periods: ask.every != "", cells: ask.cells, across: ask.acrossX(), shares: ask.share, counts: ask.count, sides: ask.sides}
-	plan.inUnitOf(t, ys)
 	p.markFrom, p.yGiven, p.yOrder, p.averages, p.perRow = ask.markFrom, ask.y != "", splitNames(ask.y), ask.averages, ask.across
 	p.byOrder = ask.byOrder
 	p.ys = p.drawnOrder()
@@ -2156,7 +2158,8 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	p.floating = ask.floating
 	p.spread, p.points = ask.spread, ask.points
 	names := p.names()
-	if p.lit, bad = p.drawable(ask.highlight); bad != nil {
+	p.lit, bad = p.drawable(ask.highlight)
+	if bad = cmp.Or(plan.heldAmong(t, p.ys, split), bad); bad != nil {
 		return *bad
 	}
 	if kind == "sparkline" || kind == "number" {

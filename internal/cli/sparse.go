@@ -60,7 +60,7 @@ func (p csvPlot) lineData(s obj, i int, data compact) (obj, compact) {
 // numbers. A short line's is not, whose few gaps are seen for what they
 // are; nor one against a target, whose stretches are of rows.
 func (p csvPlot) joins(i int) bool {
-	if p.kind != "line" || p.target != nil || len(p.t.rows) <= shortLine {
+	if p.kind != "line" || p.holds(i) || len(p.t.rows) <= shortLine {
 		return false
 	}
 	every, _ := p.t.loggedEvery(i)

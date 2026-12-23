@@ -518,7 +518,7 @@ func (p csvPlot) missSaid() string {
 	if p.target == nil || p.t.interval != nil || len(p.ys) == 0 {
 		return ""
 	}
-	g, vi := *p.target, p.ys[0]
+	g, vi := *p.target, p.heldY()
 	how, what := g.missWords(p.t.header[p.ys[len(p.ys)-1]])
 	// The target's numbers as the labels write them, as the rest is: the
 	// limit of 56.000 €, not of 56000.
@@ -533,6 +533,10 @@ func (p csvPlot) missSaid() string {
 	}
 	rows := p.missedRows()
 	n := len(rows)
+	if g.only != "" {
+		// One panel's, of several: whose is said.
+		how = "of " + p.t.header[vi] + " " + how
+	}
 	if n == 0 {
 		return fmt.Sprintf(" None of the %d %s %s.", len(p.t.rows), how, what)
 	}
