@@ -696,7 +696,9 @@ render does; the option is then not kept.
   and `--slide`'s size go there too, and make it the server's body:
   its series at `.option.series`.
 - `--ratio errors/requests` draws a percent of another column (of the
-  sums, with `--sum`); `--sort desc` orders rows by the first series.
+  sums, with `--sum`); `/signups` each column of it (a cohort's weeks,
+  `--type heatmap`), `/previous` each row of the one before (a funnel's
+  steps); `--sort desc` orders rows by the first series.
 - Dates (`2026-01-05`, `2026-01-05 08:30`, `2026-01`, `2026`, with dots
   day first, `05.01.2026`, `01.2026`, with slashes as a day past 12 says
   or `--dates month-first`; zoned times in UTC or `--tz Europe/Berlin`) put a

@@ -65,7 +65,7 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 		note = fmt.Sprintf("a row for each %s and %s, and %s holds one, %s: %s of it", t.header[xi], t.header[bi], t.header[bi], names[0], listed(measures))
 	default:
 		group = &grouping{by: t.header[bi], names: names, measures: measures, asRead: names, measuresAsRead: measures}
-		if ask.ratio != "" {
+		if ask.ratio != "" && !ask.before {
 			// A series a name, the two measures made one (ratioTable).
 			note = fmt.Sprintf("a row for each %s and %s, so a series for each %s (%s), of %s as a percent of %s",
 				t.header[xi], t.header[bi], t.header[bi], shortList(names), measures[0], measures[1])
@@ -409,7 +409,7 @@ type longRead struct {
 // readLong is t put wide where it is long, with ask as it goes on from
 // there; a nil table, and ask as it is, where it is not.
 func (t *csvTable) readLong(xi int, ask csvAsk) (wide *csvTable, laid csvAsk, long longRead, bad *report.Report) {
-	if ask.ratio != "" {
+	if ask.ratio != "" && !ask.before {
 		wide, long.ms, long.ratios, long.notes, bad = t.ratioTable(xi, ask)
 	} else {
 		wide, long.ms, long.group, long.notes, bad = t.longTable(xi, ask)

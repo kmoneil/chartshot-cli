@@ -170,7 +170,7 @@ const (
 // the ratios or the target, and the columns they need as -y names
 // them, "" when it is -y's own or every column of numbers.
 func (t *csvTable) askedColumns(xi int, ask csvAsk, made []ratio) ([]ratio, *target, string, *report.Report) {
-	ratios, y, bad := t.ratioColumns(ask.ratio)
+	ratios, y, bad := t.ratioColumns(xi, ask)
 	if bad != nil {
 		return nil, nil, "", bad
 	}

@@ -289,7 +289,15 @@ var csvCommand = Command{
 		"--ratio errors/requests draws errors as a percent of requests, in\n" +
 		"place of the columns themselves: with --sum, --mean or --every it is\n" +
 		"the ratio of the sums, not the sum of each row's. Of a long table\n" +
-		"(--by service) it is a series for each name. --sort desc puts\n" +
+		"(--by service) it is a series for each name.\n" +
+		"--ratio /signups, no A, draws each column of numbers but x (or -y's)\n" +
+		"as a percent of signups, under its own name: a cohort table's weeks\n" +
+		"as shares of its signups, a grid with --type heatmap --labels.\n" +
+		"--ratio /previous draws each row as a percent of the row before it\n" +
+		"along x, the first none: a funnel's steps, each the share that came\n" +
+		"through from the step before (-x step --by channel for a series a\n" +
+		"channel); users/previous names the one column. --rebase 100 is each\n" +
+		"as a percent of the first. --sort desc puts\n" +
 		"the rows in the order of the first series drawn, largest first.\n" +
 		"\n" +
 		"The largest, and the rest as Other (--top):\n" +
@@ -685,7 +693,7 @@ var csvCommand = Command{
 		fs.Var(&name, "name", "a series' name in the legend in place of its column's: `COLUMN=NAME`, and more after commas (p50_ms=p50,p95_ms=p95), or --name again; x's column too, and the column a long table's series hold (revenue, where the series are the regions), for the title and an axis that names it")
 		target := fs.String("target", "", "draw the one column of numbers against a target it should reach: a `COLUMN` of targets, or a number; those under it are marked; COLUMN=NUMBER holds that one of --split's panels alone")
 		limit := fs.String("limit", "", "as --target, for a `COLUMN` or a number it should stay under (a plan, a budget), or LOW,HIGH to stay within: those past it are marked")
-		fs.Var(&ratio, "ratio", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests), or --ratio again")
+		fs.Var(&ratio, "ratio", "draw one column as a percent of another, `A/B`, and more after commas (errors/requests), or --ratio again; /B alone, each column drawn as a percent of B, a cohort's weeks of its signups; /previous, each row as a percent of the row before, a funnel's steps")
 		sortBy := fs.String("sort", "", "the rows by the first series drawn: `ORDER` is desc, largest first, or asc; a Likert chart's bars also for or against, the most of that side first")
 		subtitle := fs.String("subtitle", "", "a line of `TEXT` under the title: the unit, the period, the source")
 		fs.Var(&highlight, "highlight", "draw the series `NAMES` names in colour and the rest grey, comma-separated, or --highlight again; with one series drawn, the bars or slices of those names along x; on a sankey, those names and their flows")
@@ -814,9 +822,14 @@ var csvCommand = Command{
 				highlight: splitNames(names(highlight)), labels: labels.on, everyPoint: labels.all, unit: unit.String(), slide: *slide, over: over, ranges: ranges.String(), share: *share, set: set, dir: *dir, last: *last, full: *full, fromZero: *fromZero, log: logAxes, footnote: *footnote, rolling: rolling.ns.first(), averages: rolling.ns, rollOnly: rolling.columns, rollEMA: rolling.ema, top: *largest,
 				bounds: bounds{top: top.v, bottom: bottom.v}, n: *withN, totals: *totals, scale: pairs(scales), rebase: *rebase, drawdown: *drawdown, change: *change, theme: draw.chart.theme, markFrom: *markFrom, lowHigh: *lowHigh, spread: *spread, points: *points, low: *low, high: *high,
 				window: window{*since, *until}, drawn: drawn, cells: draw.textCells(*out)}
-			if (ask.floating || ask.change) && ask.kind == "" {
+			ask, bad = ask.overPrevious(table)
+			if bad != nil {
+				return *bad
+			}
+			if (ask.floating || ask.change || ask.before) && ask.kind == "" {
 				// --low-high alone draws bars (floatingOption), and each
-				// row's change stands alone (--change, t444).
+				// row's change stands alone (--change, t444), as its
+				// percent of the one before does (--ratio /previous).
 				ask.kind = "bar"
 			}
 			for i, m := range marked {
@@ -1865,6 +1878,10 @@ type csvAsk struct {
 	// ratio is --ratio's pairs, A/B: A drawn as a percent of B; and
 	// sort the order of the rows by the first series, desc or asc.
 	ratio, sort string
+	// before is --ratio /previous, read so (overPrevious): each column
+	// drawn as a percent of its row before along x, as --change draws
+	// its change from it.
+	before bool
 	// order is the names along x in the order asked for; byOrder those of
 	// --by's column, the series' or the groups' (byOrdered).
 	order, byOrder []string

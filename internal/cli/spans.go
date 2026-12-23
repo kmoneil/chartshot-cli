@@ -46,7 +46,7 @@ func (a csvAsk) rangeMistake() string {
 		{a.low != "" || a.high != "" || a.lowHigh || a.spread != "" || a.points, "--low, --high, --low-high, --spread and --points"},
 		{a.top > 0, "--top"}, {a.bounds.given(), "--max and --min"}, {a.log != "", "--log"}, {a.sameScale || a.ownScales || a.across > 0, "--same-scale and --across"},
 		{a.totals, "--totals"}, {a.n, "-n"}, {a.window.given(), "--since and --until"}, {len(a.marks) > 0 || a.markFrom != "", "--mark and --mark-from"},
-		{a.sides != nil, "--colors"}, {a.rebase != 0 || a.drawdown || a.change, "--rebase, --drawdown and --change"},
+		{a.sides != nil, "--colors"}, {a.rebase != 0 || a.drawdown || a.change || a.before, "--rebase, --drawdown and --change"},
 	} {
 		if f.given {
 			return f.flag + " " + map[bool]string{true: "are", false: "is"}[strings.Contains(f.flag, " and ")] +

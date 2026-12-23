@@ -42,8 +42,10 @@ func (a csvAsk) derivedMistake() string {
 	case (a.target != "" || a.limit != "") && a.kind != "" && a.kind != "bar" && a.kind != "bar-horizontal" && a.kind != "line":
 		return "--target and --limit draw bars against a line, or points when the numbers lie close together, or a line along dates: --type bar, bar-horizontal or line, or none"
 	case a.ratio == "":
-	case a.y != "":
-		return "--ratio names the columns it draws, one as a percent of another: leave out -y"
+	case a.before && a.change:
+		return "--ratio /previous draws each row as a percent of the row before, and --change its change from it: give one"
+	case a.y != "" && !a.before && !a.ratioOfEach():
+		return "--ratio names the columns it draws, one as a percent of another: leave out -y, or give --ratio /B for each of -y's as a percent of B"
 	case a.count:
 		return "--ratio is of two columns of numbers, and --count counts rows: --sum adds the columns up, and --ratio is then of the sums"
 	case a.kind == "sankey":
@@ -55,10 +57,61 @@ func (a csvAsk) derivedMistake() string {
 // ratio is one of --ratio's pairs: the places, among the columns read
 // for them, of the column drawn and of the one it is a percent of;
 // name is the series' where it is not A / B: the name in --by's column
-// whose rows it is of (grouping.ratios).
+// whose rows it is of (grouping.ratios). own is /B's, each column drawn
+// over B: the series keeps its column's name, and its place.
 type ratio struct {
 	of, per int
 	name    string
+	own     bool
+}
+
+// previousWord is what --ratio's B is for the row before along x, where
+// the file has no column of that name.
+const previousWord = "previous"
+
+// ratioOfEach is whether one of --ratio's pairs is /B, each column drawn
+// over B, which -y may then name.
+func (a csvAsk) ratioOfEach() bool {
+	return slices.ContainsFunc(splitList(a.ratio), func(pair string) bool { return strings.HasPrefix(strings.TrimSpace(pair), "/") })
+}
+
+// overPrevious is a with --ratio /previous read as each row over the row
+// before along x (before), where t has no column called previous: of
+// the columns -y names, or every one of numbers, or A/previous's A, and
+// more after commas. A funnel's steps, each as a percent of the step
+// before, were worked out in a script each time (t501). What is wrong
+// with it as given is said in its place.
+func (a csvAsk) overPrevious(t *csvTable) (csvAsk, *report.Report) {
+	pairs := splitList(a.ratio)
+	rows := func(pair string) (string, bool) {
+		return strings.CutSuffix(strings.TrimSpace(pair), "/"+previousWord)
+	}
+	if a.ratio == "" || slices.Contains(t.header, previousWord) || !slices.ContainsFunc(pairs, func(pair string) bool { _, ok := rows(pair); return ok }) {
+		return a, nil
+	}
+	var named []string
+	for _, pair := range pairs {
+		of, ok := rows(pair)
+		switch of = strings.TrimSpace(of); {
+		case !ok:
+			return a, csvUsage("--ratio /previous draws each row as a percent of the row before, and `%s` one column as a percent of another: give one", strings.TrimSpace(pair))
+		case of != "":
+			if _, bad := t.column("--ratio", of); bad != nil {
+				return a, bad
+			}
+			named = append(named, keepCommas(of))
+		}
+	}
+	switch {
+	case len(named) > 0 && a.y != "":
+		return a, csvUsage("--ratio %s names the columns it draws: leave out -y, or give --ratio /previous for each of -y's", a.ratio)
+	case len(named) > 0 && len(named) < len(pairs):
+		return a, csvUsage("--ratio /previous draws each column of numbers, or -y's, as a percent of its row before: give it alone, or A/previous for each column")
+	case len(named) > 0:
+		a.y = strings.Join(named, ",")
+	}
+	a.before = true
+	return a, nil
 }
 
 // ratios is pair, a ratio of g's two measures, for each of its names, as
@@ -67,7 +120,7 @@ type ratio struct {
 func (g *grouping) ratios(pair ratio) []ratio {
 	out := make([]ratio, len(g.names))
 	for n, name := range g.names {
-		out[n] = ratio{n*len(g.measures) + pair.of, n*len(g.measures) + pair.per, name}
+		out[n] = ratio{of: n*len(g.measures) + pair.of, per: n*len(g.measures) + pair.per, name: name}
 	}
 	return out
 }
@@ -77,7 +130,7 @@ func (g *grouping) ratios(pair ratio) []ratio {
 // longTable says of it. A nil table where t is not long, or --ratio is
 // not given.
 func (t *csvTable) ratioTable(xi int, ask csvAsk) (wide *csvTable, ms []int, ratios []ratio, notes []string, bad *report.Report) {
-	pairs, y, bad := t.ratioColumns(ask.ratio)
+	pairs, y, bad := t.ratioColumns(xi, ask)
 	if bad != nil || pairs == nil {
 		return nil, nil, nil, nil, bad
 	}
@@ -97,9 +150,13 @@ func (t *csvTable) ratioTable(xi int, ask csvAsk) (wide *csvTable, ms []int, rat
 // ratioColumns is --ratio's pairs, A/B and more after commas, and the
 // columns they name as -y names columns, each once: those are read
 // (and summed or averaged) as any column is, and the ratios made of
-// them after. nil for no --ratio.
-func (t *csvTable) ratioColumns(pairs string) ([]ratio, string, *report.Report) {
-	if strings.TrimSpace(pairs) == "" {
+// them after. /B is a pair for each column drawn, -y's or every one of
+// numbers but x and B (t501): a cohort table's twelve weeks over its
+// signups were twelve pairs, each named week_1 / signups. nil for no
+// --ratio, and for /previous, which is of rows (overPrevious).
+func (t *csvTable) ratioColumns(xi int, ask csvAsk) ([]ratio, string, *report.Report) {
+	pairs := ask.ratio
+	if strings.TrimSpace(pairs) == "" || ask.before {
 		return nil, "", nil
 	}
 	var names []string
@@ -115,10 +172,19 @@ func (t *csvTable) ratioColumns(pairs string) ([]ratio, string, *report.Report) 
 		of, per, ok := strings.Cut(pair, "/")
 		of, per = strings.TrimSpace(of), strings.TrimSpace(per)
 		switch {
-		case !ok || of == "" || per == "":
+		case !ok || per == "":
 			return nil, "", csvUsage("--ratio takes A/B, column A as a percent of column B, and was given `%s`", strings.TrimSpace(pair))
 		case of == per:
 			return nil, "", csvUsage("--ratio names %s as a percent of itself", of)
+		case of == "":
+			each, bad := t.overColumn(xi, per, ask.y)
+			if bad != nil {
+				return nil, "", bad
+			}
+			for _, name := range each {
+				ratios = append(ratios, ratio{of: place(name), per: place(per), own: true})
+			}
+			continue
 		}
 		for _, name := range []string{of, per} {
 			if _, bad := t.column("--ratio", name); bad != nil {
@@ -133,10 +199,47 @@ func (t *csvTable) ratioColumns(pairs string) ([]ratio, string, *report.Report) 
 	return ratios, strings.Join(names, ","), nil
 }
 
+// overColumn is the columns --ratio /B draws over B, the column per
+// names: those -y names, or every column of numbers but x; and not B.
+func (t *csvTable) overColumn(xi int, per, y string) ([]string, *report.Report) {
+	base, bad := t.column("--ratio", per)
+	if bad != nil {
+		return nil, bad
+	}
+	var each []string
+	if y != "" {
+		drawn, bad := t.named(y, xi)
+		if bad != nil {
+			return nil, bad
+		}
+		for _, i := range drawn {
+			if i != base {
+				each = append(each, t.header[i])
+			}
+		}
+	} else {
+		for i := range t.header {
+			if i != xi && i != base && t.numeric(i) {
+				each = append(each, t.header[i])
+			}
+		}
+	}
+	if len(each) == 0 {
+		where := t.shown + " has"
+		if y != "" {
+			where = "-y names"
+		}
+		return nil, csvUsage("--ratio /%s draws each column of numbers but x as a percent of %s, and %s none besides it", per, t.header[base], where)
+	}
+	return each, nil
+}
+
 // withRatios is t with a column more for each of ratios, and those the
 // columns drawn: ys[r.of] as a percent of ys[r.per], row by row, to
 // three figures. A row with a gap in either, or nothing to be a percent
-// of, has a gap, and a note counts those of the second kind.
+// of, has a gap, and a note counts those of the second kind. /B's are
+// written in their columns' own places, under their names, and to one
+// number of decimals, cells of one grid.
 func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []string) {
 	out := *t
 	out.header = slices.Clone(t.header)
@@ -147,52 +250,108 @@ func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []str
 		out.rows[r] = slices.Clone(row)
 	}
 	var drawn []int
-	var notes, zeroNotes []string
-	for _, pair := range ratios {
+	var notes, zeroNotes, own []string
+	percents, zeros, places := t.ratioPercents(ys, ratios)
+	for n, pair := range ratios {
 		of, per := ys[pair.of], ys[pair.per]
-		zeros := 0
-		// Every percent to the same decimals, three figures of the
-		// largest: 0.45, 0.104 and 0.017, not 0.0169 beside 0.45.
-		percents, largest := make([]*float64, len(t.rows)), 0.0
+		at := of
+		if !pair.own {
+			at = len(out.header)
+			out.header = append(out.header, cmp.Or(pair.name, t.header[of]+" / "+t.header[per]))
+			out.numbers = append(out.numbers, columnNumbers{})
+		}
+		for r, v := range percents[n] {
+			text := ""
+			if v != nil {
+				text = strconv.FormatFloat(roundTo(*v, places[n]), 'f', -1, 64) + "%"
+			}
+			if pair.own {
+				out.rows[r][at] = text
+			} else {
+				out.rows[r] = append(out.rows[r], text)
+			}
+		}
+		name := out.header[at]
+		out.numbers[at] = columnNumbers{mark: '.', percent: true, fixed: true}
+		drawn = append(drawn, at)
+		if pair.own {
+			own = append(own, t.header[per])
+		} else {
+			notes = append(notes, fmt.Sprintf("%s is %s as a percent of %s", name, t.header[of], t.header[per]))
+		}
+		if zeros[n] > 0 {
+			zeroNotes = append(zeroNotes, doubt(fmt.Sprintf("%s: %d %s 0 in %s, and nothing to be a percent of: drawn as %s",
+				name, zeros[n], plural(zeros[n], "row has", "rows have"), t.header[per], plural(zeros[n], "a gap", "gaps"))))
+		}
+	}
+	if len(ratios) > 0 && ratios[0].name != "" {
+		// Said of the long table already.
+		notes = nil
+	} else if len(notes) > 1 {
+		// One line for them all: twelve ratios said twelve lines alike,
+		// and buried the rest (t301).
+		notes = []string{fmt.Sprintf("each of the %d ratios, A / B, is A as a percent of B", len(notes))}
+	}
+	return &out, drawn, slices.Concat(notes, eachOverNotes(own), zeroNotes)
+}
+
+// ratioPercents is each of ratios' percents row by row, nil for a gap in
+// either column or nothing to be a percent of; how many rows of each
+// have the second; and the decimals each is written to, three figures
+// of its largest: 0.45, 0.104 and 0.017, not 0.0169 beside 0.45. /B's
+// columns are written to one number of them, by the largest of all.
+func (t *csvTable) ratioPercents(ys []int, ratios []ratio) (percents [][]*float64, zeros, places []int) {
+	percents, zeros, places = make([][]*float64, len(ratios)), make([]int, len(ratios)), make([]int, len(ratios))
+	largest, ownLargest := make([]float64, len(ratios)), 0.0
+	for n, pair := range ratios {
+		of, per := ys[pair.of], ys[pair.per]
+		percents[n] = make([]*float64, len(t.rows))
 		for r, row := range t.rows {
 			a, gapA, _ := t.cell(of, row[of])
 			b, gapB, _ := t.cell(per, row[per])
 			switch {
 			case gapA || gapB:
 			case b == 0:
-				zeros++
+				zeros[n]++
 			default:
 				v := a / b * 100
-				percents[r], largest = &v, max(largest, math.Abs(v))
+				percents[n][r], largest[n] = &v, max(largest[n], math.Abs(v))
 			}
 		}
-		places := min(max(1, 2-magnitude(largest)), 6)
-		for r, v := range percents {
-			text := ""
-			if v != nil {
-				text = strconv.FormatFloat(roundTo(*v, places), 'f', -1, 64) + "%"
+		if pair.own {
+			ownLargest = max(ownLargest, largest[n])
+		}
+	}
+	for n, pair := range ratios {
+		if pair.own {
+			largest[n] = ownLargest
+		}
+		places[n] = min(max(1, 2-magnitude(largest[n])), 6)
+	}
+	return percents, zeros, places
+}
+
+// eachOverNotes says what --ratio /B drew, a line for each B: own is the
+// B of each column drawn over one, in the order drawn.
+func eachOverNotes(own []string) []string {
+	var notes []string
+	for n, per := range own {
+		if slices.Index(own, per) != n {
+			continue
+		}
+		count := 0
+		for _, other := range own {
+			if other == per {
+				count++
 			}
-			out.rows[r] = append(out.rows[r], text)
 		}
-		name := cmp.Or(pair.name, t.header[of]+" / "+t.header[per])
-		out.header = append(out.header, name)
-		out.numbers = append(out.numbers, columnNumbers{mark: '.', percent: true, fixed: true})
-		drawn = append(drawn, len(out.header)-1)
-		notes = append(notes, fmt.Sprintf("%s is %s as a percent of %s", name, t.header[of], t.header[per]))
-		if zeros > 0 {
-			zeroNotes = append(zeroNotes, doubt(fmt.Sprintf("%s: %d %s 0 in %s, and nothing to be a percent of: drawn as %s",
-				name, zeros, plural(zeros, "row has", "rows have"), t.header[per], plural(zeros, "a gap", "gaps"))))
+		what := fmt.Sprintf("each of the %d columns is drawn", count)
+		if count == 1 {
+			what = "the column is drawn"
 		}
+		notes = append(notes, fmt.Sprintf("%s as a percent of %s (--ratio /%s)", what, per, per))
 	}
-	if len(ratios) > 0 && ratios[0].name != "" {
-		// Said of the long table already.
-		notes = nil
-	} else if len(ratios) > 1 {
-		// One line for them all: twelve ratios said twelve lines alike,
-		// and buried the rest (t301).
-		notes = []string{fmt.Sprintf("each of the %d ratios, A / B, is A as a percent of B", len(ratios))}
-	}
-	return &out, drawn, append(notes, zeroNotes...)
+	return notes
 }
 
 // sorted is t with its rows in the order of their numbers in column i,
@@ -291,9 +450,9 @@ func (t *csvTable) derived(xi int, ys []int, xKind string, ratios []ratio, group
 		t, down = t.drawnDown(xi, ys)
 		notes = append(notes, down)
 	}
-	if bad == nil && ask.change {
+	if bad == nil && (ask.change || ask.before) {
 		var change string
-		t, change = t.changed(xi, ys)
+		t, change = t.changed(xi, ys, ask.before)
 		notes = append(notes, change)
 	}
 	return t.afterLead(xi, ask), ys, group, notes, bad

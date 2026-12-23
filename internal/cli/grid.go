@@ -75,7 +75,7 @@ func (t *csvTable) workedAlong(ask csvAsk) (*csvTable, csvAsk, *report.Report) {
 	notes = append(notes, more...)
 	if ask.change {
 		var said string
-		t, said = t.changed(xi, ys)
+		t, said = t.changed(xi, ys, false)
 		unit = ""
 		notes = append(notes, strings.Replace(said, "each bar is its row's", "each number is its row's", 1))
 	}

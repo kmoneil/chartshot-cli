@@ -40,10 +40,14 @@ func (a csvAsk) pricesMistake() string {
 // below draw otherwise.
 func (a csvAsk) changeMistake() string {
 	other := ""
+	flag, draws := "--change", "each row's change from the row before"
+	if a.before {
+		flag, draws = "--ratio /"+previousWord, "each row as a percent of the row before"
+	}
 	switch {
-	case !a.change:
+	case !a.change && !a.before:
 		return ""
-	case a.kind == "heatmap" && a.alongDates() != "":
+	case a.kind == "heatmap" && a.alongDates() != "" && !a.before:
 		// Changes along the dates, laid out after (workedAlong).
 		return ""
 	case a.drawdown:
@@ -53,11 +57,11 @@ func (a csvAsk) changeMistake() string {
 	case a.rolling > 0:
 		other = "--rolling its means"
 	case a.kind == "pie" || a.kind == "number" || a.kind == "sankey" || a.kind == "treemap" || a.kind == "likert" || a.kind == "heatmap" || a.kind == "calendar":
-		return fmt.Sprintf("--change draws each row's change from the row before along x, and --type %s has no such rows: --type bar, or line", a.kind)
+		return fmt.Sprintf("%s draws %s along x, and --type %s has no such rows: --type bar, or line", flag, draws, a.kind)
 	default:
 		return ""
 	}
-	return "--change draws each row's change from the row before, and " + other + ": give one"
+	return flag + " draws " + draws + ", and " + other + ": give one"
 }
 
 // changed is t with each of the columns ys as each row's change from
@@ -65,8 +69,10 @@ func (a csvAsk) changeMistake() string {
 // nor one whose row before has no number, or 0, whose change has no
 // percent; and a note of the largest rise and fall: a month's return
 // from month-end prices was worked out in a script. The rows are in x's
-// order, as --rolling takes them.
-func (t *csvTable) changed(xi int, ys []int) (*csvTable, string) {
+// order, as --rolling takes them. share is --ratio /previous's: each
+// row as a percent of the row before, a funnel's steps (t501), under
+// the column's own name, the note of the least and the most.
+func (t *csvTable) changed(xi int, ys []int, share bool) (*csvTable, string) {
 	out := *t
 	out.header = slices.Clone(t.header)
 	out.numbers = slices.Clone(t.numbers)
@@ -77,7 +83,7 @@ func (t *csvTable) changed(xi int, ys []int) (*csvTable, string) {
 	var rise, fall changeAt
 	var fromZero []string
 	for _, i := range ys {
-		texts, up, down, zero := t.changes(i)
+		texts, up, down, zero := t.changes(i, share)
 		for r, text := range texts {
 			out.rows[r][i] = text
 		}
@@ -90,19 +96,30 @@ func (t *csvTable) changed(xi int, ys []int) (*csvTable, string) {
 		for _, r := range zero {
 			fromZero = append(fromZero, strings.TrimSpace(t.rows[r][xi]))
 		}
-		out.header[i] = t.header[i] + " (change)"
+		if !share {
+			out.header[i] = t.header[i] + " (change)"
+		}
 		// Made by csv, as a ratio is: its labels to every place
 		// (everyPlace), where -0.7 beside -0.96 read as another precision.
 		out.numbers[i] = columnNumbers{mark: '.', percent: true, fixed: true}
 	}
 	note := "each bar is its row's change from the row before, in percent, the first row none (--change)"
-	var said []string
-	for _, s := range []struct {
+	type extreme struct {
 		changeAt
 		what, sign string
-	}{{rise, "rise", "+"}, {fall, "fall", ""}} {
+	}
+	extremes := []extreme{{rise, "largest rise", "+"}, {fall, "largest fall", ""}}
+	if share {
+		note = "each bar is its row as a percent of the row before, the first row none (--ratio /" + previousWord + ")"
+		extremes = []extreme{{fall, "least", ""}, {rise, "most", ""}}
+		if rise == fall {
+			extremes = extremes[:1]
+		}
+	}
+	var said []string
+	for _, s := range extremes {
 		if s.found {
-			said = append(said, fmt.Sprintf("the largest %s, %s's %s%s%%, at %s", s.what, t.header[s.i], s.sign, formatNumber(s.v), cmp.Or(strings.TrimSpace(t.rows[s.r][xi]), "its row")))
+			said = append(said, fmt.Sprintf("the %s, %s's %s%s%%, at %s", s.what, t.header[s.i], s.sign, formatNumber(s.v), cmp.Or(strings.TrimSpace(t.rows[s.r][xi]), "its row")))
 		}
 	}
 	if len(said) > 0 {
@@ -110,7 +127,7 @@ func (t *csvTable) changed(xi int, ys []int) (*csvTable, string) {
 	}
 	if len(fromZero) > 0 {
 		// A bar not drawn is said: from 0, a change has no percent.
-		note += fmt.Sprintf("; none at %s, whose row before is 0, from which a change has no percent", listed(firstFew(fromZero, 4)))
+		note += fmt.Sprintf("; none at %s, whose row before is 0, %s", listed(firstFew(fromZero, 4)), map[bool]string{false: "from which a change has no percent", true: "of which there is no percent"}[share])
 	}
 	return &out, note
 }
@@ -128,24 +145,29 @@ type changeAt struct {
 // whose row before is 0, from which a change has no percent. Against the
 // size of the one before: -10 to -5 is a rise of 50%, where v over it
 // less 1 said a fall. A change with no finite percent (1e-300 to 1e300)
-// is none, not +Inf.
-func (t *csvTable) changes(i int) (texts []string, rise, fall changeAt, fromZero []int) {
+// is none, not +Inf. With share, each row as a percent of the row
+// before in place of its change from it, and rise and fall the most and
+// the least of them.
+func (t *csvTable) changes(i int, share bool) (texts []string, rise, fall changeAt, fromZero []int) {
 	texts = make([]string, len(t.rows))
 	before, has := 0.0, false
 	for r, row := range t.rows {
 		v, gap, ok := t.cell(i, row[i])
 		number := ok && !gap
 		change := roundTo((v-before)/math.Abs(before)*100, 2) + 0
+		if share {
+			change = roundTo(v/before*100, 2) + 0
+		}
 		switch {
 		case !number || !has:
 		case before == 0:
 			fromZero = append(fromZero, r)
 		case !math.IsInf(change, 0) && !math.IsNaN(change):
 			texts[r] = formatNumber(change)
-			if change > 0 && (!rise.found || change > rise.v) {
+			if (share || change > 0) && (!rise.found || change > rise.v) {
 				rise = changeAt{change, r, i, true}
 			}
-			if change < 0 && (!fall.found || change < fall.v) {
+			if (share || change < 0) && (!fall.found || change < fall.v) {
 				fall = changeAt{change, r, i, true}
 			}
 		}

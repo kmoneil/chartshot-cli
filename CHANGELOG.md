@@ -8,6 +8,15 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ### Added
 
+- `chartshot csv --ratio /signups` draws each column of numbers but x
+  (or `-y`'s) as a percent of signups, under its own name: a cohort
+  table's weeks as shares of its signups, a grid with `--type heatmap
+  --labels`, where each week was a pair of its own named `week_1 /
+  signups`. `--ratio /previous` draws each row as a percent of the row
+  before along x, the first none: a funnel's steps, each the share that
+  came through from the step before, a series a channel with `-x step
+  --by channel` (`users/previous` names one column). stderr names the
+  least and the most.
 - `chartshot csv --split --limit temp_c=2,8` holds that column's panel
   against the limit and draws the rest plain (`COLUMN=NUMBER`, and
   `--target` likewise): a room's temperature in its range, its
