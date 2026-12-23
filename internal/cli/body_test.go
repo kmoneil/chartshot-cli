@@ -147,3 +147,25 @@ func TestThinAndCSVKeepABodysSettings(t *testing.T) {
 		t.Errorf("--over a body: %s", jsonOf(body))
 	}
 }
+
+// csv says where its JSON is the server's body (t500): -w alone moved
+// the chart under option, and a script that edited .series found none,
+// with nothing said. --json's object keeps option at its top, and says
+// nothing of it.
+func TestCSVSaysItsJSONIsABody(t *testing.T) {
+	const file, said = "a,b\nx,1\ny,2\n", "the JSON is the server's body, the chart under option with "
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{nil, ""},
+		{[]string{"-w", "800"}, "width beside it: a script finds the series at .option.series\n"},
+		{[]string{"-w", "800", "-h", "300", "--locale", "de"}, "width, height and locale beside it: a script finds the series at .option.series\n"},
+		{[]string{"-w", "800", "--json"}, ""},
+	} {
+		r := csvIn(file, c.args...)
+		if c.want == "" && strings.Contains(r.stderr+r.stdout, said) || c.want != "" && !strings.HasSuffix(r.stderr, "chartshot csv: "+said+c.want) {
+			t.Errorf("%q: %s", c.args, r.stderr)
+		}
+	}
+}

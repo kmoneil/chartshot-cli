@@ -370,5 +370,18 @@ func (a csvAsk) carry(rep report.Report, tall int) report.Report {
 	if rep.Exit == exitcode.OK && !a.drawn && sentSize(rep.Text) > freeOption {
 		rep.Exit = exitcode.Warnings
 	}
-	return inBody(rep, a.carried(tall).fields())
+	rest := a.carried(tall).fields()
+	if rep.Error == nil && len(rest) > 0 && !a.drawn {
+		// Said, as -w alone moves the chart under option, and a script
+		// that edited .series found none (t500).
+		keys := make([]string, len(rest))
+		for i, f := range rest {
+			keys[i] = f.k
+		}
+		note := fmt.Sprintf("the JSON is the server's body, the chart under option with %s beside it: a script finds the series at .option.series", listed(keys))
+		// On stderr alone: --json's object has option at its top whatever
+		// is beside it.
+		rep.Aside += "chartshot csv: " + note + "\n"
+	}
+	return inBody(rep, rest)
 }

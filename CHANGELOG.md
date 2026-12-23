@@ -6,6 +6,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- `chartshot csv` says on stderr where the JSON it writes is the server's
+  body, the chart under `option` with its width, height or locale beside
+  it: `-w` alone moved the series from `.series` to `.option.series`,
+  and nothing said so.
+
 ### Fixed
 
 - `chartshot csv --type bar-horizontal` cuts a name that runs past two

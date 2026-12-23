@@ -2284,7 +2284,8 @@ func TestCSVSplitsEachSeriesIntoItsOwnPanel(t *testing.T) {
 	}
 	want := "chartshot csv: line of visits, signups by date (dates, on a time axis labelled by day and month; a panel each), 3 rows\n" +
 		"chartshot csv: the y axes of visits and signups run about their numbers, not from 0: --from-zero draws them from 0\n" +
-		"chartshot csv: 2 panels: laid out 500 high, for room in each; or side by side: csv -w 800 -h 450, or --slide\n"
+		"chartshot csv: 2 panels: laid out 500 high, for room in each; or side by side: csv -w 800 -h 450, or --slide\n" +
+		"chartshot csv: the JSON is the server's body, the chart under option with height beside it: a script finds the series at .option.series\n"
 	if r.stderr != want {
 		t.Errorf("stderr %q, want %q", r.stderr, want)
 	}
