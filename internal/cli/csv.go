@@ -2835,12 +2835,22 @@ func (p csvPlot) monthNames(locale string) []string {
 // every other one was drawn, where Mrz has room.
 func (p csvPlot) xNames() []string {
 	names := p.plainNames()
+	if p.namesUpSide() {
+		names, _ = p.sideNames(names, 12*p.textScale())
+	}
 	if p.n {
 		for r, row := range p.t.rows {
 			names[r] += "\nn = " + p.countOf(strings.TrimSpace(row[p.xi]))
 		}
 	}
 	return names
+}
+
+// namesUpSide is whether p's names are up the side of bars lying along
+// x, where a long one is cut short (sideNames): each takes its width
+// from the bars, and one of 140 letters left them none (W1214).
+func (p csvPlot) namesUpSide() bool {
+	return p.kind == "bar-horizontal" && !p.timeAxis()
 }
 
 // plainNames is xNames without -n's line under each: the names as a
@@ -2934,6 +2944,10 @@ func (p csvPlot) unmarked() (option obj, notes []string, bad *report.Report) {
 	}
 	notes = append(notes, p.t.unitNotes(p.ys, p.split)...)
 	notes = append(notes, p.offZeroNotes()...)
+	if p.namesUpSide() {
+		_, cut := p.sideNames(p.plainNames(), 12*p.textScale())
+		notes = append(notes, cut...)
+	}
 	notes = append(notes, nonEmpty([]string{p.unevenNote()})...)
 	notes = append(notes, p.intervalNotes()...)
 	notes = append(notes, nonEmpty([]string{p.spreadNote(), p.pointsNote(), p.joinedNote()})...)
@@ -4453,6 +4467,11 @@ func (p csvPlot) panelAxes(l panels) []any {
 		low, high = p.numbersSpan()
 	}
 	labels := t.labels(xi)
+	if p.namesUpSide() {
+		// Cut as one chart's are, and as splitLeft measures them.
+		cut, _ := p.sideNames(p.t.xNames(xi), 12*p.textScale())
+		labels = compact(anys(cut))
+	}
 	var xs []any
 	for n := range count {
 		x := obj{{"type", "category"}, {"gridIndex", n}}

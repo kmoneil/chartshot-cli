@@ -414,7 +414,7 @@ func (p csvPlot) spanOption(rows spans, dates bool) (obj, int, []string) {
 		room = 0
 	}
 	o := p.frame(legend, p.title, max(24, room+8))
-	side, cut := p.spanNames(rows.names, size)
+	side, cut := p.sideNames(rows.names, size)
 	o = append(o, kv{"xAxis", along},
 		kv{"yAxis", obj{{"type", "category"}, {"inverse", true}, {"axisTick", obj{{"show", false}}}, {"axisLabel", obj{{"margin", margin}}}, {"data", anys(side)}}})
 	if p.labels {
@@ -485,10 +485,11 @@ func (p csvPlot) spanFormat() (format, sample string) {
 	return dayMonth + " HH:mm", "28 May 09:30"
 }
 
-// spanNames is the names up the side, cut short past two fifths of the
-// chart, and the note that says so: a name of 140 letters took the whole
-// width, and no row was drawn. The server cuts none of an axis's.
-func (p csvPlot) spanNames(names []string, size float64) ([]string, []string) {
+// sideNames is the names up the side, a range's or lying bars', cut
+// short past two fifths of the chart, and the note that says so: a name
+// of 140 letters took the whole width, and no row was drawn. The server
+// cuts none of an axis's.
+func (p csvPlot) sideNames(names []string, size float64) ([]string, []string) {
 	most := float64(p.canvasWidth()) * 2 / 5
 	out, long := names, 0
 	for r, n := range names {

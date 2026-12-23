@@ -6,6 +6,12 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- `chartshot csv --type bar-horizontal` cuts a name that runs past two
+  fifths of the chart, as `--type range` does, and says so: one very long name took the whole width, and no bar was
+  drawn. A larger `-w` has room for more of it. `--split`'s panels of lying bars cut theirs the same.
+
 ## [0.4.11] - 2026-12-22
 
 ### Added

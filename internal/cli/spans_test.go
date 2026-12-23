@@ -143,3 +143,31 @@ func TestCSVRangeMistakes(t *testing.T) {
 		t.Errorf("--count: exit %d\n%s", r.code, r.stderr)
 	}
 }
+
+// A long name up the side of lying bars is cut as a range's is (t517):
+// one of 140 letters took the chart's whole width, and no bar was drawn.
+// A mark still finds its row by the name as the file writes it.
+func TestALongNameBesideLyingBarsIsCut(t *testing.T) {
+	long := strings.TrimSpace(strings.Repeat("A name ", 20))
+	file := "team,closed,open\n" + long + ",42,7\nSearch,35,9\n"
+	for _, args := range [][]string{{"--type", "bar-horizontal"}, {"--type", "bar-horizontal", "--split"}, {"--type", "bar-horizontal", "--slide"}} {
+		r := csvIn(file, args...)
+		o := chartOf(optionOf(t, r))
+		var axis any = o["yAxis"]
+		if list, ok := axis.([]any); ok {
+			axis = list[0]
+		}
+		names := axis.(map[string]any)["data"].([]any)
+		name, most := names[0].(string), float64(csvPlot{slide: len(args) == 3}.canvasWidth())*2/5
+		if !strings.HasSuffix(name, "…") || textWidth(name, 12*most/240) > most || names[1] != "Search" ||
+			!strings.Contains(r.stderr, "1 name of team runs past two fifths of the chart and is cut short: a larger -w has more room\n") {
+			t.Errorf("%q: %q\n%s", args, name, r.stderr)
+		}
+	}
+	if r := csvIn(file, "--type", "bar-horizontal", "-w", "2400"); strings.Contains(r.stderr, "cut short") || !strings.Contains(r.stdout, long) {
+		t.Errorf("at 2400 wide: %s", r.stderr)
+	}
+	if r := csvIn("team,closed\nPayments,42\nSearch,35\n", "--type", "bar-horizontal"); strings.Contains(r.stderr, "cut short") {
+		t.Errorf("short names: %s", r.stderr)
+	}
+}
