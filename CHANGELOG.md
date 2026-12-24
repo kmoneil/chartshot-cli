@@ -6,6 +6,8 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.13] - 2026-12-24
+
 ### Fixed
 
 - `chartshot csv` draws a long file in time that grows with its rows: a
@@ -78,8 +80,9 @@ notes, and will not publish a version without one (RELEASING.md).
   May to Friday the 29th were left out as part months. A week that ends
   on a clock change is whole too, a day whose midnight the clock passes
   over is that day and not the one before, and the day Samoa never had,
-  30 December 2011, no longer runs `--count` without end. A count's part
-  periods no longer advise `--mean`, which `--count` refuses.
+  30 December 2011, no longer runs `--count` without end, taking memory
+  until it is stopped. A count's part periods no longer advise `--mean`,
+  which `--count` refuses.
 - `chartshot csv` judges a percent, a change, a fall or a mean against
   `--target` or `--limit` as it is and not as it is rounded: 99.8996% met
   a target of 99.9 as 99.9%. One that near its target is written with the
@@ -306,10 +309,10 @@ notes, and will not publish a version without one (RELEASING.md).
   warnings. `-o` naming a directory is refused before a render is spent,
   and `-o` naming a link writes the file it leads to. `--same-text
   --changed` keeps what it measured, where a page with nothing changed
-  still cost a render a diagram. `--dark --narrow --sheet` lists a warning both images share
-  once. `url --dark` of a diagram holds the dark link to the 8,000
-  characters too. `--timeout inf` is refused on every machine. `thin` says
-  why a line up a category y axis is left as it is.
+  still cost a render a diagram. `--dark --narrow --sheet` lists a warning
+  both images share once. `url --dark` of a diagram holds the dark link to
+  the 8,000 characters too. `--timeout inf` is refused on every machine.
+  `thin` says why a line up a category y axis is left as it is.
 
 ## [0.4.12] - 2026-12-23
 
