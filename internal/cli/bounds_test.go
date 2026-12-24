@@ -83,3 +83,42 @@ func TestCSVRefusesAxisEndsThatMislead(t *testing.T) {
 		t.Errorf("--min -2 under bars: %s", r.stderr)
 	}
 }
+
+// What --max or --min cuts off is said however it is drawn (t549): a
+// day's highest at the top of its bar, its band or its whisker, a row's
+// own interval, the numbers behind a rolling mean; and a target's line,
+// against which bars were red with no line on the chart.
+func TestCSVSaysWhatAnEndCutsOffHoweverDrawn(t *testing.T) {
+	const days = "at,v\n2026-01-01T00:00,2\n2026-01-01T12:00,8\n2026-01-02T00:00,3\n2026-01-02T12:00,20\n2026-01-03T00:00,4\n2026-01-03T12:00,6\n"
+	const ends = "m,v,lo,hi\nJan,5,4,8\nFeb,6,5,14\nMar,7,1,9\n"
+	const daily = "d,v\n2026-01-01,1\n2026-01-02,30\n2026-01-03,1\n2026-01-04,1\n2026-01-05,1\n"
+	const scores = "team,score\na,6\nb,7\n"
+	const over = "a number is over --max 12, and the axis cuts it off at its top: "
+	for _, c := range []struct{ csv, args, want string }{
+		{days, "--every day --low-high --max 12", over + "20 at 2026-01-02\n"},
+		{days, "--every day --mean --low-high --max 12", over + "20 at 2026-01-02\n"},
+		{days, "--every day --mean --low-high --type line --max 12", over + "20 at 2026-01-02\n"},
+		{days, "--every day --mean --points --max 12", over + "20 at 2026-01-02\n"},
+		{ends, "-y v --low lo --high hi --max 12", over + "14 at Feb\n"},
+		{ends, "-y v --low lo --high hi --type line --min 2", "a number is under --min 2, and the axis cuts it off at its bottom: 1 at Mar\n"},
+		{daily, "--rolling 3 --max 12", over + "30 at 2026-01-02\n"},
+		{scores, "--target 12 --max 9", "--target's line at 12 is over --max 9, and is not on the chart\n"},
+		{scores, "--limit 2,9 --type line --min 4", "--limit's line at 2 is under --min 4, and is not on the chart\n"},
+	} {
+		if r := csvIn(c.csv, strings.Fields(c.args)...); r.code != 0 || !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: exit %d, no %q in\n%s", c.args, r.code, c.want, r.stderr)
+		}
+	}
+	if r := csvIn(days, "--every", "day", "--mean", "--max", "12"); strings.Contains(r.stderr, "cuts") {
+		t.Errorf("the means alone are within 12: %s", r.stderr)
+	}
+	// A log axis has no 0 for a line, and reaches a line past its powers.
+	for _, limit := range []string{"0", "-3", "0,8"} {
+		if r := csvIn(scores, "--type", "line", "--log", "y", "--limit", limit); r.code != 1 || !strings.Contains(r.stderr, "has no place on a log scale") {
+			t.Errorf("--log y --limit %s: exit %d, %s", limit, r.code, r.stderr)
+		}
+	}
+	if y := jsonOf(path(t, optionOf(t, csvIn(scores, "--type", "line", "--log", "y", "--limit", "0.05,400")), "yAxis")); !strings.Contains(y, `"max":1000`) || !strings.Contains(y, `"min":0.01`) {
+		t.Errorf("a log axis to its limits: %s", y)
+	}
+}

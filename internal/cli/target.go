@@ -1075,6 +1075,9 @@ func (g target) marks(valueAxis string, sideways, lowUnder bool) obj {
 // whether the axis starts at 0, as bars' does.
 func (p csvPlot) reaching(o obj, valueAxis string, fromZero bool) obj {
 	g := *p.target
+	if p.logs("y") && !g.column {
+		return p.logReaching(o, valueAxis)
+	}
 	s, ok := p.targetAxis(o, valueAxis, fromZero)
 	if !ok || g.level <= s.most && s.low >= s.least {
 		return o
@@ -1085,6 +1088,22 @@ func (p csvPlot) reaching(o obj, valueAxis string, fromZero bool) obj {
 	}
 	if s.lowered() {
 		axis = setKey(axis, "min", tidy(math.Floor((s.low-s.step/2)/s.step)*s.step))
+	}
+	return setKey(o, valueAxis, axis)
+}
+
+// logReaching is reaching on a log axis, whose ends are the powers of 10
+// about the numbers: the ones about the target too, where it is past them.
+func (p csvPlot) logReaching(o obj, valueAxis string) obj {
+	g := *p.target
+	low, high := p.t.logScale(p.ys[:1])
+	least := map[bool]float64{true: g.low, false: g.level}[g.ranged]
+	axis := keyOf(o, valueAxis).(obj)
+	if g.level > high {
+		axis = setKey(axis, "max", math.Pow(10, math.Ceil(math.Log10(g.level))))
+	}
+	if least < low {
+		axis = setKey(axis, "min", math.Pow(10, math.Floor(math.Log10(least))))
 	}
 	return setKey(o, valueAxis, axis)
 }

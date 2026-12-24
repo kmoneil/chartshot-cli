@@ -198,6 +198,11 @@ func (p csvPlot) logProblem() *report.Report {
 	case p.logs("x") && !p.valueX() && p.kind != "scatter":
 		return csvUsage("--log x draws numbers along x on a log scale, and %s's %s holds %s: --log y", t.shown, t.header[p.xi], map[string]string{"dates": "dates", "time": "months, years or quarters", "labels": "names", "numbers": "numbers drawn as names"}[p.xKind])
 	}
+	if g := p.target; g != nil && !g.column && p.logs("y") {
+		if least := map[bool]float64{true: g.low, false: g.level}[g.ranged]; least <= 0 {
+			return csvUsage("%s's line at %s has no place on a log scale, which has none for 0 or under: leave out --log, or give %s a number over 0", g.flag(), formatNumber(least), g.flag())
+		}
+	}
 	var axes []int
 	if p.logs("x") {
 		axes = append(axes, p.xi)

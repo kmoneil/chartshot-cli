@@ -100,6 +100,11 @@ notes, and will not publish a version without one (RELEASING.md).
   band is drawn, and `--mark` under `--labels all` is as wide as its
   point's place, where it was nothing. `thin` moves such a mark with its
   row.
+- `chartshot csv --max` and `--min` say what they cut off however it is
+  drawn: a day's highest under `--low-high` or `--points`, an interval's
+  end, the numbers behind `--rolling`, and the line of `--target` or
+  `--limit`, which was left off the chart unsaid. `--log y` refuses a
+  limit of 0 or under, and its axis reaches a limit past the numbers.
 
 ## [0.4.12] - 2026-12-23
 

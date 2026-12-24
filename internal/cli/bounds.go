@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -126,10 +127,69 @@ func eachAxis(v any, f func(obj) obj) any {
 	return v
 }
 
+// drawnEnds is how far down and up column i is drawn at row r: its number
+// with the whisker, band or bar from its rows' lowest to their highest,
+// a dot for each (--points), or its own interval; and the number its
+// rolling mean is of, drawn faint behind (t549). false where nothing is.
+func (p csvPlot) drawnEnds(i, r int) (low, high float64, ok bool) {
+	t, row := p.t, p.t.rows[r]
+	low, high = math.Inf(1), math.Inf(-1)
+	reach := func(vs ...float64) {
+		low, high = min(low, slices.Min(vs)), max(high, slices.Max(vs))
+	}
+	if v, gap, isNumber := t.cell(i, row[i]); isNumber && !gap {
+		reach(v)
+	}
+	if raw := t.unrolled; raw != nil && r < len(raw.rows) && i < len(raw.header) {
+		if v, gap, isNumber := raw.cell(i, raw.rows[r][i]); isNumber && !gap {
+			reach(v)
+		}
+	}
+	x := strings.TrimSpace(row[p.xi])
+	if lh, has := t.lowHigh[t.header[i]][x]; has && p.lowHigh != "" {
+		reach(lh[0], lh[1])
+	}
+	if vs := t.each[t.header[i]][x]; p.points && len(vs) > 0 {
+		reach(vs...)
+	}
+	if lh, has := t.interval[x]; has && i == p.ys[0] {
+		reach(lh[0], lh[1])
+	}
+	return low, high, low <= high
+}
+
+// linePast is the doubt of a --target's or --limit's number past an end
+// --max or --min sets, where its line is not on the chart: the bars were
+// red against a line nobody saw. "" where there is none.
+func (p csvPlot) linePast() string {
+	g, b := p.target, p.bounds
+	if g == nil || g.column {
+		return ""
+	}
+	levels := []float64{g.level}
+	if g.ranged {
+		levels = []float64{g.low, g.level}
+	}
+	for _, v := range levels {
+		end := ""
+		switch {
+		case b.top != nil && v > *b.top:
+			end = "over --max " + formatNumber(*b.top)
+		case b.bottom != nil && v < *b.bottom:
+			end = "under --min " + formatNumber(*b.bottom)
+		default:
+			continue
+		}
+		return doubt(fmt.Sprintf("%s's line at %s is %s, and is not on the chart", g.flag(), formatNumber(v), end))
+	}
+	return ""
+}
+
 // pastNotes name the numbers over --max and under --min, which the axis
-// cuts off: a stack's by its total, as the bars or areas reach it. A
-// number is named by its series where there are two or more: score
-// 6.8 at frontend, or 6.8 at frontend.
+// cuts off: a stack's by its total, as the bars or areas reach it, and
+// any other's by the farthest it is drawn (drawnEnds). A number is named
+// by its series where there are two or more: score 6.8 at frontend, or
+// 6.8 at frontend.
 func (p csvPlot) pastNotes() []string {
 	var over, under []string
 	add := func(whose string, r int, high, low float64) {
@@ -142,25 +202,25 @@ func (p csvPlot) pastNotes() []string {
 		}
 	}
 	stacked := p.kind == "stacked-bars" || p.kind == "line-stacked"
-	for r, row := range p.t.rows {
+	for r := range p.t.rows {
 		up, down := 0.0, 0.0
 		for _, i := range p.ys {
-			v, gap, ok := p.t.cell(i, row[i])
+			low, high, ok := p.drawnEnds(i, r)
 			switch {
-			case !ok || gap:
+			case !ok:
 			case stacked:
-				up, down = up+max(v, 0), down+min(v, 0)
+				up, down = up+max(high, 0), down+min(low, 0)
 			case len(p.ys) > 1:
-				add(p.t.header[i], r, v, v)
+				add(p.t.header[i], r, high, low)
 			default:
-				add("", r, v, v)
+				add("", r, high, low)
 			}
 		}
 		if stacked {
 			add("the stack", r, up, down)
 		}
 	}
-	var notes []string
+	notes := nonEmpty([]string{p.linePast()})
 	if len(over) > 0 {
 		notes = append(notes, doubt(fmt.Sprintf("%s over --max %s, and the axis cuts %s off at its top: %s",
 			plural(len(over), "a number is", fmt.Sprintf("%d numbers are", len(over))), formatNumber(*p.bounds.top), plural(len(over), "it", "them"), shortList(over))))
