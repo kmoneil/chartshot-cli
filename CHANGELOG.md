@@ -154,6 +154,10 @@ notes, and will not publish a version without one (RELEASING.md).
   on one another: a stack's top, or the edge of a `--low-high` band, was
   a sum the file never had. The rows kept are the stack's highest and
   lowest as drawn, on a category axis too.
+- `chartshot panels` keeps a transform on its own file's data: a dataset
+  with a `transform` and no `fromDatasetIndex` is made from its file's
+  first dataset, and from the second file on it was made from the first
+  file's, whose numbers the panel drew.
 
 ## [0.4.12] - 2026-12-23
 

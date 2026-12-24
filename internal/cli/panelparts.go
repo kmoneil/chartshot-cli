@@ -74,7 +74,7 @@ var panelParts = []listedPart{
 	{key: "parallelAxis", refs: []indexRef{{"parallelIndex", "parallel", true}}},
 	{key: "visualMap", box: &boxRule{unset: obj{{"left", 0}, {"bottom", 0}}, own: visualMapSize}},
 	{key: "dataZoom"},
-	{key: "dataset", refs: []indexRef{{"fromDatasetIndex", "dataset", false}}},
+	{key: "dataset", refs: []indexRef{{"fromDatasetIndex", "dataset", true}}},
 	{key: "graphic"},
 	{key: "series"},
 }
@@ -315,7 +315,12 @@ func (m *panelMove) moved(part listedPart, v any) ([]any, string) {
 		if part.key == "visualMap" {
 			e = m.ofSeries(e)
 		}
-		out = append(out, m.counted(e, part.refs, nil))
+		// A dataset made from another is made from its file's first where
+		// it names none; one of a source of its own is from no other
+		// (t559: the second file's drew the first's numbers).
+		out = append(out, m.counted(e, part.refs, func(string) bool {
+			return part.key != "dataset" || keyOf(e, "transform") != nil
+		}))
 	}
 	return out, ""
 }
@@ -417,14 +422,13 @@ func cmpString(ss ...string) string {
 // counted is e with each key of refs that counts into another part's
 // list counting from the figure's: 0 in a file is the first of its own.
 // uses says whether an entry with no such key counts into that part at
-// all, nil for one that always does; none does into a part its file has
-// none of.
+// all; none does into a part its file has none of.
 func (m *panelMove) counted(e obj, refs []indexRef, uses func(part string) bool) obj {
 	for _, r := range refs {
 		base := m.base[r.part]
 		switch v := keyOf(e, r.key).(type) {
 		case nil:
-			if r.unsaid && base > 0 && m.own[r.part] > 0 && (uses == nil || uses(r.part)) {
+			if r.unsaid && base > 0 && m.own[r.part] > 0 && uses(r.part) {
 				e = setKey(e, r.key, base)
 			}
 		case []any:

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -159,6 +160,37 @@ func TestPanelsCountEachPartFromTheFigures(t *testing.T) {
 	} {
 		if got := jsonOf(path(t, o, c.at...)); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+// A dataset made from another that names none is made from the first of
+// its own file: the second file's was made from the figure's first, and
+// drew the other file's numbers (t559). The shipped histogram is so.
+func TestPanelsMakeADatasetFromItsOwnFile(t *testing.T) {
+	file := func(v int) string {
+		return fmt.Sprintf(`{"xAxis": {}, "yAxis": {}, "dataset": [{"source": [[1, %d]]}, {"transform": {"type": "sort"}}, {"source": [[2, %d]]}, {"transform": {"type": "sort"}, "fromDatasetIndex": 2}],
+			"series": [{"type": "line", "datasetIndex": 1}]}`, v, v)
+	}
+	inTempDir(t, map[string]string{"a.json": file(5), "b.json": file(7), "h.json": chartshot("examples", "bar-histogram").stdout})
+	o, _, _ := figureOf(t, chartshot("panels", "a.json", "b.json", "h.json"))
+	for n, want := range []string{
+		"", "", "", "2",
+		"", "4", "", "6",
+		"", "8",
+	} {
+		d := path(t, o, "dataset", n).(map[string]any)
+		got := ""
+		if at := d["fromDatasetIndex"]; at != nil {
+			got = jsonOf(at)
+		}
+		if got != want {
+			t.Errorf("dataset %d is made from %q, want %q", n, got, want)
+		}
+	}
+	for n, want := range []string{"1", "5", "9"} {
+		if got := jsonOf(path(t, o, "series", n, "datasetIndex")); got != want {
+			t.Errorf("series %d draws dataset %s, want %s", n, got, want)
 		}
 	}
 }
