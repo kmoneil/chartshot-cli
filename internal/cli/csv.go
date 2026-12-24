@@ -1689,6 +1689,11 @@ func whenIn(s string, loc *time.Location) (int64, bool) {
 		y, _ := strconv.Atoi(s)
 		return time.Date(y, time.January, 1, 0, 0, 0, 0, loc).UnixMilli(), true
 	}
+	if len(s) < len("2006-01") || !digit(s[0]) {
+		// No layout is shorter, and each starts with a digit: a column of
+		// numbers was held against all of them, an error made for each.
+		return 0, false
+	}
 	for _, layout := range timeLayouts {
 		if t, err := time.ParseInLocation(layout, s, loc); err == nil {
 			return t.UnixMilli(), true

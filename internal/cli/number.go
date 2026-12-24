@@ -123,8 +123,10 @@ func splitNumber(s string) (numberText, bool) {
 		// SAP writes a negative with its sign after it: 1234-.
 		s, n.negative, n.signed = strings.TrimSpace(rest), true, true
 	}
-	if m := exponentPart.FindStringSubmatchIndex(s); m != nil && m[0] > 0 {
-		n.exponent, s = s[m[2]:m[3]], s[:m[0]]
+	if strings.ContainsAny(s, "eE") {
+		if m := exponentPart.FindStringSubmatchIndex(s); m != nil && m[0] > 0 {
+			n.exponent, s = s[m[2]:m[3]], s[:m[0]]
+		}
 	}
 	n.digits = s
 	return n, digitsAndMarks(s)
@@ -161,7 +163,8 @@ var currencyWords = []string{
 // cutCurrency takes a currency off the front or the end of s, once: one
 // of currencyWords, or a currency sign ($, €, £, ¥, ₹: any of Unicode's).
 func (n *numberText) cutCurrency(s string) string {
-	if n.currency != "" {
+	if n.currency != "" || s == "" || digit(s[0]) && digit(s[len(s)-1]) {
+		// A digit at each end is most cells, and leaves no room for one.
 		return s
 	}
 	if c := currencyPrefix(s); c != "" {
@@ -318,12 +321,14 @@ func all(ss []string, ok func(string) bool) bool {
 
 func asciiDigits(s string) bool {
 	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
+		if !digit(s[i]) {
 			return false
 		}
 	}
 	return true
 }
+
+func digit(c byte) bool { return c >= '0' && c <= '9' }
 
 // evidence is a cell that showed something of its column's numbers.
 type evidence struct {

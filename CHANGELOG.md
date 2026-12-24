@@ -6,6 +6,13 @@ notes, and will not publish a version without one (RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- `chartshot csv` draws a long file in time that grows with its rows: a
+  file of a time a row took four times as long at twice the rows, six
+  seconds for 60,000. `--type heatmap`, `--by`, `--count`, `--columns`
+  and `--mark` over many names are quicker the same way.
+
 ## [0.4.12] - 2026-12-23
 
 ### Added

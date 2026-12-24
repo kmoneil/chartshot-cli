@@ -73,18 +73,17 @@ func (a csvAsk) byOrdered(t *csvTable) csvAsk {
 // inOrder is names with those of order first, in its order, and the rest
 // after in theirs.
 func inOrder(names, order []string) []string {
+	have := make(map[string]bool, len(names))
+	for _, n := range names {
+		have[n] = true
+	}
 	var out []string
 	for _, n := range order {
-		if slices.Contains(names, n) && !slices.Contains(out, n) {
+		if have[n] {
 			out = append(out, n)
 		}
 	}
-	for _, n := range names {
-		if !slices.Contains(out, n) {
-			out = append(out, n)
-		}
-	}
-	return out
+	return distinct(append(out, names...))
 }
 
 // scaleOf is the scale that holds every one of names, which are two or
@@ -109,8 +108,13 @@ func (t *csvTable) nameOrder(xi int, xKind string, ask csvAsk) (*csvTable, []str
 	names := t.xNames(xi)
 	switch {
 	case len(ask.order) == 0:
+		// Asked first: a time a row is as many names as rows, and none of
+		// a scale.
+		if !ask.grouped() || xKind != "labels" {
+			return t, nil, nil
+		}
 		scale := scaleOf(distinct(names))
-		if !ask.grouped() || xKind != "labels" || scale == nil {
+		if scale == nil {
 			return t, nil, nil
 		}
 		ordered := t.inOrder(xi, scale)
@@ -148,8 +152,10 @@ func (t *csvTable) nameOrder(xi int, xKind string, ask csvAsk) (*csvTable, []str
 // distinct is each of names once, in the order they are met.
 func distinct(names []string) []string {
 	var out []string
+	met := make(map[string]bool)
 	for _, n := range names {
-		if !slices.Contains(out, n) {
+		if !met[n] {
+			met[n] = true
 			out = append(out, n)
 		}
 	}
