@@ -1577,6 +1577,14 @@ func (t *csvTable) aroundNote() string {
 	return doubt("left out " + strings.Join(parts, "; and "))
 }
 
+// cutCell is a cell as a note names it: its first forty characters.
+func cutCell(text string) string {
+	if cell := []rune(text); len(cell) > 40 {
+		return strings.TrimSpace(string(cell[:39])) + "…"
+	}
+	return text
+}
+
 // rowList is rows by line: line 1 (Title), or lines 1 (Title) and 2
 // (Stand: 01.12.2026); the first six and how many more, so that 40,000
 // rows under a table are not a line of half a megabyte (t92).
@@ -1584,10 +1592,7 @@ func rowList(rows []leftRow) string {
 	const shown = 6
 	each := make([]string, min(len(rows), shown))
 	for i, r := range rows[:len(each)] {
-		text := r.text
-		if len([]rune(text)) > 40 {
-			text = strings.TrimSpace(string([]rune(text)[:39])) + "…"
-		}
+		text := cutCell(r.text)
 		if r.total {
 			text += ", a total"
 		}
@@ -1786,6 +1791,10 @@ func whenIn(s string, loc *time.Location) (int64, bool) {
 			return t.UnixMilli(), true
 		}
 	}
+	if len(s) > len("2026-10-25 00:00") {
+		t, ok := zonedTime(s)
+		return t.UnixMilli(), ok
+	}
 	return 0, false
 }
 
@@ -1917,11 +1926,18 @@ func monthStarts(stamps []time.Time) bool {
 	return true
 }
 
+// monthNamed is a month's name or its short one, in English or as the
+// languages near it write theirs: any word that began as a month does
+// was one, and the teams Marketing, Decor and Mayoral were joined by a
+// line (t563).
+const monthNamed = `(jan(uary|uar|uari|vier|v)?|feb(ruary|ruar|ruari|rero)?|mar(ch|s|zo|ts)?|apr(il|ile)?|may(o)?|jun(e|i|io)?|jul(y|i|io)?|` +
+	`aug(ust|usti|ustus)?|sept?(ember|embre|iembre)?|oct(ober|obre|ubre)?|nov(ember|embre|iembre)?|dec(ember|embre)?)`
+
 // timeish matches labels that are points in time without being dates:
 // a month's name, a year, a quarter, a time of day (08:30). A line suits
 // them, as it does dates: 288 times of day drew as 288 bars.
 var timeish = regexp.MustCompile(`(?i)^(` +
-	`(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?( \d{2,4})?` +
+	monthNamed + `\.?( \d{2,4})?` +
 	`|[12]\d{3}` +
 	`|q[1-4][ -]?[12]\d{3}|[12]\d{3}[ -]?q[1-4]` +
 	`|([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d)?` +
@@ -2262,7 +2278,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	}
 	xKind := t.xKind(xi)
 	kind := ask.textKind(ask.runKind(ask.kindFor(xKind, len(t.rows)), t, xi), t, xi, ys)
-	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind)})...)
+	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind), t.nearDates(xi, xKind, kind)})...)
 	// Said here, of the file's own cells: --every's table of periods keeps
 	// their numbers and units, and not how else they were written.
 	if note := t.unitNote(ys, kind, split); note != "" && ratios == nil && ask.unit == "" && ask.rebase == 0 {
@@ -2750,8 +2766,7 @@ func (a csvAsk) kindFor(xKind string, rows int) string {
 // period, then the columns ys), with every's notes; x must hold dates.
 func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTable, []string, *report.Report) {
 	if xKind != "dates" {
-		held := map[string]string{"time": "months, years, quarters or times of day", "numbers": "numbers", "labels": "labels"}[xKind]
-		return nil, nil, invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
+		return nil, nil, invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], t.heldForDates(xi, xKind)),
 			"-x names a column of dates (2026-01-05)")
 	}
 	out, notes, problem := t.joinedOnce(xi, ys).every(xi, ys, ask.every, ask.periodHow(), ask.namesMonths(), ask.count, ask.kind == "calendar")
@@ -5076,7 +5091,7 @@ func writeList(b *strings.Builder, items []any, sep string) {
 // dateShaped is a cell written as a day is, whether or not it is one:
 // 2026-13-12 as 2026-12-13, 31.02.2026 as 28.02.2026. Not a month alone,
 // 2026-27, which is a fiscal year as often as a month.
-var dateShaped = regexp.MustCompile(`^\d{4}-\d{1,2}-\d{1,2}([T ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$|^\d{1,2}\.\d{1,2}\.[12]\d{3}( \d{1,2}:\d{2}(:\d{2})?)?$`)
+var dateShaped = regexp.MustCompile(`^\d{4}-\d{1,2}-\d{1,2}([T ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?( ?(Z|UTC|GMT|[+-]\d{2}(:?\d{2})?( UTC)?))?)?$|^\d{1,2}\.\d{1,2}\.[12]\d{3}( \d{1,2}:\d{2}(:\d{2})?)?$`)
 
 // badDates is each cell of column i written as a date that is none
 // (2026-13-12, 2026-02-30), where the column holds a date: nil where it

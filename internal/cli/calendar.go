@@ -171,8 +171,7 @@ func (p csvPlot) calendarOption() (obj, []string, *report.Report) {
 	t := p.t
 	switch {
 	case p.xKind != "dates":
-		held := map[string]string{"time": "months, years, quarters or times of day", "numbers": "numbers", "labels": "labels"}[p.xKind]
-		return nil, nil, invalidCSV(fmt.Sprintf("a calendar lays out days, and %s's %s holds %s", t.shown, t.header[p.xi], held),
+		return nil, nil, invalidCSV(fmt.Sprintf("a calendar lays out days, and %s's %s holds %s", t.shown, t.header[p.xi], t.heldForDates(p.xi, p.xKind)),
 			"-x names a column of dates (2026-01-05)")
 	case len(p.ys) != 1:
 		return nil, nil, csvUsage("a calendar colours one number a day, and %d columns would be drawn: -y names one, or --count counts the rows", len(p.ys))

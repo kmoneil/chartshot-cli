@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -89,10 +90,28 @@ func (t *csvTable) onOwnClocks() []string {
 	return notes
 }
 
+// zonedForm is a time with its zone as databases and languages write one
+// where ISO 8601 has 2026-10-25T00:00:00Z: a space for the T or before
+// the zone, UTC for Z, and an offset of hours alone or with no colon
+// (2026-10-25 00:00:00 UTC, 2026-10-25 02:00:00+02, 2026-10-25T00:00:00.000+0000).
+var zonedForm = regexp.MustCompile(`^([12]\d{3}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(?:\.\d{1,9})?)? ?(?:Z|UTC|GMT|([+-]\d{2}):?(\d{2})?(?: UTC)?)$`)
+
 // zonedTime is a cell written with its zone, Z or an offset, as its
 // instant; false for any other.
 func zonedTime(s string) (time.Time, bool) {
-	t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(s))
+	s = strings.TrimSpace(s)
+	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+		return t, true
+	}
+	m := zonedForm.FindStringSubmatch(s)
+	if m == nil {
+		return time.Time{}, false
+	}
+	zone := "Z"
+	if m[4] != "" {
+		zone = m[4] + ":" + cmp.Or(m[5], "00")
+	}
+	t, err := time.Parse(time.RFC3339Nano, m[1]+"T"+m[2]+cmp.Or(m[3], ":00")+zone)
 	return t, err == nil
 }
 

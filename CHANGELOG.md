@@ -187,6 +187,15 @@ notes, and will not publish a version without one (RELEASING.md).
   two gaps, of which nothing is drawn, is kept with the one beside it.
   Where several lines share rows and break at many different ones, as
   many breaks as fit in twice `-n` are kept and stderr counts the rest.
+- `chartshot csv` reads dates with the year first and slashes
+  (2026/10/25), and times with their zone as databases write them
+  (2026-10-25 00:00:00 UTC, +00:00, +0000), on a time axis; each was
+  labels, and nothing said so. Where most of the column along x is dates,
+  a note names the cell that kept them labels (`TBD`, a blank, a second
+  way of writing them) or the form csv does not read (10/25/26,
+  5 Jan 2026), and so do `--every`, `--since` and `--type calendar`
+  where they refuse one. Names that only begin as a month does
+  (Marketing, Decor, Mayoral) are bars, not a line.
 
 ## [0.4.12] - 2026-12-23
 

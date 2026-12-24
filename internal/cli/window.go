@@ -106,8 +106,7 @@ func (t *csvTable) windowed(xi int, ask csvAsk) ([]string, *report.Report) {
 		return nil, nil
 	}
 	if kind := t.xKind(xi); kind != "dates" {
-		held := map[string]string{"time": "months, years, quarters or times of day", "numbers": "numbers", "labels": "labels"}[kind]
-		return nil, csvUsage("%s draws the rows within dates, and %s's %s holds %s: -x names a column of dates", w.said(), t.shown, t.header[xi], held)
+		return nil, csvUsage("%s draws the rows within dates, and %s's %s holds %s: -x names a column of dates", w.said(), t.shown, t.header[xi], t.heldForDates(xi, kind))
 	}
 	since, _, okSince := t.dateSpan(w.since)
 	_, until, okUntil := t.dateSpan(w.until)

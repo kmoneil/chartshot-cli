@@ -21,15 +21,32 @@ import (
 // then on a column of dates as any other: put in date order on a time
 // axis, summed by --every, marked by --mark.
 
-// The orders --dates takes, and their short names.
+// The orders --dates takes, and their short names; and yearFirst, which
+// has one reading (2026/11/30) and needs none.
 const (
 	monthFirst = "month-first"
 	dayFirst   = "day-first"
+	yearFirst  = "year-first"
 )
 
 // slashed is a date written with slashes, its year in four digits, and
-// a time of day after it, 4:00 PM or 16:00:00, as an export writes one.
-var slashed = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/([12]\d{3})(?:[ T](\d{1,2}):([0-5]\d)(?::([0-5]\d))?(?:\s*([AaPp][Mm]))?)?$`)
+// a time of day after it, 4:00 PM or 16:00:00, as an export writes one;
+// and yearSlashed one with its year first. Not a year and a month alone,
+// 2025/26, which is a season or a fiscal year as often.
+var (
+	slashed     = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/([12]\d{3})` + slashedTime)
+	yearSlashed = regexp.MustCompile(`^([12]\d{3})/(\d{1,2})/(\d{1,2})` + slashedTime)
+)
+
+const slashedTime = `(?:[ T](\d{1,2}):([0-5]\d)(?::([0-5]\d))?(?:\s*([AaPp][Mm]))?)?$`
+
+// slashedAs is how a date with slashes in order is matched.
+func slashedAs(order string) *regexp.Regexp {
+	if order == yearFirst {
+		return yearSlashed
+	}
+	return slashed
+}
 
 // datesOrder is --dates's value as one of the orders, or a usage report.
 func datesOrder(given string) (string, *report.Report) {
@@ -51,8 +68,11 @@ func datesOrder(given string) (string, *report.Report) {
 func (t *csvTable) readSlashedDates(order string) ([]string, *report.Report) {
 	var notes []string
 	for i, name := range t.header {
-		cells, ok := t.slashedCells(i)
+		cells, ok := t.slashedCells(i, slashed)
 		if !ok {
+			if cells, ok = t.slashedCells(i, yearSlashed); ok {
+				notes = append(notes, nonEmpty([]string{t.asISO(i, cells, yearFirst)})...)
+			}
 			continue
 		}
 		day, month := firstPast12(cells, 1), firstPast12(cells, 2)
@@ -78,28 +98,37 @@ func (t *csvTable) readSlashedDates(order string) ([]string, *report.Report) {
 		} else if month >= 0 {
 			read, why = monthFirst, fmt.Sprintf(", as line %d's %s has no month %s", t.lines[month], t.rows[month][i], cells[month][2])
 		}
-		iso, bad := isoDates(cells, read)
-		if bad >= 0 {
-			notes = append(notes, doubt(fmt.Sprintf("%s holds dates with slashes, and line %d's %s is no date read %s: csv reads them as labels",
-				name, t.lines[bad], t.rows[bad][i], strings.ReplaceAll(read, "-", " "))))
+		if bad := t.asISO(i, cells, read); bad != "" {
+			notes = append(notes, bad)
 			continue
 		}
-		for r, s := range iso {
-			if s != "" {
-				t.rows[r][i] = s
-			}
-		}
-		t.slashOrder = read
 		notes = append(notes, fmt.Sprintf("%s is read %s%s", name, strings.ReplaceAll(read, "-", " "), why))
 	}
 	return notes, nil
 }
 
-// slashedCells is each cell of column i as slashed matches it, nil for a
+// asISO writes column i's dates, cells, again as ISO 8601, read in order;
+// or leaves them and says which is no date read so.
+func (t *csvTable) asISO(i int, cells [][]string, order string) string {
+	iso, bad := isoDates(cells, order)
+	if bad >= 0 {
+		return doubt(fmt.Sprintf("%s holds dates with slashes, and line %d's %s is no date read %s: csv reads them as labels",
+			t.header[i], t.lines[bad], t.rows[bad][i], strings.ReplaceAll(order, "-", " ")))
+	}
+	for r, s := range iso {
+		if s != "" {
+			t.rows[r][i] = s
+		}
+	}
+	t.slashOrder = order
+	return ""
+}
+
+// slashedCells is each cell of column i as form matches it, nil for a
 // blank one, and whether every other cell is a date with slashes, but for
 // those of the rows that footer may leave out (tail): a Total or a source
 // under the dates left them labels, newest first (t530).
-func (t *csvTable) slashedCells(i int) ([][]string, bool) {
+func (t *csvTable) slashedCells(i int, form *regexp.Regexp) ([][]string, bool) {
 	cells := make([][]string, len(t.rows))
 	some, tail := false, t.tail()
 	for r, row := range t.rows {
@@ -107,7 +136,7 @@ func (t *csvTable) slashedCells(i int) ([][]string, bool) {
 		if s == "" {
 			continue
 		}
-		m := slashed.FindStringSubmatch(s)
+		m := form.FindStringSubmatch(s)
 		if m == nil && r < tail {
 			return nil, false
 		}
@@ -163,8 +192,11 @@ func isoDate(m []string, order string) (string, bool) {
 	b, _ := strconv.Atoi(m[2])
 	y, _ := strconv.Atoi(m[3])
 	month, day := a, b
-	if order == dayFirst {
+	switch order {
+	case dayFirst:
 		month, day = b, a
+	case yearFirst:
+		y, month, day = a, b, y
 	}
 	d := time.Date(y, time.Month(month), day, 0, 0, 0, 0, time.UTC)
 	if month < 1 || month > 12 || d.Day() != day {
@@ -203,7 +235,7 @@ func isoMark(at, order string) string {
 		return at
 	}
 	one := func(s string) (string, bool) {
-		m := slashed.FindStringSubmatch(strings.TrimSpace(s))
+		m := slashedAs(order).FindStringSubmatch(strings.TrimSpace(s))
 		if m == nil {
 			return "", false
 		}

@@ -152,9 +152,5 @@ func cellAround(text []byte, at int) string {
 	if n := bytes.IndexAny(text[at:], ends); n >= 0 {
 		to = at + n
 	}
-	cell := []rune(strings.TrimSpace(string(text[from:to])))
-	if len(cell) > 40 {
-		return strings.TrimSpace(string(cell[:39])) + "…"
-	}
-	return string(cell)
+	return cutCell(strings.TrimSpace(string(text[from:to])))
 }
