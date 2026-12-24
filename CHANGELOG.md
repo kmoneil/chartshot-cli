@@ -93,6 +93,13 @@ notes, and will not publish a version without one (RELEASING.md).
   a day of 1 and 12, against `--limit 8` with `--low-high`, was labelled
   6.5 (+4), its mean, and is 12 (+4). A 1 under `--limit 2.5,8` is 1.5
   under, and said 2.
+- `chartshot csv` puts a stretch past `--limit` and a comment of
+  `--mark-from` at their own rows where a name along x is on many: a
+  peak in the sixth week of Mon to Sun was marked in the first, and the
+  comments of two Tuesdays were one mark. Along numbers written 1,900 the
+  band is drawn, and `--mark` under `--labels all` is as wide as its
+  point's place, where it was nothing. `thin` moves such a mark with its
+  row.
 
 ## [0.4.12] - 2026-12-23
 

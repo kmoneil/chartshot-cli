@@ -165,6 +165,10 @@ type markedAxis struct {
 	first, last stand
 	low, high   string
 	find        func(string) (stand, bool)
+	// onLine is where the row on a line of the file stands on an axis of
+	// names, where it has the name of the one given, the first of them;
+	// else that one. nil on any other axis.
+	onLine func(line int, first stand) stand
 }
 
 // markAxis is p's x axis for --mark: its dates on a time axis, and on an
@@ -184,11 +188,22 @@ func (p csvPlot) markAxis() markedAxis {
 	}
 	// A mark stands at a name as it is drawn, with -n's line under it,
 	// and is found and said by the name alone.
-	drawn, names := p.xNames(), p.plainNames()
-	at := func(r int) stand { return stand{drawn[r], int64(r)} }
+	along, names := p.standings(), p.plainNames()
+	at := func(r int) stand { return stand{along[r], int64(r)} }
 	a := markedAxis{names: names, first: at(0), last: at(len(names) - 1), low: names[0], high: names[len(names)-1]}
 	// A mark's text is looked up once: a thousand marks on a thousand
 	// rows took seconds (found by FuzzCSV).
+	rows := make(map[int]int, len(cells))
+	for r, line := range p.t.lines[:min(len(p.t.lines), len(cells))] {
+		rows[line] = r
+	}
+	a.onLine = func(line int, first stand) stand {
+		// --top's Other is on the line of a row it holds, of another name.
+		if r, ok := rows[line]; ok && cells[r] == cells[first.order] {
+			return at(r)
+		}
+		return first
+	}
 	row := rowNamed([][]string{names, p.monthNames("")}, cells, p.t.when)
 	found := map[string]int{}
 	a.find = func(s string) (stand, bool) {
@@ -275,6 +290,9 @@ func (a markedAxis) place(m mark) (placed, string, *report.Report) {
 		drawn = "numbers" // numbersAxis's
 	}
 	if at, ok := a.find(m.at); ok {
+		if m.line > 0 && a.onLine != nil {
+			at = a.onLine(m.line, at)
+		}
 		if at.order < a.first.order || at.order > a.last.order {
 			return placed{}, "", csvUsage("--mark's %s is not among the %s drawn, %s to %s", m.at, drawn, a.low, a.high)
 		}
@@ -823,10 +841,14 @@ func (p csvPlot) numbered() bool {
 // place); on a time axis, its dates, the nearest row's, or under
 // --every the period's the date is in. The first row's runs from the
 // grid's left edge and the last's to its right, nil: the server cuts a
-// band at the first and last dates, through the bars there. Not ok
-// where there is but one row.
+// band at the first and last dates, through the bars there. On an axis
+// of numbers as on one of dates: from 16 to 16, a band was nothing
+// (t571). Not ok where there is but one row.
 func (p csvPlot) slot(at stand) (from, to any, ok bool) {
-	if !p.timeAxis() {
+	switch {
+	case p.valueX():
+		return p.numberSlot(at)
+	case !p.timeAxis():
 		return at.x, at.x, true
 	}
 	var dates []int64
@@ -852,6 +874,31 @@ func (p csvPlot) slot(at stand) (from, to any, ok bool) {
 	}
 	if n < len(dates)-1 {
 		to = (dates[n] + dates[n+1]) / 2
+	}
+	return from, to, true
+}
+
+// numberSlot is slot on an axis of numbers: at's, or the nearest row's.
+func (p csvPlot) numberSlot(at stand) (from, to any, ok bool) {
+	var xs []float64
+	for _, x := range p.standings() {
+		xs = append(xs, x.(float64))
+	}
+	slices.Sort(xs)
+	xs = slices.Compact(xs)
+	x, isNumber := at.x.(float64)
+	if len(xs) < 2 || !isNumber {
+		return nil, nil, false
+	}
+	n, _ := slices.BinarySearch(xs, x)
+	if n == len(xs) || n > 0 && xs[n] != x && x-xs[n-1] < xs[n]-x {
+		n--
+	}
+	if n > 0 {
+		from = (xs[n-1] + xs[n]) / 2
+	}
+	if n < len(xs)-1 {
+		to = (xs[n] + xs[n+1]) / 2
 	}
 	return from, to, true
 }

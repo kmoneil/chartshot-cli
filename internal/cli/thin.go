@@ -571,12 +571,15 @@ type thinCut struct {
 	data     map[*thinSeries][]json.RawMessage
 	axisData map[int][]json.RawMessage
 	kept     map[*thinGroup]int
+	// marked is the fields of each line whose marks stand at a row by its
+	// number, moved to where the row is among those kept (marksMoved).
+	marked map[*thinSeries][]field
 }
 
 // cut is groups cut to about n points; a group of n rows or fewer is
 // left whole.
 func (o *thinOption) cut(groups []*thinGroup, n int) thinCut {
-	c := thinCut{n: n, data: map[*thinSeries][]json.RawMessage{}, axisData: map[int][]json.RawMessage{}, kept: map[*thinGroup]int{}}
+	c := thinCut{n: n, data: map[*thinSeries][]json.RawMessage{}, axisData: map[int][]json.RawMessage{}, kept: map[*thinGroup]int{}, marked: map[*thinSeries][]field{}}
 	for _, g := range groups {
 		if g.rows <= n {
 			continue
@@ -585,6 +588,9 @@ func (o *thinOption) cut(groups []*thinGroup, n int) thinCut {
 		c.kept[g] = len(rows)
 		for _, s := range g.lines {
 			c.data[s] = pick(s.data, rows)
+			if !g.points {
+				c.marked[s] = marksMoved(s.fields, rows)
+			}
 		}
 		if !g.points && g.axis < len(o.axes) && o.axes[g.axis].data != nil {
 			c.axisData[g.axis] = pick(o.axes[g.axis].data, rows)
@@ -630,7 +636,14 @@ func (o *thinOption) text(c thinCut) string {
 		value := f.value
 		switch f.name {
 		case "series":
-			value = o.listOf(o.seriesOne, len(o.series), func(i int) []field { return replaced(o.series[i].fields, "data", c.data[o.series[i]]) })
+			value = o.listOf(o.seriesOne, len(o.series), func(i int) []field {
+				s := o.series[i]
+				fields, moved := c.marked[s]
+				if !moved {
+					fields = s.fields
+				}
+				return replaced(fields, "data", c.data[s])
+			})
 		case "xAxis":
 			value = o.listOf(o.axesOne, len(o.axes), func(i int) []field { return replaced(o.axes[i].fields, "data", c.axisData[i]) })
 		}
@@ -714,6 +727,66 @@ func pick(items []json.RawMessage, rows []int) []json.RawMessage {
 		}
 	}
 	return out
+}
+
+// marksMoved is a line's fields with each of its marks and bands that
+// stands at a row by its number, as csv gives one of a name on many rows,
+// at the nearest row kept of rows. One at a name is as it is.
+func marksMoved(fields []field, rows []int) []field {
+	out := slices.Clone(fields)
+	for i, f := range out {
+		if !slices.Contains([]string{"markArea", "markLine", "markPoint"}, f.name) {
+			continue
+		}
+		d := json.NewDecoder(bytes.NewReader(f.value))
+		d.UseNumber()
+		var marks any
+		if d.Decode(&marks) != nil || !moveMarks(marks, rows) {
+			continue
+		}
+		var b bytes.Buffer
+		e := json.NewEncoder(&b)
+		e.SetEscapeHTML(false)
+		if e.Encode(marks) == nil {
+			out[i].value = b.Bytes()
+		}
+	}
+	return out
+}
+
+// moveMarks moves the numbers of rows in v, a mark's or a list of them
+// (marksMoved), and is whether there were any.
+func moveMarks(v any, rows []int) bool {
+	moved := false
+	to := func(at any) (any, bool) {
+		number, _ := at.(json.Number)
+		row, err := number.Int64()
+		if err != nil {
+			return at, false
+		}
+		n, _ := slices.BinarySearch(rows, int(row))
+		if n == len(rows) || n > 0 && int(row)-rows[n-1] < rows[n]-int(row) {
+			n--
+		}
+		return n, true
+	}
+	switch v := v.(type) {
+	case []any:
+		for _, item := range v {
+			moved = moveMarks(item, rows) || moved
+		}
+	case map[string]any:
+		if at, ok := to(v["xAxis"]); ok {
+			v["xAxis"], moved = at, true
+		}
+		if coord, _ := v["coord"].([]any); len(coord) > 0 {
+			if at, ok := to(coord[0]); ok {
+				coord[0], moved = at, true
+			}
+		}
+		moved = moveMarks(v["data"], rows) || moved
+	}
+	return moved
 }
 
 // keepRows is the rows of lines to keep, about n of them: the first and

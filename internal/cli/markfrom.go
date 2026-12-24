@@ -21,8 +21,8 @@ import (
 
 // commentMarks is t less the column of comments --mark-from names, x's
 // place in it, and a mark at each row whose cell there has words, at the
-// row's place along x as the file writes it. Comments at one place, a
-// long table's names', are one mark, their words joined. Without
+// row's place along x as the file writes it. Those at one place are one
+// mark once they are placed (placedMarks). Without
 // --mark-from, t is as it was, and there are none.
 func (t *csvTable) commentMarks(xi int, ask csvAsk) (*csvTable, int, []mark, *report.Report) {
 	if ask.markFrom == "" {
@@ -51,7 +51,6 @@ func (t *csvTable) commentMarks(xi int, ask csvAsk) (*csvTable, int, []mark, *re
 	// with --by is said there.
 	bi, _, _ := rest.byColumn(restX, ask)
 	var out []mark
-	at := map[[2]string]int{}
 	for r, row := range t.rows {
 		if ci >= len(row) || xi >= len(row) {
 			continue
@@ -65,12 +64,6 @@ func (t *csvTable) commentMarks(xi int, ask csvAsk) (*csvTable, int, []mark, *re
 		if bi >= 0 && bi < len(rest.rows[r]) {
 			name = strings.TrimSpace(rest.rows[r][bi])
 		}
-		key := [2]string{name, where}
-		if n, ok := at[key]; ok {
-			out[n].label = joinedWords(out[n].label, words)
-			continue
-		}
-		at[key] = len(out)
 		out = append(out, mark{at: where, label: words, line: t.lines[r], name: name})
 	}
 	return rest, restX, out, nil
@@ -86,24 +79,14 @@ func joinedWords(label, more string) string {
 	return label
 }
 
-// unpanelled is marks for a chart with no panel a name: the comments at
-// one place, of several names, one mark, their words joined, as on a
-// wide table's row.
+// unpanelled is marks for a chart with no panel a name: a comment is on
+// the chart, of whichever name its row is.
 func unpanelled(marks []mark) []mark {
-	var out []mark
-	at := map[string]int{}
-	for _, m := range marks {
-		if m.line == 0 {
-			out = append(out, m)
-			continue
+	out := slices.Clone(marks)
+	for n := range out {
+		if out[n].line > 0 {
+			out[n].name = ""
 		}
-		m.name = ""
-		if n, ok := at[m.at]; ok {
-			out[n].label = joinedWords(out[n].label, m.label)
-			continue
-		}
-		at[m.at] = len(out)
-		out = append(out, m)
 	}
 	return out
 }
@@ -149,10 +132,17 @@ func (t *csvTable) withoutColumn(i int) *csvTable {
 // placedMarks is p's marks placed on axis, and the notes of a band cut
 // to it; or the report of a mark given by hand that names no place on
 // it. A comment at a row not drawn (--last's, --top's) is left off,
-// and said.
+// and said. The comments at one place, a long table's names' at one date,
+// are one mark, their words joined, those of a panel's name its own; each
+// of a name on many rows, each drawn as its own, is at its row (t546).
 func (p csvPlot) placedMarks(axis markedAxis) ([]placed, []string, *report.Report) {
 	var at []placed
 	var notes, missed []string
+	type place struct {
+		x    any
+		name string
+	}
+	comments := map[place]int{}
 	for _, m := range p.marks {
 		on, note, bad := axis.place(m)
 		switch {
@@ -165,6 +155,14 @@ func (p csvPlot) placedMarks(axis markedAxis) ([]placed, []string, *report.Repor
 			continue
 		case bad != nil:
 			return nil, nil, bad
+		}
+		if m.line > 0 {
+			here := place{on.from.x, m.name}
+			if n, ok := comments[here]; ok {
+				at[n].label = joinedWords(at[n].label, m.label)
+				continue
+			}
+			comments[here] = len(at)
 		}
 		at, notes = append(at, on), append(notes, nonEmpty([]string{note})...)
 	}

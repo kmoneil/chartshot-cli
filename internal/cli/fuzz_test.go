@@ -232,6 +232,10 @@ func fuzzMarks(t *testing.T, args []string, option []byte, labels []string, time
 			at := slices.Index(labels, x)
 			return float64(at), at >= 0
 		case float64:
+			if len(times) == 0 {
+				// A name on many rows, by its place (standings).
+				return x, x >= 0 && x < float64(len(labels)) && x == math.Trunc(x)
+			}
 			return x, x >= first && x <= last
 		}
 		return 0, false

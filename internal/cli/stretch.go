@@ -179,16 +179,42 @@ func steppedTargets(name string, aims obj) []any {
 	}
 }
 
+// standings is where each of p's rows stands along x, as the xAxis of a mark
+// or a band is given it: its date's milliseconds, its number on an axis
+// of numbers, else its name, or where a row before it has that name its
+// place among them. The server takes a name for its first row, and a peak
+// in the sixth week of Mon to Sun was marked in the first (t546); and
+// 1,900, a number as its file writes it, for none (t571).
+func (p csvPlot) standings() []any {
+	out := make([]any, len(p.t.rows))
+	switch {
+	case p.timeAxis():
+		for r, row := range p.t.rows {
+			out[r], _ = p.t.when(row[p.xi])
+		}
+	case p.valueX():
+		for r, row := range p.t.rows {
+			out[r], _, _ = p.t.cell(p.xi, strings.TrimSpace(row[p.xi]))
+		}
+	default:
+		met := map[string]bool{}
+		for r, name := range p.xNames() {
+			if out[r] = name; met[name] {
+				out[r] = r
+			}
+			met[name] = true
+		}
+	}
+	return out
+}
+
 // bands is a markArea's pair for each stretch, along x from its first
 // reading past to the first back within, or its last where none is.
 func (p csvPlot) bands(runs []stretch) []any {
-	at := func(r int) any {
-		if p.timeAxis() {
-			ms, _ := p.t.when(p.t.rows[r][p.xi])
-			return ms
-		}
-		return p.xNames()[r]
+	if len(runs) == 0 {
+		return nil
 	}
+	along := p.standings()
 	var bands []any
 	for _, s := range runs {
 		end := s.to
@@ -196,8 +222,8 @@ func (p csvPlot) bands(runs []stretch) []any {
 			end = s.back
 		}
 		bands = append(bands, []any{
-			obj{{"xAxis", at(s.from)}, {"itemStyle", obj{{"color", missedBand}}}},
-			obj{{"xAxis", at(end)}},
+			obj{{"xAxis", along[s.from]}, {"itemStyle", obj{{"color", missedBand}}}},
+			obj{{"xAxis", along[end]}},
 		})
 	}
 	return bands
