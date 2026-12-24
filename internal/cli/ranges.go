@@ -242,14 +242,16 @@ func (t *csvTable) rangesNote(xi int, ask csvAsk) string {
 	}
 	var values []float64
 	for _, row := range t.rows {
-		if v, gap, ok := t.cell(xi, strings.TrimSpace(row[xi])); ok && !gap && !slices.Contains(values, v) {
+		if v, gap, ok := t.cell(xi, strings.TrimSpace(row[xi])); ok && !gap {
 			values = append(values, v)
 		}
 	}
+	slices.Sort(values)
+	values = slices.Compact(values)
 	if len(values) <= 12 {
 		return ""
 	}
-	low, high := slices.Min(values), slices.Max(values)
+	low, high := values[0], values[len(values)-1]
 	step := niceStep((high - low) / 6)
 	var edges []string
 	for e := math.Floor(low/step)*step + step; e < high && len(edges) < 8; e += step {

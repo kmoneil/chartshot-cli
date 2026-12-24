@@ -51,14 +51,14 @@ func (p csvPlot) crowding(o obj) (obj, string) {
 		return o, ""
 	}
 	width, height := p.canvasWidth(), p.canvasHeight()
-	if overlaps(p.numberBoxes(o, width, height), p.textScale(), horizontal) == 0 {
+	if overlaps(p.numberBoxes(o, width, height), p.textScale(), horizontal, 1) == 0 {
 		return o, ""
 	}
 	flag := "-w"
 	if horizontal {
 		flag = "-h"
 	}
-	room := p.numbersRoom(func(w, h int) bool { return overlaps(p.numberBoxes(o, w, h), p.textScale(), horizontal) == 0 }, flag)
+	room := p.numbersRoom(func(w, h int) bool { return overlaps(p.numberBoxes(o, w, h), p.textScale(), horizontal, 1) == 0 }, flag)
 	if room != "" {
 		room += " gives each room"
 	}
@@ -414,11 +414,12 @@ func (p csvPlot) canvasHeight() int {
 	return 400
 }
 
-// overlaps is how many pairs of boxes run into each other: near along
+// overlaps is how many pairs of boxes run into each other, most of them
+// counted, and no more looked for: near along
 // the bars' axis by half their widths and up it by textRoom where the
 // bars stand, and the other way about where they lie; the parts of one
 // stack aside, which are t190's.
-func overlaps(boxes []numberBox, scale float64, horizontal bool) int {
+func overlaps(boxes []numberBox, scale float64, horizontal bool, most int) int {
 	room := textRoom * scale
 	reach := room
 	for _, b := range boxes {
@@ -430,6 +431,9 @@ func overlaps(boxes []numberBox, scale float64, horizontal bool) int {
 	count := 0
 	for i, a := range boxes {
 		for _, b := range boxes[i+1:] {
+			if count == most {
+				return count
+			}
 			along := b.place - a.place
 			if along >= reach {
 				break

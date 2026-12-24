@@ -389,7 +389,7 @@ func (p csvPlot) lineCrowding(o obj) (obj, string) {
 	clear := func(w, h int) (obj, int, int) {
 		at, off := p.placeNumbers(o, w, h)
 		pl, _ := p.lineMarks(at, w, h)
-		return at, off, overlaps(pl.boxes(scale), scale, false)
+		return at, off, overlaps(pl.boxes(scale), scale, false, math.MaxInt)
 	}
 	placed, off, meet := clear(width, height)
 	if off == 0 && meet == 0 {

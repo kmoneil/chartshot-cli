@@ -25,33 +25,32 @@ func (a csvAsk) treemapMistake() string {
 }
 
 // box is one of a treemap's: a part of a path, its row's size where one
-// names it, and the boxes of the paths under it.
+// names it, and the boxes of the paths under it; and what those add up to
+// (under), as totals and not.
 type box struct {
-	name string
-	size float64
-	row  bool
-	kids []*box
+	name              string
+	size              float64
+	row               bool
+	kids              []*box
+	asTotals, asSizes float64
 }
 
-// kid is b's box of that name, made where there is none.
-func (b *box) kid(name string) *box {
+// summed works out what is under b and each box in it, once: added up
+// again at each level over it, a path of 300,000 parts did not end (t572).
+func (b *box) summed() {
 	for _, k := range b.kids {
-		if k.name == name {
-			return k
-		}
+		k.summed()
+		b.asTotals += k.total(true)
+		b.asSizes += k.total(false)
 	}
-	k := &box{name: name}
-	b.kids = append(b.kids, k)
-	return k
 }
 
 // under is what the boxes under b add up to.
 func (b *box) under(totals bool) float64 {
-	sum := 0.0
-	for _, k := range b.kids {
-		sum += k.total(totals)
+	if totals {
+		return b.asTotals
 	}
-	return sum
+	return b.asSizes
 }
 
 // total is b with what is under it. Under totals a row's size is that
@@ -528,17 +527,29 @@ func pathTree(rows []sized) (*box, []string) {
 }
 
 // add puts a box for each of rows into b, the whole, by its path past the
-// first parts.
+// first parts, and sums them.
 func (b *box) add(rows []sized, parts int) {
+	type place struct {
+		in   *box
+		name string
+	}
+	made := map[place]*box{}
 	for _, r := range rows {
 		at := b
 		for _, p := range r.parts[parts:] {
-			at = at.kid(p)
+			k := made[place{at, p}]
+			if k == nil {
+				k = &box{name: p}
+				made[place{at, p}] = k
+				at.kids = append(at.kids, k)
+			}
+			at = k
 		}
 		if at != b {
 			at.size, at.row = r.size, true
 		}
 	}
+	b.summed()
 }
 
 // treemap is the option that draws t as boxes: a row for each path in

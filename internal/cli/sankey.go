@@ -55,18 +55,12 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	if bad != nil {
 		return *bad
 	}
-	var names []string
-	for _, f := range flows {
-		for _, n := range []string{f.from, f.to} {
-			if !slices.Contains(names, n) {
-				names = append(names, n)
-			}
-		}
-	}
 	if loop := loopIn(flows); loop != nil {
 		return *invalidCSV(fmt.Sprintf("%s's flows run in a circle, %s, and a sankey's run one way, from left to right",
 			t.shown, strings.Join(loop, " to ")), "take out one of those rows, or name its end another name (Returns, not "+loop[0]+")")
 	}
+	net := netOf(flows)
+	names := net.names
 
 	// Each name is written with how much flows through it, in the unit
 	// taken off the numbers: the bands alone say neither how much nor of
@@ -84,7 +78,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	amount := func(v float64) string { return strings.Replace(unit, "{value}", grouped3(v, places, t.mark(vi)), 1) }
 	labels := map[string]string{}
 	for _, n := range names {
-		labels[n] = n + "  " + amount(through(flows, n))
+		labels[n] = n + "  " + amount(net.through(n))
 		// One that gives out more than reaches it is written with both,
 		// in the flow's direction, its name between them: 420,000 →
 		// checkout → 605,000. Written with the larger alone, it read as
@@ -93,16 +87,16 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		// two numbers side by side read as growth over time (t247). An
 		// arrow, not words: the chart has the file's words and none of
 		// csv's own.
-		if in, out := inOut(flows, n); in > 0 && out > in && amount(in) != amount(out) {
+		if in, out := net.in[n], net.out[n]; in > 0 && out > in && amount(in) != amount(out) {
 			labels[n] = amount(in) + " → " + n + " → " + amount(out)
 		}
 	}
-	notes = append(notes, uneven(flows, names, places, t.mark(vi))...)
+	notes = append(notes, net.uneven(places, t.mark(vi))...)
 	// Room on the right for the names of where the flows end, which are
 	// written beside their bars.
 	ends := 0
 	for _, n := range names {
-		if !slices.ContainsFunc(flows, func(f flow) bool { return f.from == n }) {
+		if net.next[n] == nil {
 			ends = max(ends, len([]rune(labels[n])))
 		}
 	}
@@ -112,9 +106,9 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 		o = append(o, kv{"title", obj{{"text", ask.title}, {"left", 16}, {"top", 12}}})
 		top = 52
 	}
-	room := sankeyRoom(flows, names, labels, ends, ask)
+	room := sankeyRoom(net, labels, ends, ask)
 	notes = append(notes, nonEmpty([]string{room.note})...)
-	colours, series, said, bad := room.series(names, flows, labels, ask.highlight)
+	colours, series, said, bad := room.series(net, flows, labels, ask.highlight)
 	if bad != nil {
 		return *bad
 	}
@@ -125,7 +119,7 @@ func (t *csvTable) sankey(xi int, ask csvAsk, around string, readNotes []string)
 	o = append(o, kv{"series", []any{slices.Concat(
 		obj{{"type", "sankey"}, {"left", max(16, room.left)}, {"right", 24 + 7*ends}, {"top", top}, {"bottom", 20}}, series)}})
 	o = withDescription(o, ledByTitle(ask.givenTitle(), sankeySaid(fmt.Sprintf("Sankey chart of %s by %s and %s, %d %s between %d names",
-		spaced(t.header[vi]), spaced(t.header[xi]), spaced(t.header[ti]), len(flows), plural(len(flows), "flow", "flows"), len(names)), flows, names, amount)))
+		spaced(t.header[vi]), spaced(t.header[xi]), spaced(t.header[ti]), len(flows), plural(len(flows), "flow", "flows"), len(names)), flows, net, amount)))
 
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
@@ -201,6 +195,7 @@ func (t *csvTable) sankeyColumns(xi int, ask csvAsk) (ti, vi int, leftOut []repo
 // having no size or a name missing. A size below nothing is refused.
 func (t *csvTable) flows(xi, ti, vi int) ([]flow, []string, *report.Report) {
 	var flows []flow
+	placed := map[flow]int{} // by its names, and no value
 	gaps, nameless, same, joined, all := 0, 0, 0, 0, 0.0
 	var joinedAt []string
 	for r, row := range t.rows {
@@ -225,12 +220,13 @@ func (t *csvTable) flows(xi, ti, vi int) ([]flow, []string, *report.Report) {
 		if all += v; math.IsInf(all, 0) {
 			return nil, nil, t.tooLarge(r, "the flows up to it add up")
 		}
-		if at := slices.IndexFunc(flows, func(f flow) bool { return f.from == from && f.to == to }); at >= 0 {
+		if at, met := placed[flow{from: from, to: to}]; met {
 			flows[at].value += v
 			joined++
 			joinedAt = append(joinedAt, fmt.Sprintf("line %d, %s to %s", t.lines[r], from, to))
 			continue
 		}
+		placed[flow{from: from, to: to}] = len(flows)
 		flows = append(flows, flow{from, to, v})
 	}
 	if len(flows) == 0 {
@@ -299,48 +295,6 @@ func loopIn(flows []flow) []string {
 // all flows leave, and a name several flow into.
 const sankeyNeutral = "#8a93a3"
 
-// parentsOf is, for each name flows reach, the names they reach it from.
-func parentsOf(flows []flow) map[string][]string {
-	parents := map[string][]string{}
-	for _, f := range flows {
-		if !slices.Contains(parents[f.to], f.from) {
-			parents[f.to] = append(parents[f.to], f.from)
-		}
-	}
-	return parents
-}
-
-// treeOrder is names in the order a tree is read, each name followed by
-// those its flows reach, in the file's order, and whether the flows are
-// a tree, or several: no name reached from two. The file's order drew
-// Marketing's items between Infrastruktur's, their bands crossing, where
-// a tree's never need to (t188). Flows that are no tree keep the file's
-// order, and the server places them.
-func treeOrder(names []string, flows []flow) ([]string, bool) {
-	parents := parentsOf(flows)
-	for _, from := range parents {
-		if len(from) > 1 {
-			return names, false
-		}
-	}
-	var out []string
-	var visit func(n string)
-	visit = func(n string) {
-		out = append(out, n)
-		for _, f := range flows {
-			if f.from == n {
-				visit(f.to)
-			}
-		}
-	}
-	for _, n := range names {
-		if parents[n] == nil {
-			visit(n)
-		}
-	}
-	return out, true
-}
-
 // branchColours is the colour of each name, by its branch (t188), and
 // what stderr says of them. A colour a name, as they were, told names
 // apart and nothing more, and three alike fell in different branches. A
@@ -359,14 +313,13 @@ func treeOrder(names []string, flows []flow) ([]string, bool) {
 //
 // The colours are those of palette, csv's (paletteColours), without its
 // red, its last: a name drawn red reads as the one in trouble.
-func branchColours(names []string, flows []flow, palette []string) (map[string]string, []string) {
-	parents := parentsOf(flows)
-	roots, order := byColumn(names, flows, parents)
+func branchColours(net flowNet, palette []string) (map[string]string, []string) {
+	roots := net.roots()
 	b := branches{calm: palette[:len(palette)-1], colour: map[string]string{}}
 	// begins are the grey names after which branches begin.
 	begins := map[string]bool{}
-	for _, n := range order {
-		from := parents[n]
+	for _, n := range net.byColumn() {
+		from := net.parents[n]
 		switch {
 		case b.colour[n] != "":
 		case len(from) > 1, from == nil && len(roots) == 1:
@@ -379,40 +332,12 @@ func branchColours(names []string, flows []flow, palette []string) (map[string]s
 				// The children of the one name all flows leave.
 				after = ""
 			}
-			b.begin(onlyFrom(names, parents, from[0]), after)
+			b.begin(net.onlyFrom(from[0]), after)
 		default:
 			b.colour[n] = b.colour[from[0]]
 		}
 	}
 	return b.colour, b.notes
-}
-
-// byColumn is the names nothing flows into, and every name after those
-// that reach it: by its column, and the file's order within one.
-func byColumn(names []string, flows []flow, parents map[string][]string) (roots, order []string) {
-	depth := map[string]int{}
-	for _, n := range names {
-		if parents[n] == nil {
-			roots = append(roots, n)
-		}
-		for _, f := range flows {
-			depth[f.to] = max(depth[f.to], depth[f.from]+1)
-		}
-	}
-	order = slices.Clone(names)
-	slices.SortStableFunc(order, func(a, b string) int { return depth[a] - depth[b] })
-	return roots, order
-}
-
-// onlyFrom is the names reached from the name of alone.
-func onlyFrom(names []string, parents map[string][]string, of string) []string {
-	var group []string
-	for _, n := range names {
-		if len(parents[n]) == 1 && parents[n][0] == of {
-			group = append(group, n)
-		}
-	}
-	return group
 }
 
 // branches are a sankey's colours as they are given out: the palette
@@ -450,8 +375,8 @@ func (b *branches) begin(group []string, after string) {
 // colours, and branchColours' notes: each name its own, and each flow
 // the colour of the end that has one, which is where it goes, or where
 // it comes from when it runs into a grey name.
-func branchColoured(names []string, flows []flow, data, links []any, palette []string) (nodes, bands []any, notes []string) {
-	colour, notes := branchColours(names, flows, palette)
+func branchColoured(names []string, net flowNet, flows []flow, data, links []any, palette []string) (nodes, bands []any, notes []string) {
+	colour, notes := branchColours(net, palette)
 	nodes, bands = slices.Clone(data), slices.Clone(links)
 	for n, name := range names {
 		nodes[n] = append(nodes[n].(obj), kv{"itemStyle", obj{{"color", colour[name]}}})
@@ -489,24 +414,18 @@ type sankeySpace struct {
 // bars, so it is done where those names still end before the next
 // column, at the width the file carries or else is drawn at; and else
 // the note says the width at which they would.
-func sankeyRoom(flows []flow, names []string, labels map[string]string, ends int, ask csvAsk) sankeySpace {
-	depth := map[string]int{}
-	for range names {
-		for _, f := range flows {
-			depth[f.to] = max(depth[f.to], depth[f.from]+1)
-		}
-	}
+func sankeyRoom(net flowNet, labels map[string]string, ends int, ask csvAsk) sankeySpace {
+	depth := net.columns()
 	space := sankeySpace{colours: ask.colours()}
 	starts, inner, columns := 0, 0, 0
-	for _, n := range names {
+	for _, n := range net.names {
 		columns = max(columns, depth[n]+1)
 		chars := len([]rune(labels[n]))
-		leaves := slices.ContainsFunc(flows, func(f flow) bool { return f.from == n })
 		switch {
 		case depth[n] == 0:
 			space.firsts = append(space.firsts, n)
 			starts = max(starts, chars)
-		case leaves:
+		case net.next[n] != nil:
 			inner = max(inner, chars)
 		}
 	}
@@ -537,9 +456,13 @@ func sankeyRoom(flows []flow, names []string, labels map[string]string, ends int
 // first names left of their bars where space has the room for them.
 func (space sankeySpace) nodes(names []string, labels map[string]string) []any {
 	var data []any
+	first := map[string]bool{}
+	for _, n := range space.firsts {
+		first[n] = true
+	}
 	for _, n := range names {
 		label := obj{{"formatter", labels[n]}}
-		if space.left > 0 && slices.Contains(space.firsts, n) {
+		if space.left > 0 && first[n] {
 			label = append(label, kv{"position", "left"})
 		}
 		data = append(data, obj{{"name", n}, {"label", label}})
@@ -557,12 +480,16 @@ const bandOpacity = 0.5
 // series is a sankey's series less its place, with the notes of its
 // colours: its names and flows in their branches' colours, or with
 // --highlight's picked out of the rest, whose grey colours is then.
-func (space sankeySpace) series(names []string, flows []flow, labels map[string]string, picked []string) (colours []any, series obj, notes []string, bad *report.Report) {
+func (space sankeySpace) series(net flowNet, flows []flow, labels map[string]string, picked []string) (colours []any, series obj, notes []string, bad *report.Report) {
 	// A tree's names in the order of its branches, each one's children
 	// under it, and the flows in theirs: no band then crosses another.
-	drawn, tree := treeOrder(names, flows)
+	drawn, tree := net.treeOrder()
 	if tree {
-		slices.SortStableFunc(flows, func(a, b flow) int { return slices.Index(drawn, a.to) - slices.Index(drawn, b.to) })
+		at := make(map[string]int, len(drawn))
+		for k, n := range drawn {
+			at[n] = k
+		}
+		slices.SortStableFunc(flows, func(a, b flow) int { return cmp.Compare(at[a.to], at[b.to]) })
 	}
 	data := space.nodes(drawn, labels)
 	var links []any
@@ -574,7 +501,7 @@ func (space sankeySpace) series(names []string, flows []flow, labels map[string]
 		return nil, nil, nil, bad
 	}
 	if colours == nil {
-		data, links, notes = branchColoured(drawn, flows, data, links, space.colours)
+		data, links, notes = branchColoured(drawn, net, flows, data, links, space.colours)
 	}
 	series = obj{{"nodeWidth", sankeyNodeWidth}, {"nodeGap", 14}, {"nodeAlign", "left"}}
 	if tree {
@@ -593,23 +520,16 @@ func firstFew(names []string, n int) []string {
 	return append(slices.Clone(names[:n]), fmt.Sprintf("%d more", len(names)-n))
 }
 
-// through is how much flows through the name n: what comes in or what
-// goes out, whichever is more, which is the height its bar is drawn.
-func through(flows []flow, n string) float64 {
-	in, out := inOut(flows, n)
-	return max(in, out)
-}
-
 // sankeySaid is a sankey's description, after its lead (the type, what
 // by what and the count): how much leaves the names nothing flows into,
 // then its largest flows, as many as fit, each in amount, as the chart's
 // labels write it. It said no amount at all, so a reader of the alt text
 // heard 12 flows between 13 names and not a euro of them (t350).
-func sankeySaid(lead string, flows []flow, names []string, amount func(float64) string) string {
+func sankeySaid(lead string, flows []flow, net flowNet, amount func(float64) string) string {
 	var starts []string
 	total := 0.0
-	for _, n := range names {
-		if in, out := inOut(flows, n); in == 0 && out > 0 {
+	for _, n := range net.names {
+		if in, out := net.in[n], net.out[n]; in == 0 && out > 0 {
 			starts, total = append(starts, n), total+out
 		}
 	}
@@ -632,28 +552,15 @@ func sankeySaid(lead string, flows []flow, names []string, amount func(float64) 
 	return altFitted(lead, nil)
 }
 
-// inOut is what flows into the name n, and what flows out of it.
-func inOut(flows []flow, n string) (in, out float64) {
-	for _, f := range flows {
-		if f.to == n {
-			in += f.value
-		}
-		if f.from == n {
-			out += f.value
-		}
-	}
-	return in, out
-}
-
 // uneven is a note of the names in the middle that give out more than
 // they take in: each is drawn as tall as what it gives out, and its
 // label says both, what reaches it and then what leaves. One that gives
 // out less is drawn as tall as what reached it, and is not said.
-func uneven(flows []flow, names []string, places int, mark rune) []string {
+func (net flowNet) uneven(places int, mark rune) []string {
 	var first string
 	count := 0
-	for _, n := range names {
-		in, out := inOut(flows, n)
+	for _, n := range net.names {
+		in, out := net.in[n], net.out[n]
 		if in == 0 || out <= in || grouped3(in, places, mark) == grouped3(out, places, mark) {
 			continue
 		}

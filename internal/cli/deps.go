@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -78,6 +79,7 @@ func (t *csvTable) dependencyColumns(xi int, ask csvAsk) (ti, vi int, bad *repor
 // refused.
 func (t *csvTable) dependencyEdges(xi, ti, vi int) ([]flow, []string, *report.Report) {
 	var edges []flow
+	placed := map[flow]int{} // by its names, and no value
 	nameless, gaps, joined := 0, 0, 0
 	for r, row := range t.rows {
 		from, to := strings.TrimSpace(row[xi]), strings.TrimSpace(row[ti])
@@ -98,11 +100,12 @@ func (t *csvTable) dependencyEdges(xi, ti, vi int) ([]flow, []string, *report.Re
 			nameless++
 			continue
 		}
-		if at := slices.IndexFunc(edges, func(e flow) bool { return e.from == from && e.to == to }); at >= 0 {
+		if at, met := placed[flow{from: from, to: to}]; met {
 			edges[at].value += v
 			joined++
 			continue
 		}
+		placed[flow{from: from, to: to}] = len(edges)
 		edges = append(edges, flow{from, to, v})
 	}
 	if len(edges) == 0 {
@@ -126,14 +129,10 @@ func (t *csvTable) dependencyEdges(xi, ti, vi int) ([]flow, []string, *report.Re
 	return edges, notes, nil
 }
 
-// components is the names in each cycle of edges and the names in none,
+// components is the names in each cycle of the net and the names in none,
 // each a set of its own, by Tarjan's way: each name's set by its place in
-// sets, and each set's names in names' order.
-func components(names []string, edges []flow) (of map[string]int, sets [][]string) {
-	next := map[string][]string{}
-	for _, e := range edges {
-		next[e.from] = append(next[e.from], e.to)
-	}
+// sets, and each set's names in the names' order.
+func (net flowNet) components() (of map[string]int, sets [][]string) {
 	index, low, on := map[string]int{}, map[string]int{}, map[string]bool{}
 	var stack []string
 	of = map[string]int{}
@@ -141,7 +140,7 @@ func components(names []string, edges []flow) (of map[string]int, sets [][]strin
 	visit = func(n string) {
 		index[n], low[n] = len(index), len(index)
 		stack, on[n] = append(stack, n), true
-		for _, m := range next[n] {
+		for _, m := range net.next[n] {
 			if _, seen := index[m]; !seen {
 				visit(m)
 				low[n] = min(low[n], low[m])
@@ -162,51 +161,15 @@ func components(names []string, edges []flow) (of map[string]int, sets [][]strin
 				break
 			}
 		}
-		slices.SortFunc(set, func(a, b string) int { return slices.Index(names, a) - slices.Index(names, b) })
+		slices.SortFunc(set, func(a, b string) int { return cmp.Compare(net.at[a], net.at[b]) })
 		sets = append(sets, set)
 	}
-	for _, n := range names {
+	for _, n := range net.names {
 		if _, seen := index[n]; !seen {
 			visit(n)
 		}
 	}
 	return of, sets
-}
-
-// dependencyOrder is names with each after all it depends on, those of
-// one cycle together, in the file's order where nothing else decides:
-// of the sets whose dependencies are all placed, the one met first.
-func dependencyOrder(names []string, edges []flow, of map[string]int, sets [][]string) []string {
-	needs := make([]map[int]bool, len(sets))
-	for i := range needs {
-		needs[i] = map[int]bool{}
-	}
-	for _, e := range edges {
-		if a, b := of[e.from], of[e.to]; a != b {
-			needs[a][b] = true
-		}
-	}
-	first := func(i int) int { return slices.Index(names, sets[i][0]) }
-	placed := make([]bool, len(sets))
-	var order []string
-	for range sets {
-		pick := -1
-		for i := range sets {
-			if placed[i] {
-				continue
-			}
-			ready := true
-			for b := range needs[i] {
-				ready = ready && placed[b]
-			}
-			if ready && (pick < 0 || first(i) < first(pick)) {
-				pick = i
-			}
-		}
-		placed[pick] = true
-		order = append(order, sets[pick]...)
-	}
-	return order
 }
 
 // cycleIn is whether e is in a cycle: from a name to itself, or between
@@ -219,17 +182,17 @@ func cycleIn(e flow, of map[string]int) bool {
 // more than two names, its names too, each reached from each.
 func cyclesSaid(edges []flow, of map[string]int, sets [][]string) (string, int) {
 	var said []string
-	for i, set := range sets {
-		var within []flow
-		for _, e := range edges {
-			if of[e.from] == i && of[e.to] == i {
-				within = append(within, e)
-			}
+	within := map[int][]flow{}
+	for _, e := range edges {
+		if i := of[e.from]; i == of[e.to] {
+			within[i] = append(within[i], e)
 		}
-		if len(within) == 0 {
+	}
+	for i, set := range sets {
+		if within[i] == nil {
 			continue
 		}
-		way := loopIn(within)
+		way := loopIn(within[i])
 		if way == nil {
 			// A name on itself alone.
 			way = []string{set[0], set[0]}
@@ -280,16 +243,9 @@ func (t *csvTable) dependencies(xi int, ask csvAsk, around string, readNotes []s
 	if bad != nil {
 		return *bad
 	}
-	var met []string
-	for _, e := range edges {
-		for _, n := range []string{e.from, e.to} {
-			if !slices.Contains(met, n) {
-				met = append(met, n)
-			}
-		}
-	}
-	of, sets := components(met, edges)
-	names := dependencyOrder(met, edges, of, sets)
+	net := netOf(edges)
+	of, sets := net.components()
+	names := net.dependencyOrder(of, sets)
 	at := map[string]int{}
 	widest := 0
 	for i, n := range names {

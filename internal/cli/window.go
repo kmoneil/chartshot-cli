@@ -186,7 +186,7 @@ func (t *csvTable) leadFrom(stamps []time.Time, since time.Time, okSince bool, a
 	}
 	var dates []time.Time
 	for _, at := range stamps {
-		if at.Before(since) && !slices.ContainsFunc(dates, at.Equal) {
+		if at.Before(since) {
 			dates = append(dates, at)
 		}
 	}
@@ -194,6 +194,7 @@ func (t *csvTable) leadFrom(stamps []time.Time, since time.Time, okSince bool, a
 		return since
 	}
 	slices.SortFunc(dates, time.Time.Compare)
+	dates = slices.CompactFunc(dates, time.Time.Equal)
 	return dates[max(0, len(dates)-n)]
 }
 

@@ -241,6 +241,12 @@ notes, and will not publish a version without one (RELEASING.md).
   with a volume panel, which was pushed up into the prices; and under
   any chart that `--over` lays a file on written without one. Parallel
   axes and candles over their volume stand clear of a `--subtitle`.
+- `csv` does not go through a long table again for each of its rows or
+  names: a dependency matrix of 4,000 names took 48 seconds and takes
+  0.03, a sankey of 8,000 flows 4.4 and 0.13, and `--rolling 1440` over
+  40,000 rows 4.3 and under one. `--limit` on a line of names, `--low-high` under
+  a limit, a treemap of one flat directory or of a very deep path, and
+  the note that numbers want `--ranges` were the same.
 
 ## [0.4.12] - 2026-12-23
 

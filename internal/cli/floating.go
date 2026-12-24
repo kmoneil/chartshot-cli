@@ -85,9 +85,9 @@ func (p csvPlot) floatingOption() (obj, []string, *report.Report) {
 			series[first], o = p.linesPastEnd(series[first].(obj), o)
 		}
 		var names []string
-		for r := range p.t.rows {
+		for r, name := range p.xNames() {
 			if missed[r] {
-				names = append(names, p.xNames()[r])
+				names = append(names, name)
 			}
 		}
 		notes = append(notes, p.missNote(names))

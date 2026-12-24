@@ -201,12 +201,13 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, named, ema bool
 			continue
 		}
 		first, last := t.numbered(i)
+		means := t.windowMeans(i, n, places[c])
 		for r := range t.rows {
 			// Each series' own first n-1 rows have no mean, and none
 			// past its last number: a run that stopped at step 2370 drew a
 			// mean of its last few to 2600 (t311).
 			if r >= first+n-1 && r <= last {
-				out.rows[r][i] = t.windowMean(i, r, n, places[c])
+				out.rows[r][i] = means[r]
 			} else {
 				out.rows[r][i] = ""
 			}
@@ -314,23 +315,48 @@ func (t *csvTable) numbered(i int) (int, int) {
 	return first, last
 }
 
-// windowMean is the cell of column i's mean at row r over its last n
-// rows, as every writes a mean: four figures, or places, whichever keeps
-// more; "" for one of the first n-1, or a window of gaps.
-func (t *csvTable) windowMean(i, r, n, places int) string {
-	if r < n-1 {
-		return ""
-	}
-	sum, count := 0.0, 0
-	for k := r - n + 1; k <= r; k++ {
-		if v, gap, ok := t.cell(i, t.rows[k][i]); ok && !gap {
-			sum, count = sum+v, count+1
+// windowMeans is column i's means as its cells: at each row, over its
+// last n rows, as every writes a mean: four figures, or places, whichever
+// keeps more; "" for each of the first n-1, and over a window of gaps.
+// Each cell is read once, and added twice: read again for each window it
+// is in, 40,000 rows of a day's minutes took four seconds (t572). A
+// window is the end of one run of n rows and the start of the next, and
+// their sums are added, as taking the row it leaves from one running sum
+// would keep what is lost in rounding a large one.
+func (t *csvTable) windowMeans(i, n, places int) []string {
+	// ends is the sum from each row to the last of its run, and held how
+	// many of the rows before each have a number.
+	values, ends, held := make([]float64, len(t.rows)), make([]float64, len(t.rows)), make([]int, len(t.rows)+1)
+	for r, row := range t.rows {
+		held[r+1] = held[r]
+		if v, gap, ok := t.cell(i, row[i]); ok && !gap {
+			values[r], held[r+1] = v, held[r]+1
 		}
 	}
-	if count == 0 {
-		return ""
+	for r, v := range slices.Backward(values) {
+		ends[r] = v
+		if (r+1)%n != 0 && r+1 < len(values) {
+			ends[r] += ends[r+1]
+		}
 	}
-	return t.meanText(i, sum/float64(count), places)
+	means := make([]string, len(t.rows))
+	sum := 0.0
+	for r, v := range values {
+		if r%n == 0 {
+			sum = 0
+		}
+		sum += v
+		first := r - n + 1
+		if first < 0 || held[r+1] == held[first] {
+			continue
+		}
+		all := sum
+		if first%n != 0 {
+			all += ends[first]
+		}
+		means[r] = t.meanText(i, all/float64(held[r+1]-held[first]), places)
+	}
+	return means
 }
 
 // meanText is a mean v of column i as its cell is written: four figures,

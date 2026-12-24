@@ -230,9 +230,9 @@ func (p csvPlot) candleMeans() []obj {
 	}
 	var lines []obj
 	for _, n := range p.averages {
-		data := make(compact, len(t.rows))
+		data, means := make(compact, len(t.rows)), full.windowMeans(closing, n, places)
 		for r := range t.rows {
-			if s := full.windowMean(closing, r+k, n, places); s != "" {
+			if s := means[r+k]; s != "" {
 				data[r], _ = strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
 			}
 		}
