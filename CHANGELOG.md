@@ -33,6 +33,10 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv` says where a file's first row, taken for the names of
   its columns, reads as a row of data (`2026-01-01,5` over dates and
   numbers): the row was not drawn, and nothing said so.
+- `chartshot csv` draws a file written newest first as it does its
+  reverse: `--low` and `--high`, `--low-high`, `--spread` and `--points`
+  lost their bands and dots, and `--since 11/26/2026 --rolling 3` drew
+  the two days before it. `--count` puts 1,5 before 10,5, as `--sum` did.
 
 ## [0.4.12] - 2026-12-23
 

@@ -307,7 +307,7 @@ func partKept(buckets []*bucket, stamps []time.Time, step time.Duration, period 
 // periodX writes it, then each column's sum or mean, in its unit.
 func (t *csvTable) periodTable(buckets []*bucket, ys []int, period, how string, months monthsAs) *csvTable {
 	years := buckets[0].start.Year() != buckets[len(buckets)-1].start.Year()
-	out := &csvTable{shown: t.shown, header: []string{period}, numbers: t.unitsOf(ys), clock: t.clock}
+	out := &csvTable{shown: t.shown, header: []string{period}, numbers: t.unitsOf(ys), clock: t.clock, slashOrder: t.slashOrder}
 	for _, i := range ys {
 		out.header = append(out.header, t.header[i])
 	}

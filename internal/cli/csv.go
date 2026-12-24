@@ -2691,14 +2691,22 @@ func (t *csvTable) inDateOrder(xi int) (*csvTable, []string) {
 		order[r] = r
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(stamps[a], stamps[b]) })
-	out := &csvTable{shown: t.shown, comma: t.comma, header: t.header, numbers: t.numbers, gapped: t.gapped, clock: t.clock}
-	for _, r := range order {
-		out.rows = append(out.rows, t.rows[r])
-		out.lines = append(out.lines, t.lines[r])
+	// All else of the table goes with it: the bands, the dots and how its
+	// dates were read were lost to a file written newest first (t533).
+	out := *t
+	out.rows, out.lines = make([][]string, len(order)), make([]int, len(order))
+	if len(t.starts) == len(order) {
+		out.starts = make([]time.Time, len(order))
+	}
+	for n, r := range order {
+		out.rows[n], out.lines[n] = t.rows[r], t.lines[r]
+		if len(t.starts) == len(order) {
+			out.starts[n] = t.starts[r]
+		}
 	}
 	note := fmt.Sprintf("the rows are drawn in date order: in the file, line %d's %s comes after line %d's %s",
 		t.lines[first], strings.TrimSpace(t.rows[first][xi]), t.lines[first-1], strings.TrimSpace(t.rows[first-1][xi]))
-	return out, []string{note}
+	return &out, []string{note}
 }
 
 // kindFor is the chart's type: --type's, or else a line along dates,
