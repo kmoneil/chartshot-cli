@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -273,5 +275,80 @@ func TestCSVPrintReadsAsTheChartDoes(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(csvIn(survey, "--type", "likert", "--print", "--json").stdout), &whole); err != nil || whole.Table.Summary[0].Sum != nil || whole.Table.Summary[0].Max == nil {
 		t.Errorf("--json: %v %+v", err, whole.Table.Summary)
+	}
+}
+
+// --print reads each point by its series' own axes (t554): a candle's
+// open was printed as its date, a bar's date along x as its number, dots
+// by their place under series 2, and a waterfall's clear bars as series 1.
+func TestCSVPrintReadsAPointByItsAxes(t *testing.T) {
+	const candles = "Date,Open,High,Low,Close,Volume\n2026-01-01,1,5,0.5,3,100\n2026-01-02,3,6,2,4,200\n2026-01-05,4,7,3,5,150\n"
+	const days = "day,n\n2026-01-01,3\n2026-01-02,5\n2026-01-04,4\n"
+	const teams = "team,n\nred,3\nred,5\nblue,4\nblue,8\n"
+	for _, c := range []struct {
+		name, csv string
+		args      []string
+		want      string
+	}{
+		{"candles", candles, []string{"--type", "candlestick"},
+			"Date        Open  High  Low  Close  Volume\n2026-01-01     1     5  0.5      3     100\n2026-01-02     3     6    2      4     200\n2026-01-05     4     7    3      5     150\n\n"},
+		{"bars along x by date", days, []string{"--type", "bar-horizontal"},
+			"day         n\n2026-01-01  3\n2026-01-02  5\n2026-01-04  4\n\n   n  min  at          max  at          sum  mean  first  last\nn  3    3  2026-01-01    5  2026-01-02   12     4      3     4\n"},
+		{"seconds", "at,n\n2026-01-01T00:00:00,3\n2026-01-01T00:00:30,5\n2026-01-01T00:01:00,4\n", nil,
+			"at                   n\n2026-01-01 00:00:00  3\n2026-01-01 00:00:30  5\n2026-01-01 00:01:00  4\n\n"},
+		{"small numbers", "k,v\na,0.0000004\nb,0.0000021\nc,0.0031\n", nil,
+			"k          v\na  0.0000004\nb  0.0000021\nc     0.0031\n\n   n        min  at     max  at        sum        mean      first    last\nv  3  0.0000004  a   0.0031  c   0.0031025  0.00103417  0.0000004  0.0031\n"},
+		{"a waterfall", "step,n\nstart,100\nup,20\ndown,-30\n", []string{"--type", "waterfall"},
+			"step     n   +   −\nstart  100\nup          20\ndown            30\nTotal   90\n\n"},
+		{"dots over bars", teams, []string{"--mean", "--points"},
+			"team  n  n rows\nred   4       3\nred           5\nblue  6       4\nblue          8\n\n"},
+		{"dots over two lines", "day,n,m\n2026-01-01,3,1\n2026-01-01,5,2\n2026-01-02,4,3\n2026-01-02,8,9\n", []string{"--mean", "--points"},
+			"day         n    m  n rows  m rows\n2026-01-01  4  1.5       3       1\n2026-01-01               5       2\n2026-01-02  6    6       4       3\n2026-01-02               8       9\n\n"},
+		{"lowest to highest", teams, []string{"--low-high"},
+			"team  n low  n high\nred       3       5\nblue      4       8\n\n"},
+		{"lowest to highest, under 0 and across it", "day,v\n2026-01-01,-1\n2026-01-01,3\n2026-01-02,-9\n2026-01-02,-2\n", []string{"--low-high"},
+			"day         v low  v high\n2026-01-01     -1       3\n2026-01-02     -9      -2\n\n"},
+	} {
+		r := csvIn(c.csv, append(c.args, "--print")...)
+		if r.code != 0 || !strings.HasPrefix(r.stdout, c.want) {
+			t.Errorf("%s: exit %d\n%s%s\nwant\n%s", c.name, r.code, r.stdout, r.stderr, c.want)
+		}
+	}
+
+	// A sum past the largest number is none, where --json exited 9.
+	r := csvIn("k,v\na,1e308\nb,1e308\n", "--print", "--json")
+	var o struct {
+		Table struct {
+			Summary []map[string]any
+		}
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil || r.code != 0 || len(o.Table.Summary) != 1 ||
+		o.Table.Summary[0]["min"] != 1e308 || o.Table.Summary[0]["sum"] != nil || o.Table.Summary[0]["mean"] != nil {
+		t.Errorf("a sum past every number: exit %d, %v\n%.300s", r.code, err, r.stdout)
+	}
+}
+
+// Of every type, no column is one the file has no name for, and no cell
+// a date in milliseconds.
+func TestCSVPrintOfEveryType(t *testing.T) {
+	const days = "day,a,b\n2026-01-01,3,2\n2026-01-02,5,1\n2026-01-04,4,6\n"
+	files := map[string]string{
+		"sankey": "from,to,n\nweb,api,2\napi,db,1\n", dependencyKind: "from,to\nweb,api\napi,db\n",
+		rocKind: "label,x\n0,0.1\n1,0.9\n0,0.4\n1,0.3\n", prKind: "label,x\n0,0.1\n1,0.9\n0,0.4\n1,0.3\n",
+		"treemap": "path,size\na/b,2\na/c,3\n", "likert": "who,Easy\np,Agree\nq,Disagree\nr,Strongly agree\n",
+		"candlestick": "Date,Open,High,Low,Close\n2026-01-01,1,5,0.5,3\n2026-01-02,3,6,2,4\n",
+		rangeKind:     "task,start,end\nx,2026-01-01,2026-01-03\ny,2026-01-02,2026-01-05\n",
+	}
+	args := map[string][]string{"scatter": {"-x", "a", "-y", "b"}, "calendar": {"-y", "a"}, "pie": {"-y", "a"}, "waterfall": {"-y", "a"}}
+	stamp := regexp.MustCompile(`\d{12}`)
+	for _, kind := range csvTypes {
+		if kind == "number" || kind == "sparkline" {
+			continue
+		}
+		csv := cmp.Or(files[kind], days)
+		r := csvIn(csv, append([]string{"--type", kind, "--print"}, args[kind]...)...)
+		if r.code != 0 || strings.Contains(r.stdout, "series ") || stamp.MatchString(r.stdout) || strings.Count(r.stdout, "\n") < 3 {
+			t.Errorf("%s: exit %d\n%s%s", kind, r.code, r.stdout, r.stderr)
+		}
 	}
 }

@@ -111,6 +111,10 @@ func drawnTable(o obj, x string, loc *time.Location) printedTable {
 			b.band(o, all, of, n)
 			continue
 		}
+		if stack, _ := keyOf(s, "stack").(string); strings.HasPrefix(stack, rangeStack) {
+			b.floating(o, all, n)
+			continue
+		}
 		if drawnFor(s, all, n) {
 			continue
 		}
@@ -129,6 +133,14 @@ func drawnTable(o obj, x string, loc *time.Location) printedTable {
 				continue
 			}
 			b.cells(o, s)
+		case "candlestick":
+			b.candles(o, s)
+		case "scatter":
+			if _, named := keyOf(s, "name").(string); !named {
+				s = setKey(s, "name", b.dotsName(all, n))
+			}
+			b.series(o, s, n)
+			b.whiskers(o, s, all, n)
 		default:
 			b.series(o, s, n)
 			b.whiskers(o, s, all, n)
@@ -139,7 +151,7 @@ func drawnTable(o obj, x string, loc *time.Location) printedTable {
 		slices.SortStableFunc(t.rows, func(a, b printedRow) int { return cmp.Compare(a.at, b.at) })
 	}
 	if b.timed {
-		t.rows = byPeriod(t.rows, loc)
+		t.rows = toTheSecond(byPeriod(t.rows, loc), loc)
 	}
 	for i := range t.rows {
 		t.rows[i].label = oneLine(t.rows[i].label)
@@ -272,6 +284,118 @@ func shifted(low, span any) any {
 	return tidy(l + w)
 }
 
+// rangeStack begins the stack of a period's bar from its lowest row to
+// its highest (floatingBars).
+const rangeStack = "range "
+
+// floating is the bars of --low-high alone, the nth series the first of
+// their stack: the clear base each stands on, where one has any, and its
+// two halves, printed as the lows and the highs. As they are they were
+// series 1, the lows, and half a bar's length twice (t554).
+func (b *tableBuilder) floating(o obj, all []any, n int) {
+	stack := func(n int) any { return keyOf(objOf(all[n]), "stack") }
+	if n > 0 && stack(n-1) == stack(n) {
+		return
+	}
+	var base []any
+	if keyOf(objOf(all[n]), "name") == nil {
+		base = anyList(keyOf(objOf(all[n]), "data"))
+		n++
+	}
+	if n+1 >= len(all) {
+		return
+	}
+	first, second := anyList(keyOf(objOf(all[n]), "data")), anyList(keyOf(objOf(all[n+1]), "data"))
+	lows, highs := make([]any, len(first)), make([]any, len(first))
+	for k := range min(len(first), len(second)) {
+		// From the base to the end of both halves, over 0 or under it;
+		// or across 0, a half on either side.
+		from, to := valueOf(first[k]), valueOf(second[k])
+		if k < len(base) && base[k] != nil {
+			from, to = base[k], shifted(shifted(base[k], from), to)
+		}
+		lows[k], highs[k] = from, to
+		if at := numberOf(from); at > numberOf(to) {
+			lows[k], highs[k] = to, from
+		}
+	}
+	for _, end := range []struct {
+		word string
+		data []any
+	}{{" low", lows}, {" high", highs}} {
+		b.seen = map[string]int{}
+		b.series(o, onAxesOf(objOf(all[n]), obj{{"name", b.extremeName(all, n) + end.word}, {"type", "line"}, {"data", end.data}}), n)
+	}
+}
+
+// numberOf is a point's number, its own or its pair's, and 0 for none.
+func numberOf(v any) float64 {
+	if pair := anyList(v); len(pair) == 2 {
+		v = pair[1]
+	}
+	n, _ := strconv.ParseFloat(cellText(v), 64)
+	return n
+}
+
+// onAxesOf is line on the axes s is on.
+func onAxesOf(s, line obj) obj {
+	for _, k := range []string{"xAxisIndex", "yAxisIndex"} {
+		if v := keyOf(s, k); v != nil {
+			line = append(line, kv{k, v})
+		}
+	}
+	return line
+}
+
+// dotsName is the head of the nth series, --points' dots, which have no
+// name: the rows of the series they are over, dots a series in its
+// order (withPoints).
+func (b *tableBuilder) dotsName(all []any, n int) string {
+	before := 0
+	for _, s := range all[:n] {
+		if s := objOf(s); keyOf(s, "type") == "scatter" && keyOf(s, "name") == nil {
+			before++
+		}
+	}
+	for at, s := range all[:n] {
+		if _, band := bandOf(objOf(s)); band || keyOf(objOf(s), "name") == nil {
+			continue
+		}
+		if before == 0 {
+			return b.extremeName(all, at) + " rows"
+		}
+		before--
+	}
+	return "rows"
+}
+
+// candles is a candlestick's rows, each its open, high, low and close at
+// its date; the option has them open, close, low, high. The open was
+// printed as the date, and the close as its number (t554).
+func (b *tableBuilder) candles(o, s obj) {
+	name, _ := keyOf(s, "name").(string)
+	first := len(b.t.cols)
+	heads := []string{"open", "high", "low", cmp.Or(name, "close")}
+	if name != strings.ToLower(name) {
+		heads = []string{"Open", "High", "Low", name}
+	}
+	b.t.cols = append(b.t.cols, heads...)
+	along := placesAlong(o, s)
+	for i, e := range anyList(keyOf(s, "data")) {
+		four := anyList(valueOf(e))
+		label := pointLabel(e, i, along.labels)
+		nth := b.next(label)
+		for c, at := range []int{0, 3, 2, 1} {
+			if at < len(four) {
+				b.put(label, nth, float64(i), first+c, cellText(four[at]))
+			}
+		}
+		if len(four) == 0 {
+			b.put(label, nth, float64(i), first, "")
+		}
+	}
+}
+
 // whiskers is the nth series' error bars, a low and a high at each
 // point, as two columns after its own; nothing for a series with none.
 func (b *tableBuilder) whiskers(o, s obj, all []any, n int) {
@@ -280,6 +404,7 @@ func (b *tableBuilder) whiskers(o, s obj, all []any, n int) {
 		return
 	}
 	data := anyList(keyOf(s, "data"))
+	sideways := placesAlong(o, s).sideways
 	for end, word := range []string{" low", " high"} {
 		col := make([]any, len(data))
 		for k, item := range data {
@@ -293,16 +418,13 @@ func (b *tableBuilder) whiskers(o, s obj, all []any, n int) {
 			col[k] = pair[end]
 			if at := anyList(valueOf(item)); len(at) == 2 {
 				col[k] = []any{at[0], pair[end]}
+				if sideways {
+					col[k] = []any{pair[end], at[1]}
+				}
 			}
 		}
 		b.seen = map[string]int{}
-		line := obj{{"name", b.extremeName(all, n) + word}, {"type", "line"}, {"data", col}}
-		for _, k := range []string{"xAxisIndex", "yAxisIndex"} {
-			if v := keyOf(s, k); v != nil {
-				line = append(line, kv{k, v})
-			}
-		}
-		b.series(o, line, n)
+		b.series(o, onAxesOf(s, obj{{"name", b.extremeName(all, n) + word}, {"type", "line"}, {"data", col}}), n)
 	}
 }
 
@@ -507,20 +629,20 @@ func (b *tableBuilder) series(o, s obj, n int) {
 		b.banded(s, labels, sideways, col)
 		return
 	}
-	labels, timed := seriesLabels(o, s)
+	along := placesAlong(o, s)
 	for i, e := range anyList(keyOf(s, "data")) {
 		v := valueOf(e)
 		if pair := anyList(v); len(pair) >= 2 {
-			b.point(pair, timed, col)
+			b.point(pair, along, col)
 			continue
 		}
-		label := pointLabel(e, i, labels)
+		label := pointLabel(e, i, along.labels)
 		nth := b.next(label)
 		cell := cellText(v)
 		if likert {
 			cell = shareWith(cell, b.held(label, nth, col))
 		}
-		b.put(label, nth, 0, col, cell)
+		b.put(label, nth, float64(i), col, cell)
 	}
 }
 
@@ -530,7 +652,7 @@ func (b *tableBuilder) totals(o, s obj) {
 	name, _ := keyOf(s, "name").(string)
 	b.t.cols = append(b.t.cols, name)
 	col := len(b.t.cols) - 1
-	labels, _ := seriesLabels(o, s)
+	labels := placesAlong(o, s).labels
 	for i, e := range anyList(keyOf(s, "data")) {
 		text, _ := keyOf(objOf(keyOf(objOf(e), "label")), "formatter").(string)
 		label := pointLabel(e, i, labels)
@@ -538,16 +660,25 @@ func (b *tableBuilder) totals(o, s obj) {
 	}
 }
 
-// point is a point of its own place along x, a time or a number, and
-// its number there.
-func (b *tableBuilder) point(pair []any, timed bool, col int) {
-	at, _ := strconv.ParseFloat(cellText(pair[0]), 64)
-	label := cellText(pair[0])
-	if timed {
-		label = timeLabel(at, b.loc)
+// point is a point of its own place, a time, a number or an index of a
+// label, and its number there: the place is its second where its bar
+// lies along x, whose number was printed as the date, and the date, in
+// milliseconds, summed (t554).
+func (b *tableBuilder) point(pair []any, along places, col int) {
+	place, v := pair[0], pair[1]
+	if along.sideways {
+		place, v = v, place
 	}
-	b.ordered, b.timed = true, b.timed || timed
-	b.put(label, b.next(label), at, col, cellText(pair[1]))
+	at, _ := strconv.ParseFloat(cellText(place), 64)
+	label := cellText(place)
+	switch {
+	case along.timed:
+		label = timeLabel(at, b.loc)
+	case at >= 0 && at < float64(len(along.labels)):
+		label = along.labels[int(at)]
+	}
+	b.ordered, b.timed = true, b.timed || along.timed
+	b.put(label, b.next(label), at, col, cellText(v))
 }
 
 // pointLabel is where the ith point of a series lies along x: its own
@@ -674,14 +805,18 @@ func faint(s obj) bool {
 // sake, and no column of the table: a legend's swatch, with no point or
 // each of no size (Ausgaben > Plan, legendOnly), or the solid line under
 // a target's dashed one, with no name, that shows it on any colour
-// (steppedTargets). Printed, each was a column, series 2 the target's
-// numbers again (t275).
+// (steppedTargets), or the clear bar a waterfall's step stands on (t554).
+// Printed, each was a column, series 2 the target's numbers again (t275).
 func drawnFor(s obj, all []any, n int) bool {
 	data, listed := keyOf(s, "data").([]any)
 	if listed && !slices.ContainsFunc(data, func(item any) bool { return cellText(keyOf(objOf(item), "symbolSize")) != "0" }) {
 		return true
 	}
-	if _, named := keyOf(s, "name").(string); named || n+1 >= len(all) {
+	_, named := keyOf(s, "name").(string)
+	if !named && keyOf(objOf(keyOf(s, "itemStyle")), "color") == "transparent" {
+		return true
+	}
+	if named || n+1 >= len(all) {
 		return false
 	}
 	return reflect.DeepEqual(keyOf(s, "data"), keyOf(objOf(all[n+1]), "data"))
@@ -760,21 +895,27 @@ func axisLabels(o obj, kind string, n int) []string {
 	return labels
 }
 
-// seriesLabels is the labels along the axis a series' points lie on, by
-// their place: its x axis's, or its y axis's where the bars lie along
-// y; and whether its x axis is of time.
-func seriesLabels(o obj, s obj) (labels []string, timed bool) {
+// places is the axis a series' points have their places on: its labels,
+// or whether it is of time; and whether it is the y axis, where bars lie
+// along x.
+type places struct {
+	labels          []string
+	timed, sideways bool
+}
+
+// placesAlong is the axis s has its places on: its x axis, or its y axis
+// where the numbers are along x and it has labels or times.
+func placesAlong(o, s obj) places {
 	xi, _ := strconv.Atoi(cellText(keyOf(s, "xAxisIndex")))
 	yi, _ := strconv.Atoi(cellText(keyOf(s, "yAxisIndex")))
-	axis := keyOf(o, "xAxis")
-	if list := anyList(axis); xi < len(list) {
-		axis = list[xi]
+	if labels := axisLabels(o, "xAxis", xi); labels != nil {
+		return places{labels: labels}
 	}
-	kind, _ := keyOf(objOf(axis), "type").(string)
-	if labels = axisLabels(o, "xAxis", xi); labels == nil {
-		labels = axisLabels(o, "yAxis", yi)
+	labels, up := axisLabels(o, "yAxis", yi), keyOf(axisAt(o, "yAxis", yi), "type") == "time"
+	if labels != nil || up {
+		return places{labels, up, true}
 	}
-	return labels, kind == "time"
+	return places{timed: keyOf(axisAt(o, "xAxis", xi), "type") == "time"}
 }
 
 // placeIn is where a heatmap's cell lies along an axis: the index it
@@ -811,6 +952,27 @@ func byPeriod(rows []printedRow, loc *time.Location) []printedRow {
 	return rows
 }
 
+// toTheSecond is rows along a time axis, every time written with its
+// seconds where any has some: three 30 seconds apart were 2026-01-01,
+// 00:00 and 00:01 (t554).
+func toTheSecond(rows []printedRow, loc *time.Location) []printedRow {
+	layout := ""
+	for _, r := range rows {
+		switch t := time.UnixMilli(int64(r.at)); {
+		case t.Nanosecond() != 0:
+			layout = "2006-01-02 15:04:05.000"
+		case t.Second() != 0 && layout == "":
+			layout = "2006-01-02 15:04:05"
+		}
+	}
+	for i := range rows {
+		if layout != "" {
+			rows[i].label = time.UnixMilli(int64(rows[i].at)).In(loc).Format(layout)
+		}
+	}
+	return rows
+}
+
 // oneLine is a label of several lines as one: -n's count in brackets
 // after its name, dev (n = 68), and a long name's lines joined. Written
 // as it is, each line broke the table's row in two.
@@ -827,26 +989,36 @@ func oneLine(label string) string {
 }
 
 // timeLabel is a time of a time axis, milliseconds since 1970, as a
-// date on loc's clock, with its time of day where it has one.
+// date on loc's clock, with its time of day where it has one, to the
+// second or its thousandths where it has those: two times are two labels.
 func timeLabel(ms float64, loc *time.Location) string {
 	t := time.UnixMilli(int64(ms)).In(loc)
-	if midnight(t) {
+	switch {
+	case midnight(t):
 		return t.Format("2006-01-02")
+	case t.Nanosecond() != 0:
+		return t.Format("2006-01-02 15:04:05.000")
+	case t.Second() != 0:
+		return t.Format("2006-01-02 15:04:05")
 	}
 	return t.Format("2006-01-02 15:04")
 }
 
 // columnStats is what --print says of a column under the table.
 type columnStats struct {
-	n             int
-	min, max, sum float64
-	minAt, maxAt  string
-	first, last   string
-	decimals      int
+	n   int
+	sum float64
+	// least and most are the cells of the least number and the largest,
+	// as they are written: rounded, 0.0000004 was 0 (t554).
+	least, most  string
+	minAt, maxAt string
+	first, last  string
+	decimals     int
 }
 
 func (t printedTable) stats(col int) columnStats {
-	s := columnStats{min: math.Inf(1), max: math.Inf(-1)}
+	var s columnStats
+	least, most := math.Inf(1), math.Inf(-1)
 	for _, r := range t.rows {
 		cell := r.cells[col]
 		v, err := strconv.ParseFloat(cell, 64)
@@ -859,11 +1031,11 @@ func (t printedTable) stats(col int) columnStats {
 		s.last = cell
 		s.n++
 		s.sum += v
-		if v < s.min {
-			s.min, s.minAt = v, r.label
+		if v < least {
+			least, s.least, s.minAt = v, cell, r.label
 		}
-		if v > s.max {
-			s.max, s.maxAt = v, r.label
+		if v > most {
+			most, s.most, s.maxAt = v, cell, r.label
 		}
 		if dot := strings.IndexByte(cell, '.'); dot >= 0 && !strings.ContainsAny(cell, "eE") {
 			s.decimals = max(s.decimals, len(cell)-dot-1)
@@ -872,9 +1044,14 @@ func (t printedTable) stats(col int) columnStats {
 	return s
 }
 
-// rounded is v to at most decimals places, with no zeros at its end.
+// rounded is v to at most decimals places, and past 6 no more than its
+// first six figures, with no zeros at its end; "" where it is past the
+// largest number, a sum of two of 1e308, which JSON has no way to write.
 func rounded(v float64, decimals int) string {
-	s := strconv.FormatFloat(v, 'f', min(decimals, 6), 64)
+	if math.IsInf(v, 0) || math.IsNaN(v) {
+		return ""
+	}
+	s := strconv.FormatFloat(v, 'f', min(decimals, max(6, 5-magnitude(v))), 64)
 	if strings.Contains(s, ".") {
 		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
 	}
@@ -925,7 +1102,7 @@ func (t printedTable) text() string {
 			sum = append(sum, append([]string{c, "0"}, make([]string, len(sum[0])-2)...))
 			continue
 		}
-		line := []string{c, strconv.Itoa(s.n), rounded(s.min, s.decimals), s.minAt, rounded(s.max, s.decimals), s.maxAt,
+		line := []string{c, strconv.Itoa(s.n), s.least, s.minAt, s.most, s.maxAt,
 			rounded(s.sum, s.decimals), rounded(s.sum/float64(s.n), s.decimals+2), s.first, s.last}
 		sum = append(sum, line[:len(sum[0])])
 	}
@@ -996,8 +1173,8 @@ func (t printedTable) report() *report.Table {
 		s := t.stats(i)
 		sum := report.TableSummary{Column: c, N: s.n}
 		if s.n > 0 {
-			sum.Min, sum.MinAt = number(rounded(s.min, s.decimals)), s.minAt
-			sum.Max, sum.MaxAt = number(rounded(s.max, s.decimals)), s.maxAt
+			sum.Min, sum.MinAt = number(s.least), s.minAt
+			sum.Max, sum.MaxAt = number(s.most), s.maxAt
 			if !t.shares {
 				sum.Sum, sum.Mean = number(rounded(s.sum, s.decimals)), number(rounded(s.sum/float64(s.n), s.decimals+2))
 				sum.First, sum.Last = number(s.first), number(s.last)

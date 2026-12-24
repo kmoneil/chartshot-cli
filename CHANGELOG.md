@@ -126,6 +126,13 @@ notes, and will not publish a version without one (RELEASING.md).
   month's, and a ROC curve was drawn beside the new one. `--limit`,
   `--target`, `--mark`, `--max` and `--min` given in the call win over
   the file's. What was typed into the file by hand is kept.
+- `chartshot csv --print` reads each point by its own axes: a
+  candlestick prints its open, high, low and close at its date, bars
+  along x their dates and numbers the right way round, `--points` its
+  rows and `--low-high` its lows and highs by name, and a waterfall no
+  column for the bars its steps stand on. Times have their seconds, the
+  least and largest are the cells as written (0.0000004 was 0), and a
+  sum past the largest number is left out, where `--json` failed.
 
 ## [0.4.12] - 2026-12-23
 

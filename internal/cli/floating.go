@@ -163,7 +163,7 @@ func (p csvPlot) floatingBars(c, i int, missed map[int]bool, onLine func(end flo
 			first, second = append(first, part(low, down, "bottom", low)), append(second, part(high, up, "top", high))
 		}
 	}
-	stack, colour := fmt.Sprintf("range %d", c), fmt.Sprintf("palette(%d)", c)
+	stack, colour := fmt.Sprintf("%s%d", rangeStack, c), fmt.Sprintf("palette(%d)", c)
 	bar := func(data compact) obj {
 		return obj{{"name", t.header[i]}, {"type", "bar"}, {"stack", stack}, {"barMaxWidth", 40}, {"itemStyle", obj{{"color", colour}}}, {"data", data}}
 	}

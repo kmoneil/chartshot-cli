@@ -156,7 +156,8 @@ type TableRow struct {
 
 // TableSummary is what one column holds: how many numbers, the least
 // and the largest and where along x, their sum and mean, and the first
-// and the last. All but N are absent of a column with no number.
+// and the last. All but N are absent of a column with no number, and Sum
+// and Mean where they are past the largest number JSON readers hold.
 type TableSummary struct {
 	Column string       `json:"column"`
 	N      int          `json:"n"`
