@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // checkPrivate refuses a credentials file anyone but its owner can open.
@@ -18,7 +20,7 @@ func checkPrivate(path string, info fs.FileInfo) error {
 			Code:   CodeUnsafe,
 			Title:  "The credentials file is open to other users",
 			Detail: fmt.Sprintf("%s has mode %04o; it must be %04o, the user's alone", path, perm, filePerm),
-			Hint:   "run: chmod 600 " + path,
+			Hint:   "run: chmod 600 " + shell.Word(path),
 		}
 	}
 	return nil

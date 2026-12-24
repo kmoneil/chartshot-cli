@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // A rate summed over time (t199): a column of requests a minute, a row
@@ -296,7 +297,7 @@ func (t *csvTable) rateNote(xi int, cols []int, unit time.Duration, in, how, ins
 		for n, name := range names {
 			pairs[n] = name + "=" + by
 		}
-		return strings.Join(pairs, ",")
+		return shell.Word(strings.Join(pairs, ","))
 	}
 	if t.xKind(xi) == "dates" && len(t.rows) > 1 {
 		if step := spacing(t.stamps(xi)); step > 0 {

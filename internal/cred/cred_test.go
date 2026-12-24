@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -143,6 +144,32 @@ func TestAFileOthersCanOpenIsRefusedAndNotWrittenOver(t *testing.T) {
 		if err := f.Save("https://charts.littleguy.dev", NewKey("new-key-4444")); !errors.As(err, &e) {
 			t.Errorf("%04o: written over: %v", mode, err)
 		}
+	}
+}
+
+// The command that mends it works where it is pasted: macOS keeps the file
+// under Application Support, whose space made it two paths (t577).
+func TestTheHintOfAnOpenFileMendsIt(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sh runs the hint")
+	}
+	f := File{Path: filepath.Join(t.TempDir(), "Application Support", "it's $HOME; x", "credentials.json")}
+	if err := f.Save("https://charts.littleguy.dev", NewKey("public-key-1111")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(f.Path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.For("https://charts.littleguy.dev")
+	var e *Error
+	if !errors.As(err, &e) {
+		t.Fatalf("not refused: %v", err)
+	}
+	if out, err := exec.Command("sh", "-c", strings.TrimPrefix(e.Hint, "run: ")).CombinedOutput(); err != nil {
+		t.Fatalf("%s: %v: %s", e.Hint, err, out)
+	}
+	if k, err := f.For("https://charts.littleguy.dev"); k == nil || err != nil {
+		t.Errorf("after %s: %v", e.Hint, err)
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/examples"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 var validateCommand = Command{
@@ -370,11 +371,7 @@ func keysHint(ws []report.Warning, option []byte) string {
 	if slices.Contains(strings.Split(parent, "."), "data") {
 		return ""
 	}
-	shown := parent
-	if strings.ContainsAny(shown, "[]") {
-		shown = "'" + shown + "'"
-	}
-	return fmt.Sprintf("chartshot capabilities --keys %s lists the keys %s reads\n", shown, parent)
+	return fmt.Sprintf("chartshot capabilities --keys %s lists the keys %s reads\n", shell.Word(parent), parent)
 }
 
 // chartPath is a warning's path as in an option of one chart: what is

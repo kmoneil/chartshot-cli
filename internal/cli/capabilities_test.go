@@ -18,6 +18,7 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/cred"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // aCacheOfItsOwn points the user's cache directory, on every system, at a
@@ -430,9 +431,11 @@ func TestCapabilitiesKeysListsAnObjectsKeys(t *testing.T) {
 func TestKeysHintFollowsAnUnknownKey(t *testing.T) {
 	option := []byte(`{"series":[{"type":"line","markLine":{}},{"type":"bar"}]}`)
 	for path, want := range map[string]string{
-		"xAxis[0].axisLabel.rotat":                "chartshot capabilities --keys xAxis.axisLabel lists the keys xAxis.axisLabel reads\n",
-		"series[1].label.positon":                 "chartshot capabilities --keys 'series[type=bar].label' lists the keys series[type=bar].label reads\n",
-		"bogus":                                   "",
+		"xAxis[0].axisLabel.rotat": "chartshot capabilities --keys xAxis.axisLabel lists the keys xAxis.axisLabel reads\n",
+		"series[1].label.positon":  "chartshot capabilities --keys " + shell.Word("series[type=bar].label") + " lists the keys series[type=bar].label reads\n",
+		// A key is the file's, and may be written to be a command.
+		"xAxis.x;touch y;z.a": "chartshot capabilities --keys " + shell.Word("xAxis.x;touch y;z") + " lists the keys xAxis.x;touch y;z reads\n",
+		"bogus":               "",
 		"series[0].markLine.data[1].label.offset": "",
 		"series[4].label.x":                       "",
 	} {
@@ -454,8 +457,8 @@ func TestKeysHintFollowsAnUnknownKey(t *testing.T) {
 func TestKeysHintInATimelineNamesTheChartsPath(t *testing.T) {
 	option := []byte(`{"timeline":{},"baseOption":{"series":[{"type":"bar"}]},"options":[{"series":[{"data":[1]}]}]}`)
 	for path, want := range map[string]string{
-		"baseOption.series[0].label.zork": "chartshot capabilities --keys 'series[type=bar].label' lists the keys series[type=bar].label reads\n",
-		"options[0].series[0].zork":       "chartshot capabilities --keys 'series[type=bar]' lists the keys series[type=bar] reads\n",
+		"baseOption.series[0].label.zork": "chartshot capabilities --keys " + shell.Word("series[type=bar].label") + " lists the keys series[type=bar].label reads\n",
+		"options[0].series[0].zork":       "chartshot capabilities --keys " + shell.Word("series[type=bar]") + " lists the keys series[type=bar] reads\n",
 		"baseOption.xAxis.axisLabel.zork": "chartshot capabilities --keys xAxis.axisLabel lists the keys xAxis.axisLabel reads\n",
 		"baseOption.zork":                 "",
 		"options[0].series[3].zork":       "",

@@ -15,6 +15,7 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
 	"github.com/kmoneil/chartshot-cli/internal/cred"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 const testKey = "cs_test_Q1w2E3r4T5y6U7i8O9p0"
@@ -172,7 +173,7 @@ func TestACredentialsFileOthersCanReadIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := runEnv(map[string]string{api.EnvBaseURL: srv.url}, "validate", "option.json")
-	if r.code != exitcode.Auth.Int() || !strings.Contains(r.stderr, "(credentials_unsafe)\nrun: chmod 600 "+file.Path+"\n") || leaks(r.stderr) {
+	if r.code != exitcode.Auth.Int() || !strings.Contains(r.stderr, "(credentials_unsafe)\nrun: chmod 600 "+shell.Word(file.Path)+"\n") || leaks(r.stderr) {
 		t.Errorf("%+v", r)
 	}
 	if n := len(srv.requests()); n != 0 {

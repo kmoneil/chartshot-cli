@@ -21,6 +21,7 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // csvName is csv's name, which csvUsage reports name too.
@@ -3427,7 +3428,7 @@ func splits(kind string, n int) bool {
 func dashY(ys []int, header []string) string {
 	each := make([]string, len(ys))
 	for n, i := range ys {
-		each[n] = "-y " + header[i]
+		each[n] = "-y " + shell.Word(header[i])
 	}
 	return listed(each)
 }

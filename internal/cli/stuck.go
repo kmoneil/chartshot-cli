@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"strings"
+
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // A stuck sensor (t497): 180 minutes of exactly 4.2 in a column that
@@ -80,8 +82,8 @@ func (t *csvTable) stuckNotes(xi int, ys []int) []string {
 		if b, _ := t.when(to); b < a {
 			from, to = to, from
 		}
-		notes = append(notes, doubt(fmt.Sprintf("%s is %s on %d rows running, %s to %s%s, where no other number holds for more than %d: if its sensor was stuck, --missing %s=%s/%s reads them as gaps",
-			t.header[i], longest.text, longest.rows, from, to, t.lineSaid(" (lines %d to %d)", t.lines[longest.first], t.lines[last]), next, t.header[i], from, to)))
+		notes = append(notes, doubt(fmt.Sprintf("%s is %s on %d rows running, %s to %s%s, where no other number holds for more than %d: if its sensor was stuck, --missing %s reads them as gaps",
+			t.header[i], longest.text, longest.rows, from, to, t.lineSaid(" (lines %d to %d)", t.lines[longest.first], t.lines[last]), next, shell.Word(t.header[i]+"="+from+"/"+to))))
 	}
 	return notes
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // --type roc and --type pr (t372): a file of rows each with a label and
@@ -97,7 +98,7 @@ func (t *csvTable) scoresOf(ys []int) ([]int, string) {
 	if len(ids) == 0 || len(scores) == 0 {
 		return ys, ""
 	}
-	return scores, fmt.Sprintf("%s %s the rows, and %s no score: -y %s draws %s", listed(ids), plural(len(ids), "numbers", "number"), plural(len(ids), "is", "are"), ids[0], plural(len(ids), "it", "one"))
+	return scores, fmt.Sprintf("%s %s the rows, and %s no score: -y %s draws %s", listed(ids), plural(len(ids), "numbers", "number"), plural(len(ids), "is", "are"), shell.Word(ids[0]), plural(len(ids), "it", "one"))
 }
 
 // countsRows is whether column i is the rows' numbers, in any order.
@@ -175,7 +176,7 @@ func (t *csvTable) positiveOf(xi int, positive string) (func(string) bool, strin
 	plain, ok := plainPositive(seen)
 	switch {
 	case !ok && len(order) == 2:
-		return nil, "", csvUsage("%s holds %s and %s, not 0 and 1 or true and false: --positive %s, or --positive %s, names the one a score should find", t.header[xi], order[0], order[1], order[1], order[0])
+		return nil, "", csvUsage("%s holds %s and %s, not 0 and 1 or true and false: --positive %s, or --positive %s, names the one a score should find", t.header[xi], order[0], order[1], shell.Word(order[1]), shell.Word(order[0]))
 	case !ok:
 		return nil, "", csvUsage("%s holds %d labels (%s): --positive NAME draws one against the rest", t.header[xi], len(order), listed(firstFew(order, 4)))
 	case len(seen) == 1:
@@ -392,7 +393,7 @@ func (t *csvTable) curves(xi int, ask csvAsk, around string, readNotes []string)
 		case len(names) == 0:
 			return *csvUsage("%s has no column of labels that are 0 and 1, or true and false: -x names the column of labels, and --positive the one a score should find", t.shown)
 		case len(names) > 1:
-			return *csvUsage("%s's %s may each be the labels, and a curve holds scores against one: -x names it, as -x %s", t.shown, listed(names), names[0])
+			return *csvUsage("%s's %s may each be the labels, and a curve holds scores against one: -x names it, as -x %s", t.shown, listed(names), shell.Word(names[0]))
 		}
 	}
 	isPos, positive, bad := t.positiveOf(xi, ask.positive)

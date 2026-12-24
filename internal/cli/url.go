@@ -16,6 +16,7 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 var urlCommand = Command{
@@ -577,7 +578,7 @@ func thinForLink(base string, r api.Request, input string) string {
 	if input == "-" {
 		input = "FILE"
 	}
-	return fmt.Sprintf("for a link, cut its lines to fewer points, each peak and dip kept: `chartshot thin %s -n %d | chartshot url -` with the same options; or ", input, n)
+	return fmt.Sprintf("for a link, cut its lines to fewer points, each peak and dip kept: `chartshot thin %s -n %d | chartshot url -` with the same options; or ", shell.Word(input), n)
 }
 
 // titleOf is the option's title, for an image's alternative text: its

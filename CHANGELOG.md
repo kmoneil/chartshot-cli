@@ -268,6 +268,12 @@ notes, and will not publish a version without one (RELEASING.md).
   is dark made two dark images, and `url --markdown` of one whose format
   is `txt` an image of a text. `--cols`, `--rows` and `--ascii` are taken
   by `url` and `validate` where the file's format is text.
+- A command or an option chartshot suggests is one a shell reads as it is
+  meant: the `chmod` that mends a credentials file others can read, whose
+  path on macOS always has a space, `chartshot thin 'my file.json'`,
+  `--missing 'Sensor 1=...'`, `-y 'free users'`, and a key's path in
+  `capabilities --keys`, which a file could write to be a command of its
+  own. On Windows `icacls` is given the account's SID, which it looks up.
 
 ## [0.4.12] - 2026-12-23
 

@@ -47,9 +47,11 @@ func checkPrivate(path string, _ fs.FileInfo) error {
 	if len(others) == 0 {
 		return nil
 	}
-	user := "your account"
+	// By its SID, which icacls takes after a *: accountName is written to
+	// be read, and icacls finds no account of that name.
+	user := "%USERNAME%"
 	if sid, err := currentUser(); err == nil {
-		user = accountName(sid)
+		user = "*" + sid.String()
 	}
 	return &Error{
 		Code:   CodeUnsafe,

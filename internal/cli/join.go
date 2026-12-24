@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // A second file joined on x (t498): --join FILE puts FILE's columns of
@@ -486,7 +487,7 @@ func (j *joinedFiles) sharedNote() string {
 		return ""
 	}
 	return fmt.Sprintf("%s %s in more than one file, and each file's is named for it (%s): -y %s draws each file's",
-		listed(names), plural(len(names), "is", "are"), strings.Join(j.each[names[0]], ", "), names[0])
+		listed(names), plural(len(names), "is", "are"), strings.Join(j.each[names[0]], ", "), shell.Word(names[0]))
 }
 
 // ofEach is y, -y's names, with a name more than one joined file has

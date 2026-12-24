@@ -105,7 +105,7 @@ func TestAFileOthersCanOpenIsRefusedOnWindows(t *testing.T) {
 			if !errors.As(err, &e) || e.Code != CodeUnsafe {
 				t.Fatalf("under %s: %v, want %s", c.sddl, err, CodeUnsafe)
 			}
-			if !strings.Contains(e.Detail, c.names) || !strings.Contains(e.Hint, "icacls") {
+			if !strings.Contains(e.Detail, c.names) || !strings.Contains(e.Hint, "icacls") || !strings.HasSuffix(e.Hint, ` "*`+currentUserSID(t).String()+`:F"`) {
 				t.Errorf("detail %q, hint %q", e.Detail, e.Hint)
 			}
 		})

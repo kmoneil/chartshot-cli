@@ -23,6 +23,7 @@ import (
 	"github.com/kmoneil/chartshot-cli/internal/api"
 	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // Env is the world a command may touch. Tests give it buffers, and a
@@ -144,7 +145,7 @@ func (inv *Invocation) looseSaid(extra []string) string {
 			continue
 		}
 		if how, ok := map[string]string{"mean": "averages", "median": "takes the median of", "sum": "adds up"}[option]; ok {
-			return fmt.Sprintf(": --%s takes no value, and -y %s names the column it %s", option, arg, how)
+			return fmt.Sprintf(": --%s takes no value, and -y %s names the column it %s", option, shell.Word(arg), how)
 		}
 		return fmt.Sprintf(": --%s takes no value, so %s was read as another file", option, arg)
 	}

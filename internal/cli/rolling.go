@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // rawOpacity is how faint a series' own numbers are drawn behind its
@@ -295,7 +296,7 @@ func (t *csvTable) sparseNotes(ys []int, n int) []string {
 			of = fmt.Sprintf("%d or %d of them", least, most)
 		}
 		notes = append(notes, doubt(fmt.Sprintf("%s holds a number on %d of its %d rows, so each %d-row mean of it is of %s, and lags in steps: drawn alone without --rolling (-y %s) it is as logged",
-			t.header[i], has, rows, n, of, t.asWritten(i))))
+			t.header[i], has, rows, n, of, shell.Word(t.asWritten(i)))))
 	}
 	return notes
 }

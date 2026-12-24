@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
+	"github.com/kmoneil/chartshot-cli/internal/shell"
 )
 
 // A long table has a row for each x and name (2026-01;Nord;156.733),
@@ -59,7 +60,7 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 		note = fmt.Sprintf("a row for each %s and %s, so a series for each %s (%s), of %s",
 			t.header[xi], t.header[bi], t.header[bi], shortList(names), measures[0])
 		if len(others) > 0 {
-			note += fmt.Sprintf(" (-y %s draws another)", listedOr(others))
+			note += fmt.Sprintf(" (-y %s draws another)", listedOr(shell.Words(others)))
 		}
 	case len(names) == 1:
 		note = fmt.Sprintf("a row for each %s and %s, and %s holds one, %s: %s of it", t.header[xi], t.header[bi], t.header[bi], names[0], listed(measures))
@@ -206,7 +207,7 @@ func (t *csvTable) byColumn(xi int, ask csvAsk) (bi int, notes []string, bad *re
 	}
 	names := make([]string, len(fits))
 	for n, c := range fits {
-		names[n] = "--by " + t.header[c]
+		names[n] = "--by " + shell.Word(t.header[c])
 	}
 	return -1, []string{fmt.Sprintf("%s repeats, as in a long table, a row for each %s and name: %s draws a series for each name in it",
 		t.header[xi], t.header[xi], listedOr(names))}, nil
@@ -369,7 +370,7 @@ func (g *grouping) unnamed(column, x string) *report.Report {
 		for _, m := range g.measures {
 			if groupHeader(m, name) == column {
 				return csvUsage("--name names `%s`, %s in %s's panel, and the legend names %s once for every panel: --name %s=NAME renames it in each, and --name %s=NAME the panel",
-					column, m, name, m, m, name)
+					column, m, name, m, shell.Word(m), shell.Word(name))
 			}
 		}
 	}
@@ -615,7 +616,7 @@ func (t *csvTable) measure(xi, bi int, y string) (ms []int, others []string, bad
 		}
 	}
 	if len(ms) == 0 && t.numeric(bi) {
-		return nil, nil, csvUsage("--by makes a series for each name in %s, and %s has no other column of numbers to draw: -y %s alone draws it", t.header[bi], t.shown, t.header[bi])
+		return nil, nil, csvUsage("--by makes a series for each name in %s, and %s has no other column of numbers to draw: -y %s alone draws it", t.header[bi], t.shown, shell.Word(t.header[bi]))
 	}
 	return ms, others, nil
 }
