@@ -96,20 +96,22 @@ func (t *csvTable) readSlashedDates(order string) ([]string, *report.Report) {
 }
 
 // slashedCells is each cell of column i as slashed matches it, nil for a
-// blank one, and whether every other cell is a date with slashes.
+// blank one, and whether every other cell is a date with slashes, but for
+// those of the rows that footer may leave out (tail): a Total or a source
+// under the dates left them labels, newest first (t530).
 func (t *csvTable) slashedCells(i int) ([][]string, bool) {
 	cells := make([][]string, len(t.rows))
-	some := false
+	some, tail := false, t.tail()
 	for r, row := range t.rows {
 		s := strings.TrimSpace(row[i])
 		if s == "" {
 			continue
 		}
 		m := slashed.FindStringSubmatch(s)
-		if m == nil {
+		if m == nil && r < tail {
 			return nil, false
 		}
-		cells[r], some = m, true
+		cells[r], some = m, some || m != nil
 	}
 	return cells, some
 }

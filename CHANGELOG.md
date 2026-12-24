@@ -23,6 +23,10 @@ notes, and will not publish a version without one (RELEASING.md).
   that each have one: it was left out as a title, and the first row's
   numbers named the columns. A header a name short of its rows, as R's
   `write.table` writes one, or a name over, is refused with both widths.
+- `chartshot csv` reads dates with slashes, and times with their zone for
+  `--tz own`, in a table with a total or a source line under it: that one
+  row left them labels in the file's order, and a broker's export, newest
+  first, drew a share that rose as falling.
 
 ## [0.4.12] - 2026-12-23
 

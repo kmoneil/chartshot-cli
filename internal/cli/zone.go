@@ -97,18 +97,20 @@ func zonedTime(s string) (time.Time, bool) {
 }
 
 // zonedCells is whether every cell of column i that is not empty is a
-// time written with its zone, and one is.
+// time written with its zone, and one is; the rows footer may leave out
+// need not be (tail).
 func (t *csvTable) zonedCells(i int) bool {
-	found := false
-	for _, row := range t.rows {
+	found, tail := false, t.tail()
+	for r, row := range t.rows {
 		s := strings.TrimSpace(row[i])
 		if s == "" {
 			continue
 		}
-		if _, ok := zonedTime(s); !ok {
+		_, ok := zonedTime(s)
+		if !ok && r < tail {
 			return false
 		}
-		found = true
+		found = found || ok
 	}
 	return found
 }

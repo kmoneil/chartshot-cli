@@ -1514,6 +1514,18 @@ func (t *csvTable) footer(xi int) *report.Report {
 	return nil
 }
 
+// tail is where the rows at t's end begin that footer may leave out,
+// whichever column is x: a total by any of its cells, and notes of one
+// cell. What reads a whole column before x is known passes over them.
+func (t *csvTable) tail() int {
+	whole := min(2, len(t.header))
+	end := len(t.rows)
+	for end > 1 && (filled(t.rows[end-1]) < whole || slices.ContainsFunc(t.rows[end-1], func(c string) bool { return totalWord.MatchString(strings.TrimSpace(c)) })) {
+		end--
+	}
+	return end
+}
+
 // aroundNoteOf is aroundNote of a chart of the kind given: a waterfall
 // draws each total under the table as its closing bar, which is not
 // left out.
