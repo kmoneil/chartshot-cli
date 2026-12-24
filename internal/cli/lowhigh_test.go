@@ -231,3 +231,22 @@ func TestCSVLowHighInPanels(t *testing.T) {
 		}
 	}
 }
+
+// A label on a miss says the number that misses and how far it is past
+// the end it misses (t547): a day of 1 and 12 on average 6.5, over a
+// limit of 8 by its 12, was labelled 6.5 (+4), and a 1 under a range from
+// 2.5, 1 (-2).
+func TestCSVLabelsAMissByTheNumberThatMisses(t *testing.T) {
+	const days = "d,v\n2026-10-27,5\n2026-10-27,6\n2026-10-28,1\n2026-10-28,12\n2026-10-29,9\n2026-10-29,10\n"
+	for _, c := range []struct{ csv, args, want string }{
+		{days, "--every day --mean --low-high --limit 8 --labels", "12 (+4)"},
+		{days, "--every day --mean --low-high --limit 8 --labels", "9.5 (+1.5)"},
+		{days, "--every day --mean --low-high --limit 2,20 --labels", "1 (-1)"},
+		{"m,v\nJan,1\nFeb,3\nMar,9\n", "--limit 2.5,8 --labels", "1 (-1.5)"},
+		{"m,v\nJan,1\nFeb,3\nMar,9\n", "--limit 2.5,8 --labels", "9 (+1)"},
+	} {
+		if r := csvIn(c.csv, strings.Fields(c.args)...); !strings.Contains(r.stdout, `"`+c.want+`"`) {
+			t.Errorf("%s: no label %q in\n%s", c.args, c.want, r.stdout)
+		}
+	}
+}

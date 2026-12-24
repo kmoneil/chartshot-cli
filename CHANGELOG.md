@@ -89,6 +89,10 @@ notes, and will not publish a version without one (RELEASING.md).
   reading past the limit before two hours of no rows was marked in red
   for the two hours. A time written on two rows no longer hides the rows
   missing after it.
+- `chartshot csv --labels` writes on a miss the number that misses:
+  a day of 1 and 12, against `--limit 8` with `--low-high`, was labelled
+  6.5 (+4), its mean, and is 12 (+4). A 1 under `--limit 2.5,8` is 1.5
+  under, and said 2.
 
 ## [0.4.12] - 2026-12-23
 

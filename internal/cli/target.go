@@ -404,7 +404,10 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 			case forest:
 				miss = append(miss, label(p.written(vi, v, places, p.everyPlace(vi), unit)))
 			case p.everyPoint || p.labels:
-				miss = append(miss, label(p.written(vi, v, places, p.everyPlace(vi), unit)+" ("+by+")"))
+				// The number that misses, a day's highest and not its mean
+				// within the limit, as its row has it: 6.5 (+4) of a day that
+				// reached 12 (t547).
+				miss = append(miss, label(p.written(vi, off, places, off == v && p.everyPlace(vi), unit)+" ("+by+")"))
 			}
 			ends = append(ends, end{len(data), v, aim, p.everyPoint || p.labels || p.selfLabelled()})
 			data = append(data, miss)
@@ -423,11 +426,11 @@ func (p csvPlot) held() (data []any, missed []string, low, high float64, labelle
 
 // heldPlaces is the decimal places held writes a number against its
 // target to: as many as the numbers have, and the target where it is one
-// number.
+// number, or a range's two: 1 against 2.5 to 8 missed by 2 (t547).
 func (p csvPlot) heldPlaces() int {
 	places := slices.Max(p.t.places(p.ys))
 	if !p.target.column {
-		places = max(places, placesOf(p.target.level))
+		places = max(places, placesOf(p.target.level), placesOf(p.target.low))
 	}
 	return places
 }
