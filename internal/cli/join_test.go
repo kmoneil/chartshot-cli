@@ -180,3 +180,29 @@ func TestCSVCountsAJoinedNumberOnce(t *testing.T) {
 		}
 	}
 }
+
+// Months, quarters and times of day are joined in their order, as dates
+// are, and not the second file's after the first's (t542).
+func TestCSVJoinsTimesInTheirOrder(t *testing.T) {
+	inTempDir(t, map[string]string{
+		"months.csv":   "m,b\nDec 2025,1\nJan 2026,2\nFeb 2026,3\n",
+		"clock.csv":    "at,b\n08:00,1\n10:00,2\n",
+		"quarters.csv": "q,b\nQ4 2025,1\nQ1 2026,2\nQ3 2026,3\n",
+		"named.csv":    "m,b\nOct,1\nNov,2\nJan,3\n",
+		"names.csv":    "n,b\napi,1\nweb,2\n",
+	})
+	for _, c := range []struct{ csv, join, want string }{
+		{"m,a\nJan 2026,1\nFeb 2026,2\nMar 2026,3\n", "months.csv", `["Dec 2025","Jan 2026","Feb 2026","Mar 2026"]`},
+		{"at,a\n08:00,1\n09:00,2\n11:00,3\n", "clock.csv", `["08:00","09:00","10:00","11:00"]`},
+		{"q,a\nQ1 2026,1\nQ2 2026,2\n", "quarters.csv", `["Q4 2025","Q1 2026","Q2 2026","Q3 2026"]`},
+		// A year that starts in October keeps its order.
+		{"m,a\nNov,1\nDec,2\nJan,3\n", "named.csv", `["Oct","Nov","Dec","Jan"]`},
+		// Names go as the first file has them, and then the second's.
+		{"n,a\nweb,1\ndb,2\n", "names.csv", `["web","db","api"]`},
+	} {
+		r := csvIn(c.csv, "--join", c.join)
+		if got := jsonOf(path(t, chartOf(optionOf(t, r)), "xAxis", "data")); got != c.want {
+			t.Errorf("%s: %s, want %s\n%s", c.join, got, c.want, r.stderr)
+		}
+	}
+}

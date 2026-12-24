@@ -286,7 +286,7 @@ func (t *csvTable) joinedOnce(xi int, ys []int) *csvTable {
 
 // matched is the rows of t and b put together, b's by their x's key in
 // at: each of t's with b's of its x beside it, then b's that t has no x
-// for, dates and numbers in order; how many x's are in both, and how
+// for, dates, times and numbers in order; how many x's are in both, and how
 // many of t's are in t alone.
 func (t *csvTable) matched(b *csvTable, xi, bx int, kind string, at map[string]int) (rows []joinedRow, both, onlyA int) {
 	met, alone := map[string]bool{}, map[string]bool{}
@@ -308,10 +308,37 @@ func (t *csvTable) matched(b *csvTable, xi, bx int, kind string, at map[string]i
 			rows = append(rows, joinedRow{-1, r, order})
 		}
 	}
-	if kind == "dates" || kind == "numbers" {
+	if kind == "time" {
+		t.orderTimes(rows, b, xi, bx)
+	}
+	if kind != "labels" {
 		slices.SortStableFunc(rows, func(p, q joinedRow) int { return cmp.Compare(p.order, q.order) })
 	}
 	return rows, len(met), len(alone)
+}
+
+// orderTimes gives each of rows its place among the months, quarters or
+// times of day of t and b, as a long table's names go (alongOrder): Dec
+// 2025 of the second file was drawn after the first's Mar 2026 (t542).
+func (t *csvTable) orderTimes(rows []joinedRow, b *csvTable, xi, bx int) {
+	both := make([][]string, 0, len(t.rows)+len(b.rows))
+	for _, row := range t.rows {
+		both = append(both, []string{strings.TrimSpace(row[xi]), "first"})
+	}
+	for _, row := range b.rows {
+		both = append(both, []string{strings.TrimSpace(row[bx]), "joined"})
+	}
+	place := map[string]float64{}
+	for n, x := range (&csvTable{rows: both}).alongOrder(0, 1, false) {
+		place[x] = float64(n)
+	}
+	for n, from := range rows {
+		if from.a >= 0 {
+			rows[n].order = place[strings.TrimSpace(t.rows[from.a][xi])]
+		} else {
+			rows[n].order = place[strings.TrimSpace(b.rows[from.b][bx])]
+		}
+	}
 }
 
 // grown is j, or the first file's alone where t is not joined yet, with

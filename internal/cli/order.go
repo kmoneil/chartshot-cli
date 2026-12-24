@@ -3,8 +3,11 @@ package cli
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
@@ -259,8 +262,9 @@ func isNumber(s string) bool {
 	return ok
 }
 
-// rankOf is each of names' place where they are all numbers, or all days
-// or months by name (calendarPlaces); nil where they are not.
+// rankOf is each of names' place where they are all numbers, all days or
+// months by name (calendarPlaces), or all times of one form (timePlace);
+// nil where they are not.
 func rankOf(names []string) map[string]float64 {
 	rank := make(map[string]float64, len(names))
 	if places := calendarPlaces(names); places != nil {
@@ -269,14 +273,50 @@ func rankOf(names []string) map[string]float64 {
 		}
 		return rank
 	}
-	for _, name := range names {
+	var form string
+	for n, name := range names {
 		v, ok := finiteNumber(name)
+		as := "number"
 		if !ok {
+			v, as = timePlace(name)
+		}
+		if as == "" || n > 0 && as != form {
 			return nil
 		}
-		rank[name] = v
+		rank[name], form = v, as
 	}
 	return rank
+}
+
+// quarterOf is a quarter with its year, either first: Q4 2025, 2025-Q4.
+var quarterOf = regexp.MustCompile(`(?i)^(?:q([1-4])[ -]?(\d{4})|(\d{4})[ -]?q([1-4]))$`)
+
+// timePlace is where a label that is a time but no date comes among those
+// of its form: a time of day (08:30), a month of a year (Dec 2025) or a
+// quarter of one; form is "" for any other.
+func timePlace(name string) (at float64, form string) {
+	name = strings.TrimSpace(name)
+	if q := quarterOf.FindStringSubmatch(name); q != nil {
+		year, _ := strconv.Atoi(q[2] + q[3])
+		quarter, _ := strconv.Atoi(q[1] + q[4])
+		return float64(4*year + quarter), "quarter"
+	}
+	for _, layout := range []string{"15:04", "15:04:05"} {
+		if t, err := time.Parse(layout, name); err == nil {
+			return t.Sub(t.Truncate(24 * time.Hour)).Seconds(), "clock"
+		}
+	}
+	month, year, _ := strings.Cut(name, " ")
+	month = strings.TrimSuffix(month, ".")
+	if strings.EqualFold(month, "sept") {
+		month = "Sep"
+	}
+	for _, layout := range []string{"Jan 2006", "January 2006", "Jan 06", "January 06"} {
+		if t, err := time.Parse(layout, month+" "+year); err == nil {
+			return float64(12*t.Year() + int(t.Month())), "month"
+		}
+	}
+	return 0, ""
 }
 
 // risesIn is whether each x comes after those before it by its rank.

@@ -70,6 +70,9 @@ notes, and will not publish a version without one (RELEASING.md).
   where `--sum`, `--mean` or `--every` puts rows into one: a budget of
   100 beside two orders was summed as 200, and `--ratio amount/budget`
   halved.
+- `chartshot csv --join` puts months, quarters and times of day in their
+  order, as it does dates: Dec 2025 of the second file was drawn after
+  Mar 2026 of the first.
 
 ## [0.4.12] - 2026-12-23
 
