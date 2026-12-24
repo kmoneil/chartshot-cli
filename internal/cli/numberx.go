@@ -107,6 +107,7 @@ func (p csvPlot) numbersAxis(cells []string) markedAxis {
 			a.last, a.high = at(v), cell
 		}
 	}
+	a.end = a.last
 	return a
 }
 

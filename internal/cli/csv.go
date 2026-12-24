@@ -1063,6 +1063,9 @@ type csvTable struct {
 	lead   int
 	led    *leadIn
 	starts []time.Time
+	// until is where the last of --every's periods ends, zero for a
+	// table of none.
+	until time.Time
 	// lowHigh is the lowest and the highest number of the rows --every
 	// --mean put into each period, by the column's name and the period
 	// as x writes it, for --low-high; nil for a table of no periods.

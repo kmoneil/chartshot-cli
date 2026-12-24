@@ -118,8 +118,9 @@ func FuzzCSV(f *testing.F) {
 		// label may be a period's, and a time a period's start. --by
 		// once wrote a value in among them (t90).
 		labels, times := xValues(t, option)
-		if fuzzSpans(t, args, option, dates) {
-			// A name cut short is no cell.
+		fuzzSpans(t, args, option, dates)
+		if slices.ContainsFunc(notes, func(n string) bool { return strings.Contains(n, "cut short") }) {
+			// A name cut short, a range's or a horizontal bar's, is no cell.
 			labels = slices.DeleteFunc(labels, func(l string) bool { return strings.HasSuffix(l, "…") })
 		}
 		fuzzMarks(t, args, option, labels, times)
@@ -157,9 +158,9 @@ func FuzzCSV(f *testing.F) {
 	})
 }
 
-// fuzzSpans is whether option is a range (t515), whose starts along a
-// time axis are then one column's dates, and its ends one's.
-func fuzzSpans(t *testing.T, args []string, option []byte, dates []map[float64]bool) bool {
+// fuzzSpans checks a range (t515): its starts along a time axis are one
+// column's dates, and its ends one's.
+func fuzzSpans(t *testing.T, args []string, option []byte, dates []map[float64]bool) {
 	t.Helper()
 	var o struct {
 		XAxis  json.RawMessage
@@ -169,10 +170,10 @@ func fuzzSpans(t *testing.T, args []string, option []byte, dates []map[float64]b
 		}
 	}
 	if json.Unmarshal(option, &o) != nil || len(o.Series) != 1 || o.Series[0].Type != rangeKind {
-		return false
+		return
 	}
 	if xs := axesOf(t, o.XAxis); len(xs) != 1 || xs[0].Type != "time" {
-		return true
+		return
 	}
 	for end := range 2 {
 		var at []float64
@@ -185,7 +186,6 @@ func fuzzSpans(t *testing.T, args []string, option []byte, dates []map[float64]b
 			t.Errorf("csv %q: a range's ends %v are not one column's dates", args, at)
 		}
 	}
-	return true
 }
 
 // fuzzMarks checks --mark's marks in option (t144): each stands at a
@@ -225,6 +225,16 @@ func fuzzMarks(t *testing.T, args []string, option []byte, labels []string, time
 	first, last := 0.0, -1.0
 	if len(times) > 0 {
 		first, last = slices.Min(times), slices.Max(times)
+	}
+	// An axis of time ends at its last date (a panel's says so), or runs
+	// on to a mark in its last period, a year at most (t548).
+	if xs := axesOf(t, o.XAxis); len(times) > 0 && len(xs) > 0 && xs[0].Type == "time" {
+		if end, ok := xs[0].Max.(float64); ok {
+			if end < last || end-last >= 366*24*3600*1000 {
+				t.Errorf("csv %q: the axis runs on to %v, and its last date is %v", args, end, last)
+			}
+			last = end
+		}
 	}
 	order := func(x any) (float64, bool) {
 		switch x := x.(type) {
@@ -430,9 +440,9 @@ func csvCells(data []byte) (cols []map[string]bool, dates []map[float64]bool, re
 
 // periodLabel is an x label --every writes (periodX): a month, with its
 // year when the periods span two; a quarter, its year as %d writes it
-// (Q1 0 for the year 0000 a date can be); a year; a first day. A week of
-// the year 0000 can start in the year before it, -0001.
-var periodLabel = regexp.MustCompile(`^(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: -?\d{4})?|Q[1-4] -?\d+|-?\d{4}(?:-\d{2}-\d{2})?)$`)
+// (Q1 0 for the year 0000 a date can be); a year; a first day; an hour, with
+// its zone off UTC. A week of the year 0000 can start in the year before it, -0001.
+var periodLabel = regexp.MustCompile(`^(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: -?\d{4})?|Q[1-4] -?\d+|-?\d{4}(?:-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}[-+]\d{2}:\d{2})?)?)?)$`)
 
 // oneColumnHolds is whether one column holds every x.
 func oneColumnHolds[X comparable](cols []map[X]bool, xs []X) bool {
@@ -500,6 +510,7 @@ func xValues(t *testing.T, option []byte) (labels []string, times []float64) {
 type axis struct {
 	Type string   `json:"type"`
 	Data []string `json:"data"`
+	Max  any      `json:"max"`
 }
 
 // axesOf is an option's xAxis or yAxis: none, one, or a list of them.

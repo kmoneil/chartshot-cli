@@ -303,7 +303,7 @@ func TestCSVMarkMistakes(t *testing.T) {
 		// Found by FuzzCSV: cut to the dates drawn, a band of no width.
 		{weekly, []string{"--mark", "2025-12-01/2026-01-05=before"}, "--mark's band 2025-12-01/2026-01-05 is no wider than a line among the dates drawn, 2026-01-05 to 2026-02-02: a band lies between two of them"},
 		{weekly, []string{"--mark", "2026-02-02/2026-03-01=after"}, "is no wider than a line among the dates drawn"},
-		{"year,n,m\n2026,1,2\n", []string{"--mark", "1000/2027"}, "--mark's band 1000/2027 is no wider than a line among the dates drawn, 2026 to 2026"},
+		{"day,n,m\n2026-01-05,1,2\n", []string{"--mark", "1000/2027"}, "--mark's band 1000/2027 is no wider than a line among the dates drawn, 2026-01-05 to 2026-01-05"},
 		{monthsOf, []string{"--mark", "Mat=launch"}, "--mark names `Mat`, and no name along x is called that; did you mean `Mar` or `May`?" + names},
 		{monthsOf, []string{"--mark", "Mar/Juni=launch"}, "--mark names `Juni`, and no name along x is called that; did you mean `Jun`?" + names},
 		{monthsOf, []string{"--mark", "May/Mar=back"}, "--mark's band May/Mar ends at or before its start"},

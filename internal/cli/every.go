@@ -451,6 +451,7 @@ func (t *csvTable) periodTable(buckets []*bucket, ys []int, period, how string, 
 		out.lines = append(out.lines, b.line)
 		out.starts = append(out.starts, b.start)
 	}
+	out.until = nextPeriod(period, buckets[len(buckets)-1].start)
 	return out
 }
 

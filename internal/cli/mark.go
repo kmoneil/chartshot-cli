@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -163,8 +164,12 @@ type markedAxis struct {
 	dates       bool
 	names       []string
 	first, last stand
-	low, high   string
-	find        func(string) (stand, bool)
+	// end is the last place a mark may stand: last, or the end of the
+	// period last begins, on an axis of --every's or of months or years
+	// (lastRunsTo).
+	end       stand
+	low, high string
+	find      func(string) (stand, bool)
 	// onLine is where the row on a line of the file stands on an axis of
 	// names, where it has the name of the one given, the first of them;
 	// else that one. nil on any other axis.
@@ -181,7 +186,10 @@ func (p csvPlot) markAxis() markedAxis {
 		cells[r] = strings.TrimSpace(row[p.xi])
 	}
 	if p.timeAxis() {
-		return datesAxis(cells, p.t.when)
+		a := datesAxis(cells, p.t.when)
+		ms := p.t.lastRunsTo(p.xi, a.last.order)
+		a.end = stand{ms, ms}
+		return a
 	}
 	if p.valueX() {
 		return p.numbersAxis(cells)
@@ -190,7 +198,7 @@ func (p csvPlot) markAxis() markedAxis {
 	// and is found and said by the name alone.
 	along, names := p.standings(), p.plainNames()
 	at := func(r int) stand { return stand{along[r], int64(r)} }
-	a := markedAxis{names: names, first: at(0), last: at(len(names) - 1), low: names[0], high: names[len(names)-1]}
+	a := markedAxis{names: names, first: at(0), last: at(len(names) - 1), end: at(len(names) - 1), low: names[0], high: names[len(names)-1]}
 	// A mark's text is looked up once: a thousand marks on a thousand
 	// rows took seconds (found by FuzzCSV).
 	rows := make(map[int]int, len(cells))
@@ -237,7 +245,61 @@ func datesAxis(cells []string, when func(string) (int64, bool)) markedAxis {
 			a.last, a.high = stand{ms, ms}, cell
 		}
 	}
+	a.end = a.last
 	return a
+}
+
+// lastRunsTo is the last millisecond of what the last date along x, at
+// ms, stands for: --every's period, or the month or the year it is
+// written as; ms for a day or a time in the file. The 15th of the last
+// month drawn was refused as not among the dates, where the 15th of the
+// one before it was marked (t548).
+func (t *csvTable) lastRunsTo(xi int, ms int64) int64 {
+	const day = 24 * time.Hour
+	until := t.until
+	if until.IsZero() {
+		period := "month"
+		switch step := t.dateStep(xi); {
+		case step >= 365*day:
+			period = "year"
+		case step < 28*day:
+			return ms
+		}
+		until = nextPeriod(period, time.UnixMilli(ms).In(t.zone()))
+	}
+	return max(ms, until.UnixMilli()-1)
+}
+
+// reaching is o and a with its axes of time run on to the last of the
+// marks at, where one stands in the last period, past the date it is
+// drawn at.
+func (a markedAxis) reaching(o obj, at []placed) (obj, markedAxis) {
+	last := a.last
+	for _, m := range at {
+		far := m.from
+		if m.band {
+			far = m.to
+		}
+		if far.order > last.order {
+			last = far
+		}
+	}
+	if last.order == a.last.order || !a.dates {
+		return o, a
+	}
+	a.last = last
+	axes := listOf(keyOf(o, "xAxis"))
+	for i, x := range axes {
+		axes[i] = setKey(slices.Clone(x), "max", last.x)
+	}
+	if len(axes) == 1 {
+		return setKey(slices.Clone(o), "xAxis", axes[0]), a
+	}
+	list := make([]any, len(axes))
+	for i, x := range axes {
+		list[i] = x
+	}
+	return setKey(slices.Clone(o), "xAxis", list), a
 }
 
 // rowNamed is how text finds its row on an axis of labels, -1 for none:
@@ -293,7 +355,7 @@ func (a markedAxis) place(m mark) (placed, string, *report.Report) {
 		if m.line > 0 && a.onLine != nil {
 			at = a.onLine(m.line, at)
 		}
-		if at.order < a.first.order || at.order > a.last.order {
+		if at.order < a.first.order || at.order > a.end.order {
 			return placed{}, "", csvUsage("--mark's %s is not among the %s drawn, %s to %s", m.at, drawn, a.low, a.high)
 		}
 		return placed{mark: m, from: at}, "", nil
@@ -311,18 +373,18 @@ func (a markedAxis) place(m mark) (placed, string, *report.Report) {
 		return placed{}, "", a.miss(end)
 	case to.order <= from.order:
 		return placed{}, "", csvUsage("--mark's band %s ends at or before its start: it is START/END, and one place alone is a line", m.at)
-	case to.order < a.first.order || from.order > a.last.order:
+	case to.order < a.first.order || from.order > a.end.order:
 		return placed{}, "", csvUsage("--mark's band %s is not among the %s drawn, %s to %s", m.at, drawn, a.low, a.high)
 	}
 	note := ""
-	if from.order < a.first.order || to.order > a.last.order {
+	if from.order < a.first.order || to.order > a.end.order {
 		note = fmt.Sprintf("--mark's band %s reaches past the dates drawn, %s to %s, and is drawn as far as they go", m.at, a.low, a.high)
 	}
 	if from.order < a.first.order {
 		from = a.first
 	}
-	if to.order > a.last.order {
-		to = a.last
+	if to.order > a.end.order {
+		to = a.end
 	}
 	if to.order <= from.order {
 		// Cut to the axis, it is one date: the axis's only one, or the
@@ -372,6 +434,10 @@ func (p csvPlot) draw() (obj, []string, *report.Report) {
 	at, more, bad := p.placedMarks(axis)
 	if bad != nil {
 		return nil, nil, bad
+	}
+	o, axis = axis.reaching(o, at)
+	if p.split {
+		at = together(at)
 	}
 	at, crowded := p.uncrowded(o, at, axis)
 	notes = slices.Concat(notes, more, nonEmpty([]string{crowded}))
@@ -474,7 +540,11 @@ func (p csvPlot) distanced(label obj, row int) obj {
 // table's measures share their name's panel (t179).
 func (p csvPlot) markedSeries(o obj, at []placed, scoped map[int][]gapMark, first stand) ([]any, []string) {
 	series := slices.Clone(keyOf(o, "series").([]any))
-	drawn := map[[2]int]bool{}
+	type inPanel struct {
+		mark
+		panel int
+	}
+	drawn := map[inPanel]bool{}
 	var crossed []string
 	for n := range series {
 		if n == 0 || p.split && p.firstOfPanel(n) {
@@ -491,7 +561,7 @@ func (p csvPlot) markedSeries(o obj, at []placed, scoped map[int][]gapMark, firs
 			if panel := p.markPanel(m.mark); panel >= 0 && panel != p.panelOf(n) {
 				continue
 			}
-			if key := [2]int{p.panelOf(n), int(m.from.order)}; !p.split || !drawn[key] {
+			if key := (inPanel{m.mark, p.panelOf(n)}); !p.split || !drawn[key] {
 				drawn[key] = true
 				own = append(own, m)
 			}
@@ -511,6 +581,26 @@ type gapMark struct {
 	placed
 	level   float64
 	written obj
+}
+
+// together is at with the lines given by hand at one place as one, their
+// words after one another: a panel writes a line's words down it, where
+// two marks' were over each other, or, at a gap in the panel, only the
+// first was drawn (t548).
+func together(at []placed) []placed {
+	var out []placed
+	first := map[int64]int{}
+	for _, m := range at {
+		if !m.band && m.line == 0 && m.label != "" {
+			if n, met := first[m.from.order]; met {
+				out[n].label += ", " + m.label
+				continue
+			}
+			first[m.from.order] = len(out)
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 // scopedMarks is at less the marks drawn on some series alone, those

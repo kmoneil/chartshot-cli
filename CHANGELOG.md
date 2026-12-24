@@ -174,6 +174,12 @@ notes, and will not publish a version without one (RELEASING.md).
   that cannot be read, a merge's conflict in it, is said, and its images
   are drawn. `--accept` no longer says it met no warning where an image
   was not drawn again.
+- `chartshot csv --mark` marks any day of the last period drawn: 15 March
+  of a chart by month to March (`--every month`, or a file of months) was
+  refused as not among its dates, and a band to that day was cut to the
+  1st. The axis runs on to the mark. Two marks on one date under
+  `--split` are one line with the words of both: at a gap in one panel
+  only the first was drawn, and elsewhere they were over each other.
 
 ## [0.4.12] - 2026-12-23
 
