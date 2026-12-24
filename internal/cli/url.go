@@ -184,13 +184,37 @@ func (a urlAsk) mistake(args []string, chart *chartOptions) string {
 	case a.outMistake(args[0]) != "":
 		return a.outMistake(args[0])
 	}
-	var plays string
+	var bad string
 	if a.isDiagram(args[0]) || a.format() != "" {
-		// A chart's link with no format asked takes its file's: --plays
-		// is checked once that is read (runURL).
-		plays = chart.animationMistake(a.format(), a.isDiagram(args[0]), args[0], "give --gif or --apng")
+		// A chart's link with no format asked takes its file's: what is
+		// of one format alone is checked once that is read (fileMistake).
+		bad = cmp.Or(chart.textMistake(a.format(), a.isDiagram(args[0]), args[0]), chart.animationMistake(a.format(), a.isDiagram(args[0]), args[0], animationRemedy))
 	}
-	return cmp.Or(chart.textMistake(a.format(), a.isDiagram(args[0]), args[0]), a.imageMistake(args[0], a.format(), chart.width.v), plays)
+	return cmp.Or(bad, a.imageMistake(args[0], a.format(), chart.width.v))
+}
+
+// animationRemedy is how url asks for an animation (animationMistake).
+const animationRemedy = "give --gif or --apng"
+
+// fileMistake is what is wrong with how url was called for the chart in
+// input, whose file carries the settings set and is linked to in format,
+// "" for nothing: what mistake says of a flag, of what the file says in
+// one's place. A body's dark theme gave --dark two dark links, and its
+// txt an <img> of a text (t576).
+func (a urlAsk) fileMistake(input string, set settings, chart *chartOptions, format string) string {
+	switch {
+	case api.IsText(format) && (a.markdown || a.html):
+		return fmt.Sprintf("--markdown and --html are an image's, and %s asks for %s, which is text: give --svg, or take its format out", shownInput(input), format)
+	case a.dark && chart.with(set).theme == "dark":
+		return darkFileMistake(shownInput(input))
+	}
+	return cmp.Or(chart.textMistake(format, false, input), chart.animationMistake(format, false, input, animationRemedy), a.outFormatMistake(format, false))
+}
+
+// darkFileMistake is why --dark cannot pair the chart in the file shown,
+// which carries the dark theme.
+func darkFileMistake(shown string) string {
+	return fmt.Sprintf("--dark pairs a chart with the dark theme's, and %s's own theme is dark, which makes both dark: take the theme out of it, or leave out --dark", shown)
 }
 
 // runURL is url's work: the option in inv.Args[0], checked with the
@@ -233,7 +257,7 @@ func runURL(ctx context.Context, inv *Invocation, net *netOptions, chart *chartO
 	if ask.format() == "" && f.set.format != "" {
 		format = f.set.format
 	}
-	if bad := cmp.Or(chart.animationMistake(format, false, input, "give --gif or --apng"), ask.outFormatMistake(format, false)); bad != "" {
+	if bad := ask.fileMistake(input, f.set, chart, format); bad != "" {
 		return inv.usagef("%s", bad)
 	}
 	// A link has no reader of its warnings: a body's checkColors is

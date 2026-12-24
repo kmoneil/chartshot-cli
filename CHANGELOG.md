@@ -263,6 +263,11 @@ notes, and will not publish a version without one (RELEASING.md).
 - `render --grey` refuses two inputs of which one's image in greys would
   be written over the other's image, `a.json` and `a-grey.json`, as it
   refuses two drawn to one file; it lost one of them and exited 0.
+- What a file that is the server's body says of its drawing is checked as
+  the flag that says it is: `url` and `render --dark` of one whose theme
+  is dark made two dark images, and `url --markdown` of one whose format
+  is `txt` an image of a text. `--cols`, `--rows` and `--ascii` are taken
+  by `url` and `validate` where the file's format is text.
 
 ## [0.4.12] - 2026-12-23
 

@@ -80,6 +80,64 @@ func TestAChartsFileCarriesItsClock(t *testing.T) {
 	}
 }
 
+// What a body says of its drawing is checked as the flag that says it is,
+// and nothing is sent of what is refused; and a flag of text is taken
+// where the body asks for text (t576).
+func TestABodysSettingsAreCheckedAsFlagsAre(t *testing.T) {
+	inTempDir(t, map[string]string{
+		"dark.json":  `{"option": ` + bars + `, "theme": "dark"}`,
+		"light.json": `{"option": ` + bars + `, "theme": "light"}`,
+		"txt.json":   `{"option": ` + bars + `, "format": "txt"}`,
+		"ansi.json":  `{"option": ` + bars + `, "format": "ansi"}`,
+		"gif.json":   `{"option": ` + bars + `, "format": "gif"}`,
+		"plain.json": bars,
+	})
+	const bothDark, anImages, ofText = "dark.json's own theme is dark, which makes both dark", "--markdown and --html are an image's, and ", "--cols, --rows and --ascii are of a drawing as text"
+	for _, tc := range []struct{ line, want string }{
+		{"url dark.json --html --dark", bothDark},
+		{"url dark.json --html --dark --no-check", bothDark},
+		{"render dark.json --dark", bothDark},
+		{"render dark.json --dark --html -d out", bothDark},
+		{"url txt.json --markdown", anImages + "txt.json asks for txt"},
+		{"url ansi.json --html", anImages + "ansi.json asks for ansi"},
+		{"url plain.json --cols 40", ofText},
+		{"url gif.json --cols 40", ofText},
+		{"url ansi.json --ascii", "--ascii is plain text's"},
+		{"url txt.json --plays 2", "--plays is how many times an animation plays"},
+		{"validate gif.json --cols 40", ofText},
+		{"validate plain.json --ascii", ofText},
+		{"validate ansi.json --ascii", "--ascii is plain text's"},
+	} {
+		srv := serveRecorded(t, "render_clean")
+		if r := srv.chartshot(strings.Fields(tc.line)...); r.code != exitUsage || !strings.Contains(r.stderr, tc.want) || r.stdout != "" || len(srv.requests()) != 0 {
+			t.Errorf("%s: want %q, and sent %d: %+v", tc.line, tc.want, len(srv.requests()), r)
+		}
+	}
+	for _, line := range []string{
+		"url light.json --html --dark --no-check", "url dark.json --html --dark --theme light --no-check", "url txt.json --cols 40 --no-check",
+		"url txt.json --markdown --svg --no-check", "url gif.json --plays 2 --no-check", "url ansi.json --rows 9 --no-check",
+	} {
+		if r := chartshot(strings.Fields(line)...); r.code != 0 || r.stdout == "" {
+			t.Errorf("%s: %+v", line, r)
+		}
+	}
+	inTempDir(t, map[string]string{"t.csv": "k,v\na,1\nb,2\n", "last.json": `{"option": {"color": ["#111"]}, "theme": "dark"}`, "txt.json": `{"option": ` + bars + `, "format": "txt"}`,
+		"dark.json": `{"option": ` + bars + `, "theme": "dark"}`, "light.json": `{"option": ` + bars + `, "theme": "light"}`})
+	if r := serveLimited(t).chartshot("csv", "t.csv", "--over", "last.json", "--dark", "-o", "t.png"); r.code != exitUsage || !strings.Contains(r.stderr, "the option made of t.csv's own theme is dark") {
+		t.Errorf("csv --over: %+v", r)
+	}
+	srv := serveRecorded(t, "validate_clean")
+	if r := srv.chartshot("validate", "txt.json", "--cols", "40"); r.code != 0 || !strings.Contains(srv.requests()[0].body, `"columns":40`) {
+		t.Errorf("validate of text: %+v", r)
+	}
+	// Of several, the rest are drawn.
+	srv = serveRecorded(t, "render_clean")
+	r := srv.chartshot("render", "dark.json", "light.json", "-d", "img", "--dark")
+	if r.code != exitUsage || !strings.Contains(r.stderr, bothDark) || !strings.Contains(r.stdout, "light-dark.png") {
+		t.Errorf("sent %d: %+v", len(srv.requests()), r)
+	}
+}
+
 // A body the server does not read is refused in words, and nothing is
 // sent.
 func TestABodyTheServerDoesNotReadIsRefused(t *testing.T) {

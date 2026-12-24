@@ -522,6 +522,13 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 	if bad != nil {
 		return *bad, true, "", ""
 	}
+	if r.b.dark && !j.dest.diagram && set.theme == "dark" {
+		shown := shownInput(j.input)
+		if j.made != nil {
+			shown = "the option made of " + shown
+		}
+		return r.inv.usagef("%s", darkFileMistake(shown)), true, "", ""
+	}
 	if r.b.html && !j.dark && !j.narrow {
 		defer func() { rep.Label = labelOf(j, data, rep) }()
 	}

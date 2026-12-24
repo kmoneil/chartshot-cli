@@ -154,7 +154,8 @@ func (v validation) mistake(input string) string {
 		bad = cmp.Or(chart.textMistake(asked, true, input), chartOnlyOptions(input, chart))
 	case isDiagram:
 		bad = chartOnlyOptions(input, chart)
-	default:
+	case asked != "":
+		// With no format asked it is the file's, once that is read (one).
 		bad = chart.textMistake(asked, false, input)
 	}
 	return cmp.Or(bad, v.diagram.imageMistake(input, asked, chart.width.v))
@@ -180,6 +181,9 @@ func (v validation) one(ctx context.Context, inv *Invocation, c *api.Client, inp
 		return *rep
 	}
 	format := cmp.Or(v.asked, f.set.format)
+	if bad := v.chart.textMistake(format, false, input); bad != "" {
+		return inv.usagef("%s", bad)
+	}
 	return noted(validate(ctx, c, v.chart.with(f.set).request(f.option, format), j), inv.Command.Name,
 		append(slices.Clone(kept), timelineNote(input, f.option, format)...))
 }
