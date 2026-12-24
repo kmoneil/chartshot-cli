@@ -34,8 +34,8 @@ func (a csvAsk) intervalMistake() string {
 		return "--spread draws the spread of the rows put into one, and --low and --high read each row's own from two columns: give one"
 	case a.every != "" || a.count || a.sum || a.mean || a.by != "":
 		return "--low and --high are each row's own interval, and --every, --by, --count, --sum and --mean put rows into one or into series: leave them out, or give --mean --low-high for the lowest and highest of the rows put into one"
-	case a.split || a.ratio != "" || a.rolling > 0:
-		return "--low and --high draw a column of the file's with its interval, in one plot: leave out --split, --ratio and --rolling"
+	case a.split || a.ratio != "" || a.rolling > 0 || a.change || a.drawdown:
+		return "--low and --high draw a column of the file's with its interval, in one plot: leave out --split, --ratio, --rolling, --change and --drawdown"
 	case a.kind != "" && a.kind != "line" && a.kind != "bar" && a.kind != "bar-horizontal":
 		return fmt.Sprintf("--low and --high draw whiskers on bars or a band about a line, and --type %s is neither: --type bar, bar-horizontal or line", a.kind)
 	}

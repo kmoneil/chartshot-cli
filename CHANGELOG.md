@@ -56,6 +56,10 @@ notes, and will not publish a version without one (RELEASING.md).
   or less, and says where, as `--change` does: a loss that deepened from
   5 to 20 was drawn as a rise of 300%. `--rebase` leaves a column that
   starts under 0 as it is, as one that starts at 0.
+- `chartshot csv` refuses `--low-high`, `--spread`, `--points`, and
+  `--low` with `--high`, beside `--ratio`, `--change`, `--drawdown` or
+  `--rolling`: the file's own numbers were drawn about a percent, or
+  nothing was and stderr described a band.
 
 ## [0.4.12] - 2026-12-23
 

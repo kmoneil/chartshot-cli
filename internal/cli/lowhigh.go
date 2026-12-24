@@ -39,6 +39,16 @@ func (a csvAsk) lowHighMistake() string {
 	case a.kind != "" && a.kind != "line" && a.kind != "bar":
 		return fmt.Sprintf("%s draws %s, and --type %s is neither: --type line or bar", flag, about, a.kind)
 	}
+	for _, f := range []struct {
+		given bool
+		flag  string
+	}{{a.ratio != "", "--ratio"}, {a.change, "--change"}, {a.drawdown, "--drawdown"}, {a.rolling > 0, "--rolling"}} {
+		if f.given {
+			// The file's own numbers stood about a percent, or none did
+			// and the note said they do (t538).
+			return fmt.Sprintf("%s draws the rows put into each mean about it, and %s draws numbers worked out from the means, which those rows do not lie about: leave one out", flag, f.flag)
+		}
+	}
 	return ""
 }
 
@@ -359,7 +369,7 @@ func (p csvPlot) lowHighNote() string {
 		return p.intervalNote(false)
 	}
 	// A spread's is spreadNote, said of any chart of a mean.
-	if p.lowHigh == "" || p.t.lowHigh == nil || p.spread != "" {
+	if p.lowHigh == "" || p.spread != "" || !slices.ContainsFunc(p.ys, func(i int) bool { return p.t.lowHigh[p.t.header[i]] != nil }) {
 		return ""
 	}
 	if lineKind(p.kind) {
