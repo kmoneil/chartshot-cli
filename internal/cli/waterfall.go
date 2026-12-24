@@ -66,10 +66,11 @@ func (a csvAsk) waterfallMistake() string {
 }
 
 // waterfallSteps is p's rows as a waterfall's steps: the first whole,
-// where the steps start; each total under the table (footer) whole too,
-// at the end; and where the file names none, its last row, when it is
-// where the steps before it end, with a note saying so, or else a
-// closing total added, named in the chart's language.
+// where the steps start; each from the third that is where the steps
+// before it end whole too, a profit and loss table's gross profit (t550),
+// with a note saying so; each total under the table (footer) at the end;
+// and where the last row is no total and the file names none, a closing
+// one added, named in the chart's language.
 func (p csvPlot) waterfallSteps() ([]fall, []string, *report.Report) {
 	t, xi, vi := p.t, p.xi, p.ys[0]
 	names := p.xNames()
@@ -90,23 +91,53 @@ func (p csvPlot) waterfallSteps() ([]fall, []string, *report.Report) {
 			steps = append(steps, fall{name: cmp.Or(strings.TrimSpace(b.record[xi]), b.text), v: v, whole: true, row: b.record, line: b.line})
 		}
 	}
-	if len(steps) > len(t.rows) {
-		return steps, nil, nil
-	}
-	sum := 0.0
-	for _, s := range steps {
-		sum += s.v
-	}
-	last := steps[len(steps)-1]
 	places := maxOf(t.places([]int{vi}))
-	if before := sum - last.v; len(steps) >= 3 && math.Abs(last.v-before) <= 0.5*math.Pow(10, -float64(places))+1e-9*math.Abs(before) {
-		steps[len(steps)-1].whole = true
-		unit, _ := t.axisUnit(vi)
-		return steps, []string{fmt.Sprintf("line %d, %s, is where the steps before it end, %s, and is drawn as their total, from 0",
-			last.line, last.name, labelText(before, places, t.mark(vi), unit))}, nil
+	sum, notes := p.markTotals(steps[:len(t.rows)], places)
+	if len(steps) > len(t.rows) || len(steps) >= 3 && steps[len(steps)-1].whole {
+		return steps, notes, nil
 	}
 	name := cmp.Or(totalWords[strings.ToLower(p.locale)], "Total")
-	return append(steps, fall{name: name, v: sum, whole: true}), nil, nil
+	return append(steps, fall{name: name, v: sum, whole: true}), notes, nil
+}
+
+// markTotals makes whole each of steps, a row each, from the third on that
+// is as much as the steps before it come to, and gives where they all end
+// and the note of the totals. One written with a plus is a step up, by as
+// much as there is. The running total is kept to places, the amounts' own:
+// four that add up to 0 came to -2.8e-14, and were refused for it (t550).
+func (p csvPlot) markTotals(steps []fall, places int) (float64, []string) {
+	t, vi := p.t, p.ys[0]
+	running, last := 0.0, len(steps)-1
+	var totals []fall
+	for k := range steps {
+		s := &steps[k]
+		if k >= 2 && (s.v != 0 || k == last) && !strings.HasPrefix(strings.TrimSpace(s.row[vi]), "+") &&
+			math.Abs(s.v-running) <= 0.5*math.Pow(10, -float64(places))+1e-9*math.Abs(running) {
+			s.whole = true
+			totals = append(totals, *s)
+			running = s.v
+			continue
+		}
+		running = roundTo(running+s.v, places)
+	}
+	unit, _ := t.axisUnit(vi)
+	amount := func(s fall) string { return labelText(s.v, places, t.mark(vi), unit) }
+	switch {
+	case len(totals) == 0:
+		return running, nil
+	case len(totals) == 1 && totals[0].line == steps[last].line:
+		return running, []string{fmt.Sprintf("line %d, %s, is where the steps before it end, %s, and is drawn as their total, from 0", totals[0].line, totals[0].name, amount(totals[0]))}
+	}
+	named := make([]string, 0, 6)
+	for _, s := range totals[:min(6, len(totals))] {
+		named = append(named, fmt.Sprintf("%s (line %d), %s", s.name, s.line, amount(s)))
+	}
+	if more := len(totals) - len(named); more > 0 {
+		named = append(named, fmt.Sprintf("%d more", more))
+	}
+	return running, []string{doubt(fmt.Sprintf("%s where the steps before %s and %s drawn as %s, from 0, not as %s up: %s; a step up of as much is written with a plus, +%s",
+		plural(len(totals), "a row is", fmt.Sprintf("%d rows are each", len(totals))), plural(len(totals), "it end,", "them end,"), plural(len(totals), "is", "are"),
+		plural(len(totals), "a total", "totals"), plural(len(totals), "a step", "steps"), strings.Join(named, "; "), strings.TrimSpace(totals[0].row[vi])))}
 }
 
 // waterfallOption is the option of p's waterfall: the bars csv lays out
@@ -145,9 +176,9 @@ func (p csvPlot) waterfallOption() (obj, []string, *report.Report) {
 			whole[k], running, low = said("", s.v), s.v, s.v
 		case s.v >= 0:
 			base[k], up[k], low = running, said("+", s.v), running
-			running += s.v
+			running = roundTo(running+s.v, places)
 		default:
-			running += s.v
+			running = roundTo(running+s.v, places)
 			base[k], down[k], low = running, said("−", -s.v), running
 		}
 		if low < 0 || running < 0 {
@@ -192,7 +223,12 @@ func (p csvPlot) waterfallSaid() string {
 		return "."
 	}
 	first, last, i := steps[0], steps[len(steps)-1], p.ys[0]
-	n := len(steps) - 2
+	n := 0
+	for _, s := range steps {
+		if !s.whole {
+			n++
+		}
+	}
 	return fmt.Sprintf(", from %s, %s, to %s, %s, in %d %s.", first.name, p.numberSaid(i, first.v), last.name, p.numberSaid(i, last.v), n, plural(n, "step", "steps"))
 }
 

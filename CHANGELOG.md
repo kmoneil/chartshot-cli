@@ -105,6 +105,11 @@ notes, and will not publish a version without one (RELEASING.md).
   end, the numbers behind `--rolling`, and the line of `--target` or
   `--limit`, which was left off the chart unsaid. `--log y` refuses a
   limit of 0 or under, and its axis reaches a limit past the numbers.
+- `chartshot csv --type waterfall` draws a row that is where the steps
+  before it end as a total wherever it is, and says so: a profit and loss
+  table's gross profit of 60 was a step up, and a net income of 40 ended
+  at an added Total of 140. A step of as much is written `+60`. Amounts
+  that add up to 0 are no longer refused as below it.
 
 ## [0.4.12] - 2026-12-23
 

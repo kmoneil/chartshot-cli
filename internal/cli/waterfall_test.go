@@ -85,3 +85,40 @@ func TestCSVDrawsAWaterfall(t *testing.T) {
 		t.Errorf("a gap: %+v", r)
 	}
 }
+
+// A row that is where the steps before it end is a total wherever it is
+// (t550): a profit and loss table's gross profit was drawn as a step up,
+// and its net income of 40 ended at an added Total of 140. A step up of
+// as much as there is, is written with a plus. The running total is kept
+// to the amounts' own places: four that add up to 0 were refused.
+func TestCSVWaterfallDrawsASubtotalWhole(t *testing.T) {
+	for _, c := range []struct{ csv, names, bases, wholes, note, said string }{
+		{"item,amount\nRevenue,100\nCOGS,-40\nGross profit,60\nOpex,-20\nNet income,40\n",
+			`["Revenue","COGS","Gross profit","Opex","Net income"]`, "[0,60,0,40,0]", "100 60 40",
+			"2 rows are each where the steps before them end, and are drawn as totals, from 0, not as steps up: Gross profit (line 4), 60; Net income (line 6), 40; a step up of as much is written with a plus, +60\n",
+			"from Revenue, 100, to Net income, 40, in 2 steps."},
+		{"item,amount\nRevenue,100\nCOGS,-40\nGross profit,60\nOpex,-20\n",
+			`["Revenue","COGS","Gross profit","Opex","Total"]`, "[0,60,0,40,0]", "100 60 40",
+			"a row is where the steps before it end, and is drawn as a total, from 0, not as a step up: Gross profit (line 4), 60;",
+			"to Total, 40, in 2 steps."},
+		{"item,amount\nA,609.56\nB,-292.82\nC,-288.21\nD,-28.53\n",
+			`["A","B","C","D","Total"]`, "[0,316.74,28.53,0,0]", "609.56 0", "", "to Total, 0, in 3 steps."},
+		{"item,amount\nA,50\nB,+50\nC,+100\nD,-20\n",
+			`["A","B","C","D","Total"]`, "[0,50,100,180,0]", "50 180", "", "to Total, 180, in 3 steps."},
+	} {
+		r := csvIn(c.csv, "--type", "waterfall")
+		o := optionOf(t, r)
+		var wholes []string
+		for _, item := range path(t, o, "series", 1, "data").([]any) {
+			if bar, ok := item.(map[string]any); ok {
+				wholes = append(wholes, jsonOf(bar["value"]))
+			}
+		}
+		if names, bases := jsonOf(path(t, o, "xAxis", "data")), jsonOf(path(t, o, "series", 0, "data")); names != c.names || bases != c.bases || strings.Join(wholes, " ") != c.wholes {
+			t.Errorf("%s: names %s, bases %s, whole %v", c.names, names, bases, wholes)
+		}
+		if !strings.Contains(r.stderr, c.note) || c.note == "" && strings.Contains(r.stderr, "steps before") || !strings.Contains(r.stdout, c.said) {
+			t.Errorf("%s:\n%s\n%s", c.names, r.stderr, r.stdout)
+		}
+	}
+}
