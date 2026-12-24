@@ -180,6 +180,13 @@ notes, and will not publish a version without one (RELEASING.md).
   1st. The axis runs on to the mark. Two marks on one date under
   `--split` are one line with the words of both: at a gap in one panel
   only the first was drawn, and elsewhere they were over each other.
+- `chartshot thin`, and `csv -o FILE.png` past 64 KB, keep a row that a
+  mark or a band stands at, and draw no line across a break. A mark at a
+  name that was cut was not drawn, and only the first gap in a run was
+  kept, so a line was joined across the next. A point left alone between
+  two gaps, of which nothing is drawn, is kept with the one beside it.
+  Where several lines share rows and break at many different ones, as
+  many breaks as fit in twice `-n` are kept and stderr counts the rest.
 
 ## [0.4.12] - 2026-12-23
 

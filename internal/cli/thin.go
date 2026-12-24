@@ -41,11 +41,13 @@ var thinCommand = Command{
 		"It changes the chart's numbers, and says so on stderr for each line it\n" +
 		"cut. A line keeps its first and last point, and in each run of points\n" +
 		"between, its highest and lowest, so every peak and dip is still drawn;\n" +
-		"where it breaks (a null), it still breaks. Lines on one category axis, and\n" +
-		"lines of one stack, are cut to the same rows, the axis's labels with them,\n" +
-		"so stacked lines still add up. Bars, scatter and other series are left as\n" +
-		"they are: fewer bars would be other bars, so sum them into fewer (for a\n" +
-		"CSV, csv --every).\n" +
+		"where it breaks (a null), it still breaks, and a row a mark or a band\n" +
+		"stands at is kept. Lines on one category axis, and lines of one stack, are\n" +
+		"cut to the same rows, the axis's labels with them, so stacked lines still\n" +
+		"add up; where they break at more rows than twice -n has room for, stderr\n" +
+		"says how many breaks are joined across. Bars, scatter and other series are\n" +
+		"left as they are: fewer bars would be other bars, so sum them into fewer\n" +
+		"(for a CSV, csv --every).\n" +
 		"\n" +
 		"With no -n, each line keeps the most points that fit 62 KB, so an edit\n" +
 		"after (a title, a label) still fits the 64 KB; an option that fits\n" +
@@ -158,6 +160,8 @@ type thinSeries struct {
 	// (stand), and gap whether it has none.
 	ys  []float64
 	gap []bool
+	// gaps is the rows that have none, in order: where the line breaks.
+	gaps []int
 	// paired is data as [x, y] points, each line its own rows, or its
 	// stack's.
 	paired bool
@@ -204,6 +208,7 @@ type thinGroup struct {
 	axis   int  // the x axis the lines are on, unless points
 	points bool // lines of [x, y] points, each its own row
 	rows   int
+	marked []int // the rows its lines' marks name (markedRows)
 }
 
 func parseThin(option []byte) (*thinOption, error) {
@@ -314,7 +319,9 @@ func readSeries(at int, fields []field) *thinSeries {
 	s.ys, s.gap = make([]float64, len(s.data)), make([]bool, len(s.data))
 	for i, d := range s.data {
 		v, paired, ok := pointValue(d)
-		s.ys[i], s.gap[i] = v, !ok
+		if s.ys[i], s.gap[i] = v, !ok; !ok {
+			s.gaps = append(s.gaps, i)
+		}
 		s.paired = s.paired || paired
 	}
 	return s
@@ -450,11 +457,12 @@ func thinnedToDraw(option string) (string, []string) {
 		return option, nil
 	}
 	c := o.cut(groups, n)
-	whole, kept, lines := 0, 0, 0
+	whole, kept, lines, joined := 0, 0, 0, 0
 	for _, g := range groups {
 		if _, ok := c.kept[g]; !ok {
 			continue
 		}
+		joined += c.joined[g]
 		for _, s := range g.lines {
 			whole += points(s.data)
 			kept += points(c.data[s])
@@ -465,8 +473,12 @@ func thinnedToDraw(option string) (string, []string) {
 	if lines > 1 {
 		what = "the lines are drawn at %d of their %d points"
 	}
-	return o.text(c), []string{fmt.Sprintf(what+", the most that fit the 64 KB the server takes without an account, "+
+	notes := []string{fmt.Sprintf(what+", the most that fit the 64 KB the server takes without an account, "+
 		"each run's highest and lowest kept, so every peak and dip is drawn: -o FILE.json writes them all", kept, whole)}
+	if joined > 0 {
+		notes = append(notes, joinedSaid(joined)+", as the lines share rows and break at different ones: --split cuts each line by itself")
+	}
+	return o.text(c), notes
 }
 
 // fitBy is about the most points, up to most, a line may keep for the
@@ -561,6 +573,9 @@ func (o *thinOption) groups() ([]*thinGroup, []string) {
 		}
 		left = append(left, notes...)
 	}
+	for _, g := range groups {
+		g.marked = o.markedRows(g)
+	}
 	slices.SortStableFunc(left, strings.Compare)
 	return groups, nonEmpty(left)
 }
@@ -640,6 +655,9 @@ type thinCut struct {
 	data     map[*thinSeries][]json.RawMessage
 	axisData map[int][]json.RawMessage
 	kept     map[*thinGroup]int
+	// joined is how many breaks of a group's lines are drawn across, for
+	// want of a row (keepRows).
+	joined map[*thinGroup]int
 	// marked is the fields of each line whose marks stand at a row by its
 	// number, moved to where the row is among those kept (marksMoved).
 	marked map[*thinSeries][]field
@@ -648,13 +666,13 @@ type thinCut struct {
 // cut is groups cut to about n points; a group of n rows or fewer is
 // left whole.
 func (o *thinOption) cut(groups []*thinGroup, n int) thinCut {
-	c := thinCut{n: n, data: map[*thinSeries][]json.RawMessage{}, axisData: map[int][]json.RawMessage{}, kept: map[*thinGroup]int{}, marked: map[*thinSeries][]field{}}
+	c := thinCut{n: n, data: map[*thinSeries][]json.RawMessage{}, axisData: map[int][]json.RawMessage{}, kept: map[*thinGroup]int{}, joined: map[*thinGroup]int{}, marked: map[*thinSeries][]field{}}
 	for _, g := range groups {
 		if g.rows <= n {
 			continue
 		}
-		rows := keepRows(g.lines, g.rows, n)
-		c.kept[g] = len(rows)
+		rows, joined := g.keepRows(n)
+		c.kept[g], c.joined[g] = len(rows), joined
 		for _, s := range g.lines {
 			c.data[s] = pick(s.data, rows)
 			if !g.points {
@@ -695,8 +713,16 @@ func (c thinCut) notes(groups []*thinGroup) []string {
 		}
 		notes = append(notes, fmt.Sprintf("%s, %s: %d rows to %d, the first, the last, and in each of %d runs %s highest and lowest",
 			listed(names), on, g.rows, kept, runs, what))
+		if joined := c.joined[g]; joined > 0 {
+			notes = append(notes, fmt.Sprintf("%s: %s, where lines that share rows break at different ones: a larger -n, or fewer lines together, keeps them", listed(names), joinedSaid(joined)))
+		}
 	}
 	return notes
+}
+
+// joinedSaid is that n breaks are drawn across.
+func joinedSaid(n int) string {
+	return fmt.Sprintf("%d %s joined across", n, plural(n, "break is", "breaks are"))
 }
 
 // text is the option with c's cuts in it: each top-level key on a line,
@@ -801,19 +827,28 @@ func pick(items []json.RawMessage, rows []int) []json.RawMessage {
 	return out
 }
 
+// markFields is the fields of a series that hold its marks and bands.
+var markFields = []string{"markArea", "markLine", "markPoint"}
+
 // marksMoved is a line's fields with each of its marks and bands that
 // stands at a row by its number, as csv gives one of a name on many rows,
-// at the nearest row kept of rows. One at a name is as it is.
+// at where that row is among rows, those kept, its own among them
+// (markedRows). One at a name is as it is.
 func marksMoved(fields []field, rows []int) []field {
 	out := slices.Clone(fields)
 	for i, f := range out {
-		if !slices.Contains([]string{"markArea", "markLine", "markPoint"}, f.name) {
-			continue
-		}
-		d := json.NewDecoder(bytes.NewReader(f.value))
-		d.UseNumber()
-		var marks any
-		if d.Decode(&marks) != nil || !moveMarks(marks, rows) {
+		marks := marksIn(f)
+		moved := false
+		marksAt(marks, func(at any) any {
+			row, ok := rowNumber(at)
+			n, kept := slices.BinarySearch(rows, row)
+			if !ok || !kept {
+				return at
+			}
+			moved = true
+			return n
+		})
+		if !moved {
 			continue
 		}
 		var b bytes.Buffer
@@ -826,71 +861,203 @@ func marksMoved(fields []field, rows []int) []field {
 	return out
 }
 
-// moveMarks moves the numbers of rows in v, a mark's or a list of them
-// (marksMoved), and is whether there were any.
-func moveMarks(v any, rows []int) bool {
-	moved := false
-	to := func(at any) (any, bool) {
-		number, _ := at.(json.Number)
-		row, err := number.Int64()
-		if err != nil {
-			return at, false
-		}
-		n, _ := slices.BinarySearch(rows, int(row))
-		if n == len(rows) || n > 0 && int(row)-rows[n-1] < rows[n]-int(row) {
-			n--
-		}
-		return n, true
+// marksIn is f's marks, nil for a field that holds none.
+func marksIn(f field) any {
+	if !slices.Contains(markFields, f.name) {
+		return nil
 	}
+	return decoded(f.value)
+}
+
+// decoded is raw's value, its numbers as they are written.
+func decoded(raw json.RawMessage) any {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var v any
+	if d.Decode(&v) != nil {
+		return nil
+	}
+	return v
+}
+
+// rowNumber is at as the number of a row, which a name is not.
+func rowNumber(at any) (int, bool) {
+	number, _ := at.(json.Number)
+	row, err := number.Int64()
+	return int(row), err == nil
+}
+
+// marksAt gives each place along x in v, a mark's or a list of them, to
+// as, and puts what it answers there.
+func marksAt(v any, as func(at any) any) {
 	switch v := v.(type) {
 	case []any:
 		for _, item := range v {
-			moved = moveMarks(item, rows) || moved
+			marksAt(item, as)
 		}
 	case map[string]any:
-		if at, ok := to(v["xAxis"]); ok {
-			v["xAxis"], moved = at, true
+		if at, ok := v["xAxis"]; ok {
+			v["xAxis"] = as(at)
 		}
 		if coord, _ := v["coord"].([]any); len(coord) > 0 {
-			if at, ok := to(coord[0]); ok {
-				coord[0], moved = at, true
-			}
+			coord[0] = as(coord[0])
 		}
-		moved = moveMarks(v["data"], rows) || moved
+		marksAt(v["data"], as)
 	}
-	return moved
 }
 
-// keepRows is the rows of lines to keep, about n of them: the first and
-// the last, and in each run of rows between, each line's highest and
-// lowest, and the first gap where a line breaks. Lines that share rows
-// keep the same ones.
-func keepRows(lines []*thinSeries, rows, n int) []int {
-	if rows <= n {
-		all := make([]int, rows)
-		for i := range all {
-			all[i] = i
+// markedRows is the rows of g that a mark or a band of its lines stands
+// at, by number, by name (the first row of it) or by a point's own x: a
+// mark at a name cut from the axis is not drawn, and a dot at a row cut
+// is off its line (t562).
+func (o *thinOption) markedRows(g *thinGroup) []int {
+	named := map[any]bool{}
+	var rows []int
+	for _, s := range g.lines {
+		for _, f := range s.fields {
+			marksAt(marksIn(f), func(at any) any {
+				row, number := rowNumber(at)
+				_, name := at.(string)
+				switch {
+				case name || number && g.points:
+					named[at] = true
+				case number && row >= 0 && row < g.rows:
+					rows = append(rows, row)
+				}
+				return at
+			})
 		}
-		return all
 	}
-	runs := max(1, (n-2)/(2*len(lines)))
-	kept := map[int]bool{0: true, rows - 1: true}
+	find := func(r int, x any) {
+		switch x.(type) {
+		case string, json.Number:
+			if named[x] {
+				rows = append(rows, r)
+				delete(named, x)
+			}
+		}
+	}
+	switch {
+	case g.points:
+		for r := 0; r < len(g.lines[0].data) && len(named) > 0; r++ {
+			find(r, pointX(g.lines[0].data[r]))
+		}
+	case g.axis < len(o.axes):
+		for r := 0; r < min(len(o.axes[g.axis].data), g.rows) && len(named) > 0; r++ {
+			find(r, decoded(o.axes[g.axis].data[r]))
+		}
+	}
+	return rows
+}
+
+// pointX is the x of a data item that is an [x, y] point, or an object
+// whose value is one; nil for any other.
+func pointX(raw json.RawMessage) any {
+	v := decoded(raw)
+	if item, ok := v.(map[string]any); ok {
+		v = item["value"]
+	}
+	if point, _ := v.([]any); len(point) > 0 {
+		return point[0]
+	}
+	return nil
+}
+
+// keepRows is the rows of g to keep, about n of them: the first and the
+// last, those its marks name, and in each run of rows between, each
+// line's highest and lowest, and the first gap where a line breaks; and
+// what each line needs beside those to be drawn as it is (mend). Lines
+// that share rows keep the same ones, and where they break at many
+// different ones, keeping every break is keeping most rows: there it
+// stops at twice n, and joined is how many breaks are left out.
+func (g *thinGroup) keepRows(n int) (rows []int, joined int) {
+	runs := max(1, (n-2)/(2*len(g.lines)))
+	rows = append([]int{0, g.rows - 1}, g.marked...)
 	for r := range runs {
-		from, to := 1+r*(rows-2)/runs, 1+(r+1)*(rows-2)/runs
-		for _, l := range lines {
-			for _, i := range l.extremes(from, min(to, len(l.ys))) {
+		from, to := 1+r*(g.rows-2)/runs, 1+(r+1)*(g.rows-2)/runs
+		for _, s := range g.lines {
+			for _, i := range s.extremes(from, min(to, len(s.ys))) {
 				if i >= 0 {
-					kept[i] = true
+					rows = append(rows, i)
 				}
 			}
 		}
 	}
-	out := make([]int, 0, len(kept))
-	for i := range kept {
-		out = append(out, i)
+	rows = eachOnce(rows)
+	for {
+		more, joined := g.mend(rows)
+		if room := max(0, 2*n-len(rows)); len(g.lines) > 1 && len(more) > room {
+			// As many as there is room for, along the whole line.
+			for i := range room {
+				more[i] = more[i*len(more)/room]
+			}
+			more = more[:room]
+		}
+		if len(more) == 0 {
+			return rows, joined
+		}
+		rows = eachOnce(append(rows, more...))
 	}
-	slices.Sort(out)
-	return out
+}
+
+// eachOnce is rows sorted, each once.
+func eachOnce(rows []int) []int {
+	slices.Sort(rows)
+	return slices.Compact(rows)
+}
+
+// mend is the rows g needs beside rows, those kept of it in order: one of
+// a break between two points of a line kept in turn, which would be
+// joined across it, and how many of those there are; and beside a point
+// left alone between two breaks the one next to it, as a line of one
+// point is not drawn, and it may be the peak. A line alone needs no more
+// after these; a row added for one line may part two points of another.
+func (g *thinGroup) mend(rows []int) (more []int, joined int) {
+	for _, s := range g.lines {
+		end := len(s.ys)
+		for i, r := range rows {
+			if r >= end {
+				break
+			}
+			if s.gap[r] {
+				continue
+			}
+			last, next := -1, end
+			if i > 0 {
+				last = rows[i-1]
+			}
+			if i+1 < len(rows) {
+				next = min(rows[i+1], end)
+			}
+			before, after := s.breaksAbout(r)
+			if after < next && next < end && !s.gap[next] {
+				more = append(more, after)
+				joined++
+			}
+			switch alone := last <= before && after <= next; {
+			case alone && r+1 < after:
+				more = append(more, r+1)
+			case alone && r-1 > before:
+				more = append(more, r-1)
+			}
+		}
+	}
+	return eachOnce(more), joined
+}
+
+// breaksAbout is the rows of the line's last gap before its point at row
+// r and of its first after it: -1 where it has none before, and where it
+// has none after, its end.
+func (s *thinSeries) breaksAbout(r int) (before, after int) {
+	before, after = -1, len(s.ys)
+	i, _ := slices.BinarySearch(s.gaps, r)
+	if i > 0 {
+		before = s.gaps[i-1]
+	}
+	if i < len(s.gaps) {
+		after = s.gaps[i]
+	}
+	return before, after
 }
 
 // extremes is the rows of the line's lowest and highest points from row
