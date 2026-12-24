@@ -19,6 +19,10 @@ notes, and will not publish a version without one (RELEASING.md).
   comma in its words (`Monat;Umsatz, Mio. EUR` over `Jan;1,50`): it was
   divided at the commas, and drew 50 for 1.5 with nothing said. A
   delimiter inside a quoted cell is not counted as one.
+- `chartshot csv` reads a header with a comma at its end, or over rows
+  that each have one: it was left out as a title, and the first row's
+  numbers named the columns. A header a name short of its rows, as R's
+  `write.table` writes one, or a name over, is refused with both widths.
 
 ## [0.4.12] - 2026-12-23
 

@@ -1210,6 +1210,9 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 		}
 		records, lines = append(records, record), append(lines, line)
 	}
+	if width, bad = squared(shown, records, lines, width); bad != nil {
+		return nil, bad
+	}
 	t, ragged := csvRecords(shown, r.Comma, width, records, lines)
 	t.reading = how
 	switch {
