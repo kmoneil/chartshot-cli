@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"math"
 	"os"
 	"regexp"
@@ -673,7 +671,7 @@ var csvCommand = Command{
 		"fit, each run's highest and lowest kept (chartshot thin), and stderr\n" +
 		"says how many points went. The option is not kept: -o chart.json\n" +
 		"writes it whole, for render, url, an edit of one's own or --over.",
-	Bind: func(fs *flag.FlagSet) Run {
+	Bind: briefly(func(fs *flag.FlagSet) Run {
 		x := fs.String("x", "", "the `COLUMN` along the x axis (the first when not given); COLUMN:PART a part of its times, hour, weekday, month or year")
 		var y, name, ratio, highlight, order, ranges listFlag
 		fs.Var(&y, "y", "the `COLUMNS` to draw, comma-separated, or -y again (every one but x that holds numbers when not given)")
@@ -935,7 +933,7 @@ var csvCommand = Command{
 			}
 			return writeOption(*out, rep)
 		}
-	},
+	}),
 }
 
 // decimalMark is the mark --decimal names, comma or point (or the mark
@@ -1182,50 +1180,24 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 	if bad != nil {
 		return nil, bad
 	}
-	// A table written another way, JSON or lined up with spaces, is
-	// read as the CSV of its rows (asCSV), and a note says so.
-	data, shape, notTable := asCSV(data)
+	// A table written another way, JSON or lined up with spaces, is read
+	// as its rows (tableRecords), and a note says so.
+	data = lineEnds(data)
+	found, shape, notTable := tableRecords(data)
 	if notTable != "" {
 		return nil, invalidCSV(shown+" "+notTable, "")
 	}
 	readAs = strings.Join(nonEmpty([]string{readAs, shape}), "; ")
-
-	r := csv.NewReader(bytes.NewReader(data))
-	comma, width := delimiter(data)
-	r.Comma = comma
-	// A space after a comma is skipped, so that a, "b, c" is a quoted cell.
-	// The reader skips a tab as such a space too, so in a file of tabs two
-	// were read as one and an empty cell was lost (t341): there each
-	// cell's leading space is cut once it is read (leadingTrimmed).
-	r.TrimLeadingSpace = comma != '\t'
-	// Rows may be of any length until the header is found: a title above
-	// it is often one cell. Under it, footer judges a row of another
-	// length.
-	r.FieldsPerRecord = -1
-	var records [][]string
-	var lines []int
-	for {
-		record, err := r.Read()
-		if errors.Is(err, io.EOF) {
-			break
+	if found.rows == nil {
+		if found, bad = dividedRecords(data, shown); bad != nil {
+			return nil, bad
 		}
-		var pe *csv.ParseError
-		if errors.As(err, &pe) {
-			return nil, invalidCSV(fmt.Sprintf("%s, line %d, column %d: %s", shown, pe.Line, pe.Column, pe.Err), "")
-		}
-		if err != nil {
-			return nil, invalidCSV(shown+": "+err.Error(), "")
-		}
-		line, _ := r.FieldPos(0)
-		if !r.TrimLeadingSpace {
-			leadingTrimmed(record)
-		}
-		records, lines = append(records, record), append(lines, line)
 	}
-	if width, bad = squared(shown, records, lines, width); bad != nil {
+	width, bad := squared(shown, found.rows, found.lines, found.width)
+	if bad != nil {
 		return nil, bad
 	}
-	t, ragged := csvRecords(shown, r.Comma, width, records, lines)
+	t, ragged := csvRecords(shown, found.comma, width, found.rows, found.lines)
 	t.reading = how
 	switch {
 	case ragged != nil && how.looking:
@@ -1576,6 +1548,49 @@ func (t *csvTable) aroundNote() string {
 		return ""
 	}
 	return doubt("left out " + strings.Join(parts, "; and "))
+}
+
+// longestSaid is the most characters of one thing csv says, a note or
+// what is wrong: more than any it writes itself, and less than a file can
+// put in one by the name of a column.
+const longestSaid = 4000
+
+// briefly is bind, with each note, warning and refusal of the command cut
+// to longestSaid. A file of 20 MB on one line is a column of that name, and
+// was written to stderr whole, once for each note that named it (t566).
+func briefly(bind func(*flag.FlagSet) Run) func(*flag.FlagSet) Run {
+	cut := func(s *string) {
+		if len(*s) > longestSaid {
+			if said := []rune(*s); len(said) > longestSaid {
+				*s = string(said[:longestSaid]) + "…"
+			}
+		}
+	}
+	return func(fs *flag.FlagSet) Run {
+		run := bind(fs)
+		return func(ctx context.Context, inv *Invocation) report.Report {
+			rep := run(ctx, inv)
+			if rep.Error != nil {
+				cut(&rep.Error.Detail)
+				cut(&rep.Error.Hint)
+			}
+			for i := range rep.Notes {
+				cut(&rep.Notes[i])
+			}
+			for i := range rep.Warnings {
+				cut(&rep.Warnings[i].Path)
+				cut(&rep.Warnings[i].Message)
+			}
+			if len(rep.Aside) > longestSaid {
+				lines := strings.Split(rep.Aside, "\n")
+				for i := range lines {
+					cut(&lines[i])
+				}
+				rep.Aside = strings.Join(lines, "\n")
+			}
+			return rep
+		}
+	}
 }
 
 // cutCell is a cell as a note names it: its first forty characters.

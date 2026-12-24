@@ -207,6 +207,13 @@ notes, and will not publish a version without one (RELEASING.md).
   where it gives two series one name, and v_a and "v a" are kept as they
   are written. `--top` adds what it folds to the file's own Other, which
   stood beside a second bar called Other.
+- `chartshot csv` names the file's own line for a cell of a JSON or
+  Markdown table, or of columns divided by spaces: it was the line of the
+  rows written out as a CSV, 3 for line 8 of indented JSON. A Markdown
+  rule of single dashes is one, `\|` is a pipe in its cell, a file whose
+  lines end with a carriage return alone is read, and of JSON with
+  several lists the first of two columns or more is the table. A name of
+  megabytes, a file with no line ends, is said by its start.
 
 ## [0.4.12] - 2026-12-23
 
