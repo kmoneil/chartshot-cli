@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -24,6 +25,59 @@ func TestCSVRefusesABandAboutWhatIsWorkedOut(t *testing.T) {
 		r := csvIn(ends, strings.Fields("-y v --low lo --high hi "+other)...)
 		if r.code != 1 || !strings.Contains(r.stderr, "--low and --high draw a column of the file's with its interval, in one plot: leave out") {
 			t.Errorf("--low --high %s: exit %d, %s", other, r.code, r.stderr)
+		}
+	}
+}
+
+// Where days are missing the line breaks, and its band with it, at the
+// same places (t539): the gap put in the line for them left the band's
+// ends a row short, and no band was drawn, though the note said one was.
+func TestCSVBreaksABandWhereItsRowsStop(t *testing.T) {
+	var hours, days strings.Builder
+	hours.WriteString("at,v\n")
+	days.WriteString("d,v,lo,hi\n")
+	for d := 1; d <= 20; d++ {
+		if d == 10 || d == 11 {
+			continue
+		}
+		for h := range 4 {
+			fmt.Fprintf(&hours, "2026-03-%02d %02d:00,%d\n", d, 6*h, d+h)
+		}
+		fmt.Fprintf(&days, "2026-03-%02d,%d,%d,%d\n", d, d, d-1, d+2)
+	}
+	const missing = "2 rows missing after 2026-03-09"
+	for _, c := range []struct {
+		csv, args string
+		series    int
+		note      string
+	}{
+		{hours.String(), "--every day --mean --low-high", 3, "the band about each line runs from the lowest row of each day"},
+		{hours.String(), "--every day --mean --spread sd", 3, "the band about each line runs"},
+		{days.String(), "-y v --low lo --high hi", 3, "the band about the line runs"},
+		{hours.String(), "--every day --mean --low-high --points", 4, "is a dot over the line"},
+	} {
+		r := csvIn(c.csv, strings.Fields(c.args)...)
+		series := path(t, optionOf(t, r), "series").([]any)
+		if len(series) != c.series || !strings.Contains(r.stderr, missing) || !strings.Contains(r.stderr, c.note) {
+			t.Errorf("%s: %d series\n%s", c.args, len(series), r.stderr)
+			continue
+		}
+		for n, s := range series {
+			s := s.(map[string]any)
+			if s["type"] != "line" {
+				continue
+			}
+			// 18 days and the gap after the 9th, at the 10th.
+			data := s["data"].([]any)
+			if len(data) != 19 || jsonOf(data[9]) != "[1773100800000,null]" {
+				t.Errorf("%s: series %d has %d points, the 10th %s", c.args, n, len(data), jsonOf(data[9]))
+				continue
+			}
+			for k, item := range data {
+				if k != 9 && item.([]any)[1] == nil {
+					t.Errorf("%s: series %d has nothing at %s", c.args, n, jsonOf(item))
+				}
+			}
 		}
 	}
 }

@@ -345,19 +345,31 @@ func dataList(v any) []any {
 
 // lowsAndHighs is the lowest and highest of column i's rows for each
 // place along x that data draws, nil where there were none; and whether
-// the table has them, a row of it for each of data's.
+// the table has them, a row of it for each of data's but the gaps put
+// where rows are missing (broken), at which the band breaks as its line
+// does: one day missing took the whole band away (t539).
 func (p csvPlot) lowsAndHighs(i int, data []any) (lows, highs []*float64, ok bool) {
 	byPeriod := p.t.lowHigh[p.t.header[i]]
 	if p.t.interval != nil && i == p.ys[0] {
 		byPeriod = p.t.interval
 	}
-	if byPeriod == nil || len(data) != len(p.t.rows) {
+	if byPeriod == nil {
 		return nil, nil, false
 	}
+	var gaps []hole
+	if len(data) != len(p.t.rows) {
+		if gaps, _ = p.holes(); len(data) != len(p.t.rows)+len(gaps) {
+			return nil, nil, false
+		}
+	}
 	lows, highs = make([]*float64, len(data)), make([]*float64, len(data))
+	passed := 0
 	for r, row := range p.t.rows {
 		if lh, found := byPeriod[strings.TrimSpace(row[p.xi])]; found {
-			lows[r], highs[r] = &lh[0], &lh[1]
+			lows[r+passed], highs[r+passed] = &lh[0], &lh[1]
+		}
+		if passed < len(gaps) && gaps[passed].after == r {
+			passed++
 		}
 	}
 	return lows, highs, true

@@ -60,6 +60,9 @@ notes, and will not publish a version without one (RELEASING.md).
   `--low` with `--high`, beside `--ratio`, `--change`, `--drawdown` or
   `--rolling`: the file's own numbers were drawn about a percent, or
   nothing was and stderr described a band.
+- `chartshot csv` breaks a band where its line breaks for missing rows:
+  one day missing took the whole band of `--low-high`, `--spread` or
+  `--low` and `--high` away, and stderr described it all the same.
 
 ## [0.4.12] - 2026-12-23
 
