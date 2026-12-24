@@ -43,3 +43,37 @@ func TestCSVReadsDatesAboveATotal(t *testing.T) {
 		}
 	}
 }
+
+// A long table's series named Total keeps its rows (t531): the last was
+// left out as a total of the table, and all of them where it was sorted
+// by name, and the one left was said not to add up. A total of the table,
+// its x blank or its name on no other row, is still one.
+func TestCSVKeepsASeriesNamedTotal(t *testing.T) {
+	const dated = "[[1767225600000,8],[1769904000000,9]]"
+	for _, c := range []struct{ name, csv, want string }{
+		{"by date", "metric,date,value\nDesktop,2026-01-01,5\nMobile,2026-01-01,3\nTotal,2026-01-01,8\nDesktop,2026-02-01,5\nMobile,2026-02-01,4\nTotal,2026-02-01,9\n", dated},
+		{"by name", "metric,date,value\nDesktop,2026-01-01,5\nDesktop,2026-02-01,5\nMobile,2026-01-01,3\nMobile,2026-02-01,4\nTotal,2026-01-01,8\nTotal,2026-02-01,9\n", dated},
+		{"months by name", "metric,date,value\nDesktop,Jan,5\nDesktop,Feb,5\nMobile,Jan,3\nMobile,Feb,4\nTotal,Jan,8\nTotal,Feb,9\n", "[8,9]"},
+	} {
+		for _, under := range []string{"", "Total,,17\n"} {
+			r := csvIn(c.csv+under, "-x", "date", "--by", "metric", "--type", "bar")
+			o := optionOf(t, r)
+			if got := path(t, o, "series", 2, "name"); got != "Total" {
+				t.Errorf("%s: the third series is %v", c.name, got)
+				continue
+			}
+			if got := jsonOf(path(t, o, "series", 2, "data")); got != c.want || strings.Contains(r.stderr, "left out") != (under != "") {
+				t.Errorf("%s, under it %q: Total is %s\n%s", c.name, under, got, r.stderr)
+			}
+		}
+	}
+	for _, csv := range []string{
+		"account,date,amount\nRent,2026-01-05,500\nFood,2026-01-06,200\nTotal,2026-01-31,700\n",
+		"service,requests,errors\nledger,120,5\nauth,80,3\nTotal,200,8\nTotal,200,8\n",
+	} {
+		x := strings.Split(csv, ",")[1]
+		if r := csvIn(csv, "-x", x, "--type", map[string]string{"date": "bar", "requests": "scatter"}[x]); r.code != 0 || !strings.Contains(r.stderr, "(Total, a total)") {
+			t.Errorf("%q: exit %d, %s", csv, r.code, r.stderr)
+		}
+	}
+}

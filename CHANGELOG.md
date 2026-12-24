@@ -27,6 +27,9 @@ notes, and will not publish a version without one (RELEASING.md).
   `--tz own`, in a table with a total or a source line under it: that one
   row left them labels in the file's order, and a broker's export, newest
   first, drew a share that rose as falling.
+- `chartshot csv` keeps every row of a long table's series named Total:
+  its last row, or all of them where the file is sorted by name, was
+  left out as the table's total, and the rest said not to add up.
 
 ## [0.4.12] - 2026-12-23
 

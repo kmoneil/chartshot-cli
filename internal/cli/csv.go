@@ -1461,8 +1461,10 @@ var totalWord = regexp.MustCompile(`(?i)^(grand\s+)?(totals?|totaal|totale|total
 // counted, t221) and notes of one cell (Quelle: ..., Source: ...), with
 // blank rows between.
 // A row of one cell stays when the cell is in x and of x's kind, a date
-// among dates, a month to come with nothing yet. A row of another length
-// than the header's that stays is an error, as every one was.
+// among dates, a month to come with nothing yet; and so does a total with
+// one, where another row is called the same: a long table's series named
+// Total, which lost its last rows (t531). A row of another length than
+// the header's that stays is an error, as every one was.
 func (t *csvTable) footer(xi int) *report.Report {
 	totalIn := func(row []string) (string, bool) {
 		if x := strings.TrimSpace(row[xi]); totalWord.MatchString(x) {
@@ -1481,11 +1483,17 @@ func (t *csvTable) footer(xi int) *report.Report {
 		end--
 	}
 	kind := (&csvTable{rows: t.rows[:end]}).xKind(xi)
+	called := map[string]int{}
+	for _, row := range t.rows {
+		called[firstFilled(row)]++
+	}
+	// Numbers along x are added up too, in a total's row: a date is not.
+	timed := kind == "dates" || kind == "time"
 	cut := len(t.rows)
 	for ; cut > end; cut-- {
 		row := t.rows[cut-1]
 		text, total := totalIn(row)
-		if !total && kind != "labels" && strings.TrimSpace(row[xi]) != "" &&
+		if (!total && kind != "labels" || timed && called[text] > 1) && strings.TrimSpace(row[xi]) != "" &&
 			(&csvTable{rows: [][]string{row}}).xKind(xi) == kind {
 			break
 		}
