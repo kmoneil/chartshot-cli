@@ -244,7 +244,7 @@ const subtitleRoom = 18
 
 // subtitled is the option o with text as a line under its title, and
 // what is under the title moved down to make room: the plot, a legend
-// under the title, a sankey, a pie's centre. A legend beside the title
+// under the title, a sankey, parallel axes, a pie's centre. A legend beside the title
 // stays in line with it: moved, it stood between the title's row and
 // the subtitle's (t192). --split's panels have the room in their
 // layout (panelTop), each the same height. A chart with no title has
@@ -264,7 +264,7 @@ func subtitled(o obj, text string) (obj, *report.Report) {
 		legend, _ := e.v.(obj)
 		top, _ := keyOf(legend, "top").(int)
 		switch {
-		case e.k == "grid" && !panels, e.k == "legend" && top > 12:
+		case e.k == "grid" && !panels, e.k == "parallel", e.k == "legend" && top > 12:
 			o[i].v = lowered(e.v)
 		case e.k == "series":
 			series := slices.Clone(e.v.([]any))

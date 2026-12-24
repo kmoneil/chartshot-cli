@@ -402,14 +402,14 @@ func rowPlaced(row []int, rowArea, fixed float64, r area, gap float64, flush boo
 
 // treemapArea is where a treemap's boxes are drawn: the canvas, the size
 // the file carries or the server's 600 by 400 or a slide's, less the
-// series' edges, top pixels down.
-func (a csvAsk) treemapArea(top int) area {
+// series' edges, top pixels down and bottom up.
+func (a csvAsk) treemapArea(top, bottom int) area {
 	w, h := drawnWide, 400
 	if a.slide {
 		w, h = slideBox(0)
 	}
 	w, h = cmp.Or(a.givenWidth(), w), cmp.Or(a.givenHeight(), h)
-	return area{8, float64(top), float64(max(w-16, 0)), float64(max(h-top-8, 0))}
+	return area{8, float64(top), float64(max(w-16, 0)), float64(max(h-top-bottom, 0))}
 }
 
 // pathParts is a path split at /, each part trimmed and the empty left
@@ -616,9 +616,11 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 			laidTop += 8
 		}
 	}
-	laidArea, asGiven := ask.treemapArea(laidTop), cloneBoxes(tops)
+	_, _, below := ask.footnoteLaid()
+	below += 8
+	laidArea, asGiven := ask.treemapArea(laidTop, below), cloneBoxes(tops)
 	l.written(tops, laidArea, 0)
-	l.roomy = l.roomFor(asGiven, int(laidArea.w)+16, int(laidArea.h)+laidTop+8, laidTop, ask.slide)
+	l.roomy = l.roomFor(asGiven, int(laidArea.w)+16, int(laidArea.h)+laidTop+below, laidTop, below, ask.slide)
 	notes = append(notes, l.notes()...)
 	o = append(o, kv{"series", []any{obj{
 		{"type", "treemap"}, {"name", t.header[vi]}, {"top", top}, {"bottom", 8}, {"left", 8}, {"right", 8},
@@ -670,16 +672,16 @@ func (l *laying) notes() []string {
 
 // roomFor is the -w and -h, the canvas w by h grown a tenth at a time to
 // twice it, at which every box of tops (as they were before l laid them
-// out) has room for its name, top pixels down; "" at none, or on a
-// slide, whose size is its own.
-func (l *laying) roomFor(tops []any, w, h, top int, slide bool) string {
+// out) has room for its name, top pixels down and bottom up; "" at none,
+// or on a slide, whose size is its own.
+func (l *laying) roomFor(tops []any, w, h, top, bottom int, slide bool) string {
 	if l.unnamed == 0 || slide {
 		return ""
 	}
 	for tenths := 11; tenths <= 20; tenths++ {
 		wide, high := (w*tenths+50)/100*10, (h*tenths+50)/100*10
 		try := laying{text: l.text, header: l.header, lines: l.lines}
-		try.written(cloneBoxes(tops), area{8, float64(top), float64(wide - 16), float64(high - top - 8)}, 0)
+		try.written(cloneBoxes(tops), area{8, float64(top), float64(wide - 16), float64(high - top - bottom)}, 0)
 		if try.unnamed == 0 {
 			return fmt.Sprintf("-w %d -h %d names each", wide, high)
 		}

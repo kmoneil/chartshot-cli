@@ -273,6 +273,10 @@ func (p csvPlot) withVolume(o, dates, price obj, series []any, ups []bool) obj {
 	t, volume := p.t, p.ys[4]
 	grid := keyOf(o, "grid").(obj)
 	top := keyOf(grid, "top").(int)
+	if p.subtitle != "" {
+		// subtitled leaves a chart of panels its own room, as panelTop.
+		top += subtitleRoom
+	}
 	plot := p.canvasHeight() - top - 44
 	panel := int(float64(plot) * volumeShare)
 	divisor, said := volumeScale(t, volume)

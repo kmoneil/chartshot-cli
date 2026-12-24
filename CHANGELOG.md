@@ -236,6 +236,11 @@ notes, and will not publish a version without one (RELEASING.md).
   none. A chart of `--change` runs from the first month with a change,
   series it names are not counted again as "2 more series", and "3 more
   and 2 more" of names is 5 more.
+- `chartshot csv --footnote` has its room under a treemap, whose boxes
+  hid it, under parallel axes, a long one under a pie, and under candles
+  with a volume panel, which was pushed up into the prices; and under
+  any chart that `--over` lays a file on written without one. Parallel
+  axes and candles over their volume stand clear of a `--subtitle`.
 
 ## [0.4.12] - 2026-12-23
 

@@ -967,6 +967,8 @@ func forSlide(o obj) obj {
 		switch e.k {
 		case "grid":
 			o[i].v = eachObj(e.v, func(_ int, g obj) obj { return slideGrid(g, grow, below) })
+		case "parallel":
+			o[i].v = slideGrid(slices.Clone(objOf(e.v)), grow, below)
 		case "xAxis", "yAxis":
 			o[i].v = eachObj(e.v, func(_ int, a obj) obj { return slideAxis(a) })
 		case "series":

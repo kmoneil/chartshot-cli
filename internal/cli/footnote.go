@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -59,24 +61,35 @@ func (o *overlay) footnoted(given string) string {
 	return footnoteText(o.option)
 }
 
-// footnoted is o with ask's footnote at its bottom left, in lines that
-// stop short of the watermark, and the bottom of its plot, legend or
-// sankey raised over them.
-func footnoted(o obj, ask csvAsk) obj {
-	if ask.footnote == "" {
-		return o
+// footnoteLaid is ask's footnote in lines that stop short of the
+// watermark, the size of their text, and the pixels they take from what
+// is over them; none and 0 without one.
+func (a csvAsk) footnoteLaid() (lines []string, size float64, room int) {
+	if a.footnote == "" {
+		return nil, 0, 0
 	}
 	scale, width := 1.0, 600
-	if ask.slide {
+	if a.slide {
 		scale, width = 4.0/3, 800
 	}
-	if w := ask.givenWidth(); w > 0 {
+	if w := a.givenWidth(); w > 0 {
 		width = w
 	}
-	size := math.Round(11 * scale)
+	size = math.Round(11 * scale)
 	// The watermark, charts.littleguy.dev, at the bottom right.
-	lines := wrapWords(ask.footnote, float64(width)-32-140*scale, size)
-	room := int(math.Ceil(float64(len(lines))*size*1.3)) + 6
+	lines = wrapWords(a.footnote, float64(width)-32-140*scale, size)
+	return lines, size, int(math.Ceil(float64(len(lines))*size*1.3)) + 6
+}
+
+// footnoted is o with ask's footnote at its bottom left (footnoteLaid),
+// and the bottom of its plot, its legend, or a sankey, a treemap, a pie
+// or parallel axes raised over it: a treemap's boxes covered the words
+// (t570).
+func footnoted(o obj, ask csvAsk) obj {
+	lines, size, room := ask.footnoteLaid()
+	if room == 0 {
+		return o
+	}
 	raise := func(v any) any {
 		if n, ok := v.(int); ok {
 			return n + room
@@ -84,13 +97,26 @@ func footnoted(o obj, ask csvAsk) obj {
 		return v
 	}
 	o = slices.Clone(o)
+	graphics := withoutFootnote(listOf(keyOf(o, "graphic")))
 	if at := index(o, "grid"); at >= 0 {
+		// The volume's panel under the candles is of a height in pixels,
+		// and what is over it moves with it: it was raised alone, into the
+		// prices (t570).
+		stacked := slices.ContainsFunc(listOf(o[at].v), func(g obj) bool { _, px := keyOf(g, "height").(int); return px })
 		o[at].v = eachAxis(o[at].v, func(g obj) obj {
-			if keyOf(g, "bottom") == lowestBottom(o[at].v) {
+			if stacked || keyOf(g, "bottom") == lowestBottom(o[at].v) {
 				g = setKey(g, "bottom", raise(keyOf(g, "bottom")))
 			}
 			return g
 		})
+		for n, g := range graphics {
+			if g := objOf(g); stacked && index(g, "bottom") >= 0 {
+				graphics[n] = setKey(g, "bottom", raise(keyOf(g, "bottom")))
+			}
+		}
+	}
+	if axes, ok := keyOf(o, "parallel").(obj); ok {
+		o = setKey(o, "parallel", setKey(axes, "bottom", raise(keyOf(axes, "bottom"))))
 	}
 	if legend, ok := keyOf(o, "legend").(obj); ok && index(legend, "bottom") >= 0 {
 		o = setKey(o, "legend", setKey(legend, "bottom", raise(keyOf(legend, "bottom"))))
@@ -102,13 +128,52 @@ func footnoted(o obj, ask csvAsk) obj {
 	if series, ok := keyOf(o, "series").([]any); ok {
 		series = slices.Clone(series)
 		for n, s := range series {
-			if s, ok := s.(obj); ok && keyOf(s, "type") == "sankey" {
+			s := objOf(s)
+			switch keyOf(s, "type") {
+			case "sankey", "treemap":
 				series[n] = setKey(s, "bottom", raise(keyOf(s, "bottom")))
+			case "pie":
+				series[n] = pieOver(s, room, ask)
 			}
 		}
 		o = setKey(o, "series", series)
 	}
-	return setKey(o, "graphic", append(withoutFootnote(listOf(keyOf(o, "graphic"))), footnoteLines(lines, size)...))
+	return setKey(o, "graphic", append(graphics, footnoteLines(lines, size)...))
+}
+
+// pieOver is the pie s smaller, its top where it was, where its lowest
+// label would lie on the footnote's room pixels: three lines do on a
+// slide. One of a line or two is clear of it as it is.
+func pieOver(s obj, room int, ask csvAsk) obj {
+	center, _ := keyOf(s, "center").([]any)
+	radius, _ := keyOf(s, "radius").([]any)
+	if len(center) != 2 || len(radius) != 2 {
+		return s
+	}
+	width, height, label := 600.0, 400.0, 24.0
+	if ask.slide {
+		width, height, label = 800, 450, 32
+	}
+	if w := ask.givenWidth(); w > 0 {
+		width = float64(w)
+	}
+	if h := ask.givenHeight(); h > 0 {
+		height = float64(h)
+	}
+	share := func(v any) float64 {
+		text, _ := v.(string)
+		n, _ := strconv.ParseFloat(strings.TrimSuffix(text, "%"), 64)
+		return n / 100
+	}
+	written := func(v float64) string { return formatNumber(math.Floor(100*v)) + "%" }
+	middle, outer := share(center[1])*height, share(radius[1])*min(width, height)/2
+	by := (middle + outer + label - (height - 8 - float64(room))) / 2
+	if by <= 0 || by >= outer {
+		return s
+	}
+	kept := (outer - by) / outer
+	s = setKey(s, "center", []any{center[0], written((middle - by) / height)})
+	return setKey(s, "radius", []any{written(share(radius[0]) * kept), written(share(radius[1]) * kept)})
 }
 
 // footnoteLines is a graphic text for each of the footnote's lines, the
@@ -155,28 +220,40 @@ func withoutFootnote(elements []obj) []any {
 	return out
 }
 
-// keptOver is o, laid over by a file, with each grid's bottom no lower than
-// it was before (was): a file's grid, written before the footnote was,
-// would pull the plot down over it.
+// keptOver is o, laid over by a file, with each part's bottom no lower
+// than it was before (was): a file's grid, treemap or parallel axes,
+// written before the footnote was, would pull the plot down over it. The
+// file's numbers are kept as it writes them, and were none of them
+// looked at (t570).
 func keptOver(o, was obj) obj {
-	before := listOf(keyOf(was, "grid"))
-	at := index(o, "grid")
-	if at < 0 || len(before) == 0 {
-		return o
-	}
-	n := 0
-	o = slices.Clone(o)
-	o[at].v = eachAxis(o[at].v, func(g obj) obj {
-		if n < len(before) {
-			if b, ok := keyOf(before[n], "bottom").(int); ok {
-				if laid, ok := keyOf(g, "bottom").(int); ok && laid < b {
-					g = setKey(g, "bottom", b)
-				}
-			}
+	pixels := func(v any) (float64, bool) {
+		switch v := v.(type) {
+		case int:
+			return float64(v), true
+		case json.Number:
+			f, err := v.Float64()
+			return f, err == nil
 		}
-		n++
-		return g
-	})
+		return 0, false
+	}
+	o = slices.Clone(o)
+	for i, e := range o {
+		if !slices.Contains([]string{"grid", "parallel", "series", "graphic", "legend", "visualMap"}, e.k) {
+			continue
+		}
+		before, n := listOf(keyOf(was, e.k)), -1
+		o[i].v = eachAxis(e.v, func(part obj) obj {
+			n++
+			if n >= len(before) || keyOf(part, "type") != keyOf(before[n], "type") || keyOf(part, "id") != keyOf(before[n], "id") {
+				return part
+			}
+			least, ok := pixels(keyOf(before[n], "bottom"))
+			if laid, also := pixels(keyOf(part, "bottom")); ok && also && laid < least {
+				return setKey(part, "bottom", keyOf(before[n], "bottom"))
+			}
+			return part
+		})
+	}
 	return o
 }
 
