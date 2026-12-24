@@ -200,6 +200,13 @@ notes, and will not publish a version without one (RELEASING.md).
   2999 along x: square feet of 1200 to 2400 were refused as dates, years
   alone, and no option said they were numbers. The axis and the
   description write them as the file does, 2026 and not 2,026.
+- `chartshot csv` numbers the columns after the first of one name, v and
+  v.2, on the chart, to `-y` and in a note: they were two series of one
+  name, `-y v` took the first and said nothing of the second, and
+  `--low-high` drew the second's band about both. `--name` is refused
+  where it gives two series one name, and v_a and "v a" are kept as they
+  are written. `--top` adds what it folds to the file's own Other, which
+  stood beside a second bar called Other.
 
 ## [0.4.12] - 2026-12-23
 

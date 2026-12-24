@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,7 +54,9 @@ func (t *csvTable) topped(xi int, ys []int, xKind string, n int, lang string) (*
 	i := ys[0]
 	sums := make([]float64, len(t.rows))
 	for r, row := range t.rows {
-		sums[r] = t.sumOf(i, row)
+		if sums[r] = t.sumOf(i, row); t.isOther(row[xi], lang) {
+			sums[r] = math.Inf(-1)
+		}
 	}
 	kept, folded := largest(sums, n)
 	if len(folded) < 2 {
@@ -90,6 +93,9 @@ func (t *csvTable) toppedColumns(ys []int, n int, lang string) (*csvTable, []int
 		for _, row := range t.rows {
 			sums[c] += t.sumOf(i, row)
 		}
+		if t.isOther(t.header[i], lang) {
+			sums[c] = math.Inf(-1)
+		}
 	}
 	kept, folded := largest(sums, n)
 	if len(folded) < 2 {
@@ -119,6 +125,13 @@ func (t *csvTable) toppedColumns(ys []int, n int, lang string) (*csvTable, []int
 		drawn, keptNames = append(drawn, ys[c]), append(keptNames, t.header[ys[c]])
 	}
 	return &out, append(drawn, len(t.header)), topNote(n, len(ys), "series", lang, names, keptNames), nil
+}
+
+// isOther is whether name is the file's own Other, which is ranked last,
+// so that what is folded is added to it: the largest of all in many a
+// file, it was kept, beside a second bar called Other (t565).
+func (t *csvTable) isOther(name, lang string) bool {
+	return strings.EqualFold(strings.TrimSpace(name), otherWord(lang))
 }
 
 // largest is the places of the n largest of sums, in their own order,

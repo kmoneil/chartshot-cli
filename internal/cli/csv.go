@@ -1251,7 +1251,7 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 	if t.readDates, bad = t.readSlashedDates(order); bad != nil {
 		return nil, bad
 	}
-	t.readDates = append(nonEmpty([]string{noNames}), t.readDates...)
+	t.readDates = append(nonEmpty([]string{noNames, t.namedApart()}), t.readDates...)
 	t.clock, t.tz = clock, strings.TrimSpace(how.tz)
 	if ownClock(how.tz) {
 		t.readDates = append(t.readDates, t.onOwnClocks()...)

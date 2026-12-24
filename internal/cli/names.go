@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -12,20 +13,23 @@ import (
 // column is named for a database (p50_ms): this is the legend's name
 // for it. The column along x, x (-1 for none), is named so too, for
 // the title and the axis that say it (t181). A pair that names no
-// column drawn is a usage error. A column no pair names is drawn spaced.
+// column drawn is a usage error. A column no pair names is drawn spaced,
+// where that leaves no two of one name (spacedApart).
 func (t *csvTable) renamed(x int, ys []int, pairs string) (*csvTable, *report.Report) {
 	out, given, bad := t.namedAs(x, ys, pairs)
 	if bad != nil {
 		return nil, bad
 	}
-	if x >= 0 && !slices.Contains(ys, x) {
-		ys = append(slices.Clone(ys), x)
-	}
 	header := slices.Clone(out.header)
-	for _, i := range ys {
-		if _, named := given[i]; !named {
-			header[i] = spaced(header[i])
-		}
+	drawn, named := make([]string, len(ys)), map[int]bool{}
+	for n, i := range ys {
+		drawn[n], named[n] = header[i], given[i] != ""
+	}
+	for n, name := range spacedApart(drawn, named) {
+		header[ys[n]] = name
+	}
+	if x >= 0 && !slices.Contains(ys, x) && given[x] == "" {
+		header[x] = spaced(header[x])
 	}
 	if slices.Equal(header, out.header) {
 		return out, nil
@@ -79,6 +83,36 @@ func rekeyed[M ~map[string]V, V any](m M, from, to []string) M {
 	return out
 }
 
+// namedApart names each column of t after the first of its name by its
+// number too, v.2 beside v, and is a note of them, "" for none. Two
+// series of one name are one legend entry, -y named the first and could
+// not name the second, and --low-high, which knows a column by its name,
+// drew the second's band about both (t565).
+func (t *csvTable) namedApart() string {
+	taken := make(map[string]bool, len(t.header))
+	for _, h := range t.header {
+		taken[h] = true
+	}
+	met := make(map[string]int, len(t.header))
+	var said []string
+	for i, h := range t.header {
+		if met[h]++; met[h] == 1 {
+			continue
+		}
+		name := fmt.Sprintf("%s.%d", h, met[h])
+		for taken[name] {
+			met[h]++
+			name = fmt.Sprintf("%s.%d", h, met[h])
+		}
+		t.header[i], taken[name] = name, true
+		said = append(said, fmt.Sprintf("column %d is %s", i+1, name))
+	}
+	if said == nil {
+		return ""
+	}
+	return "columns after the first of one name are numbered: " + shortList(said) + ", on the chart and to -y and the other options"
+}
+
 // namedAs is t with the columns ys named as pairs says, and the names
 // given to each column, by its index.
 func (t *csvTable) namedAs(x int, ys []int, pairs string) (*csvTable, map[int]string, *report.Report) {
@@ -127,6 +161,13 @@ func (t *csvTable) namedAs(x int, ys []int, pairs string) (*csvTable, map[int]st
 		}
 		given[ys[at]] = name
 		out.header[ys[at]] = name
+	}
+	series := map[string]bool{}
+	for _, i := range ys {
+		if i != x && series[out.header[i]] {
+			return nil, nil, csvUsage("--name gives two of the series one name, %s: give each its own", out.header[i])
+		}
+		series[out.header[i]] = i != x
 	}
 	named := t.headed(out.header)
 	named.asRead = out.asRead
