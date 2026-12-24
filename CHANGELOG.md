@@ -40,6 +40,11 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv --top` reads the bars it keeps as it does Other:
   `--scale` and `--rebase` left them as the file has them, and a file
   with decimal commas drew 5,125 as 5125 beside an Other of 7.5.
+- `chartshot csv --by --mean` (and `--median`) reads every number as it
+  wrote it: `--scale` multiplied each mean twice and a name on one row
+  once, and in a file with decimal commas 5,125 and 4,873 averaged to
+  4999. A replicate with nothing in it is left out of its mean and said;
+  after a number, it left a gap. `--share`'s percents are not scaled.
 
 ## [0.4.12] - 2026-12-23
 

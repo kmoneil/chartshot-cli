@@ -319,8 +319,10 @@ func (t *csvTable) asShares(ys []int, kind string, ask csvAsk) (*csvTable, []str
 		if out.header[i] == countName {
 			out.header[i] = shareName
 		}
-		if nearest && i < len(out.numbers) {
-			out.numbers[i].fixed = true
+		if i < len(out.numbers) {
+			// The shares are csv's own numbers, not the file's.
+			out.numbers[i] = t.addedNumbers(i)
+			out.numbers[i].fixed = nearest || t.numbers[i].fixed
 		}
 	}
 	what := "all the rows counted"

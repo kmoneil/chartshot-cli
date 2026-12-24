@@ -93,6 +93,11 @@ func (t *csvTable) longTable(xi int, ask csvAsk) (wide *csvTable, ms []int, grou
 			plural(len(nameless), "line "+lineList(nameless)+" has", "lines "+lineList(nameless)+" have"),
 			t.header[bi], plural(len(nameless), "it is", "they are"))))
 	}
+	if wide.lowHigh != nil {
+		// A replicate with nothing in it is no part of its mean, said as
+		// it is of rows put into one without --by.
+		notes = append(notes, t.blanksSaid(xi, ms, ask.putInto(), false)...)
+	}
 	return wide, ms, group, slices.Concat(notes, nonEmpty([]string{placed}), absent), nil
 }
 
@@ -625,6 +630,7 @@ func (t *csvTable) widen(xi, bi int, ms []int, how string, order []string) (wide
 	// runs is each cell's numbers, by its row and column in wide, where
 	// how puts a name's repeats beside one x into one.
 	runs := map[[2]int][]float64{}
+	repeats := false
 	for r, row := range t.rows {
 		if column[r] == 0 {
 			continue
@@ -633,6 +639,9 @@ func (t *csvTable) widen(xi, bi int, ms []int, how string, order []string) (wide
 		if first, twice := from[[2]string{x, name}]; twice && how == "" {
 			return nil, nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: %s is beside %s on line %d too, and --by draws one value for each %s and name",
 				t.shown, t.lines[r], name, x, first, t.header[xi]), "one row for each: --mean or --median puts them into one, or sum or pick them first")
+		}
+		if _, twice := from[[2]string{x, name}]; twice {
+			repeats = true
 		}
 		from[[2]string{x, name}] = t.lines[r]
 		w, ok := at[x]
@@ -650,7 +659,9 @@ func (t *csvTable) widen(xi, bi int, ms []int, how string, order []string) (wide
 			}
 		}
 	}
-	wide.averageRuns(runs, how, t.places(ms), len(ms))
+	if repeats {
+		wide.averageRuns(runs, how, t.places(ms), len(ms))
+	}
 	return wide, names, nameless, nil
 }
 
@@ -682,23 +693,20 @@ func (t *csvTable) wideColumns(bi int, order []string) (names []string, column [
 // averageRuns is --mean's or --median's of a long table's names beside
 // one x on several rows (how), runs by the row and column of wide each
 // is in: their mean or median written in the cell, their lowest and
-// highest kept, for --low-high, and how many each is of, for -n.
-// Nothing where no name repeats.
+// highest kept, for --low-high, and how many each is of, for -n. A name
+// on one row there is written so too, a point and scaled, as its column
+// is then read: beside a mean of the file's 5,125, one of them alone was
+// read as csv's own, and a mean was scaled again (t535).
 func (wide *csvTable) averageRuns(runs map[[2]int][]float64, how string, places []int, measures int) {
+	wide.lowHigh, wide.each = lowHighs{}, rowsOf{}
+	for c := 1; c < len(wide.numbers); c++ {
+		wide.numbers[c] = wide.addedNumbers(c)
+	}
 	for at, values := range runs {
-		if len(values) < 2 {
-			continue
-		}
-		if wide.lowHigh == nil {
-			wide.lowHigh, wide.each = lowHighs{}, rowsOf{}
-		}
 		w, c := at[0], at[1]
 		wide.rows[w][c] = averaged(values, places[(c-1)%measures], how)
 		wide.lowHigh.put(wide.header[c], strings.TrimSpace(wide.rows[w][0]), values, how)
 		wide.each.put(wide.header[c], strings.TrimSpace(wide.rows[w][0]), values)
-	}
-	if wide.lowHigh == nil {
-		return
 	}
 	wide.counted = map[string][]int{}
 	for w, row := range wide.rows {

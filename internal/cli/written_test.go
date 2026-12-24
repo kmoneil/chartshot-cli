@@ -17,11 +17,18 @@ var writtenAlikeArgs = []struct{ csv, args string }{
 	{topCSV, "--top 2 --sort desc"},
 	{topCSV, "--top 4"},
 	{wideCSV, "--top 2"},
+	{longCSV, "--by g --mean"},
+	{longCSV, "--by g --median --labels"},
+	{longCSV, "--by g --mean --low-high"},
+	{longCSV, "--by g --mean --points --type line"},
+	{longCSV, "--by g --mean --spread sd --type bar"},
+	{longCSV, "--by g --mean --type heatmap"},
 	{wideCSV, "--top 2 --type stacked-bars"},
 }
 
 const (
 	topCSV  = "n,v\na,5.125\nb,4.25\nc,3.5\nd,2.5\ne,1.5\n"
+	longCSV = "dose,g,v\n1,c,5.125\n1,c,4.875\n1,d,8.5\n2,c,3.25\n2,d,4.5\n2,d,6.5\n"
 	wideCSV = "n,p,q,r,s\na,5.125,1.5,0.25,0.125\nb,4.25,2.5,0.5,0.375\n"
 )
 
@@ -67,4 +74,39 @@ func timesEight(t *testing.T, csv string) string {
 		lines[n+1] = strings.Join(cells, ",")
 	}
 	return strings.Join(lines, "\n")
+}
+
+// A replicate with nothing in it is no part of its mean, wherever its row
+// stands, and is said (t535): after a number it left a gap, unsaid.
+func TestCSVAveragesPastABlankReplicate(t *testing.T) {
+	for _, rows := range []string{"1,drug,7\n1,drug,\n", "1,drug,\n1,drug,7\n"} {
+		for _, more := range []string{"", "2,ctl,4\n"} {
+			r := csvIn("dose,group,resp\n1,ctl,5\n"+rows+"2,ctl,3\n2,drug,4\n"+more, "--by", "group", "--mean")
+			want := map[string]string{"": "[5,3]", "2,ctl,4\n": "[5,3.5]"}[more]
+			o := optionOf(t, r)
+			if ctl, drug := jsonOf(path(t, o, "series", 0, "data")), jsonOf(path(t, o, "series", 1, "data")); ctl != want || drug != "[7,4]" ||
+				!strings.Contains(r.stderr, "resp: 1 cell with no number is left out of the means: 1 (1 of 3)") {
+				t.Errorf("%q: %s and %s\n%s", rows+more, ctl, drug, r.stderr)
+			}
+		}
+	}
+}
+
+// A share is of the rows counted, whatever --scale multiplies: its cells
+// are csv's own percents, and were scaled as the file's numbers are.
+func TestCSVSharesAreNotScaled(t *testing.T) {
+	const csv = "team,size\na,s\na,l\na,l\na,l\nb,s\nb,l\n"
+	for _, args := range [][]string{
+		{"-x", "team", "--by", "size", "--count", "--share", "--type", "heatmap"},
+		{"-x", "team", "--by", "size", "--count", "--share", "--type", "stacked-bars"},
+		{"-x", "team", "--count", "--share"},
+	} {
+		plain, scaled := csvIn(csv, args...), csvIn(csv, append(args, "--scale", "2")...)
+		if plain.code != 0 {
+			t.Fatalf("%v: exit %d, %s", args, plain.code, plain.stderr)
+		}
+		if want, got := jsonOf(path(t, optionOf(t, plain), "series")), jsonOf(path(t, chartOf(optionOf(t, scaled)), "series")); scaled.code == 0 && got != want {
+			t.Errorf("%v --scale 2: %s, want %s", args, got, want)
+		}
+	}
 }
