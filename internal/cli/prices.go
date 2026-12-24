@@ -212,7 +212,8 @@ func (t *csvTable) indexed(xi int, ys []int, plan *target, ask csvAsk) (*csvTabl
 // is the columns that take another's factor, -1 for none (indexedBy). The
 // ends of a band and the dots about a column are multiplied with it. The
 // unit its cells were written in is taken off, an index having none. A
-// column whose first number is 0 is left as it is, and said.
+// column whose first number is 0 or less is left as it is, and said: from
+// -5, an index of 100 drew a rise as a fall (t537).
 func (t *csvTable) rebased(xi int, ys []int, ask csvAsk, follows map[int]int) (*csvTable, []string) {
 	out := *t
 	out.numbers = slices.Clone(t.numbers)
@@ -231,7 +232,7 @@ func (t *csvTable) rebased(xi int, ys []int, ask csvAsk, follows map[int]int) (*
 			continue
 		}
 		first, _, _ := t.cell(by, t.rows[from+at][by])
-		if first == 0 {
+		if first <= 0 {
 			if !other {
 				zero = append(zero, t.header[i])
 			}
@@ -252,7 +253,7 @@ func (t *csvTable) rebased(xi int, ys []int, ask csvAsk, follows map[int]int) (*
 			listed(firstFew(done, 6)), plural(len(done), "is", "are"), formatNumber(ask.rebase), plural(len(done), "its", "their")))
 	}
 	if len(zero) > 0 {
-		notes = append(notes, doubt(fmt.Sprintf("%s %s 0 first, and no index starts from it: drawn as %s", listed(zero), plural(len(zero), "is", "are"), plural(len(zero), "it is", "they are"))))
+		notes = append(notes, doubt(fmt.Sprintf("%s %s 0 or less first, and no index starts from it: drawn as %s", listed(zero), plural(len(zero), "is", "are"), plural(len(zero), "it is", "they are"))))
 	}
 	return &out, notes
 }
@@ -316,7 +317,9 @@ func (t *csvTable) bandsTimes(name string, factor float64) {
 // its highest so far along x, in percent, 0 at each new high
 // (--drawdown), and a note of the deepest: a price's fall from its peak
 // was worked out in a script, the running highest kept. The rows are in
-// x's order, as --rolling takes them.
+// x's order, as --rolling takes them. While the highest is 0 or less there
+// is none, and it is said, as --change says one: a fall from -5 to -20
+// was drawn as a rise of 300% (t537).
 func (t *csvTable) drawnDown(xi int, ys []int) (*csvTable, string) {
 	out := *t
 	out.header = slices.Clone(t.header)
@@ -326,6 +329,7 @@ func (t *csvTable) drawnDown(xi int, ys []int) (*csvTable, string) {
 		out.rows[r] = slices.Clone(row)
 	}
 	deepest, at, of := 0.0, "", ""
+	var none []string
 	for _, i := range ys {
 		peak, seen := 0.0, false
 		for r, row := range t.rows {
@@ -336,10 +340,12 @@ func (t *csvTable) drawnDown(xi int, ys []int) (*csvTable, string) {
 			if !seen || v > peak {
 				peak, seen = v, true
 			}
-			down := 0.0
-			if peak != 0 {
-				down = roundTo((v/peak-1)*100, 2)
+			if peak <= 0 {
+				out.rows[r][i] = ""
+				none = append(none, cmp.Or(strings.TrimSpace(row[xi]), "its row"))
+				continue
 			}
+			down := roundTo((v/peak-1)*100, 2)
 			out.rows[r][i] = formatNumber(down + 0)
 			if down < deepest {
 				deepest, at, of = down, strings.TrimSpace(row[xi]), t.header[i]
@@ -351,6 +357,9 @@ func (t *csvTable) drawnDown(xi int, ys []int) (*csvTable, string) {
 	note := "each line is how far its column lies under its highest so far, in percent, 0 at each new high (--drawdown)"
 	if of != "" {
 		note += fmt.Sprintf(": the deepest, %s's %s%%, at %s", of, formatNumber(deepest), cmp.Or(at, "its row"))
+	}
+	if len(none) > 0 {
+		note += fmt.Sprintf("; none at %s, where the highest so far is 0 or less, of which there is no percent", listed(firstFew(none, 4)))
 	}
 	return &out, note
 }

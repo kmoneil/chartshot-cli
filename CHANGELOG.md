@@ -52,6 +52,10 @@ notes, and will not publish a version without one (RELEASING.md).
   close's, and a band or whisker is multiplied with its line; each had a
   factor of its own. `--top` into Other, and types with no first along
   x (`sankey`, `treemap`, `parallel`, `roc`), are refused.
+- `chartshot csv --drawdown` draws nothing while the highest so far is 0
+  or less, and says where, as `--change` does: a loss that deepened from
+  5 to 20 was drawn as a rise of 300%. `--rebase` leaves a column that
+  starts under 0 as it is, as one that starts at 0.
 
 ## [0.4.12] - 2026-12-23
 

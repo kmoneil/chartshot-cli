@@ -61,3 +61,31 @@ func TestCSVRebasesWhatIsDrawn(t *testing.T) {
 		}
 	}
 }
+
+// Of 0, or of a loss, there is no percent (t537): a running loss that
+// deepened was drawn as a rise of 300%, and an index from -5 turned a
+// gain into a fall, neither said.
+func TestCSVTakesNoPercentOfALoss(t *testing.T) {
+	const x = "2026-01-01 2026-01-02 2026-01-03 2026-01-04 2026-01-05"
+	for _, c := range []struct{ values, flag, want, said string }{
+		{"-5 -10 -20 -2", "--drawdown", "[null,null,null,null]", "none at 2026-01-01, 2026-01-02, 2026-01-03 and 2026-01-04, where the highest so far is 0 or less, of which there is no percent"},
+		{"0 -100 -250 50 -50", "--drawdown", "[null,null,null,0,-200]", "the deepest, v's -200%, at 2026-01-05; none at 2026-01-01, 2026-01-02 and 2026-01-03, where"},
+		{"5 10 -10", "--drawdown", "[0,0,-200]", "the deepest, v's -200%, at 2026-01-03\n"},
+		{"-5 -10 10", "--rebase 100", "[-5,-10,10]", "v is 0 or less first, and no index starts from it: drawn as it is"},
+		{"0 10 20", "--rebase 100", "[0,10,20]", "v is 0 or less first, and no index starts from it: drawn as it is"},
+	} {
+		csv := "d,v\n"
+		for n, v := range strings.Fields(c.values) {
+			csv += strings.Fields(x)[n] + "," + v + "\n"
+		}
+		r := csvIn(csv, strings.Fields(c.flag)...)
+		data := path(t, chartOf(optionOf(t, r)), "series", 0, "data").([]any)
+		numbers := make([]any, len(data))
+		for n, item := range data {
+			numbers[n] = item.([]any)[1]
+		}
+		if got := jsonOf(numbers); got != c.want || !strings.Contains(r.stderr, c.said) {
+			t.Errorf("%s of %s: %s, want %s\n%s", c.flag, c.values, got, c.want, r.stderr)
+		}
+	}
+}
