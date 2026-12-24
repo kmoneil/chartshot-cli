@@ -110,3 +110,44 @@ func TestCSVCurvesMistakes(t *testing.T) {
 		t.Errorf("--positive alone: %+v", r)
 	}
 }
+
+// The labels are found among a file's columns, or asked for (t552): with
+// --positive 1 an id column that has a 1 in it was taken for them, and
+// the same model scored 0.758 in place of 0.651; and a prediction of 0
+// and 1 before the label, for the label. A column that numbers the rows
+// is no model's score.
+func TestCSVCurvesFindTheLabels(t *testing.T) {
+	var b, pred strings.Builder
+	b.WriteString("id,label,score\n")
+	pred.WriteString("id,pred,label,score\n")
+	for n := 1; n <= 20; n++ {
+		label, score := n%2, float64(n*7%20)/20
+		fmt.Fprintf(&b, "%d,%d,%v\n", n, label, score)
+		fmt.Fprintf(&pred, "%d,%d,%d,%v\n", n, n/11, label, score)
+	}
+	auc := func(r result) string {
+		_, after, _ := strings.Cut(r.stderr, "; AUC ")
+		line, _, _ := strings.Cut(after, "\n")
+		return line
+	}
+	want := auc(csvIn(b.String(), "--type", "roc", "-x", "label", "-y", "score"))
+	for _, args := range [][]string{nil, {"--positive", "1"}, {"-x", "label"}} {
+		r := csvIn(b.String(), append([]string{"--type", "roc"}, args...)...)
+		if r.code != 0 || auc(r) != want || want == "" || !strings.Contains(r.stderr, "of score against label, 1 the positive") || !strings.Contains(r.stderr, "id numbers the rows, and is no score: -y id draws it") {
+			t.Errorf("%v: exit %d, AUC %q, want %q\n%s", args, r.code, auc(r), want, r.stderr)
+		}
+	}
+	for _, args := range [][]string{nil, {"--positive", "1"}} {
+		r := csvIn(pred.String(), append([]string{"--type", "roc"}, args...)...)
+		if r.code != exitUsage || !strings.Contains(r.stderr, "stdin's pred and label may each be the labels, and a curve holds scores against one: -x names it, as -x pred") {
+			t.Errorf("%v, two of 0 and 1: exit %d, %s", args, r.code, r.stderr)
+		}
+	}
+	if r := csvIn(b.String(), "--type", "roc", "-y", "id,score"); r.code != 0 || !strings.Contains(r.stderr, "id 0.") {
+		t.Errorf("-y id draws it: %s", r.stderr)
+	}
+	// Of three labels, --positive's column is still the one that repeats.
+	if r := csvIn("n,kind,score\n1,spam,0.9\n2,ham,0.2\n3,other,0.7\n4,spam,0.8\n", "--type", "roc", "--positive", "spam"); r.code != 0 || !strings.Contains(r.stderr, "of score against kind, spam the positive") {
+		t.Errorf("three labels: %s", r.stderr)
+	}
+}

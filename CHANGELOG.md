@@ -114,6 +114,11 @@ notes, and will not publish a version without one (RELEASING.md).
   where it was a box beside `/usr` and doubled every size, and `du -m`'s
   rows as totals though sizes rounded up to a megabyte add up to a
   little more than them: 251 MB of `/usr/share` was drawn as 954.
+- `chartshot csv --type roc` and `pr` find the labels as the column of
+  two values: with `--positive 1` an id column with a 1 in it was taken
+  for them, and the model's AUC was another number. Where two columns
+  could be, they ask for `-x`. A column that numbers the rows is no
+  longer drawn as a score.
 
 ## [0.4.12] - 2026-12-23
 

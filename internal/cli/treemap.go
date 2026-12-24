@@ -800,8 +800,9 @@ func (t *csvTable) xAsked(ask csvAsk) string {
 		return t.pathColumn()
 	case curveKind(ask.kind) && ask.x == "":
 		// The column of labels: 0 and 1, true and false, or with
-		// --positive the one holding it (t372).
-		return t.labelColumn(ask.positive)
+		// --positive the one holding it (t372). Of two or more, which
+		// is refused (curves), the first.
+		return slices.Concat(t.labelColumns(ask.positive), []string{""})[0]
 	}
 	return ask.x
 }

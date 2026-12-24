@@ -61,10 +61,15 @@ func (a csvAsk) curvesMistake() string {
 	return ""
 }
 
-// labelColumn is the name of t's first column of labels, where -x is not
-// given: each of its cells 0 or 1, or true or false; with positive, the
-// first column holding it. "" where none is.
-func (t *csvTable) labelColumn(positive string) string {
+// labelColumns is the names of t's columns that may be its labels, where
+// -x is not given: those whose cells are 0 and 1, or true and false; with
+// positive, those holding it. Of these, the ones of the fewest labels,
+// but one alone, which tells no two rows apart: a 1 is among the ids
+// beside a label of 0 and 1, whose curve of scores against ids was drawn
+// (t552). Two or more are as good as each other, and nobody's to choose.
+func (t *csvTable) labelColumns(positive string) []string {
+	var names []string
+	fewest := math.MaxInt
 	for i := range t.header {
 		seen := map[string]bool{}
 		for _, row := range t.rows {
@@ -73,11 +78,62 @@ func (t *csvTable) labelColumn(positive string) string {
 			}
 		}
 		_, known := plainPositive(seen)
-		if positive != "" && seen[strings.ToLower(strings.TrimSpace(positive))] || positive == "" && known {
-			return t.header[i]
+		if positive != "" {
+			known = seen[strings.ToLower(strings.TrimSpace(positive))]
+		}
+		if !known {
+			continue
+		}
+		labels := len(seen)
+		if labels == 1 {
+			labels = math.MaxInt
+		}
+		if labels < fewest {
+			names, fewest = nil, labels
+		}
+		if labels == fewest {
+			names = append(names, t.header[i])
 		}
 	}
-	return ""
+	return names
+}
+
+// scoresOf is the columns of numbers of ys that are scores: less those
+// that count the rows, each a whole number once from the least to the
+// most, an id's 1 to 100, whose curve said nothing of a model (t552); and
+// a note of them. ys as they are where nothing else is left.
+func (t *csvTable) scoresOf(ys []int) ([]int, string) {
+	var scores []int
+	var ids []string
+	for _, i := range ys {
+		if t.countsRows(i) {
+			ids = append(ids, t.header[i])
+		} else {
+			scores = append(scores, i)
+		}
+	}
+	if len(ids) == 0 || len(scores) == 0 {
+		return ys, ""
+	}
+	return scores, fmt.Sprintf("%s %s the rows, and %s no score: -y %s draws %s", listed(ids), plural(len(ids), "numbers", "number"), plural(len(ids), "is", "are"), ids[0], plural(len(ids), "it", "one"))
+}
+
+// countsRows is whether column i is the rows' numbers, in any order.
+func (t *csvTable) countsRows(i int) bool {
+	if len(t.rows) < 3 {
+		return false
+	}
+	met := make(map[float64]bool, len(t.rows))
+	low, high := math.Inf(1), math.Inf(-1)
+	for _, row := range t.rows {
+		v, gap, ok := t.cell(i, row[i])
+		if !ok || gap || v != math.Trunc(v) || met[v] {
+			return false
+		}
+		met[v] = true
+		low, high = min(low, v), max(high, v)
+	}
+	return high-low == float64(len(t.rows)-1)
 }
 
 // plainPositive is the label that is positive where the labels seen are
@@ -349,8 +405,13 @@ func curvePoints(points [][2]float64) []any {
 // curves is the option that draws t's score columns' curves against the
 // labels in column xi, as ask's --type says, roc or pr.
 func (t *csvTable) curves(xi int, ask csvAsk, around string, readNotes []string) report.Report {
-	if ask.x == "" && t.labelColumn(ask.positive) == "" {
-		return *csvUsage("%s has no column of labels that are 0 and 1, or true and false: -x names the column of labels, and --positive the one a score should find", t.shown)
+	if ask.x == "" {
+		switch names := t.labelColumns(ask.positive); {
+		case len(names) == 0:
+			return *csvUsage("%s has no column of labels that are 0 and 1, or true and false: -x names the column of labels, and --positive the one a score should find", t.shown)
+		case len(names) > 1:
+			return *csvUsage("%s's %s may each be the labels, and a curve holds scores against one: -x names it, as -x %s", t.shown, listed(names), names[0])
+		}
 	}
 	isPos, positive, bad := t.positiveOf(xi, ask.positive)
 	if bad != nil {
@@ -359,6 +420,11 @@ func (t *csvTable) curves(xi int, ask csvAsk, around string, readNotes []string)
 	ys, leftOut, bad := t.columns(xi, ask.y)
 	if bad != nil {
 		return *bad
+	}
+	if ask.y == "" {
+		var ids string
+		ys, ids = t.scoresOf(ys)
+		readNotes = append(readNotes, nonEmpty([]string{ids})...)
 	}
 	labelled, positives := 0, 0
 	for _, row := range t.rows {
