@@ -213,6 +213,24 @@ func withNarrowTwins(jobs []job) ([]job, string) {
 	return out, ""
 }
 
+// greyMistake is what is wrong with jobs, their twins among them, where
+// the file --grey writes beside one's image is another's image, or "":
+// a.json's in greys was written over a-grey.json's image, and the run said
+// both were drawn (t575).
+func greyMistake(jobs []job) string {
+	taken := map[string]string{}
+	for _, j := range jobs {
+		taken[strings.ToLower(filepath.Clean(j.dest.path))] = j.input
+	}
+	for _, j := range jobs {
+		grey := greyPath(j.dest.path)
+		if other, ok := taken[strings.ToLower(filepath.Clean(grey))]; ok && j.dest.grey {
+			return fmt.Sprintf("%s in greys and %s would both be drawn to %s: rename one", j.input, other, grey)
+		}
+	}
+	return ""
+}
+
 // renderSeveral is render with several inputs, or one under -d, --changed
 // or --sheet: what is wrong with how they were asked for is said before
 // anything is sent.
@@ -226,6 +244,9 @@ func renderSeveral(ctx context.Context, inv *Invocation, net *netOptions, chart 
 	}
 	if bad == "" && b.narrow[0] > 0 {
 		planned, bad = withNarrowTwins(planned)
+	}
+	if bad == "" {
+		bad = greyMistake(planned)
 	}
 	if bad == "" && b.sheet {
 		bad = sheetFree(b.dir)

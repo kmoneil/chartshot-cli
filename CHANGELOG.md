@@ -260,6 +260,9 @@ notes, and will not publish a version without one (RELEASING.md).
   `--set` gives. An image's name is written as a URL: with a space in
   it, readers in the dark theme were shown the light image, and a `#` or
   a `?` broke any image.
+- `render --grey` refuses two inputs of which one's image in greys would
+  be written over the other's image, `a.json` and `a-grey.json`, as it
+  refuses two drawn to one file; it lost one of them and exited 0.
 
 ## [0.4.12] - 2026-12-23
 
