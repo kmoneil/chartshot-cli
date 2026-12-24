@@ -13,7 +13,7 @@ import (
 // settings it is drawn with beside it, which render, validate and url
 // send where no flag gives them; a flag wins over the file.
 func TestAChartsFileMayCarryItsSettings(t *testing.T) {
-	slide := `{"option": ` + bars + `, "locale": "de", "width": 960, "height": 540, "theme": "dark"}`
+	slide := `{"option": ` + bars + `, "locale": "de", "width": 960.0, "height": 540, "theme": "dark"}`
 	inTempDir(t, map[string]string{"slide.json": slide, "plain.json": bars, "small.json": `{"option": ` + bars + `, "width": 300}`})
 
 	srv := serveRecorded(t, "render_clean")

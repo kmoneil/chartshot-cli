@@ -407,7 +407,7 @@ func TestTheMCPToolsDrawAndCheckADiagram(t *testing.T) {
 		`{"source":"pie","format":"svg"}`: "A parameter is wrong: format is png or txt: an image here is a PNG",
 		`{"source":"pie","height":100}`:   "the arguments are not the inputSchema's: unknown field \"height\"",
 		`{"source":"pie","width":"wide"}`: "width is a whole number, and was given a string",
-		`{"source":{"type":"pie"}}`:       "source is a string, and was given a object",
+		`{"source":{"type":"pie"}}`:       "source is a string, and was given an object",
 	} {
 		content, isError = c.call("render_diagram", args)
 		if text, _ := content[0]["text"].(string); !isError || !strings.Contains(text, want) {

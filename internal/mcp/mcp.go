@@ -95,8 +95,9 @@ func Arrived(ctx context.Context) (time.Time, bool) {
 }
 
 // errCancelled is a call's cancel by the client: notifications/cancelled
-// named it. It is not answered.
-var errCancelled = errors.New("cancelled by the client")
+// named it. It is not answered. It is a context.Canceled, as a request it
+// stopped returns it: the log had the server out of reach (t581).
+var errCancelled = fmt.Errorf("%w by the client", context.Canceled)
 
 // JSON-RPC and MCP error codes.
 const (
@@ -499,8 +500,10 @@ const batchVersion = "2025-03-26"
 // batchVersion may send: each in turn, their replies in one list, and
 // nothing when none is owed one (all notifications). In any other
 // session a list is refused, and so is an empty one, and an initialize
-// in one, which that revision forbids.
+// in one, which that revision forbids. Each came as the list did, and has
+// waited for those before it (Arrived, t581).
 func (s *Server) batch(ctx context.Context, line []byte) {
+	ctx = WithArrival(ctx, time.Now())
 	var messages []json.RawMessage
 	_ = json.Unmarshal(line, &messages)
 	switch {
@@ -657,7 +660,12 @@ func (s *Server) call(ctx context.Context, params json.RawMessage, modern bool) 
 		if len(bytes.TrimSpace(args)) == 0 || string(bytes.TrimSpace(args)) == "null" {
 			args = json.RawMessage("{}")
 		}
-		r := t.Call(ctx, args)
+		var r Result
+		if bytes.TrimSpace(args)[0] == '{' {
+			r = t.Call(ctx, args)
+		} else {
+			r = Failed("arguments is an object, with the keys the inputSchema has, and was given " + kindOf(args) + "\n")
+		}
 		if r.IsError {
 			// A line in the host's log too: a 429 or a server out of reach
 			// was said to the model alone, and a host's stderr, often its
@@ -675,6 +683,19 @@ func (s *Server) call(ctx context.Context, params json.RawMessage, modern bool) 
 		return out, nil
 	}
 	return nil, &rpcError{Code: codeInvalidParams, Message: fmt.Sprintf("no tool %q: tools/list has them", p.Name)}
+}
+
+// kindOf is what kind of value JSON that is no object and not null is.
+func kindOf(v json.RawMessage) string {
+	switch bytes.TrimSpace(v)[0] {
+	case '"':
+		return "a string"
+	case '[':
+		return "a list"
+	case 't', 'f':
+		return "true or false"
+	}
+	return "a number"
 }
 
 // notRequest is what a message that is not a request is told.

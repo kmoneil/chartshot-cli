@@ -115,7 +115,7 @@ func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Re
 		}
 		return badBody(fmt.Sprintf("%s's %s is %s, and was %s", shown, name, kind, bytes.TrimSpace(raw)))
 	}
-	var width, height, columns, rows, plays *int
+	var width, height, columns, rows, plays *whole
 	var dpr *float64
 	var check, ascii *bool
 	for _, bad := range []*report.Report{
@@ -137,11 +137,11 @@ func (s *settings) read(top map[string]json.RawMessage, shown string) *report.Re
 			return bad
 		}
 	}
-	s.width, s.height, s.dpr = optInt{v: width}, optInt{v: height}, optFloat{dpr}
+	s.width, s.height, s.dpr = optInt{v: (*int)(width)}, optInt{v: (*int)(height)}, optFloat{dpr}
 	s.checkColors = check != nil && *check
-	s.columns, s.rows = optInt{v: columns}, optInt{v: rows}
+	s.columns, s.rows = optInt{v: (*int)(columns)}, optInt{v: (*int)(rows)}
 	s.ascii = ascii != nil && *ascii
-	s.plays = optInt{v: plays}
+	s.plays = optInt{v: (*int)(plays)}
 	return nil
 }
 

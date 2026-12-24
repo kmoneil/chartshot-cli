@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -151,7 +152,7 @@ func withinEach(tools []mcp.Tool, c *api.Client, d time.Duration) []mcp.Tool {
 // queuedOut is the answer to a call that waited its turn until too
 // little of d was left to draw it, and so was not sent.
 func queuedOut(waited, d time.Duration) string {
-	return fmt.Sprintf("not sent: this call waited %.1f s for its turn, %d calls being drawn at once, and too little of the %s it is answered within was left to draw it; "+
+	return fmt.Sprintf("not sent: this call waited %.1f s for its turn, %d calls being drawn at once and a batch's one by one, and too little of the %s it is answered within was left to draw it; "+
 		"call again, or make fewer calls at once\n", waited.Seconds(), mcp.MaxCalls, d)
 }
 
@@ -460,8 +461,8 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 	var a struct {
 		Source     *string  `json:"source"`
 		Format     string   `json:"format"`
-		Width      *int     `json:"width"`
-		MaxWidth   *int     `json:"maxWidth"`
+		Width      *whole   `json:"width"`
+		MaxWidth   *whole   `json:"maxWidth"`
 		PixelRatio *float64 `json:"pixelRatio"`
 		Theme      string   `json:"theme"`
 		Background string   `json:"background"`
@@ -469,17 +470,13 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 		Page       string   `json:"page"`
 		Legend     bool     `json:"legend"`
 		Wrap       bool     `json:"wrap"`
-		Columns    *int     `json:"columns"`
+		Columns    *whole   `json:"columns"`
 		ASCII      bool     `json:"ascii"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&a); err != nil {
-		var te *json.UnmarshalTypeError
-		if errors.As(err, &te) && te.Field != "" {
-			return api.DiagramRequest{}, fmt.Sprintf("%s is a %s, and was given a %s", te.Field, kindOf(te.Type.String()), te.Value)
-		}
-		return api.DiagramRequest{}, "the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: ")
+		return api.DiagramRequest{}, badArgument(err)
 	}
 	switch {
 	case a.Source == nil:
@@ -495,8 +492,8 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 	return api.DiagramRequest{
 		Source:     []byte(*a.Source),
 		Format:     a.Format,
-		Width:      a.Width,
-		MaxWidth:   a.MaxWidth,
+		Width:      (*int)(a.Width),
+		MaxWidth:   (*int)(a.MaxWidth),
 		PixelRatio: a.PixelRatio,
 		Theme:      a.Theme,
 		Background: a.Background,
@@ -504,7 +501,7 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 		Page:       a.Page,
 		Legend:     a.Legend,
 		Wrap:       a.Wrap,
-		Columns:    a.Columns,
+		Columns:    (*int)(a.Columns),
 		ASCII:      a.ASCII,
 	}, ""
 }
@@ -652,12 +649,11 @@ func strictOf(args json.RawMessage) (rest json.RawMessage, strict bool, bad stri
 		return args, false, ""
 	}
 	if err := json.Unmarshal(all["strict"], &strict); err != nil {
-		// As chartRequest says it of another argument of the wrong type.
 		var te *json.UnmarshalTypeError
 		if errors.As(err, &te) {
-			return nil, false, fmt.Sprintf("strict is a %s, and was given a %s", kindOf(te.Type.String()), te.Value)
+			te.Field = "strict"
 		}
-		return nil, false, "the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: ")
+		return nil, false, badArgument(err)
 	}
 	delete(all, "strict")
 	rest, _ = json.Marshal(all)
@@ -727,26 +723,22 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 	var a struct {
 		Option      json.RawMessage `json:"option"`
 		Format      string          `json:"format"`
-		Width       *int            `json:"width"`
-		Height      *int            `json:"height"`
+		Width       *whole          `json:"width"`
+		Height      *whole          `json:"height"`
 		PixelRatio  *float64        `json:"pixelRatio"`
 		Theme       string          `json:"theme"`
 		Background  string          `json:"background"`
 		Locale      string          `json:"locale"`
 		TimeZone    string          `json:"timeZone"`
 		CheckColors bool            `json:"checkColors"`
-		Columns     *int            `json:"columns"`
-		Rows        *int            `json:"rows"`
+		Columns     *whole          `json:"columns"`
+		Rows        *whole          `json:"rows"`
 		ASCII       bool            `json:"ascii"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&a); err != nil {
-		var te *json.UnmarshalTypeError
-		if errors.As(err, &te) && te.Field != "" {
-			return api.Request{}, fmt.Sprintf("%s is a %s, and was given a %s", te.Field, kindOf(te.Type.String()), te.Value)
-		}
-		return api.Request{}, "the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: ")
+		return api.Request{}, badArgument(err)
 	}
 	option := bytes.TrimSpace(a.Option)
 	// An option sent as a string of JSON is read as the JSON it holds:
@@ -766,18 +758,45 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 	return api.Request{
 		Option:      option,
 		Format:      a.Format,
-		Width:       a.Width,
-		Height:      a.Height,
+		Width:       (*int)(a.Width),
+		Height:      (*int)(a.Height),
 		PixelRatio:  a.PixelRatio,
 		Theme:       a.Theme,
 		Background:  a.Background,
 		Locale:      a.Locale,
 		TimeZone:    a.TimeZone,
 		CheckColors: a.CheckColors,
-		Columns:     a.Columns,
-		Rows:        a.Rows,
+		Columns:     (*int)(a.Columns),
+		Rows:        (*int)(a.Rows),
 		ASCII:       a.ASCII,
 	}, ""
+}
+
+// badArgument is what is wrong with a tool's arguments, from the error of
+// reading them.
+func badArgument(err error) string {
+	var te *json.UnmarshalTypeError
+	if !errors.As(err, &te) || te.Field == "" {
+		return "the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: ")
+	}
+	a := "a "
+	if te.Value == "object" || te.Value == "array" {
+		a = "an "
+	}
+	return fmt.Sprintf("%s is a %s, and was given %s%s", te.Field, kindOf(te.Type.String()), a, te.Value)
+}
+
+// whole is a whole number as JSON has one, and JSON Schema's integer:
+// 960.0 and 1e3 are, which encoding/json refuses of an int (t581).
+type whole int
+
+func (n *whole) UnmarshalJSON(raw []byte) error {
+	err := json.Unmarshal(raw, (*int)(n))
+	var v float64
+	if err != nil && json.Unmarshal(raw, &v) == nil && v == math.Trunc(v) && math.Abs(v) <= math.MaxInt32 {
+		*n, err = whole(v), nil
+	}
+	return err
 }
 
 // kindOf is a Go type as JSON calls it.
@@ -869,7 +888,7 @@ func chartReference(ctx context.Context, src *exampleSource, args json.RawMessag
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&a); err != nil {
-		return mcp.Failed("the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: "))
+		return mcp.Failed(badArgument(err))
 	}
 	x, err := src.index(ctx)
 	if err != nil {

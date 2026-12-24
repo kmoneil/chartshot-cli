@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -420,6 +421,11 @@ func TestCallsRunSideBySideAndACancelIsHeard(t *testing.T) {
 			case <-release:
 				return Result{Content: []Content{Text("drawn " + string(args))}}
 			case <-ctx.Done():
+				// A request this stops returns the cause, which is to read
+				// as a cancel and not as a server out of reach (t581).
+				if !errors.Is(context.Cause(ctx), context.Canceled) {
+					t.Errorf("the cause of a cancel is %v", context.Cause(ctx))
+				}
 				cancelled <- string(args)
 				return Failed("cancelled")
 			}
@@ -640,5 +646,30 @@ func TestACallKnowsWhenItCameBeforeItsTurn(t *testing.T) {
 	}
 	if longest < hold-10*time.Millisecond {
 		t.Errorf("the last call had waited %s when it started, want a turn's %s at the least", longest, hold)
+	}
+
+	// A batch's calls came together, and the second waits for the first
+	// (t581).
+	waits = make(chan time.Duration, 2)
+	const slow = `{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"slow","arguments":{}}}`
+	var out bytes.Buffer
+	in := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}` + "\n[" + fmt.Sprintf(slow+","+slow, 2, 3) + "]\n"
+	if err := s.Serve(t.Context(), strings.NewReader(in), &out); err != nil {
+		t.Fatal(err)
+	}
+	if first, second := <-waits, <-waits; first > hold/2 || second < hold-10*time.Millisecond {
+		t.Errorf("a batch's calls had waited %s and %s, want none and %s", first, second, hold)
+	}
+}
+
+// Arguments that are no object are refused in the words of the protocol,
+// and the tool is not run (t581): the answer named a type of Go's.
+func TestArgumentsAreAnObject(t *testing.T) {
+	for args, kind := range map[string]string{`"{}"`: "a string", `[{"a":1}]`: "a list", `5`: "a number", `true`: "true or false"} {
+		r := session(t, echo(new(bytes.Buffer)), `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"say","arguments":`+args+`}}`)
+		text, _ := json.Marshal(at(r[0], "result", "content"))
+		if at(r[0], "result", "isError") != true || !strings.Contains(string(text), "arguments is an object, with the keys the inputSchema has, and was given "+kind) {
+			t.Errorf("%s: %v", args, r[0])
+		}
 	}
 }

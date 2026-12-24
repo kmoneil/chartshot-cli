@@ -392,6 +392,7 @@ func TestArgumentsNotTheSchemasAreRefusedAndSendNothing(t *testing.T) {
 		`{"option":[1,2]}`:                           "option is the chart as a JSON object",
 		`{"option":"{not json"}`:                     "option is the chart as a JSON object",
 		`{"option":` + bars + `,"width":1.5}`:        "width is a whole number, and was given a number",
+		`{"option":` + bars + `,"width":1e300}`:      "width is a whole number, and was given a number 1e300",
 		`{"option":` + bars + `,"theme":2}`:          "theme is a string, and was given a number",
 		`{"option":` + bars + `,"colour":"#123456"}`: `the arguments are not the inputSchema's: unknown field "colour"`,
 	} {
@@ -403,10 +404,40 @@ func TestArgumentsNotTheSchemasAreRefusedAndSendNothing(t *testing.T) {
 	if n := len(srv.requests()); n != 0 {
 		t.Errorf("%d requests sent", n)
 	}
+	// A whole number may be written with a point (t581).
+	if _, isError := c.call("validate_chart", `{"option":`+bars+`,"width":960.0,"height":5e2}`); isError || srv.requests()[0].body != `{"option":`+bars+`,"width":960,"height":500}` {
+		t.Errorf("960.0 by 5e2: %v, %+v", isError, srv.requests())
+	}
 	// An option sent as a string of JSON is the JSON it holds.
 	quoted, _ := json.Marshal(bars)
-	if _, isError := c.call("validate_chart", `{"option":`+string(quoted)+`}`); isError || srv.requests()[0].body != `{"option":`+bars+`}` {
+	if _, isError := c.call("validate_chart", `{"option":`+string(quoted)+`}`); isError || srv.requests()[1].body != `{"option":`+bars+`}` {
 		t.Errorf("a string option: %v, %+v", isError, srv.requests())
+	}
+}
+
+// A call the client cancels is logged as interrupted: the log had the
+// server out of reach (t581).
+func TestACancelledMCPCallIsLoggedAsInterrupted(t *testing.T) {
+	asked := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		// Read, so that the server notices the client leave.
+		_, _ = io.Copy(io.Discard, r.Body)
+		close(asked)
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	c := startMCP(t, srv.URL)
+	for _, line := range []string{
+		`{"jsonrpc":"2.0","id":"r","method":"tools/call","params":{"name":"render_chart","arguments":{"option":` + bars + `}}}`,
+		`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"r"}}`,
+	} {
+		if _, err := io.WriteString(c.in, line+"\n"); err != nil {
+			t.Fatal(err)
+		}
+		<-asked
+	}
+	if code, out, log := c.end(); code != 0 || out != "" || !strings.Contains(log, "render_chart failed: Interrupted: interrupted before ") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, out, log)
 	}
 }
 

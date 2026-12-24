@@ -290,6 +290,12 @@ notes, and will not publish a version without one (RELEASING.md).
   the place), where it coloured the one numbered 2; and `series[2024]` is
   the series of that name where there are not so many. A name in brackets
   may hold an `=` or brackets of its own.
+- `mcp`: the calls of a batch (a session of 2025-03-26) are each answered
+  within `--within` of when the batch came, where each had the whole time
+  again; a call the client cancels is logged as interrupted and not as a
+  server out of reach; arguments that are no object are refused in plain
+  words; and a whole number may be `960.0`, as JSON Schema has it, in a
+  body's file too.
 
 ## [0.4.12] - 2026-12-23
 
