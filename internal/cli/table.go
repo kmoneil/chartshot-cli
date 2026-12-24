@@ -37,7 +37,7 @@ type tableRow struct {
 // rows from a directory csv -d wrote are in its order (inOrderFiles),
 // which said says where it moved them.
 func imageTable(jobs []job, rows []report.Input, drawn []report.Report, asked batch) (table string, said []string) {
-	order, byKey, heads := imageRows(jobs, tagsOf(jobs, rows, drawn, asked.alt, asked.src, asked.classes))
+	order, byKey, heads := imageRows(jobs, drawn, tagsOf(jobs, rows, drawn, asked.alt, asked.src, asked.classes))
 	order, said = inOrderFiles(order)
 	headings := []string{"Name"}
 	for _, kind := range []string{"", tileSuffix} {
@@ -104,7 +104,7 @@ func tableKinds(jobs []job) []string {
 // imageRows is imageTable's rows: each one's key, in the order of its
 // first input; the row of each; and the heading each input of a kind
 // would give its column (headingOf), by kind.
-func imageRows(jobs []job, tags []string) ([]string, map[string]*tableRow, map[string][]string) {
+func imageRows(jobs []job, drawn []report.Report, tags []string) ([]string, map[string]*tableRow, map[string][]string) {
 	var order []string
 	byKey := map[string]*tableRow{}
 	heads := map[string][]string{}
@@ -129,11 +129,10 @@ func imageRows(jobs []job, tags []string) ([]string, map[string]*tableRow, map[s
 			byKey[key] = row
 			order = append(order, key)
 		}
-		option := optionIn(j.input)
-		if !tile {
-			row.name = cmp.Or(soleSeries(option), row.name)
-		}
-		heads[kind] = append(heads[kind], headingOf(tile, option))
+		said := drawn[i].Label
+		row.name = cmp.Or(said.Row, row.name)
+		// One not read is headed as its name has it.
+		heads[kind] = append(heads[kind], cmp.Or(said.Heading, headingOf(tile, nil)))
 		row.cells[kind] = tags[i]
 	}
 	return order, byKey, heads
@@ -259,19 +258,6 @@ func ranksIn(file string) map[string]int {
 func (r *tableRow) has(kind string) bool {
 	_, ok := r.cells[kind]
 	return ok
-}
-
-// optionIn is the option in the file input, a level down in a body;
-// nil where it cannot be read.
-func optionIn(input string) []byte {
-	data, err := os.ReadFile(input)
-	if err != nil {
-		return nil
-	}
-	if file, bad := asBody(data, input); bad == nil {
-		return file.option
-	}
-	return data
 }
 
 // soleSeries is the name of the one series option draws, a sparkline's

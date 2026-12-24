@@ -103,6 +103,9 @@ type Report struct {
 	// Table is csv --print's: what the chart would draw, as rows.
 	Table *Table `json:"table,omitempty"`
 
+	// Label is what a page says of a render's image, under --html.
+	Label Label `json:"-"`
+
 	// Text is what stdout carries without --json, written as it stands.
 	Text string `json:"-"`
 	// Files are what csv -d is to write in place of Text, a file a
@@ -197,6 +200,13 @@ type Output struct {
 	// Description is the server's words for what was drawn, which an
 	// image's alt text is made from (t327); absent where it said none.
 	Description string `json:"description,omitempty"`
+}
+
+// Label is what a page says of an image, from the option or the diagram
+// that was sent for it: its alternative text; and in a table of several,
+// the name of its row, "" for its file's, and the heading of its column.
+type Label struct {
+	Alt, Row, Heading string
 }
 
 // Printed is the size a diagram prints at on the page asked, in points,

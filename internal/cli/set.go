@@ -152,6 +152,7 @@ func setValue(text string) any {
 // setIn is the option o with each setting put into it, or what is wrong
 // with one's path in this option.
 func setIn(o obj, sets []setting) (obj, string) {
+	was := o
 	for _, s := range sets {
 		v, bad := putAt(o, s.steps, s.value, "")
 		if bad != "" {
@@ -159,7 +160,7 @@ func setIn(o obj, sets []setting) (obj, string) {
 		}
 		o = v.(obj)
 	}
-	return o, ""
+	return retitled(o, was), ""
 }
 
 // pathOf is steps as a path writes them.

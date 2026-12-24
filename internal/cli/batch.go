@@ -501,6 +501,9 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 	if bad != nil {
 		return *bad, true, "", ""
 	}
+	if r.b.html && !j.dark && !j.narrow {
+		defer func() { rep.Label = labelOf(j, data, rep) }()
+	}
 	chart := r.sized(r.chart.with(set), j)
 	kind, body := r.b.sent(chart, j, data)
 	hash = sentHash(kind, body, j.dest, r.b.accept)

@@ -3,7 +3,7 @@ package cli
 import (
 	"cmp"
 	"fmt"
-	"os"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -102,7 +102,7 @@ func tagsOf(jobs []job, rows []report.Input, drawn []report.Report, alt string, 
 		if j.dark || j.narrow || rows[i].Output == "" || untwinned(jobs, rows, i) != "" {
 			continue
 		}
-		look := twinLook{alt: htmlText(altOf(j, alt, drawn[i])), size: sizeAttrs(drawn[i]), classes: classes}
+		look := twinLook{alt: htmlText(cmp.Or(alt, drawn[i].Label.Alt)), size: sizeAttrs(drawn[i]), classes: classes}
 		for k := i + 1; k < len(jobs) && (jobs[k].dark || jobs[k].narrow); k++ {
 			at := src.of(rows[k].Output)
 			switch {
@@ -224,32 +224,29 @@ func classed(img, class string) string {
 	return `<img class="` + htmlText(strings.TrimSpace(class)) + `"` + strings.TrimPrefix(img, "<img")
 }
 
-// altOf is an image's alternative text: alt when it was given, a
-// chart's from its option (altText), and a diagram's title or else its
-// kind from its Mermaid (diagramAlt), each with the server's words for
-// what drawn drew. An image not drawn again (--changed) has none, and
-// its title stands alone, as its size is left out. A file that is the
-// server's body has its option, and so its title, a level down: read as
-// an option, every one csv wrote with a size or a locale was Chart.
-func altOf(j job, alt string, drawn report.Report) string {
-	if alt != "" {
-		return alt
-	}
+// labelOf is what a page says of the image drawn of j from data, the
+// option or the Mermaid sent for it: read from the input's file again, an
+// alt had the title --set had changed, and a CSV's none (t574). Its text
+// is a chart's from its option (altText), and a diagram's title or else
+// its kind (diagramAlt), each with the server's words for what it drew.
+func labelOf(j job, data []byte, drawn report.Report) report.Label {
 	var described string
 	if len(drawn.Outputs) > 0 {
 		described = drawn.Outputs[0].Description
 	}
-	data, err := os.ReadFile(j.input)
-	switch {
-	case j.dest.diagram:
-		return diagramAlt(data, described)
-	case err != nil:
-		return cmp.Or(described, "Chart")
+	if j.dest.diagram {
+		return report.Label{Alt: diagramAlt(data, described), Heading: headingOf(j.tile(), nil)}
 	}
-	if file, bad := asBody(data, j.input); bad == nil {
-		data = file.option
+	said := report.Label{Alt: altText("", data, described), Heading: headingOf(j.tile(), data)}
+	if !j.tile() {
+		said.Row = soleSeries(data)
 	}
-	return altText("", data, described)
+	return said
+}
+
+// tile is whether j's input is named as csv -d names a number tile.
+func (j job) tile() bool {
+	return strings.HasSuffix(strings.TrimSuffix(j.input, filepath.Ext(j.input)), tileSuffix)
 }
 
 // srcFlag is --src: where a page finds the images --html's tags name.
@@ -270,15 +267,26 @@ func (s *srcFlag) Set(v string) error {
 
 // of is the src of the image written to file: as it was written, or its
 // name under --src's directory, which "" and "." leave bare. A page's
-// paths have forward slashes, whatever this system's.
+// paths have forward slashes, whatever this system's, and are URLs: a
+// name's space ended a srcset's, whose dark image was then never shown,
+// and its # or ? any image's (t574). --src's is one already, but for a
+// space.
 func (s srcFlag) of(file string) string {
-	file = filepath.ToSlash(file)
-	if !s.given {
-		return file
+	names := strings.Split(filepath.ToSlash(file), "/")
+	if s.given {
+		names = names[len(names)-1:]
 	}
-	name := file[strings.LastIndex(file, "/")+1:]
-	if s.dir == "" || s.dir == "." {
-		return name
+	// ./ first, so a name with a colon is never read as a scheme.
+	scheme := strings.Contains(names[0], ":") && !filepath.IsAbs(file)
+	for n, name := range names {
+		names[n] = url.PathEscape(name)
 	}
-	return strings.TrimSuffix(s.dir, "/") + "/" + name
+	at := strings.Join(names, "/")
+	switch {
+	case s.given && s.dir != "" && s.dir != ".":
+		return strings.ReplaceAll(strings.TrimSuffix(s.dir, "/"), " ", "%20") + "/" + at
+	case scheme:
+		return "./" + at
+	}
+	return at
 }

@@ -658,6 +658,43 @@ func withDescription(o obj, said string) obj {
 	return append(o, described(said))
 }
 
+// csvWords is said, a description, from where csv's own words of a chart
+// begin, one of altLeads then " of ", and whether csv wrote it: past the
+// title it is led with (ledByTitle), Sales 2026. Line chart of ...
+func csvWords(said string) (string, bool) {
+	first := -1
+	for _, lead := range altLeads {
+		if strings.HasPrefix(said, lead+" of ") {
+			return said, true
+		}
+		if at := strings.Index(said, ". "+lead+" of "); at >= 0 && (first < 0 || at < first) {
+			first = at
+		}
+	}
+	if first < 0 {
+		return said, false
+	}
+	return said[first+2:], true
+}
+
+// retitled is o, was as --set has changed it, with the description csv
+// wrote of it led by the title it has now: --set title.text drew one
+// title, and the image's text said the one before it (t574). A
+// description of one's own, or one --set gives, stays.
+func retitled(o, was obj) obj {
+	title := func(o obj) string {
+		text, _ := keyOf(objOf(keyOf(o, "title")), "text").(string)
+		return text
+	}
+	label := func(o obj) obj { return objOf(keyOf(objOf(keyOf(o, "aria")), "label")) }
+	said, _ := keyOf(label(o), "description").(string)
+	words, wrote := csvWords(said)
+	if !wrote || title(o) == title(was) || said != keyOf(label(was), "description") {
+		return o
+	}
+	return setKey(o, "aria", setKey(objOf(keyOf(o, "aria")), "label", setKey(label(o), "description", ledByTitle(title(o), words))))
+}
+
 // csvDescribed is an option's aria, v, without its description where csv
 // wrote it, as one of altLeads then " of " (Line chart of ...): nil
 // where that leaves nothing in it but enabled, and false where it was
@@ -666,10 +703,7 @@ func csvDescribed(v any) (any, bool) {
 	aria, _ := v.(obj)
 	label, _ := keyOf(aria, "label").(obj)
 	said, _ := keyOf(label, "description").(string)
-	// After a title it led with (ledByTitle): Sales 2026. Line chart of ...
-	if !slices.ContainsFunc(altLeads, func(lead string) bool {
-		return strings.HasPrefix(said, lead+" of ") || strings.Contains(said, ". "+lead+" of ")
-	}) {
+	if _, wrote := csvWords(said); !wrote {
 		return v, true
 	}
 	aria = aria.without("label")

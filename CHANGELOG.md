@@ -253,6 +253,13 @@ notes, and will not publish a version without one (RELEASING.md).
   and take under 0.3. A body's file that is only sent on is not taken
   apart. And `csv` refuses a file of brackets millions deep, which ran it
   out of stack.
+- `render --html` and `csv --html` write each image's text from the option
+  that was sent, not from the file it was read from: `--set
+  title.text=New` wrote an alt of the old title, and a CSV's image had
+  none of `--title`'s. A description csv wrote is led by the title
+  `--set` gives. An image's name is written as a URL: with a space in
+  it, readers in the dark theme were shown the light image, and a `#` or
+  a `?` broke any image.
 
 ## [0.4.12] - 2026-12-23
 
