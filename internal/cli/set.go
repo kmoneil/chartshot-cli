@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,7 +39,8 @@ type setting struct {
 }
 
 // pathStep is one step of a path: a key of an object, or of a list an
-// index, every entry, or the entries of a name.
+// index, every entry, or the entries of a name. An index in brackets has
+// its text in key too, which may be an entry's name (asMeant).
 type pathStep struct {
 	kind stepKind
 	key  string
@@ -72,7 +74,7 @@ func (s pathStep) String() string {
 func parseSets(given setFlag) ([]setting, string) {
 	var sets []setting
 	for _, g := range given {
-		path, value, ok := strings.Cut(g, "=")
+		path, value, ok := cutSetting(g)
 		if !ok || path == "" {
 			return nil, fmt.Sprintf("--set takes PATH=VALUE, as title.text=Sales or series.0.smooth=true, and was given `%s`", g)
 		}
@@ -83,6 +85,44 @@ func parseSets(given setFlag) ([]setting, string) {
 		sets = append(sets, setting{steps: steps, value: setValue(value)})
 	}
 	return sets, ""
+}
+
+// closing is where the ] is that closes the [ s begins with, a name's own
+// brackets passed over (series[p95 [ms]]), or -1.
+func closing(s string) int {
+	depth := 0
+	for i := range len(s) {
+		switch s[i] {
+		case '[':
+			depth++
+		case ']':
+			if depth--; depth == 0 {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// cutSetting is a --set's path and its value, cut at its first = that is
+// not in the path's brackets, where a name may have one: series[a=b].x=5
+// was cut at the name's (t580).
+func cutSetting(g string) (path, value string, ok bool) {
+	at := 0
+	for at < len(g) && g[at] != '=' {
+		if g[at] == '[' {
+			end := closing(g[at:])
+			if end < 0 {
+				return strings.Cut(g, "=")
+			}
+			at += end
+		}
+		at++
+	}
+	if at >= len(g) {
+		return g, "", false
+	}
+	return g[:at], g[at+1:], true
 }
 
 // parsePath is a path's steps: keys divided by dots, a number after a
@@ -99,7 +139,7 @@ func parsePath(path string) ([]pathStep, string) {
 			}
 			rest = rest[1:]
 		case '[':
-			end := strings.IndexByte(rest, ']')
+			end := closing(rest)
 			if end < 0 {
 				return nil, "a [ in the path is not closed"
 			}
@@ -112,7 +152,7 @@ func parsePath(path string) ([]pathStep, string) {
 			case in == "":
 				steps = append(steps, pathStep{kind: stepEach})
 			case err == nil && n >= 0:
-				steps = append(steps, pathStep{kind: stepIndex, n: n})
+				steps = append(steps, pathStep{kind: stepIndex, n: n, key: in})
 			default:
 				steps = append(steps, pathStep{kind: stepNamed, key: in})
 			}
@@ -198,6 +238,10 @@ func putAt(v any, steps []pathStep, value any, at string) (any, string) {
 	if !isList {
 		return nil, fmt.Sprintf("%s is %s, and %s takes an entry of a list", shownAt(at), aKind(v), s.String())
 	}
+	s, bad := s.asMeant(list, at)
+	if bad != "" {
+		return nil, bad
+	}
 	out := make([]any, len(list))
 	copy(out, list)
 	var hit int
@@ -221,11 +265,35 @@ func putAt(v any, steps []pathStep, value any, at string) (any, string) {
 	case hit > 0:
 		return out, ""
 	case s.kind == stepIndex:
-		return nil, fmt.Sprintf("%s has %d, numbered from 0, and none numbered %d", shownAt(at), len(list), s.n)
+		or := ""
+		if s.key != "" && slices.ContainsFunc(list, func(e any) bool { return nameOf(e) != "" }) {
+			or = " or named that" + namesIn(list)
+		}
+		return nil, fmt.Sprintf("%s has %d, numbered from 0, and none numbered %d%s", shownAt(at), len(list), s.n, or)
 	case s.kind == stepNamed:
 		return nil, fmt.Sprintf("%s has no entry named `%s`%s", shownAt(at), s.key, namesIn(list))
 	}
 	return nil, shownAt(at) + " is an empty list"
+}
+
+// asMeant is s as a step into list, at at: a number in brackets is the
+// index it says, or the name of an entry where the list is too short for
+// it, series[2024]; and where it is one entry's place and another's name
+// it is refused with both, since the wrong one of series named 1, 2 and 3
+// was set and nothing said (t580). After a dot a number is an index alone.
+func (s pathStep) asMeant(list []any, at string) (pathStep, string) {
+	if s.kind != stepIndex || s.key == "" {
+		return s, ""
+	}
+	named := slices.IndexFunc(list, func(e any) bool { return nameOf(e) == s.key })
+	switch {
+	case named < 0 || named == s.n:
+		return s, ""
+	case s.n >= len(list):
+		return pathStep{kind: stepNamed, key: s.key}, ""
+	}
+	return s, fmt.Sprintf("%s%s is the entry numbered %d from 0, `%s`, and the one named `%s`, numbered %d: %s.%d or %s.%d says which",
+		at, s, s.n, nameOf(list[s.n]), s.key, named, at, s.n, at, named)
 }
 
 // putKey is putAt of a key's step: into an object, or one made for it

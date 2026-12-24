@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -53,6 +54,44 @@ func TestSetValueIsJSONOrText(t *testing.T) {
 		if r := csvIn(setCSV, "--set", given); r.code != 0 || !strings.Contains(r.stdout, want) {
 			t.Errorf("--set %s: want %s in\n%s%s", given, want, r.stdout, r.stderr)
 		}
+	}
+}
+
+// A number in brackets is a place in the list, or a series' name where it
+// is no place; and where it is one's place and another's name, neither is
+// taken for the other (t580). A name may have brackets and an = in it.
+func TestSetOfASeriesNamedByANumber(t *testing.T) {
+	const quarters, years = "q,1,2,3\na,5,6,7\nb,8,9,1\n", "m,2023,2024,2025\na,5,6,7\nb,8,9,1\n"
+	for _, tc := range []struct{ csv, given, named string }{
+		{quarters, "series.2.id=here", "3"},
+		{quarters, "series.1.id=here", "2"},
+		{quarters, "series[3].id=here", "3"},
+		{quarters, "series[0].id=here", "1"},
+		{years, "series[2024].id=here", "2024"},
+		{years, "series[2].id=here", "2025"},
+		{"q,0,1\na,5,6\nb,8,9\n", "series[1].id=here", "1"},
+		{"q,a=b,c [ms]\na,5,6\nb,8,9\n", "series[a=b].id=here", "a=b"},
+		{"q,a=b,c [ms]\na,5,6\nb,8,9\n", "series[c [ms]].id=here", "c [ms]"},
+	} {
+		r := csvIn(tc.csv, "--type", "line", "--set", tc.given)
+		var o struct {
+			Series []struct{ Name, ID string }
+		}
+		if err := json.Unmarshal([]byte(r.stdout), &o); err != nil || r.code != 0 {
+			t.Errorf("--set %s: %v, %+v", tc.given, err, r)
+		}
+		for _, s := range o.Series {
+			if (s.ID == "here") != (s.Name == tc.named) {
+				t.Errorf("--set %s: %+v, want it on %s alone", tc.given, o.Series, tc.named)
+			}
+		}
+	}
+	r := csvIn(quarters, "--type", "line", "--set", "series[2].color=red")
+	if want := "series[2] is the entry numbered 2 from 0, `3`, and the one named `2`, numbered 1: series.2 or series.1 says which"; r.code != exitUsage || !strings.Contains(r.stderr, want) {
+		t.Errorf("want %s: %+v", want, r)
+	}
+	if r := csvIn(years, "--type", "line", "--set", "series[2026].x=1"); r.code != exitUsage || !strings.Contains(r.stderr, "series has 3, numbered from 0, and none numbered 2026 or named that: its names are 2023, 2024 and 2025") {
+		t.Errorf("%+v", r)
 	}
 }
 

@@ -285,6 +285,11 @@ notes, and will not publish a version without one (RELEASING.md).
 - `url` of a diagram, with no key and the day's or the minute's drawings
   spent, asks as often as `--no-retry` or its three tries say, where it
   asked and waited twice over.
+- `--set 'series[2].color=red'` is refused where 2 is one series' place
+  and another's name, each said with how to name it (`series.2` is always
+  the place), where it coloured the one numbered 2; and `series[2024]` is
+  the series of that name where there are not so many. A name in brackets
+  may hold an `=` or brackets of its own.
 
 ## [0.4.12] - 2026-12-23
 
