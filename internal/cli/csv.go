@@ -736,7 +736,7 @@ var csvCommand = Command{
 		spread := fs.String("spread", "", "with --mean, draw the `SPREAD` of the rows put into each one about it, as --low-high draws theirs: sd a standard deviation either side, se its standard error, ci its 95% confidence interval")
 		points := fs.Bool("points", false, "with --mean or --median, draw each row put into one as a dot over it, of one column")
 		withN := fs.Bool("n", false, "with --mean, write under each name along x how many rows its mean is of: n = 12")
-		rebase := fs.Float64("rebase", 0, "draw each column but x as an index from `N` at its first number, the oldest where x holds dates: 100 for two prices compared from one start")
+		rebase := fs.Float64("rebase", 0, "draw each column but x as an index from `N` at its first number drawn, the oldest where x holds dates: 100 for two prices compared from one start")
 		drawdown := fs.Bool("drawdown", false, "draw each column as how far it lies under its highest so far along x, in percent: a price's fall from its peak")
 		change := fs.Bool("change", false, "draw each column as each row's change from the row before along x, in percent, as bars: a month's return from month-end prices (--every month --last); the first row has none")
 		var scales listFlag
@@ -2250,7 +2250,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind)})...)
 	// Said here, of the file's own cells: --every's table of periods keeps
 	// their numbers and units, and not how else they were written.
-	if note := t.unitNote(ys, kind, split); note != "" && ratios == nil && ask.unit == "" {
+	if note := t.unitNote(ys, kind, split); note != "" && ratios == nil && ask.unit == "" && ask.rebase == 0 {
 		readNotes = append(readNotes, note)
 	}
 	readNotes = append(readNotes, t.localeNote(ys, kind, ask.carried(0).locale != "")...)
@@ -2268,7 +2268,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 	if note := t.repeatNote(xi, xKind, kind); note != "" {
 		rowNotes = append(rowNotes, note)
 	}
-	t, ys, group, more, bad := t.derived(xi, ys, xKind, ratios, group, ask)
+	t, ys, group, more, bad := t.derived(xi, ys, xKind, ratios, group, plan, ask)
 	if bad != nil {
 		return *bad
 	}

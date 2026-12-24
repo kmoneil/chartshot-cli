@@ -73,6 +73,12 @@ func (t *csvTable) workedAlong(ask csvAsk) (*csvTable, csvAsk, *report.Report) {
 		return nil, ask, bad
 	}
 	notes = append(notes, more...)
+	if ask.rebase != 0 {
+		var said []string
+		t, said = t.rebased(xi, ys, ask, nil)
+		unit = ""
+		notes = append(notes, said...)
+	}
 	if ask.change {
 		var said string
 		t, said = t.changed(xi, ys, false)
@@ -90,6 +96,9 @@ func (t *csvTable) workedAlong(ask csvAsk) (*csvTable, csvAsk, *report.Report) {
 	out.rows = make([][]string, len(from))
 	for r, row := range from {
 		out.rows[r] = []string{row[xi], row[ys[0]]}
+		if ask.rebase != 0 {
+			out.rows[r][1] = t.added(ys[0], []int{len(t.rows) - len(from) + r})
+		}
 		if ask.change && row[ys[0]] != "" {
 			out.rows[r][1] += "%"
 		}

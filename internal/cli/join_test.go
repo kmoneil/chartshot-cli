@@ -70,8 +70,8 @@ func TestCSVJoinsASecondFileOnX(t *testing.T) {
 	}
 	// What the rest does, it does to the table of both.
 	r = csvIn(us, "--join", "de.csv", "--rebase", "100", "--since", "2026-01-05")
-	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 0, "data", 0, 1)) + jsonOf(path(t, chartOf(optionOf(t, r)), "series", 1, "data", 0, 1)); got != `104.761904761905166.666666666667` {
-		t.Errorf("each an index from its first, drawn from the 5th: %s\n%s", got, r.stderr)
+	if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", 0, "data", 0, 1)) + jsonOf(path(t, chartOf(optionOf(t, r)), "series", 1, "data", 0, 1)); got != "100100" {
+		t.Errorf("each an index from its first drawn, the 5th's: %s\n%s", got, r.stderr)
 	}
 }
 

@@ -440,12 +440,14 @@ func (t *csvTable) mark(i int) rune {
 func (t *csvTable) cell(i int, s string) (v float64, gap, ok bool) {
 	v, gap, ok = t.fileCell(i, s)
 	if s := t.scaleOf(i); s != 0 && ok && !gap {
-		// To the places the two are written to: 0.1 times 3 is 0.3,
-		// where a float's is 0.30000000000000004.
-		v = roundTo(v*s, min(placesOf(v)+placesOf(s), 12))
+		v = times(v, s)
 	}
 	return v, gap, ok
 }
+
+// times is v times by, to the places the two are written to: 0.1 times 3
+// is 0.3, where a float's is 0.30000000000000004.
+func times(v, by float64) float64 { return roundTo(v*by, min(placesOf(v)+placesOf(by), 12)) }
 
 // fileCell is cell's number as the file writes it, before --scale's
 // factor: what a note about the file quotes (totalNotes).

@@ -45,6 +45,13 @@ notes, and will not publish a version without one (RELEASING.md).
   once, and in a file with decimal commas 5,125 and 4,873 averaged to
   4999. A replicate with nothing in it is left out of its mean and said;
   after a number, it left a gap. `--share`'s percents are not scaled.
+- `chartshot csv --rebase 100` starts each series at 100 where it is
+  drawn from: after `--since`, `--by`, `--every` and `--ratio`, where it
+  started from the file's first row, one factor for every ticker of a
+  long table. A `--limit` column takes its series' factor, a candle its
+  close's, and a band or whisker is multiplied with its line; each had a
+  factor of its own. `--top` into Other, and types with no first along
+  x (`sankey`, `treemap`, `parallel`, `roc`), are refused.
 
 ## [0.4.12] - 2026-12-23
 

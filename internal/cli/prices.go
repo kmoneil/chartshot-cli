@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -25,6 +26,8 @@ func (a csvAsk) pricesMistake() string {
 		return fmt.Sprintf("--rebase takes the number each column starts at, 100 for an index, and was given %s", formatNumber(a.rebase))
 	case a.rebase != 0 && a.scale != "":
 		return "--rebase multiplies each column so it starts at its number, and --scale by a factor of its own: give one"
+	case a.rebase != 0 && slices.Contains([]string{"sankey", dependencyKind, rocKind, prKind, parallelKind, "treemap", "likert"}, a.kind):
+		return fmt.Sprintf("--rebase draws each column as an index from its first number along x, and --type %s has none", a.kind)
 	case a.last && a.every != "" && (a.mean || a.count || a.sum):
 		return "--last takes each period's last row, and --mean, --median, --sum and --count put its rows into one otherwise: give one"
 	case a.drawdown && a.rolling > 0:
@@ -186,48 +189,127 @@ func (a csvAsk) periodHow() string {
 	return a.averaging()
 }
 
-// rebased is t with each column of numbers but x multiplied so that its
-// first number, the oldest where x holds dates, reads base (--rebase),
-// and a note of it: two prices compared from one start took a factor
-// each, base over the first, worked out by hand and given --scale. The
+// indexed is t as --rebase leaves its columns ys (rebased), t itself
+// without it, or the report of --top beside it, which adds series up.
+func (t *csvTable) indexed(xi int, ys []int, plan *target, ask csvAsk) (*csvTable, []string, *report.Report) {
+	switch {
+	case ask.rebase == 0:
+		return t, nil, nil
+	case ask.top > 0 && len(ys) > 1:
+		return nil, nil, csvUsage("--rebase draws each series as an index from a start of its own, and --top adds the smallest into Other, whose indexes do not add up: leave one out")
+	}
+	t, notes := t.rebased(xi, ys, ask, t.indexedBy(ys, plan, ask))
+	return t, notes, nil
+}
+
+// rebased is t with each of the columns ys, as drawn, multiplied so that
+// its first number along x reads base (--rebase), and what is said of
+// it: two prices compared from one start took a factor each, base over
+// the first, worked out by hand and given --scale. The first is that of
+// the first row drawn, past the rows --rolling's means take in before
+// --since: worked out on the file's own columns, before --since, --by and
+// --every, an index said to start at 100 started at 250 (t536). follows
+// is the columns that take another's factor, -1 for none (indexedBy). The
+// ends of a band and the dots about a column are multiplied with it. The
 // unit its cells were written in is taken off, an index having none. A
 // column whose first number is 0 is left as it is, and said.
-func (t *csvTable) rebased(xi int, base float64) ([]string, *report.Report) {
-	order := make([]int, len(t.rows))
-	for r := range order {
-		order[r] = r
-	}
-	if t.xKind(xi) == "dates" {
-		stamps := t.stamps(xi)
-		slices.SortStableFunc(order, func(a, b int) int { return stamps[a].Compare(stamps[b]) })
-	}
+func (t *csvTable) rebased(xi int, ys []int, ask csvAsk, follows map[int]int) (*csvTable, []string) {
+	out := *t
+	out.numbers = slices.Clone(t.numbers)
+	from := t.leading(xi, ask)
 	var done, zero []string
-	for i := range t.numbers {
-		if i == xi || !t.numeric(i) {
+	for _, i := range ys {
+		by, other := follows[i]
+		if !other {
+			by = i
+		}
+		if by < 0 {
 			continue
 		}
-		at := slices.IndexFunc(order, func(r int) bool { _, gap, ok := t.cell(i, t.rows[r][i]); return ok && !gap })
+		at := slices.IndexFunc(t.rows[from:], func(row []string) bool { _, gap, ok := t.cell(by, row[by]); return ok && !gap })
 		if at < 0 {
 			continue
 		}
-		first, _, _ := t.cell(i, t.rows[order[at]][i])
+		first, _, _ := t.cell(by, t.rows[from+at][by])
 		if first == 0 {
-			zero = append(zero, t.header[i])
+			if !other {
+				zero = append(zero, t.header[i])
+			}
 			continue
 		}
-		t.numbers[i].scale = base / first
-		t.numbers[i].currencies, t.numbers[i].percent, t.numbers[i].before = nil, false, false
-		done = append(done, t.header[i])
+		factor := ask.rebase / first
+		n := &out.numbers[i]
+		n.scale = cmp.Or(n.scale, 1) * factor
+		n.currencies, n.percent, n.before = nil, false, false
+		out.bandsTimes(t.header[i], factor)
+		if !other {
+			done = append(done, t.header[i])
+		}
 	}
 	var notes []string
 	if len(done) > 0 {
 		notes = append(notes, fmt.Sprintf("%s %s drawn as an index from %s at %s first number (--rebase)",
-			listed(firstFew(done, 6)), plural(len(done), "is", "are"), formatNumber(base), plural(len(done), "its", "their")))
+			listed(firstFew(done, 6)), plural(len(done), "is", "are"), formatNumber(ask.rebase), plural(len(done), "its", "their")))
 	}
 	if len(zero) > 0 {
 		notes = append(notes, doubt(fmt.Sprintf("%s %s 0 first, and no index starts from it: drawn as %s", listed(zero), plural(len(zero), "is", "are"), plural(len(zero), "it is", "they are"))))
 	}
-	return notes, nil
+	return &out, notes
+}
+
+// indexedBy is the columns of ys that take another's factor in an index,
+// by the column whose it is: a target's or a limit's its series', which
+// it is read against, and a candle's open, high and low its close's, or
+// each would start at the one number; and -1 for a candle's volume,
+// which is no price.
+func (t *csvTable) indexedBy(ys []int, plan *target, ask csvAsk) map[int]int {
+	follows := map[int]int{}
+	if plan != nil && plan.column && len(ys) == 2 {
+		follows[ys[1]] = ys[0]
+	}
+	if ask.kind != "candlestick" {
+		return follows
+	}
+	p := csvPlot{t: t, ys: ys, yGiven: ask.y != "", yOrder: splitNames(ask.y)}
+	if p.ys = p.candleColumns(); !p.candlesFound() {
+		return follows
+	}
+	for _, i := range p.ys[:3] {
+		follows[i] = p.ys[3]
+	}
+	for _, i := range p.ys[4:] {
+		follows[i] = -1
+	}
+	return follows
+}
+
+// bandsTimes multiplies by factor what t keeps beside the column headed
+// name, each in maps of its own: the lowest and highest of its rows, the
+// rows themselves, and --low's and --high's, which are of the one drawn.
+func (t *csvTable) bandsTimes(name string, factor float64) {
+	ends := func(of map[string][2]float64) map[string][2]float64 {
+		out := make(map[string][2]float64, len(of))
+		for x, e := range of {
+			out[x] = [2]float64{times(e[0], factor), times(e[1], factor)}
+		}
+		return out
+	}
+	if of, ok := t.lowHigh[name]; ok {
+		t.lowHigh = maps.Clone(t.lowHigh)
+		t.lowHigh[name] = ends(of)
+	}
+	if of, ok := t.each[name]; ok {
+		t.each = maps.Clone(t.each)
+		t.each[name] = make(map[string][]float64, len(of))
+		for x, values := range of {
+			for _, v := range values {
+				t.each[name][x] = append(t.each[name][x], times(v, factor))
+			}
+		}
+	}
+	if t.interval != nil {
+		t.interval = ends(t.interval)
+	}
 }
 
 // drawnDown is t with each of the columns ys as how far it lies under
