@@ -282,6 +282,9 @@ notes, and will not publish a version without one (RELEASING.md).
   `csv --columns` and `--print`) write out a control character in a
   header, a file's name or the server's words, as stderr does; and a
   header of two lines is on one there.
+- `url` of a diagram, with no key and the day's or the minute's drawings
+  spent, asks as often as `--no-retry` or its three tries say, where it
+  asked and waited twice over.
 
 ## [0.4.12] - 2026-12-23
 

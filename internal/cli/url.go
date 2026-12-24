@@ -398,7 +398,7 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 		// once, so that a link printed is one that draws, and its size
 		// is known.
 		if format != "txt" {
-			a, err := asOpened(ctx, c, r)
+			a, err := asOpened(ctx, c, r, !keyless(inv, c.BaseURL))
 			if err != nil {
 				return diagramFailure(err, c.BaseURL, input)
 			}
@@ -448,15 +448,15 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 // key, as a reader's browser asks for it, and so with the mark a key's
 // plan may leave off, a strip under it. Measured with the key, url
 // --html said 450 by 259 of a link drawn 450 by 277 (t280). Where this
-// machine's own keyless quota is spent, the key's drawing is measured: a
-// reader's quota is their own. The anonymous plan's limits are not told
-// to OnRateLimits, which keeps the key's.
-func asOpened(ctx context.Context, c *api.Client, r api.DiagramRequest) (*api.DiagramAnswer, error) {
-	keyless := *c
-	keyless.Authorize, keyless.OnRateLimits = nil, nil
-	a, err := keyless.RenderDiagram(ctx, r)
+// machine's own keyless quota is spent, the key's drawing is measured,
+// where hasKey: a reader's quota is their own. The anonymous plan's limits
+// are not told to OnRateLimits, which keeps the key's.
+func asOpened(ctx context.Context, c *api.Client, r api.DiagramRequest, hasKey bool) (*api.DiagramAnswer, error) {
+	reader := *c
+	reader.Authorize, reader.OnRateLimits = nil, nil
+	a, err := reader.RenderDiagram(ctx, r)
 	var p *api.Problem
-	if errors.As(err, &p) && p.Status == http.StatusTooManyRequests && c.Authorize != nil {
+	if errors.As(err, &p) && p.Status == http.StatusTooManyRequests && hasKey {
 		return c.RenderDiagram(ctx, r)
 	}
 	return a, err

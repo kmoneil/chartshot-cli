@@ -273,4 +273,11 @@ func TestURLMeasuresADiagramAsItsLinkDraws(t *testing.T) {
 		len(auths) != 3 || auths[1] != "/v1/diagram " || auths[2] != "/v1/diagram Bearer "+testKey {
 		t.Errorf("a spent quota: %+v; %q", r, auths)
 	}
+	// With no key there is no second way to ask: each try is waited for,
+	// and all of them went out twice (t579).
+	delete(env, cred.EnvKey)
+	auths = nil
+	if r := runEnv(env, "url", "hello.mmd", "--html", "--no-retry"); r.code != exitcode.Limit.Int() || r.stdout != "" || len(auths) != 2 {
+		t.Errorf("a spent quota and no key: %+v; %q", r, auths)
+	}
 }
