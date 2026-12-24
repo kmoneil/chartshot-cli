@@ -6,6 +6,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/kmoneil/chartshot-cli/internal/report"
@@ -198,8 +199,7 @@ func (t *csvTable) indexed(xi int, ys []int, plan *target, ask csvAsk) (*csvTabl
 	case ask.top > 0 && len(ys) > 1:
 		return nil, nil, csvUsage("--rebase draws each series as an index from a start of its own, and --top adds the smallest into Other, whose indexes do not add up: leave one out")
 	}
-	t, notes := t.rebased(xi, ys, ask, t.indexedBy(ys, plan, ask))
-	return t, notes, nil
+	return t.rebased(xi, ys, ask, t.indexedBy(ys, plan, ask))
 }
 
 // rebased is t with each of the columns ys, as drawn, multiplied so that
@@ -214,7 +214,7 @@ func (t *csvTable) indexed(xi int, ys []int, plan *target, ask csvAsk) (*csvTabl
 // unit its cells were written in is taken off, an index having none. A
 // column whose first number is 0 or less is left as it is, and said: from
 // -5, an index of 100 drew a rise as a fall (t537).
-func (t *csvTable) rebased(xi int, ys []int, ask csvAsk, follows map[int]int) (*csvTable, []string) {
+func (t *csvTable) rebased(xi int, ys []int, ask csvAsk, follows map[int]int) (*csvTable, []string, *report.Report) {
 	out := *t
 	out.numbers = slices.Clone(t.numbers)
 	from := t.leading(xi, ask)
@@ -242,7 +242,13 @@ func (t *csvTable) rebased(xi int, ys []int, ask csvAsk, follows map[int]int) (*
 		n := &out.numbers[i]
 		n.scale = cmp.Or(n.scale, 1) * factor
 		n.currencies, n.percent, n.before = nil, false, false
-		out.bandsTimes(t.header[i], factor)
+		how := fmt.Sprintf("as an index from %s at %s", formatNumber(ask.rebase), strconv.FormatFloat(first, 'g', -1, 64))
+		if bad := out.outgrown(i, how); bad != nil {
+			return nil, nil, bad
+		}
+		if !out.bandsTimes(t.header[i], factor) {
+			return nil, nil, t.tooLarge(-1, fmt.Sprintf("the numbers about %s, %s, are", t.header[i], how))
+		}
 		if !other {
 			done = append(done, t.header[i])
 		}
@@ -255,7 +261,7 @@ func (t *csvTable) rebased(xi int, ys []int, ask csvAsk, follows map[int]int) (*
 	if len(zero) > 0 {
 		notes = append(notes, doubt(fmt.Sprintf("%s %s 0 or less first, and no index starts from it: drawn as %s", listed(zero), plural(len(zero), "is", "are"), plural(len(zero), "it is", "they are"))))
 	}
-	return &out, notes
+	return &out, notes, nil
 }
 
 // indexedBy is the columns of ys that take another's factor in an index,
@@ -287,11 +293,18 @@ func (t *csvTable) indexedBy(ys []int, plan *target, ask csvAsk) map[int]int {
 // bandsTimes multiplies by factor what t keeps beside the column headed
 // name, each in maps of its own: the lowest and highest of its rows, the
 // rows themselves, and --low's and --high's, which are of the one drawn.
-func (t *csvTable) bandsTimes(name string, factor float64) {
+// It is false where one is then past the largest number there is.
+func (t *csvTable) bandsTimes(name string, factor float64) bool {
+	held := true
+	by := func(v float64) float64 {
+		v = times(v, factor)
+		held = held && !math.IsInf(v, 0) && !math.IsNaN(v)
+		return v
+	}
 	ends := func(of map[string][2]float64) map[string][2]float64 {
 		out := make(map[string][2]float64, len(of))
 		for x, e := range of {
-			out[x] = [2]float64{times(e[0], factor), times(e[1], factor)}
+			out[x] = [2]float64{by(e[0]), by(e[1])}
 		}
 		return out
 	}
@@ -304,13 +317,14 @@ func (t *csvTable) bandsTimes(name string, factor float64) {
 		t.each[name] = make(map[string][]float64, len(of))
 		for x, values := range of {
 			for _, v := range values {
-				t.each[name][x] = append(t.each[name][x], times(v, factor))
+				t.each[name][x] = append(t.each[name][x], by(v))
 			}
 		}
 	}
 	if t.interval != nil {
 		t.interval = ends(t.interval)
 	}
+	return held
 }
 
 // drawnDown is t with each of the columns ys as how far it lies under

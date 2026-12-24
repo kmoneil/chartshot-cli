@@ -563,7 +563,7 @@ func TestPanelsRefuseWhatTheyCannotLayOut(t *testing.T) {
 		{[]string{"a.json"}, exitcode.Usage, "lays two charts or more side by side, and was given one, a.json: render draws one chart"},
 		{[]string{"-", "-"}, exitcode.Usage, "- is stdin, which is read once"},
 		{[]string{"a.json", "b.json", "--across", "-1"}, exitcode.Usage, "--across and --gap are counts"},
-		{[]string{"a.json", "b.json", "-w", "8"}, exitcode.Usage, "-w is the figure's size in pixels, 16 to 8192, and was given 8"},
+		{[]string{"a.json", "b.json", "-w", "8"}, exitcode.Usage, "-w is the image's size in pixels, 16 to 8192, and was given 8"},
 		{[]string{"a.json", "b.json", "-o", "a.json"}, exitcode.Usage, "-o a.json is an option it reads, and would be overwritten"},
 		{[]string{"a.json", "b.json", "-w", "300"}, exitcode.Usage, "each panel would be 150 by 400, and a chart needs 160 by 120: give fewer --across, or a larger -w and -h"},
 		{[]string{"a.json", "b.json", "--across", "1", "-h", "200"}, exitcode.Usage, "each panel would be 600 by 100"},

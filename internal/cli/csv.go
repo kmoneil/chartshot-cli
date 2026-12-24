@@ -912,7 +912,7 @@ var csvCommand = Command{
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.changeMistake(), ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.colorsMistake(), ask.waterfallMistake(), ask.intervalMistake(), ask.spreadMistake(), ask.lowHighMistake(), ask.pricesMistake()); bad != "" {
+			if bad := cmp.Or(ask.set.sizeMistake(), ask.changeMistake(), ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.colorsMistake(), ask.waterfallMistake(), ask.intervalMistake(), ask.spreadMistake(), ask.lowHighMistake(), ask.pricesMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep, setBad := setInReport(fromCSV(table, ask), sets)

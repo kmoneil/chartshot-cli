@@ -577,7 +577,7 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 	amount := func(v float64) string { return strings.Replace(unit, "{value}", grouped3(v, places, t.mark(vi)), 1) }
 	all := whole.total(totals)
 	if math.IsInf(all, 0) {
-		return *invalidCSV(fmt.Sprintf("%s's sizes add up past the largest number there is", t.shown), "write the sizes in a larger unit")
+		return *t.tooLarge(-1, "the sizes add up")
 	}
 	parents := whole.parents()
 	switch {

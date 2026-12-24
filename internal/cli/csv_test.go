@@ -2730,7 +2730,7 @@ func TestCSVDrawsATableOfFlowsAsASankey(t *testing.T) {
 	}{
 		{"a circle", "a,b,n\nA,B,1\nB,C,2\nC,A,3\n", nil, 3, "stdin's flows run in a circle, A to B to C to A, and a sankey's run one way"},
 		{"below nothing", "a,b,n\nA,B,-1\n", nil, 3, "stdin, line 2: n is -1, and a flow cannot be less than nothing"},
-		{"a sum past any number", "a,b,n\nA,B,1e308\nA,B,1e308\n", nil, 3, "stdin, line 3: the rows from A to B add up past the largest number there is"},
+		{"a sum past any number", "a,b,n\nA,B,1e308\nA,B,1e308\n", nil, 3, "stdin, line 3: the flows up to it add up past the largest number there is"},
 		{"no names to end at", "a,n,m\nA,1,2\n", nil, 3, "stdin has no column of names besides a for the flows to end at"},
 		{"no sizes", "a,b\nA,B\n", nil, 3, "stdin has no column of numbers besides a"},
 		{"no flow", "a,b,n\nA,A,1\nB,,2\n", nil, 3, "stdin has no row with a name in a, another in b and a size in n"},

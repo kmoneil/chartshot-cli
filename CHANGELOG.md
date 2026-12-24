@@ -214,6 +214,12 @@ notes, and will not publish a version without one (RELEASING.md).
   lines end with a carriage return alone is read, and of JSON with
   several lists the first of two columns or more is the table. A name of
   megabytes, a file with no line ends, is said by its start.
+- `chartshot csv` refuses a number it works out past the largest there
+  is, naming its row: `--scale` and `--rebase` over numbers near 1e308
+  wrote `+Inf` in the option, which is then no JSON, and a number tile
+  and a sankey's label read `+,Inf`. It refuses a `-w` or `-h` the server
+  would (16 to 8192 pixels): `-w 0` was written into the file, and
+  `-w 1e300in` as 9223372036854775807.
 
 ## [0.4.12] - 2026-12-23
 

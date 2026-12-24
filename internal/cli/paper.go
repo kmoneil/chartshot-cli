@@ -30,13 +30,19 @@ var paperUnits = []struct {
 	px   float64
 }{{"mm", 96 / 25.4}, {"cm", 96 / 2.54}, {"in", 96}, {"pt", 96.0 / 72}}
 
+// maxPixels is the most pixels -w or -h is read as: far past the side the
+// server draws, which it says itself (maxFigureSide), and short of where
+// a length is no number of them, 1e300in (t567).
+const maxPixels = 1_000_000
+
 // pixelsOf is s, -w's or -h's, in pixels, and the length on paper it
 // names as it is written (89mm), "" for pixels; false where it is
-// neither a whole number of pixels nor a length over 0.
+// neither a whole number of pixels over 0 nor a length over 0, or is of
+// more pixels than an image has (maxPixels).
 func pixelsOf(s string) (px int, length string, ok bool) {
 	t := strings.ToLower(strings.TrimSpace(s))
 	if n, err := strconv.Atoi(strings.TrimSuffix(t, "px")); err == nil {
-		return n, "", true
+		return n, "", n > 0 && n <= maxPixels
 	}
 	for _, u := range paperUnits {
 		num, found := strings.CutSuffix(t, u.name)
@@ -44,7 +50,7 @@ func pixelsOf(s string) (px int, length string, ok bool) {
 			continue
 		}
 		f, err := strconv.ParseFloat(strings.TrimSpace(num), 64)
-		if err != nil || !(f > 0) || math.IsInf(f, 0) {
+		if err != nil || !(f > 0) || f*u.px > maxPixels {
 			return 0, "", false
 		}
 		return max(1, int(math.Round(f*u.px))), strconv.FormatFloat(f, 'g', -1, 64) + u.name, true

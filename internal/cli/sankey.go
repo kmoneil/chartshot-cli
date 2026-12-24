@@ -201,7 +201,7 @@ func (t *csvTable) sankeyColumns(xi int, ask csvAsk) (ti, vi int, leftOut []repo
 // having no size or a name missing. A size below nothing is refused.
 func (t *csvTable) flows(xi, ti, vi int) ([]flow, []string, *report.Report) {
 	var flows []flow
-	gaps, nameless, same, joined := 0, 0, 0, 0
+	gaps, nameless, same, joined, all := 0, 0, 0, 0, 0.0
 	var joinedAt []string
 	for r, row := range t.rows {
 		from, to := strings.TrimSpace(row[xi]), strings.TrimSpace(row[ti])
@@ -220,12 +220,13 @@ func (t *csvTable) flows(xi, ti, vi int) ([]flow, []string, *report.Report) {
 			same++
 			continue
 		}
+		// What flows through a name is written with it, and what leaves
+		// the first in the description: neither is more than them all.
+		if all += v; math.IsInf(all, 0) {
+			return nil, nil, t.tooLarge(r, "the flows up to it add up")
+		}
 		if at := slices.IndexFunc(flows, func(f flow) bool { return f.from == from && f.to == to }); at >= 0 {
 			flows[at].value += v
-			if math.IsInf(flows[at].value, 0) {
-				return nil, nil, invalidCSV(fmt.Sprintf("%s, line %d: the rows from %s to %s add up past the largest number there is", t.shown, t.lines[r], from, to),
-					"write the sizes in a larger unit")
-			}
 			joined++
 			joinedAt = append(joinedAt, fmt.Sprintf("line %d, %s to %s", t.lines[r], from, to))
 			continue

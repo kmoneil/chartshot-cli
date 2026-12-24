@@ -44,6 +44,20 @@ type settings struct {
 	plays optInt
 }
 
+// sizeMistake is what is wrong with -w or -h in a file that carries them:
+// one the server refuses was written, and refused only when drawn.
+func (s settings) sizeMistake() string {
+	for _, side := range []struct {
+		name string
+		v    *int
+	}{{"-w", s.width.v}, {"-h", s.height.v}} {
+		if side.v != nil && (*side.v < 16 || *side.v > maxFigureSide) {
+			return fmt.Sprintf("%s is the image's size in pixels, 16 to %d, and was given %d", side.name, maxFigureSide, *side.v)
+		}
+	}
+	return ""
+}
+
 // bodyFields are the server's body's fields, as its POST /v1/chart
 // reads them.
 var bodyFields = []string{"option", "width", "height", "pixelRatio", "format", "theme", "background", "locale", "timeZone", "checkColors", "columns", "rows", "ascii", "plays"}

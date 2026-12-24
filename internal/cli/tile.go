@@ -240,6 +240,9 @@ func (p csvPlot) numberTiles(ask csvAsk, counted string, read []string, leftOut 
 		if n == 0 {
 			return *csvUsage("%s holds no numbers, and a number tile is of a column's: -y names the columns of numbers", written[c])
 		}
+		if math.IsInf(v, 0) {
+			return *p.t.tooLarge(-1, fmt.Sprintf("the %d rows of %s add up", n, written[c]))
+		}
 		values[c], ats[c], counts[c] = v, at, n
 		if len(p.ys) > 1 && math.Abs(v) >= shortFrom {
 			from = shortFromSet

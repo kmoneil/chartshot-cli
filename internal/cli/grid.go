@@ -75,7 +75,9 @@ func (t *csvTable) workedAlong(ask csvAsk) (*csvTable, csvAsk, *report.Report) {
 	notes = append(notes, more...)
 	if ask.rebase != 0 {
 		var said []string
-		t, said = t.rebased(xi, ys, ask, nil)
+		if t, said, bad = t.rebased(xi, ys, ask, nil); bad != nil {
+			return nil, ask, bad
+		}
 		unit = ""
 		notes = append(notes, said...)
 	}

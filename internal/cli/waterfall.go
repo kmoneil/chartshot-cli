@@ -75,11 +75,16 @@ func (p csvPlot) waterfallSteps() ([]fall, []string, *report.Report) {
 	t, xi, vi := p.t, p.xi, p.ys[0]
 	names := p.xNames()
 	var steps []fall
+	size := 0.0
 	for r, row := range t.rows {
 		v, gap, ok := t.cell(vi, row[vi])
 		if !ok || gap {
 			return nil, nil, invalidCSV(fmt.Sprintf("line %d, %s, has no amount in %s, and each of a waterfall's steps is a number up or down", t.lines[r], names[r], t.header[vi]),
 				"give the step its amount, 0 for none, or leave the row out")
+		}
+		// Where the steps end is a bar too, and never past all of them.
+		if size += math.Abs(v); math.IsInf(size, 0) {
+			return nil, nil, t.tooLarge(r, "the sizes of the steps up to it add up")
 		}
 		steps = append(steps, fall{name: names[r], v: v, whole: r == 0, row: row, line: t.lines[r]})
 	}

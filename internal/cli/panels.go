@@ -171,13 +171,8 @@ func (a panelAsk) mistake(files []string, out string) string {
 	if stdins > 1 {
 		return "- is stdin, which is read once: name the other options' files"
 	}
-	for _, s := range []struct {
-		name string
-		v    *int
-	}{{"-w", a.set.width.v}, {"-h", a.set.height.v}} {
-		if s.v != nil && (*s.v < 16 || *s.v > maxFigureSide) {
-			return fmt.Sprintf("%s is the figure's size in pixels, 16 to %d, and was given %d", s.name, maxFigureSide, *s.v)
-		}
+	if bad := a.set.sizeMistake(); bad != "" {
+		return bad
 	}
 	for _, f := range files {
 		if out != "" && out != "-" && f != "-" && sameFile(f, out) {

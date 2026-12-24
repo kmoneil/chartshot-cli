@@ -36,6 +36,14 @@ func (t *csvTable) prepared(xi int, ask csvAsk) (int, []string, *report.Report) 
 	if bad != nil {
 		return xi, nil, bad
 	}
+	for i, n := range t.numbers {
+		if n.scale == 0 {
+			continue
+		}
+		if bad := t.outgrown(i, "multiplied by "+formatNumber(n.scale)); bad != nil {
+			return xi, nil, bad
+		}
+	}
 	notes = append(spans, notes...)
 	notes = append(notes, t.unscaledUnits(ask.unit == "")...)
 	if xi, bad = t.intervalColumns(xi, ask); bad != nil {
@@ -104,6 +112,28 @@ func (t *csvTable) scaled(xi int, pairs string) ([]string, *report.Report) {
 		notes = append(notes, fmt.Sprintf("each column but %s is multiplied by %s (--scale)", but, formatNumber(every)))
 	}
 	return notes, nil
+}
+
+// outgrown is the refusal of column i where a cell of it, multiplied by
+// its factor, is past the largest number there is: +Inf was written in
+// the option, which is then no JSON (t567). how says what the factor is.
+func (t *csvTable) outgrown(i int, how string) *report.Report {
+	for r, row := range t.rows {
+		if v, gap, ok := t.cell(i, row[i]); ok && !gap && (math.IsInf(v, 0) || math.IsNaN(v)) {
+			return t.tooLarge(r, fmt.Sprintf("%s's %s, %s, is", t.header[i], cutCell(strings.TrimSpace(row[i])), how))
+		}
+	}
+	return nil
+}
+
+// tooLarge is the refusal of a number worked out at row r, which what
+// says, past the largest there is; r is -1 where it is of every row.
+func (t *csvTable) tooLarge(r int, what string) *report.Report {
+	at := t.shown
+	if r >= 0 && r < len(t.lines) {
+		at += fmt.Sprintf(", line %d", t.lines[r])
+	}
+	return invalidCSV(at+": "+what+" past the largest number there is", "write the numbers in a larger unit: --scale by less than 1 does")
 }
 
 // unscaledUnits takes the unit its cells are written in off each column
