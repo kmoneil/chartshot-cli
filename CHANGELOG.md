@@ -247,6 +247,12 @@ notes, and will not publish a version without one (RELEASING.md).
   40,000 rows 4.3 and under one. `--limit` on a line of names, `--low-high` under
   a limit, a treemap of one flat directory or of a very deep path, and
   the note that numbers want `--ranges` were the same.
+- A JSON object of many keys is read, and laid over or under another, in
+  time that grows as its keys do: 40,000 keys took 7 to 20 seconds with
+  `--set`, `--over`, `--style`, or as a body's file with no flag at all,
+  and take under 0.3. A body's file that is only sent on is not taken
+  apart. And `csv` refuses a file of brackets millions deep, which ran it
+  out of stack.
 
 ## [0.4.12] - 2026-12-23
 

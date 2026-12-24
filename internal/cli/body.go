@@ -63,11 +63,10 @@ func (s settings) sizeMistake() string {
 var bodyFields = []string{"option", "width", "height", "pixelRatio", "format", "theme", "background", "locale", "timeZone", "checkColors", "columns", "rows", "ascii", "plays"}
 
 // chartFile is a chart's file as read: its option as written, and where
-// the file is a body, the body in the order it is written and the
-// settings it carries.
+// the file is a body, the body as written and the settings it carries.
 type chartFile struct {
 	option []byte
-	body   obj
+	body   []byte
 	set    settings
 }
 
@@ -99,14 +98,10 @@ func asBody(data []byte, shown string) (chartFile, *report.Report) {
 		slices.Sort(unknown)
 		return chartFile{}, badBody(fmt.Sprintf("%s has an option, so it is read as the server's body, which has no %s", shown, listed(unknown)))
 	}
-	f := chartFile{option: bytes.TrimSpace(top["option"])}
+	f := chartFile{option: bytes.TrimSpace(top["option"]), body: data}
 	if bad := f.set.read(top, shown); bad != nil {
 		return chartFile{}, bad
 	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
-	v, _ := ordered(dec)
-	f.body, _ = v.(obj)
 	return f, nil
 }
 
@@ -264,7 +259,8 @@ func bodyText(option string, rest obj) string {
 
 // rest is a body's fields but its option, as written.
 func (f chartFile) rest() obj {
-	return f.body.without("option")
+	body, _ := orderedObject(f.body)
+	return body.without("option")
 }
 
 // inBody is rep with what it writes as the server's body, rest beside

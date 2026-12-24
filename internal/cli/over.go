@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -56,7 +57,7 @@ func readPart(ctx context.Context, inv *Invocation, flag, name string) (*overlay
 	if f.body != nil {
 		// Last month's file as csv --locale wrote it: its option is laid
 		// over, and its settings kept.
-		o, isObj := keyOf(f.body, "option").(obj)
+		o, isObj := orderedObject(f.option)
 		if !isObj {
 			rep := inv.usagef("%s %s is the server's body, and its option is not an object of an option's keys", flag, shownInput(name))
 			return nil, &rep
@@ -101,39 +102,83 @@ func (o *overlay) titled(title, subtitle string) (string, string, bool) {
 // order their keys are written (a key written twice is the last one, as
 // encoding/json reads it), and its numbers as written.
 func ordered(dec *json.Decoder) (any, error) {
-	tok, err := dec.Token()
+	return jsonWalk{dec: dec}.value(1)
+}
+
+// orderedAsWritten is ordered, of the JSON in data, with each list csv
+// wrote compact, no space after its commas, read as one: what format
+// writes back is then spaced as csv wrote it, a year of days still a
+// line.
+func orderedAsWritten(data []byte) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	return jsonWalk{dec, data}.value(1)
+}
+
+// jsonWalk reads the JSON dec does in order; where it is data's, with
+// the lists it holds that are written compact as such.
+type jsonWalk struct {
+	dec  *json.Decoder
+	data []byte
+}
+
+// deepestJSON is how many lists and objects deep a value is read, as
+// encoding/json has it, whose Token has no limit: 18 MB of [ alone ran
+// out of stack, which nothing recovers from (t573).
+const deepestJSON = 10000
+
+// value is the next value, a list or an object the depth'th in.
+func (w jsonWalk) value(depth int) (any, error) {
+	tok, err := w.dec.Token()
 	if err != nil {
 		return nil, err
 	}
-	switch tok {
-	case json.Delim('{'):
-		o := obj{}
-		for dec.More() {
-			k, err := dec.Token()
-			if err != nil {
-				return nil, err
-			}
-			v, err := ordered(dec)
-			if err != nil {
-				return nil, err
-			}
-			o = setKey(o, k.(string), v)
-		}
-		_, err = dec.Token()
-		return o, err
-	case json.Delim('['):
-		list := []any{}
-		for dec.More() {
-			v, err := ordered(dec)
-			if err != nil {
-				return nil, err
-			}
-			list = append(list, v)
-		}
-		_, err = dec.Token()
-		return list, err
+	delim, opens := tok.(json.Delim)
+	switch {
+	case !opens:
+		return tok, nil
+	case depth > deepestJSON:
+		return nil, errors.New("exceeded max depth")
+	case delim == '{':
+		return w.object(depth)
 	}
-	return tok, nil
+	return w.list(depth)
+}
+
+func (w jsonWalk) object(depth int) (any, error) {
+	o := keyed{o: obj{}}
+	for w.dec.More() {
+		k, err := w.dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		v, err := w.value(depth + 1)
+		if err != nil {
+			return nil, err
+		}
+		o.set(k.(string), v)
+	}
+	_, err := w.dec.Token()
+	return o.o, err
+}
+
+func (w jsonWalk) list(depth int) (any, error) {
+	list, tight := []any{}, false
+	for w.dec.More() {
+		v, err := w.value(depth + 1)
+		if err != nil {
+			return nil, err
+		}
+		if at := int(w.dec.InputOffset()); len(list) == 0 && at+1 < len(w.data) && w.data[at] == ',' {
+			tight = !strings.ContainsRune(" \t\r\n", rune(w.data[at+1]))
+		}
+		list = append(list, v)
+	}
+	_, err := w.dec.Token()
+	if tight {
+		return compact(list), err
+	}
+	return list, err
 }
 
 // laidOver is o with over's keys laid over it, and the notes that say
@@ -148,7 +193,7 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 	if over == nil {
 		return o, nil
 	}
-	o = slices.Clone(o)
+	out := keyedFrom(o)
 	var laid, kept []string
 	var sl seriesLaid
 	last := newLastData(o, over.option, ask)
@@ -159,13 +204,13 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 		}
 		switch e.k {
 		case "series":
-			v, sl = laySeries(keyOf(o, "series"), v, last, &kept)
+			v, sl = laySeries(out.get("series"), v, last, &kept)
 			laid = append(laid, sl.laid...)
 		case "title":
-			v = lay(keyOf(o, "title"), withoutAsked(v, ask), e.k, &kept)
+			v = lay(out.get("title"), withoutAsked(v, ask), e.k, &kept)
 			laid = append(laid, e.k)
 		case "graphic":
-			all := layGraphics(keyOf(o, "graphic"), v, &kept)
+			all := layGraphics(out.get("graphic"), v, &kept)
 			if len(all) == 0 {
 				continue
 			}
@@ -182,13 +227,13 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 			if v == nil {
 				continue
 			}
-			v = lay(keyOf(o, e.k), v, e.k, &kept)
+			v = lay(out.get(e.k), v, e.k, &kept)
 			laid = append(laid, e.k)
 		default:
-			v = lay(keyOf(o, e.k), v, e.k, &kept)
+			v = lay(out.get(e.k), v, e.k, &kept)
 			laid = append(laid, e.k)
 		}
-		o = setKey(o, e.k, v)
+		out.set(e.k, v)
 	}
 	kept = append(kept, last.left...)
 	var notes []string
@@ -210,7 +255,7 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 	if len(sl.renamed) > 0 {
 		notes = append(notes, fmt.Sprintf("%s's names are kept: %s", over.shown, listed(sl.renamed)))
 	}
-	return o, notes
+	return out.o, notes
 }
 
 // layGraphics is the file's graphics, over, beside csv's, was. The file's
@@ -355,15 +400,15 @@ func layObj(was any, over obj, path string, kept *[]string) any {
 	if !ok {
 		return over
 	}
-	w = slices.Clone(w)
+	out := keyedFrom(w)
 	for _, e := range over {
-		if e.k == "data" && axisKey(path) && keyOf(w, "data") != nil {
+		if e.k == "data" && axisKey(path) && out.get("data") != nil {
 			*kept = append(*kept, path+".data")
 			continue
 		}
-		w = setKey(w, e.k, lay(keyOf(w, e.k), e.v, path+"."+e.k, kept))
+		out.set(e.k, lay(out.get(e.k), e.v, path+"."+e.k, kept))
 	}
-	return w
+	return out.o
 }
 
 // layList is lay of a list: of objects, by place over a list or a lone
@@ -469,24 +514,25 @@ func laySeries(was, over any, last *lastData, kept *[]string) (any, seriesLaid) 
 // an end number, left out is said too.
 func layOneSeries(drawn, s obj, last *lastData, kept *[]string) (obj, bool, bool) {
 	numbers, endLeft := false, false
+	out := keyedFrom(drawn)
 	for _, k := range s {
 		if k.k == "data" || k.k == "links" {
 			numbers = true
 			continue
 		}
-		v := last.ofSeries(k.k, k.v, keyOf(drawn, k.k))
+		v := last.ofSeries(k.k, k.v, out.get(k.k))
 		if v == nil && k.v != nil {
 			continue
 		}
 		if k.k == "endLabel" {
-			v, endLeft = endOwn(keyOf(drawn, "endLabel"), v)
+			v, endLeft = endOwn(out.get("endLabel"), v)
 			if v == nil {
 				continue
 			}
 		}
-		drawn = setKey(drawn, k.k, lay(keyOf(drawn, k.k), v, "series."+k.k, kept))
+		out.set(k.k, lay(out.get(k.k), v, "series."+k.k, kept))
 	}
-	return drawn, numbers, endLeft
+	return out.o, numbers, endLeft
 }
 
 // seriesName is a series as a note names it: by its name, or its place.

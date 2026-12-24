@@ -1177,6 +1177,54 @@ func setKey(o obj, k string, v any) obj {
 	return append(o, kv{k, v})
 }
 
+// keyed is an object put together a key at a time, each found by its name
+// past the first few, where setKey copies the object and looks through it
+// for each: a file of 40,000 keys took 17 seconds to read (t573).
+type keyed struct {
+	o  obj
+	at map[string]int
+}
+
+// keyedFrom is o, copied, to set keys of.
+func keyedFrom(o obj) *keyed { return &keyed{o: slices.Clone(o)} }
+
+// place is the place of key k, or -1.
+func (e *keyed) place(k string) int {
+	if len(e.o) <= 16 {
+		return index(e.o, k)
+	}
+	if e.at == nil {
+		e.at = make(map[string]int, 2*len(e.o))
+		for n, f := range slices.Backward(e.o) {
+			e.at[f.k] = n
+		}
+	}
+	if at, ok := e.at[k]; ok {
+		return at
+	}
+	return -1
+}
+
+// get is the value of key k, or nil.
+func (e *keyed) get(k string) any {
+	if at := e.place(k); at >= 0 {
+		return e.o[at].v
+	}
+	return nil
+}
+
+// set sets key k to v: in its place, else added at the end.
+func (e *keyed) set(k string, v any) {
+	if at := e.place(k); at >= 0 {
+		e.o[at].v = v
+		return
+	}
+	if e.at != nil {
+		e.at[k] = len(e.o)
+	}
+	e.o = append(e.o, kv{k, v})
+}
+
 // eachPair is v, a markArea's data, with the first end of each pair put
 // through f: where a band's own name and colour are.
 func eachPair(v any, f func(obj) obj) any {

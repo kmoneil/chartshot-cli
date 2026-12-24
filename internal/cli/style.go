@@ -129,24 +129,24 @@ func keptKeys(f chartFile, style *overlay) (chartFile, []string) {
 		return f, nil
 	}
 	var kept []string
-	out := slices.Clone(o)
+	out := keyedFrom(o)
 	for _, e := range style.option {
-		own := keyOf(o, e.k)
+		own := out.get(e.k)
 		switch {
 		case e.k == "series":
 			if own != nil {
-				out = setKey(out, e.k, styledSeries(own, e.v, &kept))
+				out.set(e.k, styledSeries(own, e.v, &kept))
 			}
 		case e.k == "graphic":
-			out = setKey(out, e.k, styledGraphic(own, e.v, &kept))
+			out.set(e.k, styledGraphic(own, e.v, &kept))
 		case own != nil:
-			out = setKey(out, e.k, laidUnder(own, e.v, e.k, &kept))
+			out.set(e.k, laidUnder(own, e.v, e.k, &kept))
 		case styleAdds(e.k, e.v, o):
-			out = append(out, e)
+			out.set(e.k, e.v)
 		}
 	}
 	var b strings.Builder
-	writeJSON(&b, out)
+	writeJSON(&b, out.o)
 	f.option = []byte(b.String())
 	return f, kept
 }
@@ -203,15 +203,15 @@ func laidUnder(own, style any, path string, kept *[]string) any {
 func objectUnder(own any, style obj, path string, kept *[]string) any {
 	switch o := own.(type) {
 	case obj:
-		out := slices.Clone(o)
+		out := keyedFrom(o)
 		for _, e := range style {
-			if have := keyOf(o, e.k); have != nil {
-				out = setKey(out, e.k, laidUnder(have, e.v, path+"."+e.k, kept))
-			} else {
-				out = append(out, e)
+			v := e.v
+			if have := out.get(e.k); have != nil {
+				v = laidUnder(have, e.v, path+"."+e.k, kept)
 			}
+			out.set(e.k, v)
 		}
-		return out
+		return out.o
 	case []any:
 		if !slices.ContainsFunc(o, isObj) {
 			return nil

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -356,9 +355,7 @@ func setInText(text string, sets []setting) (out, option, bad string) {
 	if rep != nil {
 		return "", "", rep.Error.Detail
 	}
-	dec := json.NewDecoder(bytes.NewReader(f.option))
-	dec.UseNumber()
-	v, err := orderedAsWritten(dec, f.option)
+	v, err := orderedAsWritten(f.option)
 	o, isObj := v.(obj)
 	if err != nil || !isObj {
 		return text, string(f.option), ""
@@ -398,52 +395,4 @@ func setInReport(rep report.Report, sets []setting) (report.Report, string) {
 		rep.Files = files
 	}
 	return rep, ""
-}
-
-// orderedAsWritten is ordered, of the JSON in data that dec reads, with
-// each list csv wrote compact, no space after its commas, read as one:
-// what format writes back is then spaced as csv wrote it, a year of days
-// still a line.
-func orderedAsWritten(dec *json.Decoder, data []byte) (any, error) {
-	tok, err := dec.Token()
-	if err != nil {
-		return nil, err
-	}
-	switch tok {
-	case json.Delim('{'):
-		o := obj{}
-		for dec.More() {
-			k, err := dec.Token()
-			if err != nil {
-				return nil, err
-			}
-			v, err := orderedAsWritten(dec, data)
-			if err != nil {
-				return nil, err
-			}
-			o = setKey(o, k.(string), v)
-		}
-		_, err = dec.Token()
-		return o, err
-	case json.Delim('['):
-		list, tight := []any{}, false
-		for dec.More() {
-			v, err := orderedAsWritten(dec, data)
-			if err != nil {
-				return nil, err
-			}
-			if at := int(dec.InputOffset()); len(list) == 0 && at+1 < len(data) && data[at] == ',' {
-				tight = !strings.ContainsRune(" \t\r\n", rune(data[at+1]))
-			}
-			list = append(list, v)
-		}
-		if _, err = dec.Token(); err != nil {
-			return nil, err
-		}
-		if tight {
-			return compact(list), nil
-		}
-		return list, nil
-	}
-	return tok, nil
 }
