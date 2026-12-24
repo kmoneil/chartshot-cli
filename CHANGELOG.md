@@ -230,6 +230,12 @@ notes, and will not publish a version without one (RELEASING.md).
   clock, are a note or three; and 300 ranges are told the height they
   need. `--min` over 0 is taken where numbers are drawn as points against
   a target, and a line `--highlight` lights has its band in its colour.
+- `chartshot csv`'s alternative text counts what is drawn: slices, bars,
+  points and candles with a number, the 24 rows of a day's hours, the
+  rows of a survey by team, and a forest plot's intervals where a row has
+  none. A chart of `--change` runs from the first month with a change,
+  series it names are not counted again as "2 more series", and "3 more
+  and 2 more" of names is 5 more.
 
 ## [0.4.12] - 2026-12-23
 

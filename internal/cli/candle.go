@@ -333,7 +333,7 @@ func (p csvPlot) candleSaid(kind string) string {
 	}
 	candles, _, _ := p.candles()
 	var first, last []any
-	low, high := 0.0, 0.0
+	low, high, n := 0.0, 0.0, 0
 	for _, c := range candles {
 		v, ok := c.([]any)
 		if _, number := v[0].(float64); !ok || !number {
@@ -343,11 +343,12 @@ func (p csvPlot) candleSaid(kind string) string {
 			first, low, high = v, v[2].(float64), v[3].(float64)
 		}
 		last, low, high = v, min(low, v[2].(float64)), max(high, v[3].(float64))
+		n++
 	}
 	c := p.ys[3]
 	if first == nil {
 		return ""
 	}
-	return fmt.Sprintf("%s of %s by %s, %d candles: closing at %s first and %s last, between %s and %s.", kind, p.t.header[c], p.t.header[p.xi], len(candles),
+	return fmt.Sprintf("%s of %s by %s, %d %s: closing at %s first and %s last, between %s and %s.", kind, p.t.header[c], p.t.header[p.xi], n, plural(n, "candle", "candles"),
 		p.numberSaid(c, first[1].(float64)), p.numberSaid(c, last[1].(float64)), p.numberSaid(c, low), p.numberSaid(c, high))
 }

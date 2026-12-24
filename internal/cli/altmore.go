@@ -16,7 +16,7 @@ func (p csvPlot) forestSaid(names []string, marked string) string {
 	t, vi, g := p.t, p.ys[0], *p.target
 	line := p.numberSaid(vi, g.level)
 	var parts []altPart
-	cross := 0
+	cross, with := 0, 0
 	for _, side := range []string{"over", "under"} {
 		for r, row := range t.rows {
 			v, gap, _ := t.cell(vi, row[vi])
@@ -25,8 +25,11 @@ func (p csvPlot) forestSaid(names []string, marked string) string {
 				continue
 			}
 			over, under := lh[0] > g.level && lh[1] > g.level, lh[0] < g.level && lh[1] < g.level
-			if side == "over" && !over && !under {
-				cross++
+			if side == "over" {
+				with++
+				if !over && !under {
+					cross++
+				}
 			}
 			if side == "over" && over || side == "under" && under {
 				name := p.xAt(r)
@@ -37,19 +40,28 @@ func (p csvPlot) forestSaid(names []string, marked string) string {
 			}
 		}
 	}
-	n := len(t.rows)
-	lead := fmt.Sprintf("%s of %s by %s, %d %s, each with its interval, against %s", forestLead, altNames(names), t.header[p.xi], n, plural(n, "row", "rows"), line)
-	switch {
-	case cross == n && n == 1:
-		lead += ": its interval crosses it."
-	case cross == n:
-		lead += ": every interval crosses it."
-	case cross > 0:
-		lead += fmt.Sprintf(", %d crossing it.", cross)
-	default:
-		lead += "."
-	}
+	lead := fmt.Sprintf("%s of %s by %s, %s", forestLead, altNames(names), t.header[p.xi], intervalsSaid(p.numbersIn(vi), with, cross, line))
 	return altFittedAs(lead+marked, parts, "row", "rows")
+}
+
+// intervalsSaid is how many rows a forest plot has, how many of them with
+// an interval (a row with no low or no high is a point alone, t569), and
+// how many of those cross line.
+func intervalsSaid(rows, with, cross int, line string) string {
+	each := "each with its interval"
+	if with < rows {
+		each = fmt.Sprintf("%d with %s", with, plural(with, "its interval", "their intervals"))
+	}
+	said := fmt.Sprintf("%d %s, %s, against %s", rows, plural(rows, "row", "rows"), each, line)
+	switch {
+	case cross == with && with == 1:
+		return said + ": its interval crosses it."
+	case cross == with && with > 0:
+		return said + ": every interval crosses it."
+	case cross > 0:
+		return said + fmt.Sprintf(", %d crossing it.", cross)
+	}
+	return said + "."
 }
 
 // markedSaid is what --mark draws on the chart, as a description says
@@ -68,9 +80,5 @@ func (p csvPlot) markedSaid() string {
 	if len(said) == 0 {
 		return ""
 	}
-	shown := firstFew(said, altSeries)
-	if len(said) > len(shown) {
-		shown = append(shown, fmt.Sprintf("%d more", len(said)-len(shown)))
-	}
-	return " Marked: " + listed(shown) + "."
+	return " Marked: " + listed(firstFew(said, altSeries)) + "."
 }

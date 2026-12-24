@@ -134,9 +134,13 @@ func (by *likertGroups) notes(names []string, groups []string, asked []int, give
 
 // likertDescribed is what a Likert chart shows, for its alternative text
 // (t304): its questions, or its question by its groups, the scale from
-// one end to the other, and how many rows answered.
-func likertDescribed(t *csvTable, by *likertGroups, qs []int, said []string, given []reply) string {
+// one end to the other, and how many rows answered: the file's, asIs,
+// where t is a column a group, as long as the largest (t569).
+func likertDescribed(t, asIs *csvTable, by *likertGroups, qs []int, said []string, given []reply) string {
 	ends := given[0].name + " to " + given[len(given)-1].name
+	if by != nil {
+		t = asIs
+	}
 	rows := fmt.Sprintf("%d %s", len(t.rows), plural(len(t.rows), "row", "rows"))
 	if by != nil {
 		return altFitted(fmt.Sprintf("Likert chart of %s by %s, %d %s (%s): each a bar of the shares of its own answers, %s, of %s.",

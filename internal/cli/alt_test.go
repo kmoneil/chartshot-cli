@@ -82,7 +82,7 @@ func TestACSVDescriptionFitsInTwoHundredCharacters(t *testing.T) {
 	long := func(n int) string { return fmt.Sprintf("a long name for the series of column %d of this file", n) }
 	csv := "day," + long(1) + "," + long(2) + "\n2026-01-01,1000000,2000000\n2026-01-02,2500000,1000000\n2026-01-03,3000000,2000000\n"
 	got := descriptionOf(t, csvIn(csv))
-	want := "Line chart of " + long(1) + " and " + long(2) + " by day, 1–3 Jan 2026. And 2 more series."
+	want := "Line chart of " + long(1) + " and " + long(2) + " by day, 1–3 Jan 2026."
 	if got != want || utf8.RuneCountInString(got) > altMost {
 		t.Errorf("got %d: %q\nwant %q", utf8.RuneCountInString(got), got, want)
 	}
@@ -219,8 +219,11 @@ func TestADescriptionShortensEachSeriesBeforeLeavingOneOut(t *testing.T) {
 		t.Errorf("each short: %q", got)
 	}
 	lead = strings.Repeat("x", 175) + "."
-	if got := altFitted(lead, parts); got != lead+" And 3 more series." {
-		t.Errorf("none fits: %q", got)
+	if got := altFitted(lead, parts); got != lead+" a: 1 to 2. b: 1 to 2." {
+		t.Errorf("two fit of three the lead names: %q", got)
+	}
+	if got := altFitted(lead, append(parts, parts...)); got != lead+" And 6 more series." {
+		t.Errorf("none fits, of more than a lead names: %q", got)
 	}
 	if got := altFittedAs(strings.Repeat("x", 150)+".", parts, "box", "boxes"); !strings.HasSuffix(got, " c: 1 to 2.") {
 		t.Errorf("all three fit: %q", got)

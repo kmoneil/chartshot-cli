@@ -220,12 +220,8 @@ func (t *csvTable) surveyHint(xi int, ys []int) string {
 	if len(names) == 0 {
 		return ""
 	}
-	shown := firstFew(names, 3)
-	if len(names) > len(shown) {
-		shown = append(shown, fmt.Sprintf("%d more", len(names)-len(shown)))
-	}
 	return fmt.Sprintf("%s %s answers on a scale, %s to %s: --type likert draws each question as a bar of the shares of its answers",
-		listed(shown), plural(len(names), "holds", "hold"), upperFirst(on[0]), upperFirst(on[len(on)-1]))
+		listed(firstFew(names, 3)), plural(len(names), "holds", "hold"), upperFirst(on[0]), upperFirst(on[len(on)-1]))
 }
 
 // surveyNotes is surveyHint's note, where neither a --type nor a column
@@ -667,7 +663,7 @@ func (t *csvTable) likert(ask csvAsk) report.Report {
 	if len(said) > 4 {
 		said = append(said[:3:3], fmt.Sprintf("%d more", len(said)-3))
 	}
-	o = withDescription(o, ledByTitle(ask.givenTitle(), likertDescribed(t, by, qs, said, given)))
+	o = withDescription(o, ledByTitle(ask.givenTitle(), likertDescribed(t, asIs, by, qs, said, given)))
 	o, laid, bad := dressed(o, ask)
 	if bad != nil {
 		return *bad
