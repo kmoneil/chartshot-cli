@@ -255,6 +255,35 @@ func (out *csvTable) put(rows []joinedRow, t, b *csvTable, xi, bx int, kind stri
 	}
 }
 
+// joinedOnce is t with each number a joined file gave (--join) on the
+// first of the first file's rows for its x alone, for the rows to be put
+// into one: it is one number of that file's, beside each of them, and
+// a budget of 100 beside two orders was summed as 200 (t541).
+func (t *csvTable) joinedOnce(xi int, ys []int) *csvTable {
+	if t.joined == nil {
+		return t
+	}
+	joined := slices.DeleteFunc(slices.Clone(ys), func(i int) bool { return t.fileOf(i) == 0 })
+	if len(joined) == 0 {
+		return t
+	}
+	out := *t
+	out.rows = slices.Clone(t.rows)
+	kind, met := t.xKind(xi), map[string]bool{}
+	for r, row := range t.rows {
+		key, _, ok := t.xKey(xi, kind, row[xi])
+		if !ok || !met[key] {
+			met[key] = met[key] || ok
+			continue
+		}
+		out.rows[r] = slices.Clone(row)
+		for _, i := range joined {
+			out.rows[r][i] = ""
+		}
+	}
+	return &out
+}
+
 // matched is the rows of t and b put together, b's by their x's key in
 // at: each of t's with b's of its x beside it, then b's that t has no x
 // for, dates and numbers in order; how many x's are in both, and how

@@ -66,6 +66,10 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv --rolling ema:N --since` draws the points the whole file
   does: an exponential mean weighs every row before it, and took in the
   N-1 before the window alone, 349.2 where the file's is 343.
+- `chartshot csv --join` counts the joined file's number once for each x
+  where `--sum`, `--mean` or `--every` puts rows into one: a budget of
+  100 beside two orders was summed as 200, and `--ratio amount/budget`
+  halved.
 
 ## [0.4.12] - 2026-12-23
 

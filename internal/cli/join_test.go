@@ -150,3 +150,33 @@ func TestCSVJoinRefusals(t *testing.T) {
 		}
 	}
 }
+
+// A joined file's number is counted once for each x, on however many rows
+// the first file has it (t541): beside two orders, a budget of 100 was
+// summed as 200, and the orders a percent of that.
+func TestCSVCountsAJoinedNumberOnce(t *testing.T) {
+	inTempDir(t, map[string]string{
+		"budget.csv": "region,budget\nN,100\nS,50\n",
+		"level.csv":  "day,level\n2026-01-01,10\n2026-01-02,20\n2026-02-01,30\n2026-02-02,60\n",
+	})
+	const orders = "region,amount\nN,10\nN,20\nS,5\n"
+	const sales = "day,sold\n2026-01-01,1\n2026-01-01,2\n2026-01-01,3\n2026-01-02,4\n2026-02-01,5\n2026-02-02,6\n"
+	for _, c := range []struct {
+		csv, args string
+		series    int
+		want      string
+	}{
+		{orders, "--join budget.csv --sum", 0, "[30,5]"},
+		{orders, "--join budget.csv --sum", 1, "[100,50]"},
+		{orders, "--join budget.csv --mean", 1, "[100,50]"},
+		{orders, "--join budget.csv --sum --ratio amount/budget", 0, "[30,10]"},
+		{sales, "--join level.csv --every month", 1, "[[1767225600000,30],[1769904000000,90]]"},
+		{sales, "--join level.csv --every month --mean", 1, "[[1767225600000,15],[1769904000000,45]]"},
+		{sales, "--join level.csv --every month --mean", 0, "[[1767225600000,2.5],[1769904000000,5.5]]"},
+	} {
+		r := csvIn(c.csv, strings.Fields(c.args)...)
+		if got := jsonOf(path(t, chartOf(optionOf(t, r)), "series", c.series, "data")); got != c.want || strings.Contains(r.stderr, "with no number") {
+			t.Errorf("%s: series %d is %s, want %s\n%s", c.args, c.series, got, c.want, r.stderr)
+		}
+	}
+}

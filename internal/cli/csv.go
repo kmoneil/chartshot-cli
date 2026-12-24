@@ -2414,7 +2414,7 @@ func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 			notes = t.blanksSaid(xi, ys, ask.putInto(), false)
 		}
 		var blank int
-		t, blank = t.byNames(xi, ys, ask.averaging())
+		t, blank = t.joinedOnce(xi, ys).byNames(xi, ys, ask.averaging())
 		if blank > 0 {
 			notes = append(notes, doubt(fmt.Sprintf("left out %d %s with nothing in %s", blank, plural(blank, "row", "rows"), header)))
 		}
@@ -2739,7 +2739,7 @@ func (t *csvTable) periodic(xi int, ys []int, xKind string, ask csvAsk) (*csvTab
 		return nil, nil, invalidCSV(fmt.Sprintf("--every puts dates into periods, and %s's %s holds %s", t.shown, t.header[xi], held),
 			"-x names a column of dates (2026-01-05)")
 	}
-	out, notes, problem := t.every(xi, ys, ask.every, ask.periodHow(), ask.namesMonths(), ask.count, ask.kind == "calendar")
+	out, notes, problem := t.joinedOnce(xi, ys).every(xi, ys, ask.every, ask.periodHow(), ask.namesMonths(), ask.count, ask.kind == "calendar")
 	if problem != "" {
 		return nil, nil, csvUsage("%s", problem)
 	}
