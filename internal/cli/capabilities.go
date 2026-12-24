@@ -79,7 +79,7 @@ var capabilitiesCommand = Command{
 			if err != nil {
 				return failure(&api.TransportError{Status: 200, Detail: "the server's capabilities could not be read: " + err.Error()}, c.BaseURL)
 			}
-			return report.Report{Capabilities: raw, Text: text}
+			return report.Report{Capabilities: raw, Text: report.Lines(text)}
 		}
 	},
 }
@@ -98,7 +98,7 @@ func keysOf(ctx context.Context, c *api.Client, path string) report.Report {
 	if err != nil {
 		return failure(&api.TransportError{Status: 200, Detail: "the server's keys could not be read: " + err.Error()}, c.BaseURL)
 	}
-	return report.Report{Keys: raw, Text: text}
+	return report.Report{Keys: raw, Text: report.Lines(text)}
 }
 
 // indexed is a list's index in a path, [0] of xAxis[0].

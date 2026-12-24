@@ -274,6 +274,14 @@ notes, and will not publish a version without one (RELEASING.md).
   `--missing 'Sensor 1=...'`, `-y 'free users'`, and a key's path in
   `capabilities --keys`, which a file could write to be a command of its
   own. On Windows `icacls` is given the account's SID, which it looks up.
+- A `CHARTSHOT_URL` that is refused is named without the user, password
+  and query in it, whatever is wrong with it: a CI log kept the password.
+  One that ends in a bare `?` is refused, since its links had two, and so
+  is one that names a port and no host.
+- The tables on stdout (`capabilities`, `examples`, `validate` of several,
+  `csv --columns` and `--print`) write out a control character in a
+  header, a file's name or the server's words, as stderr does; and a
+  header of two lines is on one there.
 
 ## [0.4.12] - 2026-12-23
 

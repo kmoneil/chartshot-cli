@@ -511,7 +511,7 @@ func writeText(stdout, stderr io.Writer, r Report) (err error) {
 	if r.Text != "" {
 		_, err = io.WriteString(stdout, r.Text)
 	}
-	_, _ = io.WriteString(stderr, eachLine(r.Ahead))
+	_, _ = io.WriteString(stderr, Lines(r.Ahead))
 	for _, line := range WarningLines(r.Warnings) {
 		fmt.Fprintln(stderr, line)
 	}
@@ -532,13 +532,13 @@ func writeText(stdout, stderr io.Writer, r Report) (err error) {
 			_, _ = io.WriteString(stderr, errorLines(r.Command, r.Error))
 		}
 		_, _ = io.WriteString(stderr, Tally(r.Command, r.Inputs))
-		_, _ = io.WriteString(stderr, eachLine(r.Aside))
+		_, _ = io.WriteString(stderr, Lines(r.Aside))
 	case r.Aside != "":
-		_, _ = io.WriteString(stderr, eachLine(r.Aside))
+		_, _ = io.WriteString(stderr, Lines(r.Aside))
 	case r.Error != nil:
 		_, _ = io.WriteString(stderr, errorLines(r.Command, r.Error))
 	}
-	_, _ = io.WriteString(stderr, eachLine(r.Notice))
+	_, _ = io.WriteString(stderr, Lines(r.Notice))
 	_, _ = io.WriteString(stderr, r.Stack)
 	return err
 }
@@ -757,10 +757,11 @@ func errorLines(command string, e *Error) string {
 	return b.String()
 }
 
-// eachLine is oneLine for text of several lines, an aside: each line is
-// made safe and the line ends are kept. An aside names what came from
-// outside too (csv's columns, as it says what it drew).
-func eachLine(s string) string {
+// Lines is oneLine for text of several lines, an aside, or a table on
+// stdout for a reader: each line is made safe and the line ends are kept.
+// They name what came from outside too: csv's columns, a file, and the
+// server's own words (t578).
+func Lines(s string) string {
 	lines := strings.SplitAfter(s, "\n")
 	for i, line := range lines {
 		text, end := strings.CutSuffix(line, "\n")

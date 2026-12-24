@@ -91,7 +91,7 @@ func printed(rep report.Report, x string) report.Report {
 	}
 	t := drawnTable(o, x, loc)
 	rep.Option, rep.Settings, rep.Files = nil, nil, nil
-	rep.Text = t.text()
+	rep.Text = report.Lines(t.text())
 	rep.Table = t.report()
 	return rep
 }
@@ -1070,7 +1070,11 @@ func (t printedTable) text() string {
 		return "no series of numbers to print\n"
 	}
 	var b strings.Builder
-	grid := [][]string{append([]string{t.x}, t.cols...)}
+	names := make([]string, len(t.cols))
+	for i, c := range t.cols {
+		names[i] = oneLine(c)
+	}
+	grid := [][]string{append([]string{oneLine(t.x)}, names...)}
 	cut := 0
 	for i, r := range t.rows {
 		if len(t.rows) > printRows && i == printRows/2 {
@@ -1096,7 +1100,7 @@ func (t printedTable) text() string {
 	if t.shares {
 		sum[0] = sum[0][:6]
 	}
-	for i, c := range t.cols {
+	for i, c := range names {
 		s := t.stats(i)
 		if s.n == 0 {
 			sum = append(sum, append([]string{c, "0"}, make([]string, len(sum[0])-2)...))

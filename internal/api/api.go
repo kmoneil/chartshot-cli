@@ -190,24 +190,47 @@ func UserAgent(version string) string {
 
 // ResolveBaseURL is the server's address: fromEnv, the value of
 // CHARTSHOT_URL, when it is set, and the public server otherwise. The
-// address is returned with no slash at its end.
+// address is returned with no slash at its end. What is wrong with one is
+// said without the name and password in it, and without its query: a log
+// keeps what is said (t578).
 func ResolveBaseURL(fromEnv string) (string, error) {
 	if strings.TrimSpace(fromEnv) == "" {
 		return DefaultBaseURL, nil
 	}
 	raw := strings.TrimSpace(fromEnv)
 	u, err := url.Parse(raw)
+	raw = withoutSecrets(raw)
 	switch {
 	case err != nil:
-		return "", fmt.Errorf("%s is %q, which is not a URL: %v", EnvBaseURL, raw, err)
+		// Not the error, which has the whole of it.
+		return "", fmt.Errorf("%s is %q, which is not a URL", EnvBaseURL, raw)
 	case u.Scheme != "http" && u.Scheme != "https":
 		return "", fmt.Errorf("%s is %q; it must start with http:// or https://", EnvBaseURL, raw)
-	case u.Host == "":
+	case u.Hostname() == "":
 		return "", fmt.Errorf("%s is %q, which names no host", EnvBaseURL, raw)
-	case u.RawQuery != "" || u.Fragment != "" || u.User != nil:
+	case u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.User != nil:
 		return "", fmt.Errorf("%s is %q; it is the server's address alone, with no query, fragment or user", EnvBaseURL, raw)
 	}
 	return strings.TrimRight(u.String(), "/"), nil
+}
+
+// withoutSecrets is address with the user part and the query left out, by
+// its text and not its parts: a password with a / or a # in it is read
+// as the host's, and a URL that is none has no parts.
+func withoutSecrets(address string) string {
+	if at := strings.LastIndex(address, "@"); at >= 0 {
+		scheme, _, ok := strings.Cut(address[:at], "://")
+		if ok {
+			scheme += "://"
+		} else {
+			scheme = ""
+		}
+		address = scheme + "..." + address[at:]
+	}
+	if at := strings.IndexAny(address, "?#"); at >= 0 {
+		address = address[:at+1] + "..."
+	}
+	return address
 }
 
 // Request is one chart to draw or check.

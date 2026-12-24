@@ -123,7 +123,7 @@ func listExamples(ctx context.Context, inv *Invocation, src *exampleSource, kind
 	}
 	var b strings.Builder
 	writeColumns(&b, rows)
-	rep.Text = b.String()
+	rep.Text = report.Lines(b.String())
 	return rep
 }
 

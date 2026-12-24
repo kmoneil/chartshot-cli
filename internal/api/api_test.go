@@ -609,10 +609,18 @@ func TestResolveBaseURL(t *testing.T) {
 	for _, in := range []string{
 		"127.0.0.1:4000", "charts.littleguy.dev", "ftp://example.com", "https://", "http://[::1",
 		"https://example.com?x=1", "https://example.com#top", "https://user:pass@example.com",
+		"https://example.com?", "https://:4000",
+		// Each with a password that is not to be said, whatever is wrong.
+		"https://kevin:hunter2@charts.example", "kevin:hunter2@charts.example", "ftp://kevin:hunter2@charts.example", "https://hunter2@charts.example",
+		"https://kevin:hunter2/a@charts.example", "https://kevin:hunter2#a@charts.example", "https://kevin:%zzhunter2@charts.example", "https://kevin:hunter2@", "https://a@hunter2@charts.example",
+		"https://charts.example?key=hunter2", "https://charts.example/#hunter2", "https://charts.example:x?key=hunter2",
 	} {
 		got, err := ResolveBaseURL(in)
 		if err == nil || got != "" || !strings.Contains(err.Error(), EnvBaseURL) {
 			t.Errorf("ResolveBaseURL(%q) = %q, %v; want an error that names %s", in, got, err, EnvBaseURL)
+		}
+		if err != nil && strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("ResolveBaseURL(%q) says the password: %v", in, err)
 		}
 	}
 }

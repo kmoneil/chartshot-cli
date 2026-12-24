@@ -225,7 +225,7 @@ func (v validation) several(ctx context.Context, inv *Invocation, c *api.Client,
 		}
 	}
 	rep := batchReport(rows, reps)
-	rep.Text = verdicts.String()
+	rep.Text = report.Lines(verdicts.String())
 	return rep
 }
 

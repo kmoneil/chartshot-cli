@@ -55,7 +55,7 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal,
 	}
 	wide := 0
 	for _, name := range t.header {
-		wide = max(wide, min(len([]rune(name)), 28))
+		wide = max(wide, min(len([]rune(oneLine(name))), 28))
 	}
 	var text strings.Builder
 	fmt.Fprintf(&text, "%s: %d %s, %d %s\n", t.shown, len(t.header), plural(len(t.header), "column", "columns"), len(t.rows), plural(len(t.rows), "row", "rows"))
@@ -67,10 +67,11 @@ func csvColumns(ctx context.Context, inv *Invocation, fs *flag.FlagSet, decimal,
 		if c.Blank > 0 && c.Reads != "empty" {
 			line += fmt.Sprintf("; %d blank", c.Blank)
 		}
+		name = oneLine(name)
 		fmt.Fprintf(&text, "  %s%s  %s\n", name, strings.Repeat(" ", max(wide-len([]rune(name)), 0)), line)
 	}
 	notes, aside := csvAside(notes, 0)
-	return t.looked(report.Report{Text: text.String(), Aside: aside, Notes: notes, Columns: columns})
+	return t.looked(report.Report{Text: report.Lines(text.String()), Aside: aside, Notes: notes, Columns: columns})
 }
 
 // columnRead is column i as csv reads it, as xKind, numeric and the
