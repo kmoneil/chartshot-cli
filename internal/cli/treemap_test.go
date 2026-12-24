@@ -189,3 +189,33 @@ func TestCSVTreemapGroupsAreShadedAndHeadedWithTheirTotal(t *testing.T) {
 		}
 	}
 }
+
+// du's own totals are not drawn twice (t551): its row for / is the whole
+// and not a box beside /usr, and one of sizes rounded up to a megabyte, a
+// little less than what is under it, is their total still. A few small
+// sizes of files' own are not taken for totals.
+func TestCSVTreemapReadsDusTotals(t *testing.T) {
+	for _, c := range []struct{ name, csv, all, note, tops string }{
+		{"a root", "size,path\n400,/usr\n300,/opt\n250,/private\n50,/bin\n1000,/\n", "1,000 in all", "is read as their total, as du's is, since", "usr opt private bin"},
+		{"a root with some of its own", "size,path\n400,/usr\n100,/usr/lib\n500,/\n", "500 in all", "is read as their total, as du's is, since", "usr /"},
+		{"rounded up", "size,path\n40,s/doc\n30,s/man\n12,s/man/man1\n12,s/man/man3\n8,s/man/man5\n25,s/zsh\n6,s/a\n2,s/b\n100,s\n", "100 in all", "s's (100) is less than they add up to (103) by no more than rounding", "doc man zsh a b"},
+		{"their own sizes", "size,path\n3,src\n2,src/a\n2,src/b\n", "7 in all", "is read as its own size, and they are added to it", "a b src"},
+		{"slashes that are no root", "size,path\n4,/\n2,and\n1,or\n", "7 in all", "", "/ and or"},
+	} {
+		r := csvIn(c.csv, "--type", "treemap", "-x", "path", "-y", "size")
+		var tops []string
+		for _, b := range path(t, chartOf(optionOf(t, r)), "series", 0, "data").([]any) {
+			tops = append(tops, b.(map[string]any)["name"].(string))
+		}
+		if got := strings.Join(tops, " "); got != c.tops || !strings.Contains(r.stderr, c.all) || !strings.Contains(r.stderr, c.note) {
+			t.Errorf("%s: %s, want %s, %q and %q\n%s", c.name, got, c.tops, c.all, c.note, r.stderr)
+		}
+	}
+	// Drawn as big as its row, which the engine takes over its boxes' sum.
+	r := csvIn("size,path\n40,s/doc\n30,s/man\n12,s/man/man1\n12,s/man/man3\n8,s/man/man5\n30,s/zsh\n100,s\n", "--type", "treemap", "-x", "path", "-y", "size")
+	for _, b := range path(t, optionOf(t, r), "series", 0, "data").([]any) {
+		if b := b.(map[string]any); b["name"] == "man" && (b["value"] != 30.0 || b["children"] == nil) {
+			t.Errorf("man is not its row's 30: %s", jsonOf(b))
+		}
+	}
+}

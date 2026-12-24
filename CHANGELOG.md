@@ -110,6 +110,10 @@ notes, and will not publish a version without one (RELEASING.md).
   table's gross profit of 60 was a step up, and a net income of 40 ended
   at an added Total of 140. A step of as much is written `+60`. Amounts
   that add up to 0 are no longer refused as below it.
+- `chartshot csv --type treemap` reads `du`'s row for `/` as the whole,
+  where it was a box beside `/usr` and doubled every size, and `du -m`'s
+  rows as totals though sizes rounded up to a megabyte add up to a
+  little more than them: 251 MB of `/usr/share` was drawn as 954.
 
 ## [0.4.12] - 2026-12-23
 

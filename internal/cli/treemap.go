@@ -73,14 +73,13 @@ func (b *box) under(totals bool) float64 {
 // total is b with what is under it. Under totals a row's size is that
 // already, as du's is, and else it is its own and theirs is added.
 func (b *box) total(totals bool) float64 {
-	under := b.under(totals)
 	switch {
 	case !b.row:
-		return under
+		return b.under(totals)
 	case totals:
-		return max(b.size, under)
+		return b.size
 	}
-	return b.size + under
+	return b.size + b.under(totals)
 }
 
 // own is what of b's row is its own and not under it: a box of its name
@@ -112,6 +111,42 @@ func (b *box) overfull() (*box, float64) {
 	return nil, 0
 }
 
+// terms is how many rows' sizes are added into what is under b.
+func (b *box) terms() int {
+	n := 0
+	for _, k := range b.kids {
+		if k.row {
+			n++
+		} else {
+			n += k.terms()
+		}
+	}
+	return n
+}
+
+// roundedUp is whether each row with paths under it is their total but for
+// sizes rounded up to a whole unit, as du -m's are (t551): less than they
+// add up to by under a unit for each. du's 251 MB of /usr/share was read
+// as its own beside the 273 under it, and the chart said 954. The largest
+// of them is most of what is under it, too: of a few small sizes, one's
+// own is as near by chance.
+func (b *box) roundedUp(unit float64) bool {
+	var largest *box
+	var within func(*box) bool
+	within = func(b *box) bool {
+		if b.row && len(b.kids) > 0 {
+			if b.under(true)-b.size >= unit*float64(b.terms()) {
+				return false
+			}
+			if largest == nil || b.size > largest.size {
+				largest = b
+			}
+		}
+		return !slices.ContainsFunc(b.kids, func(k *box) bool { return !within(k) })
+	}
+	return within(b) && largest != nil && largest.size >= 0.8*largest.under(true)
+}
+
 // parents is how many of b's rows, and those under it, have paths under
 // them: where none has, no row's size is read as a total or its own.
 func (b *box) parents() int {
@@ -127,8 +162,10 @@ func (b *box) parents() int {
 
 // data is b as the treemap's data: a box with its size, or one holding
 // the boxes under it, its name over them, and what is its own a box of
-// its name among them. Its own label it is not asked to write, as the
-// engine counts one it has no room for; a header is its name.
+// its name among them, or where rounding has them add up to more than it,
+// its size beside them, which the engine draws it by. Its own label it is
+// not asked to write, as the engine counts one it has no room for; a
+// header is its name.
 func (b *box) data(totals bool) obj {
 	if len(b.kids) == 0 {
 		return obj{{"name", b.name}, {"value", b.size}}
@@ -140,7 +177,11 @@ func (b *box) data(totals bool) obj {
 	if own := b.own(totals); own > 0 {
 		kids = append(kids, obj{{"name", b.name}, {"value", own}})
 	}
-	return obj{{"name", b.name}, {"label", obj{{"show", false}}}, {"children", kids}}
+	o := obj{{"name", b.name}, {"label", obj{{"show", false}}}, {"children", kids}}
+	if totals && b.row && b.under(true) > b.size*(1+1e-9) {
+		o = append(o, kv{"value", b.size})
+	}
+	return o
 }
 
 // A treemap's header band over the boxes in a box, in pixels, the
@@ -402,10 +443,12 @@ func pathParts(path string) []string {
 	return parts
 }
 
-// sized is a row's path, in parts, and its size.
+// sized is a row's path, in parts, and its size; and whether it is from
+// the root, /usr and not usr.
 type sized struct {
-	parts []string
-	size  float64
+	parts  []string
+	size   float64
+	rooted bool
 }
 
 // pathRows are t's rows as paths and sizes, a path's rows added up, in
@@ -442,7 +485,7 @@ func (t *csvTable) pathRows(xi, vi int) ([]sized, []string, *report.Report) {
 			continue
 		}
 		at[key] = len(rows)
-		rows = append(rows, sized{parts, v})
+		rows = append(rows, sized{parts, v, strings.HasPrefix(strings.TrimSpace(row[xi]), "/")})
 	}
 	if len(rows) == 0 {
 		return nil, nil, invalidCSV(fmt.Sprintf("%s has no row with a path in %s and a size in %s", t.shown, t.header[xi], t.header[vi]),
@@ -471,8 +514,16 @@ func (t *csvTable) pathRows(xi, vi int) ([]sized, []string, *report.Report) {
 
 // pathTree is rows as boxes, under a box for the whole: the parts all
 // the paths start with are left off them, and said in a note, but where
-// a row names those parts alone (du's . or its DIR) it is the whole.
+// a row names those parts alone (du's . or its DIR) it is the whole. A
+// row of / is the whole of paths from the root, and not a box beside
+// /usr that doubles it (t551).
 func pathTree(rows []sized) (*box, []string) {
+	root := slices.IndexFunc(rows, func(r sized) bool { return r.rooted && r.parts[0] == "/" })
+	if root >= 0 && len(rows) > 1 && !slices.ContainsFunc(rows, func(r sized) bool { return !r.rooted }) {
+		whole := &box{name: "/", size: rows[root].size, row: true}
+		whole.add(slices.Delete(slices.Clone(rows), root, root+1), 0)
+		return whole, nil
+	}
 	common := rows[0].parts
 	for _, r := range rows[1:] {
 		n := 0
@@ -488,16 +539,22 @@ func pathTree(rows []sized) (*box, []string) {
 	} else if len(common) > 0 {
 		notes = append(notes, fmt.Sprintf("each path is under %s, which the boxes leave off", strings.Join(common, "/")))
 	}
+	whole.add(rows, len(common))
+	return whole, notes
+}
+
+// add puts a box for each of rows into b, the whole, by its path past the
+// first parts.
+func (b *box) add(rows []sized, parts int) {
 	for _, r := range rows {
-		b := whole
-		for _, p := range r.parts[len(common):] {
-			b = b.kid(p)
+		at := b
+		for _, p := range r.parts[parts:] {
+			at = at.kid(p)
 		}
-		if b != whole {
-			b.size, b.row = r.size, true
+		if at != b {
+			at.size, at.row = r.size, true
 		}
 	}
-	return whole, notes
 }
 
 // treemap is the option that draws t as boxes: a row for each path in
@@ -518,7 +575,8 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 	whole, under := pathTree(rows)
 	notes = append(notes, under...)
 	over, overSum := whole.overfull()
-	totals := over == nil
+	rounded := over != nil && whole.roundedUp(math.Pow(10, -float64(t.places([]int{vi})[0])))
+	totals := over == nil || rounded
 	if t, _, bad = t.withUnits([]int{vi}, ask, false); bad != nil {
 		return *bad
 	}
@@ -539,6 +597,9 @@ func (t *csvTable) treemap(xi int, ask csvAsk, around string, readNotes []string
 	}
 	parents := whole.parents()
 	switch {
+	case parents > 0 && rounded:
+		notes = append(notes, fmt.Sprintf("a row with paths under it is read as their total, as du's is: %s's (%s) is less than they add up to (%s) by no more than rounding each size up to a whole one adds, and each is as big as its row says",
+			over.name, amount(over.size), amount(overSum)))
 	case parents > 0 && totals:
 		notes = append(notes, "a row with paths under it is read as their total, as du's is, since each is at least what is under it: "+
 			"what of it is its own, the rest, is a box of its name inside it")
