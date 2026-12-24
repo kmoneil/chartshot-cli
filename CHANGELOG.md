@@ -63,6 +63,9 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv` breaks a band where its line breaks for missing rows:
   one day missing took the whole band of `--low-high`, `--spread` or
   `--low` and `--high` away, and stderr described it all the same.
+- `chartshot csv --rolling ema:N --since` draws the points the whole file
+  does: an exponential mean weighs every row before it, and took in the
+  N-1 before the window alone, 349.2 where the file's is 343.
 
 ## [0.4.12] - 2026-12-23
 

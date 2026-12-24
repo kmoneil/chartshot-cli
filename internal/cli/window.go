@@ -169,11 +169,17 @@ func (a csvAsk) leadRows() int {
 // means take in, so that the first drawn is a mean of as many as the
 // rest: N-1 dates before it, or N-1 of --every's periods before its
 // own; over candles, as many as the longest mean needs. since itself
-// where there is no --rolling, or no since.
+// where there is no --rolling, or no since. An exponential mean's
+// (ema:N) is the file's first: it weighs every row before it, and over
+// N-1 of them it drew another line than the whole file's (t540).
 func (t *csvTable) leadFrom(stamps []time.Time, since time.Time, okSince bool, ask csvAsk) time.Time {
 	n := ask.leadRows()
 	if !okSince || n == 0 {
 		return since
+	}
+	if ask.rollEMA {
+		first, _ := span(stamps)
+		return first
 	}
 	if ask.every != "" {
 		return periodBack(ask.every, periodStart(ask.every, since), n)

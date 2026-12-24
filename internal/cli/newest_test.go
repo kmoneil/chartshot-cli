@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A file written newest first, as a broker's export and a log are, draws
@@ -67,6 +69,31 @@ func TestCSVCountsDecimalCommasInOrder(t *testing.T) {
 		r := csvIn(csv, args...)
 		if x := jsonOf(path(t, optionOf(t, r), "xAxis", "data")); x != `["1,5","2,5","10,5"]` {
 			t.Errorf("%v: %s\n%s", args, x, r.stderr)
+		}
+	}
+}
+
+// Each point of a mean over a window (--since) is the one the whole file
+// draws there, an exponential one's too (t540): it weighs every row
+// before it, and took in N-1 of them.
+func TestCSVMeansOverAWindowAreTheFiles(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("d,v\n")
+	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for n := range 200 {
+		fmt.Fprintf(&b, "%s,%d\n", day.AddDate(0, 0, n).Format(time.DateOnly), 100+2*n+n*n%37)
+	}
+	points := func(args ...string) []any {
+		return path(t, optionOf(t, csvIn(b.String(), args...)), "series", 0, "data").([]any)
+	}
+	for _, args := range [][]string{{"--rolling", "ema:20"}, {"--rolling", "20"}, {"--every", "week", "--rolling", "ema:5"}} {
+		since := "2026-06-01" // a Monday
+		whole, window := points(args...), points(append(args, "--since", since)...)
+		if len(window) < 6 || len(window) >= len(whole) {
+			t.Fatalf("%v: %d points of %d", args, len(window), len(whole))
+		}
+		if want, got := jsonOf(whole[len(whole)-len(window):]), jsonOf(window); got != want {
+			t.Errorf("%v --since %s:\n%s\nwant:\n%s", args, since, got, want)
 		}
 	}
 }
