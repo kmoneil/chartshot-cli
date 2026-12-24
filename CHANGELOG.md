@@ -119,6 +119,13 @@ notes, and will not publish a version without one (RELEASING.md).
   for them, and the model's AUC was another number. Where two columns
   could be, they ask for `-x`. A column that numbers the rows is no
   longer drawn as a score.
+- `chartshot csv --over` with last month's file draws this month's chart:
+  the dates the axis is named for, the ends of an axis and a color
+  scale, whiskers, a calendar's days, the red entry of a legend, and the
+  description of a curve, a forest plot or a dependency matrix were last
+  month's, and a ROC curve was drawn beside the new one. `--limit`,
+  `--target`, `--mark`, `--max` and `--min` given in the call win over
+  the file's. What was typed into the file by hand is kept.
 
 ## [0.4.12] - 2026-12-23
 

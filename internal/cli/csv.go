@@ -487,11 +487,13 @@ var csvCommand = Command{
 		"again. render, validate and url take it too, on a file's option.\n" +
 		"--over mine.json lays an option of one's own over csv's: its objects\n" +
 		"merged key by key, its series by name, and anything else in place of\n" +
-		"csv's. The numbers stay csv's (a series' data, an axis's labels), so\n" +
-		"last month's option, edited by hand, can be given whole: csv new.csv\n" +
-		"--over chart.json -o chart.json keeps the edits and draws the new rows.\n" +
-		"--title and --subtitle win over the file's title, and --footnote over\n" +
-		"its footnote, which is drawn again where it is not given.\n" +
+		"csv's. The numbers stay csv's (a series' data, an axis's labels, dates\n" +
+		"and ends, whiskers, a color scale), so last month's option, edited by\n" +
+		"hand, can be given whole: csv new.csv --over chart.json -o chart.json\n" +
+		"keeps the edits and draws the new rows; stderr says what it left out.\n" +
+		"--title, --subtitle, --target, --limit, --mark, --max and --min win over\n" +
+		"the file's, and --footnote over its footnote, which is drawn again\n" +
+		"where it is not given.\n" +
 		"\n" +
 		"Settings the file carries (--locale, -w, -h, --dpr):\n" +
 		"--locale de, -w, -h and --dpr are written into the file beside the\n" +
@@ -1833,7 +1835,7 @@ func (t *csvTable) timeAxis(xi int, keys ...kv) obj {
 	}
 	label := obj{{"hideOverlap", true}}
 	if t.fewDays(xi) {
-		label = append(label, kv{"formatter", obj{{"year", dayMonth}, {"month", dayMonth}, {"day", dayMonth}}})
+		label = append(label, kv{"formatter", midnights})
 	}
 	return append(x, kv{"axisLabel", label})
 }
@@ -3649,7 +3651,7 @@ func (p csvPlot) fromMonth(x obj) obj {
 		x, first = append(x, kv{"min", start.UnixMilli()}), start
 	}
 	if first.Year() == last.Year() && first.YearDay() == 1 && midnight(first) && !p.t.fewDays(p.xi) {
-		x = setKey(x, "axisLabel", setKey(objOf(keyOf(x, "axisLabel")), "formatter", obj{{"year", "{MMM}"}}))
+		x = setKey(x, "axisLabel", setKey(objOf(keyOf(x, "axisLabel")), "formatter", yearAsMonth))
 	}
 	return x
 }
@@ -3713,6 +3715,16 @@ func (p csvPlot) yearNamed(x obj) obj {
 // dayMonth a week's in panels, 30 Nov (labelsAs), and a midnight's among
 // times (fewDays).
 const weekdays, dayMonth = "{ee} {d}", "{d} {MMM}"
+
+// yearAsMonth writes a year's first label as its month, Jan (fromMonth),
+// and midnights each midnight among times by day and month (fewDays).
+// timeLabels is every way csv has a time axis write its labels, each for
+// the dates along it.
+var (
+	yearAsMonth = obj{{"year", "{MMM}"}}
+	midnights   = obj{{"year", dayMonth}, {"month", dayMonth}, {"day", dayMonth}}
+	timeLabels  = []any{"{MMM}", weekdays, dayMonth, yearAsMonth, midnights}
+)
 
 // labelsAs is the template p's time axis writes its labels in, where
 // ticks gives labels: a week's in panels by day and month, as their x

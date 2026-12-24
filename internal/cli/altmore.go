@@ -38,7 +38,7 @@ func (p csvPlot) forestSaid(names []string, marked string) string {
 		}
 	}
 	n := len(t.rows)
-	lead := fmt.Sprintf("Forest plot of %s by %s, %d %s, each with its interval, against %s", altNames(names), t.header[p.xi], n, plural(n, "row", "rows"), line)
+	lead := fmt.Sprintf("%s of %s by %s, %d %s, each with its interval, against %s", forestLead, altNames(names), t.header[p.xi], n, plural(n, "row", "rows"), line)
 	switch {
 	case cross == n && n == 1:
 		lead += ": its interval crosses it."

@@ -47,6 +47,20 @@ var kindNames = map[string]string{
 	rangeKind:        "Range chart",
 }
 
+// The leads of the descriptions csv writes that are no type's name, each
+// before " of ".
+const (
+	rocLead        = "ROC curves"
+	prLead         = "Precision-recall curves"
+	forestLead     = "Forest plot"
+	dependencyLead = "Dependency matrix"
+)
+
+// altLeads is every lead, which csvDescribed knows csv's own by: those of
+// a curve, a forest plot and a dependency matrix were none of them, and
+// last month's AUC was the alternative text of this month's (t553).
+var altLeads = slices.Concat(slices.Collect(maps.Values(kindNames)), []string{rocLead, prLead, forestLead, dependencyLead})
+
 // describe is what p's chart shows, its series named names as drawn:
 // the type, what by what and the ends of x, then each series' first and
 // last number, and its low or high where that is neither, in panels too;
@@ -585,7 +599,7 @@ func withDescription(o obj, said string) obj {
 }
 
 // csvDescribed is an option's aria, v, without its description where csv
-// wrote it, as one of kindNames then " of " (Line chart of ...): nil
+// wrote it, as one of altLeads then " of " (Line chart of ...): nil
 // where that leaves nothing in it but enabled, and false where it was
 // taken out.
 func csvDescribed(v any) (any, bool) {
@@ -593,8 +607,8 @@ func csvDescribed(v any) (any, bool) {
 	label, _ := keyOf(aria, "label").(obj)
 	said, _ := keyOf(label, "description").(string)
 	// After a title it led with (ledByTitle): Sales 2026. Line chart of ...
-	if !slices.ContainsFunc(slices.Collect(maps.Values(kindNames)), func(kind string) bool {
-		return strings.HasPrefix(said, kind+" of ") || strings.Contains(said, ". "+kind+" of ")
+	if !slices.ContainsFunc(altLeads, func(lead string) bool {
+		return strings.HasPrefix(said, lead+" of ") || strings.Contains(said, ". "+lead+" of ")
 	}) {
 		return v, true
 	}

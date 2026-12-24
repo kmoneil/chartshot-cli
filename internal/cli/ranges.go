@@ -490,7 +490,8 @@ func saysMean(name string) bool {
 // axisNames are the names of the axes where --title takes the place of
 // the title csv makes of rows put into one: what is along x, and what
 // the bars are (mean satisfaction), which the title said and the image
-// lost with it (t181). "" where csv's own title says them.
+// lost with it (t181). "" where csv's own title says them, in --over's
+// file or not.
 func (a csvAsk) axisNames(kind string, names []string, x string) (along, of string) {
 	what := a.aggregated(kind, names)
 	if what == "" && len(a.held) == 1 && len(names) == 1 && kind != "scatter" {
@@ -498,7 +499,7 @@ func (a csvAsk) axisNames(kind string, names []string, x string) (along, of stri
 		// only the title said it (t494).
 		what = names[0]
 	}
-	if a.title == "" || what == "" {
+	if a.leadTitle(kind, names, x) == "" || what == "" {
 		return "", ""
 	}
 	return x, what

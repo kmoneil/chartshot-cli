@@ -566,7 +566,7 @@ func curveOption(label, positive string, models []model, base float64, ask csvAs
 		kv{"xAxis", axis(xName, 30)}, kv{"yAxis", axis(yName, 40)}, kv{"series", series})
 	whole := map[bool]string{true: "AUC", false: "average precision"}[roc]
 	o = withDescription(o, ledByTitle(ask.givenTitle(), fmt.Sprintf("%s of %s, scores against %s with %s the positive; %s: %s; %s dashed",
-		map[bool]string{true: "ROC curves", false: "Precision-recall curves"}[roc], listed(modelNames(models)), spaced(label), positive,
+		map[bool]string{true: rocLead, false: prLead}[roc], listed(modelNames(models)), spaced(label), positive,
 		whole, strings.Join(said, ", "), strings.ToLower(chance))))
 	return o, fmt.Sprintf("%s %s", whole, strings.Join(said, ", "))
 }

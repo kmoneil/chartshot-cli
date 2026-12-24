@@ -769,6 +769,8 @@ func FuzzOver(f *testing.F) {
 	f.Add([]byte(`{"color":["#111"],"series":[{"name":"PRO","data":[1],"markArea":{"data":[[{"xAxis":"Feb"},{}]]}}]}`), false)
 	f.Add([]byte(`{"xAxis":{"data":[1],"axisLabel":{"fontSize":1e400}},"yAxis":[{},{"name":3}],"series":{"links":[]}}`), true)
 	f.Add([]byte(`{"series":[null,7,{"name":"x"}],"grid":[1,{"top":"9%"}],"title":"t"}`), true)
+	f.Add([]byte(`{"series":[{"data":[{"symbolSize":0}],"type":"scatter","itemStyle":{"color":"#d8312e"},"errorBar":[],"markArea":{"data":[[],[3],{"yAxis":1}]},"markLine":{"data":{"yAxis":4}},"markPoint":{"data":7}}],"visualMap":[{"pieces":[]},4],"calendar":[{"range":1}],"legend":{"data":[{"icon":"rect"},8]},"yAxis":[{"type":"time","min":5,"name":"2026","axisLabel":{"formatter":{"year":"{MMM}"}}}],"graphic":[{"style":[]},9]}`), true)
+	f.Add([]byte(`{"series":[{"dAtA":[]}]}`), false)
 	// A list where csv's option has no such key (found by FuzzOver).
 	f.Add([]byte(`{"":[]}`), false)
 	bases := map[bool]obj{}
@@ -800,17 +802,19 @@ func FuzzOver(f *testing.F) {
 		if err != nil || !ok {
 			return
 		}
+		// With what the call gives now too, which the file's is left out for.
+		one := 1.0
+		_, _ = laidOver(bases[split], &overlay{option: over, shown: "f"}, csvAsk{limit: "4", markFrom: "c", bounds: bounds{top: &one}})
 		o, _ := laidOver(bases[split], &overlay{option: over, shown: "f"}, csvAsk{})
 		text := format(o)
-		var got struct {
-			Series []struct {
-				Data any `json:"data"`
-			} `json:"series"`
-		}
-		if !json.Valid([]byte(text)) || json.Unmarshal([]byte(text), &got) != nil {
+		// As maps: a struct's fields are read in any case, and a file's
+		// own "dAtA" was taken for csv's data (found by FuzzOver).
+		var got map[string]json.RawMessage
+		var series []map[string]any
+		if json.Unmarshal([]byte(text), &got) != nil || json.Unmarshal(got["series"], &series) != nil {
 			t.Fatalf("not one JSON object of series: %s", text)
 		}
-		if len(got.Series) < 3 || jsonOf(got.Series[0].Data) != `[1210,1342,1503]` {
+		if len(series) < 3 || jsonOf(series[0]["data"]) != `[1210,1342,1503]` {
 			t.Errorf("csv's numbers lost: %s", text)
 		}
 	})

@@ -141,8 +141,9 @@ func ordered(dec *json.Decoder) (any, error) {
 // one with none), and anything else the file's in place of csv's. The
 // numbers are csv's: of a series' data (and a sankey's links) and an
 // axis's labels, the file's are left out, so last month's option,
-// edited, can be laid over this month's. The title and the line under
-// it are the file's unless --title or --subtitle gives them.
+// edited, can be laid over this month's; and with them what else csv drew
+// from its numbers (lastData). The title and the line under it are the
+// file's unless --title or --subtitle gives them.
 func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 	if over == nil {
 		return o, nil
@@ -150,24 +151,22 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 	o = slices.Clone(o)
 	var laid, kept []string
 	var sl seriesLaid
+	last := newLastData(o, over.option, ask)
 	for _, e := range over.option {
-		v := e.v
+		v := last.of(e.k, e.v)
+		if v == nil && e.v != nil {
+			continue
+		}
 		switch e.k {
 		case "series":
-			v, sl = laySeries(keyOf(o, "series"), v, &kept)
+			v, sl = laySeries(keyOf(o, "series"), v, last, &kept)
 			laid = append(laid, sl.laid...)
 		case "title":
 			v = lay(keyOf(o, "title"), withoutAsked(v, ask), e.k, &kept)
 			laid = append(laid, e.k)
 		case "graphic":
-			// The file's footnote is csv's now (footnoted), and the rest
-			// of its graphics are added to csv's, not laid over them by
-			// place.
-			var all []any
-			for _, g := range listOf(keyOf(o, "graphic")) {
-				all = append(all, g)
-			}
-			if all = append(all, withoutFootnote(listOf(v))...); len(all) == 0 {
+			all := layGraphics(keyOf(o, "graphic"), v, &kept)
+			if len(all) == 0 {
 				continue
 			}
 			v = all
@@ -191,6 +190,7 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 		}
 		o = setKey(o, e.k, v)
 	}
+	kept = append(kept, last.left...)
 	var notes []string
 	if len(laid) > 0 {
 		notes = append(notes, fmt.Sprintf("laid %s over the option: %s", over.shown, listed(laid)))
@@ -211,6 +211,27 @@ func laidOver(o obj, over *overlay, ask csvAsk) (obj, []string) {
 		notes = append(notes, fmt.Sprintf("%s's names are kept: %s", over.shown, listed(sl.renamed)))
 	}
 	return o, notes
+}
+
+// layGraphics is the file's graphics, over, beside csv's, was. The file's
+// footnote is csv's now (footnoted), and the rest are added to csv's, not
+// laid over them by place; but one of the same words, Volume over a
+// candlestick's bars, is csv's own, and was drawn twice (t553).
+func layGraphics(was, over any, kept *[]string) []any {
+	words := func(g any) any { return keyOf(objOf(keyOf(objOf(g), "style")), "text") }
+	var all []any
+	for _, g := range listOf(was) {
+		all = append(all, g)
+	}
+	for _, g := range withoutFootnote(listOf(over)) {
+		at := slices.IndexFunc(all, func(own any) bool { return words(g) != nil && words(own) == words(g) })
+		if at < 0 {
+			all = append(all, g)
+			continue
+		}
+		all[at] = lay(all[at], g, "graphic", kept)
+	}
+	return all
 }
 
 // named is names, the series csv drew, each as the file names a series
@@ -386,7 +407,7 @@ func isObj(v any) bool {
 // with none, by its place among the file's. One named for no series csv
 // drew is added after them, as it is (a line of one's own, or a column
 // gone from the CSV). A series csv drew keeps its data and links.
-func laySeries(was, over any, kept *[]string) (any, seriesLaid) {
+func laySeries(was, over any, last *lastData, kept *[]string) (any, seriesLaid) {
 	list, ok := over.([]any)
 	if one, isOne := over.(obj); isOne {
 		list, ok = []any{one}, true
@@ -430,7 +451,7 @@ func laySeries(was, over any, kept *[]string) (any, seriesLaid) {
 			sl.added = append(sl.added, seriesName(name, n))
 			continue
 		}
-		merged, numbers, endLeft := layOneSeries(objOf(out[at]), s, kept)
+		merged, numbers, endLeft := layOneSeries(objOf(out[at]), s, last, kept)
 		out[at] = merged
 		sl.ends += btoi(endLeft)
 		sl.laid = append(sl.laid, "series "+seriesName(cmp.Or(name, names[at]), at))
@@ -446,14 +467,17 @@ func laySeries(was, over any, kept *[]string) (any, seriesLaid) {
 // of s over its own, but its numbers (data, a sankey's links) and its
 // end number, which are csv's from the CSV. Whether s had numbers, and
 // an end number, left out is said too.
-func layOneSeries(drawn, s obj, kept *[]string) (obj, bool, bool) {
+func layOneSeries(drawn, s obj, last *lastData, kept *[]string) (obj, bool, bool) {
 	numbers, endLeft := false, false
 	for _, k := range s {
 		if k.k == "data" || k.k == "links" {
 			numbers = true
 			continue
 		}
-		v := k.v
+		v := last.ofSeries(k.k, k.v, keyOf(drawn, k.k))
+		if v == nil && k.v != nil {
+			continue
+		}
 		if k.k == "endLabel" {
 			v, endLeft = endOwn(keyOf(drawn, "endLabel"), v)
 			if v == nil {
