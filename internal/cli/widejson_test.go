@@ -6,7 +6,6 @@ import (
 	"math/rand/v2"
 	"strings"
 	"testing"
-	"time"
 )
 
 // wideObject is an object of n keys, k0 to its last.
@@ -22,36 +21,36 @@ func wideObject(n int) string {
 // grows as its keys do: 40,000 took from six seconds to twenty, and a
 // body's file took them with nothing asked of it (t573).
 func TestAWideObjectIsReadInTimeWithItsKeys(t *testing.T) {
-	const n = 50000
-	wide := wideObject(n)
-	inTempDir(t, map[string]string{
-		"wide.json":   wide,
-		"body.json":   `{"option":` + wide + `,"width":600}`,
-		"series.json": `{"series":[{"type":"bar","data":[1],"own":` + wide + `}],"xAxis":` + wide + `}`,
-	})
-	for _, args := range [][]string{
-		{"url", "wide.json", "--no-check", "--set", "k1=x"},
-		{"url", "body.json", "--no-check"},
-		{"url", "series.json", "--no-check", "--style", "series.json"},
-		{"panels", "series.json", "wide.json", "-o", "p.json"},
+	const n = 10000
+	files := map[string]string{}
+	for _, size := range []int{n, 4 * n} {
+		wide := wideObject(size)
+		files[fmt.Sprintf("%d/wide.json", size)] = wide
+		files[fmt.Sprintf("%d/body.json", size)] = `{"option":` + wide + `,"width":600}`
+		files[fmt.Sprintf("%d/series.json", size)] = `{"series":[{"type":"bar","data":[1],"own":` + wide + `}],"xAxis":` + wide + `}`
+	}
+	inTempDir(t, files)
+	// N is the directory of the size.
+	for _, line := range []string{
+		"url N/wide.json --no-check --set k1=x",
+		"url N/body.json --no-check",
+		"url N/series.json --no-check --style N/series.json",
+		"panels N/series.json N/wide.json -o p.json",
 	} {
-		began := time.Now()
-		if r := chartshot(args...); r.code != 0 && !strings.Contains(r.stderr, "too large for a link") {
-			t.Errorf("%q: exit %d, %.200s", args, r.code, r.stderr)
-		}
-		if took := time.Since(began); took > 5*time.Second {
-			t.Errorf("%q: %d keys took %v", args, n, took)
-		}
+		growsEvenly(t, line, n, func(size int) {
+			args := strings.Fields(strings.ReplaceAll(line, "N/", fmt.Sprintf("%d/", size)))
+			if r := chartshot(args...); r.code != 0 && !strings.Contains(r.stderr, "too large for a link") {
+				t.Errorf("%q: exit %d, %.200s", args, r.code, r.stderr)
+			}
+		})
 	}
 	for _, over := range []string{"wide.json", "series.json"} {
-		began := time.Now()
-		r := csvIn("k,v\na,1\nb,2\n", "--over", over, "--set", "k2=x")
-		if took := time.Since(began); took > 5*time.Second {
-			t.Errorf("--over %s: %d keys took %v", over, n, took)
-		}
-		if !strings.Contains(r.stdout, `"k49999": 49999`) || !strings.Contains(r.stdout, `"k2": "x"`) {
-			t.Errorf("--over %s: exit %d, %.200s", over, r.code, r.stderr)
-		}
+		growsEvenly(t, "--over "+over, n, func(size int) {
+			r := csvIn("k,v\na,1\nb,2\n", "--over", fmt.Sprintf("%d/%s", size, over), "--set", "k2=x")
+			if last := fmt.Sprintf(`"k%d": %d`, size-1, size-1); !strings.Contains(r.stdout, last) || !strings.Contains(r.stdout, `"k2": "x"`) {
+				t.Errorf("--over %s of %d: exit %d, %.200s", over, size, r.code, r.stderr)
+			}
+		})
 	}
 }
 

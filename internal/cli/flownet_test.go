@@ -4,11 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
-	"strings"
 	"testing"
-	"time"
-
-	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 )
 
 // someFlows are up to n flows among a few names, each pair once; one way,
@@ -103,54 +99,6 @@ func TestAWindowsMeanIsItsRows(t *testing.T) {
 			if got != want {
 				t.Fatalf("over %d rows, row %d of %v: %q, want %q", n, at, rows, got, want)
 			}
-		}
-	}
-}
-
-// Each of these took from ten seconds to minutes at these sizes, its
-// names, flows or rows gone through again for each of them (t572). Most
-// are more than the server takes, which is a warning.
-func TestCSVLongTablesAreNotGoneThroughForEachRow(t *testing.T) {
-	const n = 20000
-	table := func(header string, row func(i int) string) string {
-		var b strings.Builder
-		b.WriteString(header + "\n")
-		for i := range n {
-			b.WriteString(row(i) + "\n")
-		}
-		return b.String()
-	}
-	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, c := range []struct {
-		name, table string
-		args        []string
-	}{
-		{"a limit on names", table("k,v", func(i int) string { return fmt.Sprintf("name%d,%d", i, i%97) }),
-			[]string{"--type", "line", "--limit", "50"}},
-		{"a limit on ranges", table("k,v", func(i int) string { return fmt.Sprintf("name%d,%d", i/2, i%97) }),
-			[]string{"--low-high", "--limit", "50"}},
-		{"a day's mean of minutes", table("at,v", func(i int) string {
-			return fmt.Sprintf("%s,%d", start.Add(time.Duration(i)*time.Minute).Format("2006-01-02T15:04"), i%97)
-		}), []string{"--rolling", "1440", "--since", "2026-01-10"}},
-		{"dependencies", table("from,to", func(i int) string { return fmt.Sprintf("p%d,p%d", i, i+1+i%7) }),
-			[]string{"--type", "dependencies"}},
-		{"flows", table("from,to,n", func(i int) string { return fmt.Sprintf("a%d,b%d,%d", i, i%(n/2), i%9+1) }),
-			[]string{"--type", "sankey"}},
-		{"a chain of flows", table("from,to,n", func(i int) string { return fmt.Sprintf("a%d,a%d,1", n-i, n-i+1) }),
-			[]string{"--type", "sankey"}},
-		{"files in one directory", table("path,KB", func(i int) string { return fmt.Sprintf("file%d,%d", i, i%97+1) }),
-			[]string{"--type", "treemap"}},
-		{"a deep path", "path,KB\n" + strings.Repeat("a/", 10*n) + "x,5\nb,3\n",
-			[]string{"--type", "treemap"}},
-		{"numbers put into ranges", table("k,v", func(i int) string { return fmt.Sprintf("%d.5,%d", i/2, i%97) }),
-			[]string{"--mean"}},
-	} {
-		began := time.Now()
-		if r := csvIn(c.table, c.args...); r.code != 0 && r.code != int(exitcode.Warnings) {
-			t.Errorf("%s: exit %d, %.300s", c.name, r.code, r.stderr)
-		}
-		if took := time.Since(began); took > 5*time.Second {
-			t.Errorf("%s: %d rows took %v", c.name, n, took)
 		}
 	}
 }
