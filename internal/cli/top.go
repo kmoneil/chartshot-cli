@@ -62,7 +62,12 @@ func (t *csvTable) topped(xi int, ys []int, xKind string, n int, lang string) (*
 	out := *t
 	out.rows, out.lines = nil, nil
 	for _, r := range kept {
-		out.rows, out.lines = append(out.rows, t.rows[r]), append(out.lines, t.lines[r])
+		// Written as Other is, a point and scaled, as the column is then
+		// read (addedNumbers): the file's 5,125 beside it was 5125, and
+		// --scale left them as they were (t534).
+		row := slices.Clone(t.rows[r])
+		row[i] = t.added(i, []int{r})
+		out.rows, out.lines = append(out.rows, row), append(out.lines, t.lines[r])
 	}
 	other := slices.Clone(t.rows[folded[0]])
 	other[xi] = otherWord(lang)

@@ -37,6 +37,9 @@ notes, and will not publish a version without one (RELEASING.md).
   reverse: `--low` and `--high`, `--low-high`, `--spread` and `--points`
   lost their bands and dots, and `--since 11/26/2026 --rolling 3` drew
   the two days before it. `--count` puts 1,5 before 10,5, as `--sum` did.
+- `chartshot csv --top` reads the bars it keeps as it does Other:
+  `--scale` and `--rebase` left them as the file has them, and a file
+  with decimal commas drew 5,125 as 5125 beside an Other of 7.5.
 
 ## [0.4.12] - 2026-12-23
 
