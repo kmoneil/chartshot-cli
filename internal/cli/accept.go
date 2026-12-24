@@ -112,8 +112,13 @@ type judging struct {
 }
 
 // noted is rep with a note for each --accept that met no warning, where
-// the server answered: a run that failed before it did weighed nothing.
+// the server answered: a run that failed before it did weighed nothing,
+// nor did one that left an image as it was drawn before, whose warnings
+// may be what it accepts (--changed).
 func (a *accepts) noted(rep report.Report, command string) report.Report {
+	if slices.ContainsFunc(rep.Inputs, func(in report.Input) bool { return in.Result == report.ResultUnchanged }) {
+		return rep
+	}
 	if rep.Error != nil && !slices.Contains([]string{report.CodeStrictRefusal, report.CodeInvalidOption, report.CodeInvalidDiagram}, rep.Error.Code) {
 		return rep
 	}

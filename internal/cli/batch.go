@@ -269,7 +269,7 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	})
 	heedTheServer(c, &paced)
 
-	run := &batchRun{ctx: ctx, inv: inv, c: c, chart: chart, b: b, jobs: jobs, pace: pace, rows: rows, drawn: drawn, record: &drawnRecord{}}
+	run := &batchRun{ctx: ctx, inv: inv, c: c, chart: chart, b: b, jobs: jobs, pace: pace, rows: rows, drawn: drawn, record: &drawnRecord{changed: b.changed}}
 	same := ""
 	if b.sameText {
 		run.widths, same = run.sameWidths(ctx)
@@ -289,7 +289,7 @@ func renderAll(ctx context.Context, inv *Invocation, c *api.Client, chart *chart
 	close(work)
 	wg.Wait()
 	rep := noted(batchReport(rows, drawn), inv.Command.Name, append(nonEmpty([]string{same}), keptNotes(jobs, run.kept, b.style)...))
-	if note := run.record.save(); note != "" {
+	for _, note := range run.record.save() {
 		rep.Notes = append(rep.Notes, note)
 		rep.Aside += fmt.Sprintf("chartshot %s: %s\n", inv.Command.Name, note)
 	}
@@ -366,7 +366,8 @@ type batchRun struct {
 	kept   map[string][]string
 	keptMu sync.Mutex
 	stop   runStop
-	// record is --changed's, of what drew each image (drawnFile).
+	// record is of what drew each image, which --changed goes by
+	// (drawnFile).
 	record *drawnRecord
 	// widths is the width --same-text draws an input at, by its name.
 	widths map[string]int
@@ -456,13 +457,7 @@ func (r *batchRun) drawOne(j job, send func() bool) (report.Input, report.Report
 	}
 	if rep.Exit == exitcode.OK || rep.Exit == exitcode.Warnings {
 		row.Result, row.Output = report.ResultDrawn, j.dest.path
-		if r.b.changed {
-			var described string
-			if len(rep.Outputs) > 0 {
-				described = rep.Outputs[0].Description
-			}
-			r.record.keep(j.dest.path, hash, described)
-		}
+		r.record.keep(j.dest.path, hash, rep)
 	} else {
 		row.Result, row.Error = report.ResultFailed, rep.Error
 	}
@@ -486,9 +481,9 @@ func (b batch) twinSaid(j job) string {
 }
 
 // drawReport is drawOne's report, and false when send said no after the
-// pace's wait; with --changed, the hash of what is sent, and why it was
-// not, where its image need not be drawn again (unchanged), before the
-// pace is asked. It runs on a worker's goroutine, where dispatch's
+// pace's wait; the hash of what draws it; and with --changed, why it was
+// not drawn, where it need not be again (unchanged), before the pace is
+// asked. It runs on a worker's goroutine, where dispatch's
 // recover cannot reach, so a panic here is the report of one, and the
 // input's row says so.
 func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked bool, hash, why string) {
@@ -507,11 +502,11 @@ func (r *batchRun) drawReport(j job, send func() bool) (rep report.Report, asked
 		return *bad, true, "", ""
 	}
 	chart := r.sized(r.chart.with(set), j)
+	kind, body := r.b.sent(chart, j, data)
+	hash = sentHash(kind, body, j.dest, r.b.accept)
 	if r.b.changed {
-		kind, body := r.b.sent(chart, j, data)
-		hash = sentHash(kind, body)
 		var described string
-		if why, described = r.record.unchanged(j.dest.path, j.input, hash); why != "" {
+		if why, described = r.record.unchanged(j.dest, j.input, hash, r.b.strict); why != "" {
 			return skippedLook(j.dest.path, body, described), true, hash, why
 		}
 	}

@@ -91,11 +91,14 @@ var renderCommand = Command{
 		"--fail-fast; a failure every other would meet too (the day's charts spent,\n" +
 		"the server out of reach) does, and the rest are listed as not asked for.\n" +
 		"--changed skips an input whose image was drawn from just what would be sent\n" +
-		"now (the option or source, size, theme, format), by a record it keeps\n" +
-		"beside the images, .chartshot-drawn.json: commit it with them, and a fresh\n" +
-		"checkout or a CI build redraws only what changed. With no record of an\n" +
-		"image, it skips one newer than its input, and records it. A skipped image's\n" +
-		"--html tag has its size, read off the file, and its alt text, as drawn.\n" +
+		"now (the option or source, size, theme, format) and done here to it\n" +
+		"(--grey), by a record it keeps beside the images, .chartshot-drawn.json,\n" +
+		"which a run without it keeps too where it is there: commit it with them,\n" +
+		"and a fresh checkout or a CI build redraws only what changed. With no\n" +
+		"record of an image, it skips one newer than its input, and records it.\n" +
+		"With --strict, one drawn with warnings is asked for again. A skipped\n" +
+		"image's --html tag has its size, read off the file, and its alt text, as\n" +
+		"drawn.\n" +
 		"--sheet also writes\n" +
 		"index.html in -d's directory, its path stdout's last line: every image on\n" +
 		"one page, with its input and its warnings, to look at them as a set (a\n" +
@@ -272,8 +275,12 @@ func bindRender(fs *flag.FlagSet) Run {
 		if rep != nil {
 			return *rep
 		}
-		drawn := noted(b.draw(ctx, inv, c, chart.with(set), j, data), inv.Command.Name, append(said, keptNote([]string{input}, kept, b.style)...))
-		return b.accept.noted(drawn, inv.Command.Name)
+		of := chart.with(set)
+		drawn := b.draw(ctx, inv, c, of, j, data)
+		said = append(said, keptNote([]string{input}, kept, b.style)...)
+		kind, body := b.sent(of, j, data)
+		said = append(said, keepOne(dest.path, sentHash(kind, body, dest, b.accept), drawn)...)
+		return b.accept.noted(noted(drawn, inv.Command.Name, said), inv.Command.Name)
 	}
 }
 

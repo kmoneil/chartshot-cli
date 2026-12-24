@@ -165,7 +165,9 @@ func (d *csvDraw) draw(ctx context.Context, inv *Invocation, made report.Report,
 	if d.page.dark || d.page.html {
 		rep = d.pair(ctx, inv, c, []byte(made.Text), inv.Args[0], dest)
 	} else {
-		rep = render(ctx, inv, c, d.chart.with(f.set).request(f.option, dest.format), dest, judging{d.strict, d.accept})
+		asked := d.chart.with(f.set).request(f.option, dest.format)
+		rep = render(ctx, inv, c, asked, dest, judging{d.strict, d.accept})
+		rep = noted(rep, inv.Command.Name, keepOne(dest.path, sentHash("chart", asked.Body(), dest, d.accept), rep))
 	}
 	if rep.Error != nil && rep.Error.Code == "option_too_large" {
 		rep.Error.Hint = csvTooLarge

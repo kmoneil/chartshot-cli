@@ -165,6 +165,15 @@ notes, and will not publish a version without one (RELEASING.md).
   and nothing said so. A file with no axis of time gives the figure no
   zone where another has one, and `--theme` or `--bg` in the call is
   every panel's, with nothing to say.
+- `chartshot render --changed` draws what it skipped and should not have:
+  an image whose `--grey`, `--frames`, `--comment`, `--dpi`, `--accept`
+  or width in millimetres is new, or whose grey or frames image is gone;
+  under `--strict`, one drawn with warnings before, where a build's gate
+  passed the next time; and one drawn otherwise in between, under
+  `--theme dark` or by `csv -o`, which was taken for its own. A record
+  that cannot be read, a merge's conflict in it, is said, and its images
+  are drawn. `--accept` no longer says it met no warning where an image
+  was not drawn again.
 
 ## [0.4.12] - 2026-12-23
 
