@@ -186,6 +186,9 @@ func (t *csvTable) withoutSpan(xi int, m missingValue, stamps []time.Time) (stri
 		only, of = i, t.header[i]
 	}
 	var lines []int
+	if t.whole == nil {
+		t.whole = slices.Clone(t.rows)
+	}
 	for r := range t.rows {
 		if !stamps[r].Before(from) && stamps[r].Before(to) && t.emptied(r, xi, only) {
 			lines = append(lines, t.lines[r])

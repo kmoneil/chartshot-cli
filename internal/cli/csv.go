@@ -1086,6 +1086,10 @@ type csvTable struct {
 	// column drawn; nil where none was (fileHeader).
 	asRead []string
 	rows   [][]string
+	// whole is the file's rows, where --since, --until or --missing took
+	// some or their cells away: what a total under them is of. nil where
+	// rows is them all.
+	whole [][]string
 	// lines is the line each row starts on, for an error to point at.
 	lines []int
 	// numbers is what each column's cells show of how its numbers are

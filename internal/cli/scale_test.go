@@ -258,7 +258,7 @@ func TestCSVChangeFromTheRowBefore(t *testing.T) {
 	if got := path(t, o, "series", 0, "data", 1, "label", "formatter"); got != "-19.6%" {
 		t.Errorf("label: %v", got)
 	}
-	if !strings.Contains(r.stderr, "each bar is its row's change from the row before, in percent, the first row none (--change): the largest rise, ACME's +12.5%, at 2026-02; the largest fall, ACME's -19.6%, at 2026-01") {
+	if !strings.Contains(r.stderr, "each number is its row's change from the row before, in percent, the first row none (--change): the largest rise, ACME's +12.5%, at 2026-02; the largest fall, ACME's -19.6%, at 2026-01") {
 		t.Errorf("stderr: %s", r.stderr)
 	}
 	const profit = "month,profit\n2026-01,-10\n2026-02,-5\n2026-03,\n2026-04,20\n2026-05,0\n2026-06,4\n2026-07,1e-300\n2026-08,1e300\n"

@@ -105,12 +105,25 @@ func trimmed(list []string) []string {
 func (t *csvTable) withoutColumn(i int) *csvTable {
 	out := *t
 	out.header = slices.Delete(slices.Clone(t.header), i, i+1)
-	out.rows = make([][]string, len(t.rows))
-	for r, row := range t.rows {
-		if i < len(row) {
-			row = slices.Delete(slices.Clone(row), i, i+1)
+	cut := func(rows [][]string) [][]string {
+		left := make([][]string, len(rows))
+		for r, row := range rows {
+			if i < len(row) {
+				row = slices.Delete(slices.Clone(row), i, i+1)
+			}
+			left[r] = row
 		}
-		out.rows[r] = row
+		return left
+	}
+	out.rows = cut(t.rows)
+	if t.whole != nil {
+		out.whole = cut(t.whole)
+	}
+	out.below = slices.Clone(t.below)
+	for k, b := range out.below {
+		if i < len(b.record) {
+			out.below[k].record = slices.Delete(slices.Clone(b.record), i, i+1)
+		}
 	}
 	if i < len(t.numbers) {
 		out.numbers = slices.Delete(slices.Clone(t.numbers), i, i+1)

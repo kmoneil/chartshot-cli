@@ -557,7 +557,7 @@ func (p csvPlot) missSaid() string {
 		how = "of " + p.t.header[vi] + " " + how
 	}
 	if n == 0 {
-		return fmt.Sprintf(" None of the %d %s %s.", len(p.t.rows), how, what)
+		return fmt.Sprintf(" None of the %d %s %s.", p.heldRows(), how, what)
 	}
 	// Each place as the file writes it, as the ends and the highs are.
 	missed := make([]string, min(n, altSeries))
@@ -568,7 +568,7 @@ func (p csvPlot) missSaid() string {
 	if n > altSeries {
 		which = strings.Join(missed, ", ") + fmt.Sprintf(" and %d more", n-altSeries)
 	}
-	return fmt.Sprintf(" %d of %d %s %s: %s.", n, len(p.t.rows), how, what, which)
+	return fmt.Sprintf(" %d of %d %s %s: %s.", n, p.heldRows(), how, what, which)
 }
 
 // pieSaid is a pie's slices after its lead: how many, and the largest

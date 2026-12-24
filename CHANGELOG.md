@@ -220,6 +220,16 @@ notes, and will not publish a version without one (RELEASING.md).
   and a sankey's label read `+,Inf`. It refuses a `-w` or `-h` the server
   would (16 to 8192 pixels): `-w 0` was written into the file, and
   `-w 1e300in` as 9223372036854775807.
+- `chartshot csv`'s notes hold for the chart drawn: a total under the
+  rows is checked against the file's rows, not those `--since`,
+  `--until` or `--missing` left; rows a minute, five minutes or two days
+  apart are evenly apart to `--rolling`; the `--missing` window given for
+  a stuck sensor starts at its earlier end in a log newest first; "2 of 3
+  are over the limit" counts rows with a number; `--change` drawn as a
+  line has no bars; 60 names with a row missing, or ten changes of a
+  clock, are a note or three; and 300 ranges are told the height they
+  need. `--min` over 0 is taken where numbers are drawn as points against
+  a target, and a line `--highlight` lights has its band in its colour.
 
 ## [0.4.12] - 2026-12-23
 

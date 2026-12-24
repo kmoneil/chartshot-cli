@@ -177,6 +177,10 @@ func (t *csvTable) clockNotes() []string {
 			}
 		}
 	}
+	if more := len(notes) - 2; more > 1 {
+		// Five years of hours were a line for each of ten (t568).
+		notes = append(notes[:2:2], fmt.Sprintf("the clocks of %s changed %d times more among the rows drawn, and their times are drawn so too", t.tz, more))
+	}
 	return notes
 }
 

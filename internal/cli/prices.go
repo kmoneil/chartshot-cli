@@ -107,14 +107,14 @@ func (t *csvTable) changed(xi int, ys []int, share bool) (*csvTable, string) {
 		// (everyPlace), where -0.7 beside -0.96 read as another precision.
 		out.numbers[i] = columnNumbers{mark: '.', percent: true, fixed: true}
 	}
-	note := "each bar is its row's change from the row before, in percent, the first row none (--change)"
+	note := "each number is its row's change from the row before, in percent, the first row none (--change)"
 	type extreme struct {
 		changeAt
 		what, sign string
 	}
 	extremes := []extreme{{rise, "largest rise", "+"}, {fall, "largest fall", ""}}
 	if share {
-		note = "each bar is its row as a percent of the row before, the first row none (--ratio /" + previousWord + ")"
+		note = "each number is its row as a percent of the row before, the first row none (--ratio /" + previousWord + ")"
 		extremes = []extreme{{fall, "least", ""}, {rise, "most", ""}}
 		if rise == fall {
 			extremes = extremes[:1]

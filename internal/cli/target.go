@@ -473,6 +473,22 @@ func (p csvPlot) aimOf(row []string) (float64, bool) {
 	return aim, !none
 }
 
+// heldRows is how many rows hold a number and a target to hold it to: a
+// row with neither is over nothing, and was counted among those that
+// were not (t568).
+func (p csvPlot) heldRows() int {
+	n, vi := 0, p.heldY()
+	for _, row := range p.t.rows {
+		if _, gap, _ := p.t.cell(vi, row[vi]); gap {
+			continue
+		}
+		if _, has := p.aimOf(row); has {
+			n++
+		}
+	}
+	return n
+}
+
 // missedRows are the rows whose number misses its target, as held
 // draws them in red.
 func (p csvPlot) missedRows() []int {
@@ -769,19 +785,19 @@ func asPoints(o, values obj, valueAxis string) obj {
 func (p csvPlot) missNote(missed []string) string {
 	t := p.t
 	how, what := p.target.missWords(t.header[p.ys[len(p.ys)-1]])
-	n := len(missed)
+	n, of := len(missed), p.heldRows()
 	one, many := "is", "are"
 	if p.byExtremes() {
 		one, many = "has a row", "have a row"
 	}
 	if n == 0 {
-		return fmt.Sprintf("none of the %d %s %s %s", len(t.rows), one, how, what)
+		return fmt.Sprintf("none of the %d %s %s %s", of, one, how, what)
 	}
 	more := ""
 	if n > 6 {
 		more = fmt.Sprintf(" and %d more", n-6)
 	}
-	return fmt.Sprintf("%d of %d %s %s %s, drawn in red: %s%s", n, len(t.rows), plural(n, one, many), how, what, strings.Join(missed[:min(n, 6)], ", "), more)
+	return fmt.Sprintf("%d of %d %s %s %s, drawn in red: %s%s", n, of, plural(n, one, many), how, what, strings.Join(missed[:min(n, 6)], ", "), more)
 }
 
 // missWords is how a miss stands to the target, and what the target is

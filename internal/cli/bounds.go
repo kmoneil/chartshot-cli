@@ -62,6 +62,14 @@ func (p csvPlot) bars() bool {
 	return p.target != nil && !lineKind(p.kind) || slices.Contains([]string{"bar", "stacked-bars", "bar-horizontal"}, p.kind)
 }
 
+// drawnAsPoints is whether o's first series is one of points, as numbers
+// close together are drawn against a target, on a scale about them: no
+// length is read from 0, and they were refused --min 99 as bars (t568).
+func drawnAsPoints(o obj) bool {
+	series, _ := keyOf(o, "series").([]any)
+	return len(series) > 0 && keyOf(objOf(series[0]), "type") == "scatter"
+}
+
 // bounded is o with --max and --min on its value axes, every panel's, and
 // a note of the numbers they leave out; refused where --min is above 0
 // under bars.
@@ -83,7 +91,7 @@ func (p csvPlot) bounded(o obj) (obj, []string, *report.Report) {
 	if !b.given() {
 		return o, nil, nil
 	}
-	if b.bottom != nil && *b.bottom > 0 && p.bars() {
+	if b.bottom != nil && *b.bottom > 0 && p.bars() && !drawnAsPoints(o) {
 		return nil, nil, csvUsage("--min %s starts the axis above 0, and a bar's length is its number from 0, so the bars would read short: under bars --min is 0 or under, or --type line draws the numbers as points", formatNumber(*b.bottom))
 	}
 	for _, key := range []string{"xAxis", "yAxis"} {

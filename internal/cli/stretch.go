@@ -132,7 +132,7 @@ func (p csvPlot) bandPastNote() string {
 		more = fmt.Sprintf(" and %d more", n-6)
 	}
 	return fmt.Sprintf("%d of %d %s %s %s at its lowest or highest, where the band crosses the line: %s%s",
-		n, len(p.t.rows), plural(n, "has a row", "have a row"), how, what, strings.Join(missed[:min(n, 6)], ", "), more)
+		n, p.heldRows(), plural(n, "has a row", "have a row"), how, what, strings.Join(missed[:min(n, 6)], ", "), more)
 }
 
 // pastColours is the visualMap that draws a line red where it is past
@@ -236,7 +236,7 @@ func (p csvPlot) stretchNote(runs []stretch) string {
 	t := p.t
 	how, what := p.target.missWords(t.header[p.ys[len(p.ys)-1]])
 	if len(runs) == 0 {
-		return fmt.Sprintf("none of the %d is %s %s", len(t.rows), how, what)
+		return fmt.Sprintf("none of the %d is %s %s", p.heldRows(), how, what)
 	}
 	rows := 0
 	var named []string
@@ -251,7 +251,7 @@ func (p csvPlot) stretchNote(runs []stretch) string {
 		more = fmt.Sprintf(" and %d more", n-6)
 	}
 	return fmt.Sprintf("%d %s %s %s, %d of %d rows, marked in red: %s%s", len(runs), plural(len(runs), "stretch", "stretches"),
-		how, what, rows, len(t.rows), strings.Join(named, "; "), more)
+		how, what, rows, p.heldRows(), strings.Join(named, "; "), more)
 }
 
 // stretchText is a stretch as the note names it: 2026-10-21 03:12 to

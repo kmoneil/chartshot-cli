@@ -146,6 +146,7 @@ func (t *csvTable) windowed(xi int, ask csvAsk) ([]string, *report.Report) {
 	if before > 0 {
 		note += fmt.Sprintf(", and --rolling's means take in the %d before them", before)
 	}
+	t.whole = t.fileRows()
 	t.rows, t.lines, t.lead = rows, lines, before
 	return []string{note}, nil
 }

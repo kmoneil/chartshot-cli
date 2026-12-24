@@ -189,7 +189,7 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, named, ema bool
 	for r, row := range t.rows {
 		out.rows[r] = slices.Clone(row)
 	}
-	unit := t.rollingUnit(xi, xKind)
+	unit, even := t.rollingUnit(xi, xKind)
 	places := t.places(ys)
 	for c, i := range ys {
 		if ema {
@@ -250,7 +250,7 @@ func (t *csvTable) rolled(xi int, ys []int, xKind string, n int, named, ema bool
 		return &out, []string{fmt.Sprintf("--rolling ema:%d: each point%s is the exponential moving average of its %s and those before it, each weighing %s of the one after it (a span of %d), from the first, and the numbers themselves are drawn faint behind",
 			n, of, row, formatNumber(roundTo(float64(n-1)/float64(n+1), 3)), n)}, nil
 	}
-	if unit == "point" && xKind == "dates" {
+	if !even && xKind == "dates" {
 		note += "; the dates are not evenly apart, so each mean's " + strconv.Itoa(n) + " rows are no one length of time"
 	}
 	return &out, append([]string{note}, t.sparseNotes(ys, n)...), nil
@@ -363,29 +363,35 @@ func (t *csvTable) emaColumn(rows [][]string, i, n, places int) {
 }
 
 // rollingUnit is what one row along x is, as a mean of n of them is
-// named: day where each date is a day after the last, and so hour,
-// week, month, quarter and year; point where x holds no dates, or dates
-// unevenly apart, whose n rows are no one length of time.
-func (t *csvTable) rollingUnit(xi int, xKind string) string {
+// named: day where each date is a day after the last, and so second,
+// minute, hour, week, month, quarter and year; point where x holds no
+// dates, or dates another step apart. even is whether the steps are of
+// one length, whatever it is: n rows five minutes apart are one length of
+// time, and were said to be none (t568).
+func (t *csvTable) rollingUnit(xi int, xKind string) (unit string, even bool) {
 	if xKind != "dates" {
-		return "point"
+		return "point", false
 	}
 	const day = 24 * time.Hour
 	stamps := t.stamps(xi)
 	for _, u := range []struct {
 		name     string
 		low, top time.Duration
-	}{{"hour", time.Hour, time.Hour}, {"day", day, day}, {"week", 7 * day, 7 * day}, {"month", 28 * day, 31 * day}, {"quarter", 89 * day, 92 * day}, {"year", 365 * day, 366 * day}} {
-		even := len(stamps) > 1
+	}{{"second", time.Second, time.Second}, {"minute", time.Minute, time.Minute}, {"hour", time.Hour, time.Hour}, {"day", day, day}, {"week", 7 * day, 7 * day}, {"month", 28 * day, 31 * day}, {"quarter", 89 * day, 92 * day}, {"year", 365 * day, 366 * day}} {
+		even = len(stamps) > 1
 		for k := 1; k < len(stamps) && even; k++ {
 			step := stamps[k].Sub(stamps[k-1])
 			even = step >= u.low && step <= u.top
 		}
 		if even {
-			return u.name
+			return u.name, true
 		}
 	}
-	return "point"
+	even = len(stamps) > 1 && stamps[1].After(stamps[0])
+	for k := 2; k < len(stamps) && even; k++ {
+		even = stamps[k].Sub(stamps[k-1]) == stamps[1].Sub(stamps[0])
+	}
+	return "point", even
 }
 
 // spanned is the table whose numbers the value axis spans: under

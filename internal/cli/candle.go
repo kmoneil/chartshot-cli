@@ -248,7 +248,7 @@ func (p csvPlot) candleMeans() []obj {
 // where the rows are days a market is open, one to four days apart (a
 // weekend, a holiday); else as --rolling names it (rollingUnit).
 func (p csvPlot) candleUnit() string {
-	unit := p.t.rollingUnit(p.xi, p.xKind)
+	unit, _ := p.t.rollingUnit(p.xi, p.xKind)
 	if unit != "point" || p.xKind != "dates" {
 		return unit
 	}

@@ -15,7 +15,7 @@ func TestCSVJudgesANumberBeforeItIsRounded(t *testing.T) {
 		{"a ratio", "m,ok,total\nJan,998996,1000000\nFeb,999900,1000000\nMar,999000,1000000\n", "--ratio ok/total --target 99.9 --labels",
 			"1 of 3 is under the target of 99.9%, drawn in red: Jan\n", "99.8996% (-0.0004 pts)"},
 		{"a change", "m,v\nJan,1000000\nFeb,1050033\nMar,1102534.65\n", "--change --limit 5 --labels",
-			"1 of 3 is over the limit of 5%, drawn in red: Feb\n", "5.003% (+0.003 pts)"},
+			"1 of 2 is over the limit of 5%, drawn in red: Feb\n", "5.003% (+0.003 pts)"},
 		{"a fall", "m,v\nJan,100000\nFeb,89998\nMar,90000\n", "--drawdown --target -10 --type bar --labels",
 			"1 of 3 is under the target of -10%, drawn in red: Feb\n", "-10.002% (-0.002 pts)"},
 		{"a day's mean", days, "--every day --mean --limit 8 --labels",

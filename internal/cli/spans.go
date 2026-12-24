@@ -508,9 +508,12 @@ func (p csvPlot) spanTall(rows, around int) (int, []string) {
 		return 0, nil
 	}
 	tall := min(need, spanTallest)
-	note := tallNote(fmt.Sprintf("%d rows", rows), "for each row", tall, tall, p.given == 0, p.given)
-	if need > spanTallest && p.given == 0 {
+	note := tallNote(fmt.Sprintf("%d rows", rows), "for each row", need, need, p.given == 0, p.given)
+	switch {
+	case need > spanTallest && p.given == 0:
 		note = fmt.Sprintf("%d rows: laid out %d high, which has room for %d: draw fewer", rows, tall, (tall-around)/spanStep)
+	case need > maxFigureSide:
+		note = fmt.Sprintf("%d rows: they need %d high for room for each, and the server draws %d at most: draw fewer", rows, need, maxFigureSide)
 	}
 	return tall, nonEmpty([]string{note})
 }

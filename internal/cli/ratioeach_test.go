@@ -74,7 +74,7 @@ func TestCSVRatioOfTheRowBefore(t *testing.T) {
 	if got := jsonOf(path(t, o, "yAxis", "axisLabel", "formatter")); got != `"{value}%"` {
 		t.Errorf("the axis: %s", got)
 	}
-	want := "each bar is its row as a percent of the row before, the first row none (--ratio /previous): the least, paid's 0%, at activated; the most, organic's 46.67%, at activated; none at subscribed, whose row before is 0, of which there is no percent\n"
+	want := "each number is its row as a percent of the row before, the first row none (--ratio /previous): the least, paid's 0%, at activated; the most, organic's 46.67%, at activated; none at subscribed, whose row before is 0, of which there is no percent\n"
 	if !strings.Contains(r.stderr, want) {
 		t.Errorf("no %q in\n%s", want, r.stderr)
 	}

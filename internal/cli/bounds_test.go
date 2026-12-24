@@ -68,7 +68,7 @@ func TestCSVRefusesAxisEndsThatMislead(t *testing.T) {
 		// short; found or asked for.
 		{[]string{"--min", "1"}, "--min 1 starts the axis above 0, and a bar's length is its number from 0"},
 		{[]string{"--min", "1", "--type", "bar-horizontal"}, "--min 1 starts the axis above 0"},
-		{[]string{"--min", "1", "--target", "7"}, "--min 1 starts the axis above 0"},
+		{[]string{"--min", "1", "--target", "70"}, "--min 1 starts the axis above 0"},
 		{[]string{"--type", "pie", "--max", "10"}, "--max sets the value axis's top, and --type pie draws none"},
 		{[]string{"--type", "number", "--min", "0"}, "--min sets the value axis's bottom, and --type number draws none"},
 		{[]string{"--max", "5", "--min", "5"}, "--max 5 is not above --min 5"},

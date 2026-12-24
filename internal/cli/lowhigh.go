@@ -84,7 +84,7 @@ func (p csvPlot) withLowHigh(o obj) obj {
 		switch {
 		case !ok:
 		case lineKind(p.kind):
-			bands = append(bands, band(n, namedFirst(series, n), s, data, lows, highs)...)
+			bands = append(bands, band(n, paletteOf(series, n), s, data, lows, highs)...)
 			least = min(least, lowest(lows))
 		default:
 			series[n] = setKey(s, "errorBar", obj{{"data", whiskers(lows, highs)}})
@@ -241,22 +241,34 @@ func whiskers(lows, highs []*float64) compact {
 	return bars
 }
 
-// namedFirst is the place among series of the first of the n-th's name:
-// the server colours series of one name alike, a measure the same in
-// each panel, as the legend names it once.
-func namedFirst(series []any, n int) int {
-	name := keyOf(objOf(series[n]), "name")
-	if name == nil {
-		return n
+// paletteOf is which of the palette's colours the n-th of series is
+// drawn in, one that names none of its own: the server gives them in
+// order, the same to series of one name, a measure in each panel, and
+// none to a series given a colour. The one --highlight lit was drawn in
+// the first with its band in the second (t568).
+func paletteOf(series []any, n int) int {
+	var names []any
+	for _, s := range series[:n+1] {
+		o := objOf(s)
+		if keyOf(objOf(keyOf(o, "itemStyle")), "color") != nil {
+			continue
+		}
+		name := keyOf(o, "name")
+		if at := slices.Index(names, name); at < 0 || name == nil {
+			names = append(names, name)
+		}
 	}
-	return slices.IndexFunc(series, func(s any) bool { return keyOf(objOf(s), "name") == name })
+	if name := keyOf(objOf(series[n]), "name"); name != nil {
+		return max(0, slices.Index(names, name))
+	}
+	return max(0, len(names)-1)
 }
 
 // band is the two series that draw the band about the n-th series s,
 // whose data it follows place by place: its foot, unseen, and the width
-// over it, filled in s's colour, faint: the palette's at, the place of
-// the first series of its name, where s names none of its own (t430: a
-// second panel's band was another series' colour).
+// over it, filled in s's colour, faint: the palette's at (paletteOf),
+// where s names none of its own (t430: a second panel's band was another
+// series' colour).
 func band(n, at int, s obj, data []any, lows, highs []*float64) []any {
 	colour := any("palette(" + strconv.Itoa(at) + ")")
 	if c, ok := keyOf(objOf(keyOf(s, "lineStyle")), "color").(string); ok {

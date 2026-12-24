@@ -132,7 +132,7 @@ func (t *csvTable) absentNotes(xi, bi int, wide *csvTable, names []string) []str
 			has[n][place[strings.TrimSpace(row[xi])]] = true
 		}
 	}
-	var notes []string
+	var notes, where []string
 	for n, name := range names {
 		first, last := len(order), -1
 		for at := range has[n] {
@@ -147,12 +147,18 @@ func (t *csvTable) absentNotes(xi, bi int, wide *csvTable, names []string) []str
 		if len(missing) == 0 {
 			continue
 		}
-		shown := firstFew(missing, 3)
-		if len(missing) > len(shown) {
-			shown = append(shown, fmt.Sprintf("%d more", len(missing)-len(shown)))
+		at := name + " for " + missing[0]
+		if len(missing) > 1 {
+			at += fmt.Sprintf(" and %d more", len(missing)-1)
 		}
+		where = append(where, at)
+		shown := firstFew(missing, 3)
 		notes = append(notes, doubt(fmt.Sprintf("%s has no row for %s, where another %s has one: drawn as %s",
 			name, listed(shown), t.header[bi], plural(len(missing), "a gap", "gaps"))))
+	}
+	if len(notes) > 3 {
+		// A line each was 60 of 60 names (t568).
+		return []string{doubt(fmt.Sprintf("%d of the %d names in %s have no row where another has one, drawn as gaps: %s", len(where), len(names), t.header[bi], shortList(where)))}
 	}
 	return notes
 }
