@@ -367,7 +367,7 @@ func partKept(buckets []*bucket, stamps []time.Time, step time.Duration, period 
 // periodX writes it, then each column's sum or mean, in its unit.
 func (t *csvTable) periodTable(buckets []*bucket, ys []int, period, how string, months monthsAs) *csvTable {
 	years := buckets[0].start.Year() != buckets[len(buckets)-1].start.Year()
-	out := &csvTable{shown: t.shown, header: []string{period}, numbers: t.unitsOf(ys), clock: t.clock, slashOrder: t.slashOrder}
+	out := &csvTable{shown: t.shown, header: []string{period}, numbers: t.unitsOf(ys), clock: t.clock, slashOrder: t.slashOrder, aims: t.aims}
 	for _, i := range ys {
 		out.header = append(out.header, t.header[i])
 	}
@@ -378,7 +378,7 @@ func (t *csvTable) periodTable(buckets []*bucket, ys []int, period, how string, 
 	for _, b := range buckets {
 		row := []string{periodX(period, b.start, months, years)}
 		for c := range ys {
-			row = append(row, b.text(c, places[c], how))
+			row = append(row, b.text(t, c, places[c], how))
 			if how != "" && b.counts[c] > 0 {
 				out.lowHigh.put(t.header[ys[c]], row[0], b.values[c], how)
 				out.each.put(t.header[ys[c]], row[0], b.values[c])
@@ -408,7 +408,7 @@ func (t *csvTable) places(ys []int) []int {
 // text is the period's cell of column c: 0 in a zero bucket, empty when
 // the column had no number in it, else its sum rounded to places, or with
 // how its mean or median (averaged).
-func (b *bucket) text(c, places int, how string) string {
+func (b *bucket) text(t *csvTable, c, places int, how string) string {
 	switch {
 	case b.zero:
 		return "0"
@@ -417,14 +417,15 @@ func (b *bucket) text(c, places int, how string) string {
 	case how == "last":
 		return strconv.FormatFloat(roundTo(b.last[c], places), 'f', -1, 64)
 	case how != "":
-		return averaged(b.values[c], places, how)
+		return t.averaged(b.values[c], places, how)
 	}
 	return strconv.FormatFloat(roundTo(b.sums[c], places), 'f', -1, 64)
 }
 
 // averaged is the mean of values, or with how "median" their median,
-// rounded to four figures or to places, whichever keeps more.
-func averaged(values []float64, places int, how string) string {
+// rounded to four figures or to places, whichever keeps more, and apart
+// from t's aims.
+func (t *csvTable) averaged(values []float64, places int, how string) string {
 	v := 0.0
 	if how == "median" {
 		sorted := slices.Sorted(slices.Values(values))
@@ -439,7 +440,7 @@ func averaged(values []float64, places int, how string) string {
 		}
 		v /= float64(len(values))
 	}
-	return strconv.FormatFloat(roundTo(v, max(places, 3-magnitude(v))), 'f', -1, 64)
+	return strconv.FormatFloat(t.rounded(v, max(places, 3-magnitude(v))), 'f', -1, 64)
 }
 
 // lowHighs is the lowest and the highest of the rows put into one, by

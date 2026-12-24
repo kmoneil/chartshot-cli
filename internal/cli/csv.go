@@ -1044,6 +1044,9 @@ type csvTable struct {
 	slashOrder string
 	clock      *time.Location
 	tz         string
+	// aims is the numbers of --target or --limit, on whose side of each a
+	// number csv rounds is kept (placesApart); none for a column's.
+	aims []float64
 	// comma is what the file's cells are divided by: a comma, a semicolon
 	// or a tab.
 	comma rune
@@ -2186,6 +2189,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 		return *bad
 	}
 	ask.marks = append(slices.Clone(ask.marks), from...)
+	t.aims = ask.aims(t)
 	// Said of the file's own table, before it is put wide, in date order
 	// or into periods, each a table of its own (t92).
 	around := t.aroundNoteOf(ask.kind)

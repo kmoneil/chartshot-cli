@@ -704,7 +704,7 @@ func (wide *csvTable) averageRuns(runs map[[2]int][]float64, how string, places 
 	}
 	for at, values := range runs {
 		w, c := at[0], at[1]
-		wide.rows[w][c] = averaged(values, places[(c-1)%measures], how)
+		wide.rows[w][c] = wide.averaged(values, places[(c-1)%measures], how)
 		wide.lowHigh.put(wide.header[c], strings.TrimSpace(wide.rows[w][0]), values, how)
 		wide.each.put(wide.header[c], strings.TrimSpace(wide.rows[w][0]), values)
 	}
@@ -723,7 +723,7 @@ func (wide *csvTable) averageRuns(runs map[[2]int][]float64, how string, places 
 // each reading its numbers as its measure does in t.
 func (t *csvTable) wideHeader(xi int, names []string, ms []int) *csvTable {
 	wide := &csvTable{
-		shown: t.shown, comma: t.comma, above: t.above, below: t.below, clock: t.clock, slashOrder: t.slashOrder,
+		shown: t.shown, comma: t.comma, above: t.above, below: t.below, clock: t.clock, slashOrder: t.slashOrder, aims: t.aims,
 		header:  []string{t.header[xi]},
 		numbers: []columnNumbers{t.numbers[xi]},
 		gapped:  map[int]bool{},

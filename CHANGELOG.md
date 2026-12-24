@@ -80,6 +80,11 @@ notes, and will not publish a version without one (RELEASING.md).
   over is that day and not the one before, and the day Samoa never had,
   30 December 2011, no longer runs `--count` without end. A count's part
   periods no longer advise `--mean`, which `--count` refuses.
+- `chartshot csv` judges a percent, a change, a fall or a mean against
+  `--target` or `--limit` as it is and not as it is rounded: 99.8996% met
+  a target of 99.9 as 99.9%. One that near its target is written with the
+  places that tell the two apart. A ratio under a millionth of a percent
+  is no longer 0.
 
 ## [0.4.12] - 2026-12-23
 

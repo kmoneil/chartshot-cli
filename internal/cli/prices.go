@@ -157,9 +157,9 @@ func (t *csvTable) changes(i int, share bool) (texts []string, rise, fall change
 	for r, row := range t.rows {
 		v, gap, ok := t.cell(i, row[i])
 		number := ok && !gap
-		change := roundTo((v-before)/math.Abs(before)*100, 2) + 0
+		change := t.rounded((v-before)/math.Abs(before)*100, 2) + 0
 		if share {
-			change = roundTo(v/before*100, 2) + 0
+			change = t.rounded(v/before*100, 2) + 0
 		}
 		switch {
 		case !number || !has:
@@ -345,7 +345,7 @@ func (t *csvTable) drawnDown(xi int, ys []int) (*csvTable, string) {
 				none = append(none, cmp.Or(strings.TrimSpace(row[xi]), "its row"))
 				continue
 			}
-			down := roundTo((v/peak-1)*100, 2)
+			down := t.rounded((v/peak-1)*100, 2)
 			out.rows[r][i] = formatNumber(down + 0)
 			if down < deepest {
 				deepest, at, of = down, strings.TrimSpace(row[xi]), t.header[i]

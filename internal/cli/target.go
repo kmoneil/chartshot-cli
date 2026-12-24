@@ -267,6 +267,46 @@ func (g *target) numbered(t *csvTable, given string, ask csvAsk) (bool, *report.
 	return true, nil
 }
 
+// aims is the numbers a's --target or --limit gives, both of a range's;
+// none where it names a column of t's or is not given.
+func (a csvAsk) aims(t *csvTable) []float64 {
+	given := a.target + a.limit
+	if given == "" || slices.Contains(t.header, given) {
+		return nil
+	}
+	g := target{atMost: a.limit != ""}
+	switch numbered, _ := g.numbered(t, given, a); {
+	case !numbered:
+		// What is wrong with it is said where it is read (targetColumns).
+		return nil
+	case g.ranged:
+		return []float64{g.low, g.level}
+	}
+	return []float64{g.level}
+}
+
+// placesApart is places, or as many more as v is to be written with to
+// stay on the side of each of t's aims it lies on: 99.8996 is 99.9 to one
+// place, and an SLA of 99.9 was missed and read as met (t544). One as near
+// as dividing floats leaves it to its aim is on it, and no miss.
+func (t *csvTable) placesApart(v float64, places int) int {
+	for _, aim := range t.aims {
+		side := cmp.Compare(v, aim)
+		if math.Abs(v-aim) <= 1e-9*math.Abs(aim) {
+			side = 0
+		}
+		for places < 15 && cmp.Compare(roundTo(v, places), aim) != side {
+			places++
+		}
+	}
+	return places
+}
+
+// rounded is v to places, or to those that keep it apart from t's aims.
+func (t *csvTable) rounded(v float64, places int) float64 {
+	return roundTo(v, t.placesApart(v, places))
+}
+
 // finiteNumber is s as a number, and false for what is none, or not a
 // finite one.
 func finiteNumber(s string) (float64, bool) {

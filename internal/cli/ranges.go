@@ -288,6 +288,11 @@ func (t *csvTable) asShares(ys []int, kind string, ask csvAsk) (*csvTable, []str
 	wholes := shareWholes(len(t.rows), len(ys), stacked)
 	shares, least := t.sharesOf(ys, wholes)
 	places := min(max(1, -magnitude(least)), 6)
+	for _, whole := range shares {
+		for _, v := range whole {
+			places = t.placesApart(v, places)
+		}
+	}
 	out := *t
 	out.header = slices.Clone(t.header)
 	out.numbers = slices.Clone(t.numbers)

@@ -336,7 +336,7 @@ func (t *csvTable) windowMean(i, r, n, places int) string {
 // meanText is a mean v of column i as its cell is written: four figures,
 // or places, whichever keeps more, and its percent sign where it has one.
 func (t *csvTable) meanText(i int, v float64, places int) string {
-	text := strconv.FormatFloat(roundTo(v, max(places, 3-magnitude(v))), 'f', -1, 64)
+	text := strconv.FormatFloat(t.rounded(v, max(places, 3-magnitude(v))), 'f', -1, 64)
 	if i < len(t.numbers) && t.numbers[i].percent {
 		text += "%"
 	}

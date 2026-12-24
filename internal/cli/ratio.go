@@ -263,7 +263,7 @@ func (t *csvTable) withRatios(ys []int, ratios []ratio) (*csvTable, []int, []str
 		for r, v := range percents[n] {
 			text := ""
 			if v != nil {
-				text = strconv.FormatFloat(roundTo(*v, places[n]), 'f', -1, 64) + "%"
+				text = strconv.FormatFloat(t.rounded(*v, places[n]), 'f', -1, 64) + "%"
 			}
 			if pair.own {
 				out.rows[r][at] = text
@@ -326,7 +326,7 @@ func (t *csvTable) ratioPercents(ys []int, ratios []ratio) (percents [][]*float6
 		if pair.own {
 			largest[n] = ownLargest
 		}
-		places[n] = min(max(1, 2-magnitude(largest[n])), 6)
+		places[n] = min(max(1, 2-magnitude(largest[n])), 12)
 	}
 	return percents, zeros, places
 }
