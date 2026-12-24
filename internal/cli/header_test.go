@@ -45,3 +45,35 @@ func TestCSVReadsAHeaderACellOff(t *testing.T) {
 		}
 	}
 }
+
+// A file with no line of names loses its first row to them, and stderr
+// says so first (t532): 2026-01-01,5 named a series 5 and was not drawn.
+func TestCSVSaysAHeaderThatReadsAsData(t *testing.T) {
+	const said = "names the columns, and reads as a row of data"
+	for _, csv := range []string{
+		"2026-01-01,5\n2026-01-02,6\n2026-01-03,7\n",
+		"01/30/2026,5\n01/31/2026,6\n02/01/2026,7\nTotal,18\n",
+		"2020,5\n2021,6\n2022,7\n",
+		"1,20,30\n2,21,31\n3,22,32\n",
+		"2026-01-01,$5.10,40%\n2026-01-02,$6.20,41%\n",
+	} {
+		r := csvIn(csv)
+		first, _, _ := strings.Cut(csv, "\n")
+		if r.code != 0 || !strings.Contains(r.stderr, "chartshot csv: the first row ("+strings.ReplaceAll(first, ",", ", ")+") "+said) {
+			t.Errorf("%q: exit %d, %s", csv, r.code, r.stderr)
+		}
+	}
+	for _, csv := range []string{
+		"month,2024,2025\nJan,5,6\nFeb,7,8\n",
+		"2024,2025,2026\n5,6,7\n8,9,10\n",
+		"2026-01-01,note\n2026-01-02,6\n2026-01-03,7\n",
+		"day,5\n2026-01-02,6\n2026-01-03,7\n",
+	} {
+		if r := csvIn(csv); strings.Contains(r.stderr, said) {
+			t.Errorf("%q: %s", csv, r.stderr)
+		}
+	}
+	if r := csvIn("2026-01-01,5\n2026-01-02,6\n", "--columns"); !strings.Contains(r.stderr, said) {
+		t.Errorf("--columns: %s", r.stderr)
+	}
+}

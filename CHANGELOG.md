@@ -30,6 +30,9 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv` keeps every row of a long table's series named Total:
   its last row, or all of them where the file is sorted by name, was
   left out as the table's total, and the rest said not to add up.
+- `chartshot csv` says where a file's first row, taken for the names of
+  its columns, reads as a row of data (`2026-01-01,5` over dates and
+  numbers): the row was not drawn, and nothing said so.
 
 ## [0.4.12] - 2026-12-23
 

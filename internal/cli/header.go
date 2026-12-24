@@ -80,3 +80,41 @@ func valued(s string) bool {
 	_, date := whenIn(s, time.UTC)
 	return date
 }
+
+// noNamesNote says that t's header reads as a row of its data, or is "":
+// its first cell a date over dates or a number over numbers, and the
+// others numbers. A file with no line of names lost its first row to
+// them, with nothing said (t532). It is said and not refused, as 0, 1, 2
+// are the names pandas gives columns that have none; month, 2024, 2025
+// are names, and so are years alone over other numbers.
+func (t *csvTable) noNamesNote() string {
+	dated := t.allIn(0, func(s string) bool {
+		_, ok := whenIn(s, time.UTC)
+		return ok || slashed.MatchString(s)
+	})
+	number := func(s string) bool {
+		_, ok := splitNumber(s)
+		return ok
+	}
+	if !dated && (!t.allIn(0, number) || year.MatchString(t.header[0])) {
+		return ""
+	}
+	if slices.ContainsFunc(t.header[1:], func(h string) bool { return !number(h) }) || len(t.header) > 1 && !slices.ContainsFunc(t.header[1:], valued) {
+		return ""
+	}
+	return doubt(fmt.Sprintf("the first row (%s) names the columns, and reads as a row of data, which is then not drawn: if it is one, put a line of names above it", shortList(t.header)))
+}
+
+// allIn is whether the name of column i and each of its cells that is not
+// blank are what is asks, and one cell is.
+func (t *csvTable) allIn(i int, is func(string) bool) bool {
+	found := false
+	for _, row := range t.rows[:t.tail()] {
+		s := strings.TrimSpace(row[i])
+		if s != "" && !is(s) {
+			return false
+		}
+		found = found || s != ""
+	}
+	return found && is(t.header[i])
+}

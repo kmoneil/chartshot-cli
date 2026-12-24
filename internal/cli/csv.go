@@ -1233,9 +1233,13 @@ func readCSV(ctx context.Context, inv *Invocation, name string, how csvReading) 
 	case len(t.rows) == 0:
 		return nil, invalidCSV(shown+" has no rows under its header", "")
 	}
+	// Before its dates are rewritten: a header that is a row of them is
+	// written as they were.
+	noNames := t.noNamesNote()
 	if t.readDates, bad = t.readSlashedDates(order); bad != nil {
 		return nil, bad
 	}
+	t.readDates = append(nonEmpty([]string{noNames}), t.readDates...)
 	t.clock, t.tz = clock, strings.TrimSpace(how.tz)
 	if ownClock(how.tz) {
 		t.readDates = append(t.readDates, t.onOwnClocks()...)
