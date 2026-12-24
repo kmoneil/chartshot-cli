@@ -114,7 +114,7 @@ const maxMade = 4_000_000
 // makes, over one for each row of t that is in it. A file of 90 KB, each
 // of its 8,000 rows another user's, took gigabytes (t557).
 func (t *csvTable) madeCells(rows, columns int) bool {
-	return rows*columns-len(t.rows) > maxMade
+	return int64(rows)*int64(columns)-int64(len(t.rows)) > maxMade
 }
 
 // ones is the table --count draws from: column xi, then a column of

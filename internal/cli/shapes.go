@@ -133,7 +133,7 @@ func tableIn(v any) (rows [][]string, bad string) {
 		}
 	}
 	header := distinct(keys)
-	if len(list)*len(header)-len(keys) > maxMade {
+	if int64(len(list))*int64(len(header))-int64(len(keys)) > maxMade {
 		return nil, fmt.Sprintf("is JSON whose %s objects share few of their %s keys, and each key is a column: csv makes no table of so many empty cells, so pick the keys to draw first",
 			thousands(len(list)), thousands(len(header)))
 	}

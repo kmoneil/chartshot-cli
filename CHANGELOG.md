@@ -148,6 +148,12 @@ notes, and will not publish a version without one (RELEASING.md).
   periods is refused, naming the date far from the rest and the
   `--since` or `--until` that leaves it out, and so is a table of more
   than 4 million cells the file does not hold.
+- `chartshot thin`, and an image `csv` draws of a long file, cut the
+  lines of one stack over time to the same rows. Each was cut to its own,
+  and the server stacks them by row, so points of different hours stood
+  on one another: a stack's top, or the edge of a `--low-high` band, was
+  a sum the file never had. The rows kept are the stack's highest and
+  lowest as drawn, on a category axis too.
 
 ## [0.4.12] - 2026-12-23
 

@@ -41,10 +41,11 @@ var thinCommand = Command{
 		"It changes the chart's numbers, and says so on stderr for each line it\n" +
 		"cut. A line keeps its first and last point, and in each run of points\n" +
 		"between, its highest and lowest, so every peak and dip is still drawn;\n" +
-		"where it breaks (a null), it still breaks. Lines on one category axis are\n" +
-		"cut to the same rows, the axis's labels with them, so stacked lines still\n" +
-		"add up. Bars, scatter and other series are left as they are: fewer bars\n" +
-		"would be other bars, so sum them into fewer (for a CSV, csv --every).\n" +
+		"where it breaks (a null), it still breaks. Lines on one category axis, and\n" +
+		"lines of one stack, are cut to the same rows, the axis's labels with them,\n" +
+		"so stacked lines still add up. Bars, scatter and other series are left as\n" +
+		"they are: fewer bars would be other bars, so sum them into fewer (for a\n" +
+		"CSV, csv --every).\n" +
 		"\n" +
 		"With no -n, each line keeps the most points that fit 62 KB, so an edit\n" +
 		"after (a title, a label) still fits the 64 KB; an option that fits\n" +
@@ -153,13 +154,24 @@ type thinSeries struct {
 	kind   string
 	name   string
 	data   []json.RawMessage
-	// ys is each point's value, and gap whether it has none.
+	// ys is where each point is drawn, its value, or its stack's sum there
+	// (stand), and gap whether it has none.
 	ys  []float64
 	gap []bool
-	// paired is data as [x, y] points, each line its own rows.
+	// paired is data as [x, y] points, each line its own rows, or its
+	// stack's.
 	paired bool
 	axis   int
+	stack  string // the name of the stack it is in, "" for none
 }
+
+// thinStack is one stack: the series of one name on one x axis.
+type thinStack struct {
+	name string
+	axis int
+}
+
+func (s *thinSeries) in() thinStack { return thinStack{s.stack, s.axis} }
 
 func (s *thinSeries) label() string {
 	if s.name == "" {
@@ -186,11 +198,11 @@ type thinOption struct {
 }
 
 // thinGroup is lines cut to one set of rows: the lines on one category
-// axis, or one line of [x, y] points.
+// axis, or one line of [x, y] points, or the lines of one stack of them.
 type thinGroup struct {
 	lines  []*thinSeries
 	axis   int  // the x axis the lines are on, unless points
-	points bool // one line of [x, y] points, each its own row
+	points bool // lines of [x, y] points, each its own row
 	rows   int
 }
 
@@ -224,7 +236,40 @@ func parseThin(option []byte) (*thinOption, error) {
 			o.dataset = true
 		}
 	}
+	o.stand()
 	return o, nil
+}
+
+// stand puts the points of stacked series where they are drawn, on the
+// sum of those before them in the stack at the same row: those over 0 on
+// those over 0, and those under on those under, as the server stacks. A
+// peak of a stack need be none of any one line's.
+func (o *thinOption) stand() {
+	sums := map[thinStack]*[2][]float64{}
+	for _, s := range o.series {
+		if s.stack == "" {
+			continue
+		}
+		at := sums[s.in()]
+		if at == nil {
+			at = &[2][]float64{}
+			sums[s.in()] = at
+		}
+		for i, v := range s.ys {
+			if s.gap[i] {
+				continue
+			}
+			side := &at[0]
+			if v < 0 {
+				side = &at[1]
+			}
+			if more := len(s.ys) - len(*side); more > 0 {
+				*side = append(*side, make([]float64, more)...)
+			}
+			(*side)[i] += v
+			s.ys[i] = (*side)[i]
+		}
+	}
 }
 
 // objects is a key's value as a list of objects: a list, or one object
@@ -260,6 +305,8 @@ func readSeries(at int, fields []field) *thinSeries {
 			_ = json.Unmarshal(f.value, &s.name)
 		case "xAxisIndex":
 			_ = json.Unmarshal(f.value, &s.axis)
+		case "stack":
+			_ = json.Unmarshal(f.value, &s.stack)
 		case "data":
 			_ = json.Unmarshal(f.value, &s.data)
 		}
@@ -471,12 +518,34 @@ func (o *thinOption) groups() ([]*thinGroup, []string) {
 	var groups []*thinGroup
 	var left []string
 	onAxis := map[int][]*thinSeries{}
+	// The server stacks [x, y] points by their row, the first of one line
+	// on the first of the other, whatever their x's. Each cut to rows of
+	// its own, two of three stood on another time's point, and a stack's
+	// top was a sum the data never had (t558).
+	stacks, whole := map[thinStack]*thinGroup{}, map[thinStack]*thinSeries{}
+	for _, s := range o.series {
+		if s.stack != "" && (s.kind != "line" || !s.paired) && whole[s.in()] == nil {
+			whole[s.in()] = s
+		}
+	}
 	for _, s := range o.series {
 		switch {
 		case s.data == nil && o.dataset:
 			left = append(left, fmt.Sprintf("%s draws from dataset, which thin leaves as it is", s.label()))
+		case s.kind == "line" && s.paired && whole[s.in()] != nil:
+			if len(s.data) > longSeries {
+				left = append(left, fmt.Sprintf("%s, a line of %d points, is left as it is: it is stacked with %s, a %s, whose points are not cut with it",
+					s.label(), len(s.data), whole[s.in()].label(), kindName(whole[s.in()].kind)))
+			}
 		case s.kind == "line" && s.paired:
-			groups = append(groups, &thinGroup{lines: []*thinSeries{s}, points: true, rows: len(s.data)})
+			g := stacks[s.in()]
+			if g == nil || s.stack == "" {
+				g = &thinGroup{points: true}
+				stacks[s.in()] = g
+				groups = append(groups, g)
+			}
+			g.lines = append(g.lines, s)
+			g.rows = max(g.rows, len(s.data))
 		case s.axis < 0:
 			left = append(left, o.noAxisNote(s))
 		case !s.paired && (s.kind == "line" || slices.Contains(alongX, s.kind)):
@@ -613,16 +682,19 @@ func (c thinCut) notes(groups []*thinGroup) []string {
 			names[i] = s.label()
 		}
 		runs := max(1, (c.n-2)/(2*len(g.lines)))
-		if g.points {
+		if g.points && len(g.lines) == 1 {
 			notes = append(notes, fmt.Sprintf("%s: %d points to %d, the first, the last, and each of %d runs' highest and lowest", names[0], g.rows, kept, runs))
 			continue
 		}
-		what := "its line's"
+		on, what := fmt.Sprintf("on xAxis[%d]", g.axis), "its line's"
+		if g.points {
+			on = "stacked"
+		}
 		if len(g.lines) > 1 {
 			what = "each line's"
 		}
-		notes = append(notes, fmt.Sprintf("%s, on xAxis[%d]: %d rows to %d, the first, the last, and in each of %d runs %s highest and lowest",
-			listed(names), g.axis, g.rows, kept, runs, what))
+		notes = append(notes, fmt.Sprintf("%s, %s: %d rows to %d, the first, the last, and in each of %d runs %s highest and lowest",
+			listed(names), on, g.rows, kept, runs, what))
 	}
 	return notes
 }
