@@ -70,7 +70,6 @@ func TestATagsPathsAreURLs(t *testing.T) {
 		"a,b":    "a%2Cb",
 		"c#1":    "c%231",
 		"50%":    "50%25",
-		"what?":  "what%3F",
 		"a&b":    "a&amp;b",
 		"plain":  "plain",
 		"it's x": "it%27s%20x",
@@ -89,6 +88,8 @@ func TestATagsPathsAreURLs(t *testing.T) {
 		want string
 	}{
 		{srcFlag{}, "a:b.png", "./a:b.png"},
+		// Here, as Windows takes no file of the name.
+		{srcFlag{}, "what?.png", "what%3F.png"},
 		{srcFlag{}, "img/a:b.png", "img/a:b.png"},
 		{srcFlag{given: true}, "img/a:b.png", "./a:b.png"},
 		{srcFlag{given: true, dir: "https://x.example/my img/"}, "img/q 1.png", "https://x.example/my%20img/q%201.png"},

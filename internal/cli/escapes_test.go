@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"net/http"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -17,7 +18,12 @@ import (
 func TestTablesWriteOutTheirControlCharacters(t *testing.T) {
 	aCacheOfItsOwn(t)
 	const red, shown = "\x1b[31mred", `\x1b[31mred`
-	inTempDir(t, map[string]string{red + ".json": bars, "b.json": bars})
+	files := map[string]string{"a.json": bars, "b.json": bars}
+	if runtime.GOOS != "windows" {
+		// Windows takes no such name.
+		files[red+".json"] = bars
+	}
+	inTempDir(t, files)
 	srv := serveExamples(t, func(w http.ResponseWriter, r *http.Request) bool {
 		if r.URL.RawQuery != "" && r.URL.Path == "/v1/examples" {
 			// The diagrams' list is the server's own.
@@ -36,14 +42,17 @@ func TestTablesWriteOutTheirControlCharacters(t *testing.T) {
 		return true
 	})
 	const table = "day," + red + ",\"two\nlines\"\n2026-01-01,1,2\n2026-01-02,3,4\n"
-	for what, r := range map[string]result{
+	tables := map[string]result{
 		"examples":            srv.chartshot("examples"),
 		"capabilities":        srv.chartshot("capabilities", "--fresh"),
 		"capabilities --keys": srv.chartshot("capabilities", "--keys", "xAxis"),
-		"validate of two":     srv.chartshot("validate", red+".json", "b.json"),
 		"csv --columns":       csvIn(table, "--columns"),
 		"csv --print":         csvIn(table, "--print"),
-	} {
+	}
+	if _, ok := files[red+".json"]; ok {
+		tables["validate of two"] = srv.chartshot("validate", red+".json", "b.json")
+	}
+	for what, r := range tables {
 		if r.code != 0 || strings.ContainsRune(r.stdout, 0x1b) || !strings.Contains(r.stdout, shown) {
 			t.Errorf("%s: %+v", what, r)
 		}

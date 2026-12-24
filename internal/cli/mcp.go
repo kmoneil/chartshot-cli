@@ -476,7 +476,7 @@ func diagramRequest(args json.RawMessage, render bool) (api.DiagramRequest, stri
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&a); err != nil {
-		return api.DiagramRequest{}, badArgument(err)
+		return api.DiagramRequest{}, badArgument(args, err)
 	}
 	switch {
 	case a.Source == nil:
@@ -653,7 +653,7 @@ func strictOf(args json.RawMessage) (rest json.RawMessage, strict bool, bad stri
 		if errors.As(err, &te) {
 			te.Field = "strict"
 		}
-		return nil, false, badArgument(err)
+		return nil, false, badArgument(args, err)
 	}
 	delete(all, "strict")
 	rest, _ = json.Marshal(all)
@@ -738,7 +738,7 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&a); err != nil {
-		return api.Request{}, badArgument(err)
+		return api.Request{}, badArgument(args, err)
 	}
 	option := bytes.TrimSpace(a.Option)
 	// An option sent as a string of JSON is read as the JSON it holds:
@@ -772,11 +772,14 @@ func chartRequest(args json.RawMessage) (api.Request, string) {
 	}, ""
 }
 
-// badArgument is what is wrong with a tool's arguments, from the error of
-// reading them.
-func badArgument(err error) string {
+// badArgument is what is wrong with args, a tool's arguments, from the
+// error of reading them.
+func badArgument(args json.RawMessage, err error) string {
 	var te *json.UnmarshalTypeError
-	if !errors.As(err, &te) || te.Field == "" {
+	if errors.As(err, &te) && te.Field == "" {
+		te = notWhole(args)
+	}
+	if te == nil || te.Field == "" {
 		return "the arguments are not the inputSchema's: " + strings.TrimPrefix(err.Error(), "json: ")
 	}
 	a := "a "
@@ -797,6 +800,23 @@ func (n *whole) UnmarshalJSON(raw []byte) error {
 		*n, err = whole(v), nil
 	}
 	return err
+}
+
+// notWhole is the error of the first argument that is to be a whole number
+// and is none, named; nil for none. The error of a type that reads itself,
+// as whole does, names its field in Go 1.26 and not in 1.27.
+func notWhole(args json.RawMessage) *json.UnmarshalTypeError {
+	var all map[string]json.RawMessage
+	_ = json.Unmarshal(args, &all)
+	for _, name := range []string{"width", "maxWidth", "height", "columns", "rows"} {
+		var n whole
+		var te *json.UnmarshalTypeError
+		if raw, ok := all[name]; ok && errors.As(json.Unmarshal(raw, &n), &te) {
+			te.Field = name
+			return te
+		}
+	}
+	return nil
 }
 
 // kindOf is a Go type as JSON calls it.
@@ -888,7 +908,7 @@ func chartReference(ctx context.Context, src *exampleSource, args json.RawMessag
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&a); err != nil {
-		return mcp.Failed(badArgument(err))
+		return mcp.Failed(badArgument(args, err))
 	}
 	x, err := src.index(ctx)
 	if err != nil {
