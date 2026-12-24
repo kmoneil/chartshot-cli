@@ -1583,6 +1583,12 @@ func invalidUTF8(data []byte) int {
 // one of another (Umsatz nach Region, vorläufig, above a table of
 // semicolons, t92), and a row of decimal commas (1,5;2,5;3,5) has
 // commas as many as its numbers' digits allow, which vary.
+//
+// Where as many lines agree on two of them, it is the tab, then the
+// semicolon: a decimal comma in each row, and one in the header's words
+// (Umsatz, Mio. EUR), are a comma a line too, and the file was divided at
+// them, Jan;1 the first name and 50 its number (t528). One in a quoted
+// cell divides nothing, and counts only where every one is in quotes.
 func delimiter(data []byte) (rune, int) {
 	var lines [][]byte
 	for line := range bytes.Lines(data) {
@@ -1593,23 +1599,58 @@ func delimiter(data []byte) (rune, int) {
 			break
 		}
 	}
-	best, width, agree := ',', 0, 0
-	for _, d := range []rune{',', ';', '\t'} {
-		times := map[int]int{}
-		for _, line := range lines {
-			if n := bytes.Count(line, []byte(string(d))); n > 0 {
-				times[n]++
+	for _, count := range []func([]byte, byte) int{unquotedCount, func(line []byte, d byte) int { return bytes.Count(line, []byte{d}) }} {
+		best, width, agree := ',', 0, 0
+		for _, d := range []byte{'\t', ';', ','} {
+			wide, most := agreed(lines, d, count)
+			if most > agree {
+				best, width, agree = rune(d), wide, most
 			}
 		}
-		for n, lines := range times {
-			// Ties go to the wider record, then to the delimiter first
-			// in the list, so the choice does not hang on a map's order.
-			if lines > agree || lines == agree && n+1 > width {
-				best, width, agree = d, n+1, lines
-			}
+		if agree > 0 {
+			return best, width
 		}
 	}
-	return best, width
+	return ',', 0
+}
+
+// agreed is the width of a record that holds as many of d as most of
+// lines do, by count, and how many of them do. A tie goes to the wider,
+// so that it does not hang on a map's order.
+func agreed(lines [][]byte, d byte, count func([]byte, byte) int) (width, most int) {
+	times := map[int]int{}
+	for _, line := range lines {
+		if n := count(line, d); n > 0 {
+			times[n]++
+		}
+	}
+	for n, lines := range times {
+		if lines > most || lines == most && n+1 > width {
+			width, most = n+1, lines
+		}
+	}
+	return width, most
+}
+
+// unquotedCount is how many of d stand in line outside its quoted cells:
+// a quote opens one at a cell's start alone, so the inches of a 5" pipe
+// open none.
+func unquotedCount(line []byte, d byte) int {
+	n, start, quoted := 0, true, false
+	for _, c := range line {
+		switch {
+		case c == '"' && (start || quoted):
+			// One doubled inside a cell closes it and opens it again.
+			quoted, start = !quoted, quoted
+		case quoted:
+		case c == d:
+			n++
+			start = true
+		case c != ' ':
+			start = false
+		}
+	}
+	return n
 }
 
 func csvUnreadable(detail string) *report.Report {

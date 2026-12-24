@@ -1097,6 +1097,39 @@ func TestCSVReadsTheDelimiterOfTheTableUnderATitle(t *testing.T) {
 	}
 }
 
+// A comma in the header's words and a decimal comma in each row are as
+// many commas a line as semicolons or tabs: the file is divided at those,
+// and was at the commas, with nothing said (t528). A delimiter inside a
+// quoted cell divides nothing.
+func TestCSVReadsTheDelimiterUnderAHeaderWithAComma(t *testing.T) {
+	for _, c := range []struct{ name, csv, series, x, data string }{
+		{"semicolons", "Monat;Umsatz, Mio. EUR\nJan;1,50\nFeb;2,75\nMrz;3,20\nApr;4,10\n", "Umsatz, Mio. EUR", `["Jan","Feb","Mrz","Apr"]`, `[1.5,2.75,3.2,4.1]`},
+		{"in brackets", "Ort;Temperatur (innen, °C)\nBad;21,5\nFlur;18,2\n", "Temperatur (innen, °C)", `["Bad","Flur"]`, `[21.5,18.2]`},
+		{"tabs", "city\tpop, m\nOslo\t0,7\nRom\t2,8\n", "pop, m", `["Oslo","Rom"]`, `[0.7,2.8]`},
+		{"more commas than semicolons", "Ort, Raum;Wert, Mittel, kW\na,b;1,5\nc,d;2,5\n", "Wert, Mittel, kW", `["a,b","c,d"]`, `[1.5,2.5]`},
+		{"semicolons in quoted cells", "\"name;id\",v\n\"a;1\",5\n\"b \"\";\"\" 2\",6\n", "v", `["a;1","b \";\" 2"]`, `[5,6]`},
+		{"an inch mark is no quote", "size;v, net\n5\";1,5\n6\";2,5\n", "v, net", ``, `[1.5,2.5]`},
+	} {
+		r := csvIn(c.csv, "--type", "bar")
+		if c.x == "" {
+			// encoding/csv refuses a bare quote: only the delimiter is asked.
+			if d, width := delimiter([]byte(c.csv)); d != ';' || width != 2 {
+				t.Errorf("%s: delimiter %q, width %d", c.name, d, width)
+			}
+			continue
+		}
+		o := optionOf(t, r)
+		if x, data, series := jsonOf(path(t, o, "xAxis", "data")), jsonOf(path(t, o, "series", 0, "data")), path(t, o, "series", 0, "name"); x != c.x || data != c.data || series != c.series {
+			t.Errorf("%s: %v of %s over %s\n%s", c.name, series, data, x, r.stderr)
+		}
+	}
+	// Every line one quoted cell, as a program that quotes a line writes
+	// it: refused as one column, and not divided at its spaces.
+	if r := csvIn("\"month of;v\"\n\"Jan 2026;5\"\n\"Feb 2026;6\"\n"); r.code != 3 || !strings.Contains(r.stderr, "has one column") {
+		t.Errorf("quoted lines: exit %d, %s", r.code, r.stderr)
+	}
+}
+
 // A long table, a row for each x and name, draws a series for each name,
 // as a wide one draws one for each column: drawn as it is, every name's
 // row stood along x under one label repeated (t82). csv finds the column

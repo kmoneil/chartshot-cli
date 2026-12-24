@@ -15,6 +15,10 @@ notes, and will not publish a version without one (RELEASING.md).
 - Every command exits 2 (`unwritable_output`) where stdout cannot be
   written, `--json` too, and says why on stderr: on a full disk
   `chartshot csv sales.csv > chart.json` wrote 0 bytes and exited 0.
+- `chartshot csv` reads a file of semicolons or tabs whose header has a
+  comma in its words (`Monat;Umsatz, Mio. EUR` over `Jan;1,50`): it was
+  divided at the commas, and drew 50 for 1.5 with nothing said. A
+  delimiter inside a quoted cell is not counted as one.
 
 ## [0.4.12] - 2026-12-23
 
