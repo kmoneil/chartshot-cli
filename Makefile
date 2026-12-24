@@ -38,7 +38,7 @@ COMMIT  ?= $(shell git rev-parse --short=7 HEAD 2>/dev/null)
 LDFLAGS := -s -w -X '$(INFO).version=$(VERSION)' -X '$(INFO).commit=$(COMMIT)'
 
 # Pinned, so the gate does not change under a commit that changed nothing.
-STATICCHECK_VERSION := v0.7.0
+STATICCHECK_VERSION := v0.8.2
 GOVULNCHECK_VERSION := v1.6.0
 GOCOGNIT_VERSION    := v1.2.1
 
