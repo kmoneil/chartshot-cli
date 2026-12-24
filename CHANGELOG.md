@@ -73,6 +73,13 @@ notes, and will not publish a version without one (RELEASING.md).
 - `chartshot csv --join` puts months, quarters and times of day in their
   order, as it does dates: Dec 2025 of the second file was drawn after
   Mar 2026 of the first.
+- `chartshot csv --every` keeps a period whole whose missing days are a
+  weekend's, in a file of weekdays: a February from Monday the 2nd and a
+  May to Friday the 29th were left out as part months. A week that ends
+  on a clock change is whole too, a day whose midnight the clock passes
+  over is that day and not the one before, and the day Samoa never had,
+  30 December 2011, no longer runs `--count` without end. A count's part
+  periods no longer advise `--mean`, which `--count` refuses.
 
 ## [0.4.12] - 2026-12-23
 

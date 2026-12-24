@@ -1755,7 +1755,7 @@ func whenIn(s string, loc *time.Location) (int64, bool) {
 	s = strings.TrimSpace(s)
 	if year.MatchString(s) {
 		y, _ := strconv.Atoi(s)
-		return time.Date(y, time.January, 1, 0, 0, 0, 0, loc).UnixMilli(), true
+		return dayStart(y, time.January, 1, loc).UnixMilli(), true
 	}
 	if len(s) < len("2006-01") || !digit(s[0]) {
 		// No layout is shorter, and each starts with a digit: a column of
@@ -1764,6 +1764,9 @@ func whenIn(s string, loc *time.Location) (int64, bool) {
 	}
 	for _, layout := range timeLayouts {
 		if t, err := time.ParseInLocation(layout, s, loc); err == nil {
+			if !strings.Contains(layout, "15") {
+				t = dayOf(t)
+			}
 			return t.UnixMilli(), true
 		}
 	}
@@ -1778,7 +1781,7 @@ func whenIn(s string, loc *time.Location) (int64, bool) {
 // midnight is whether t is the start of its day, on its own clock: a
 // day on --tz's clock is no whole number of days since 1970 in UTC.
 func midnight(t time.Time) bool {
-	return t.Hour() == 0 && t.Minute() == 0 && t.Second() == 0 && t.Nanosecond() == 0
+	return t.Equal(dayStart(t.Year(), t.Month(), t.Day(), t.Location()))
 }
 
 // dateStep is the least step between the labels of a time axis along

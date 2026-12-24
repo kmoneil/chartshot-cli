@@ -830,7 +830,7 @@ func oneLine(label string) string {
 // date on loc's clock, with its time of day where it has one.
 func timeLabel(ms float64, loc *time.Location) string {
 	t := time.UnixMilli(int64(ms)).In(loc)
-	if t.Hour() == 0 && t.Minute() == 0 && t.Second() == 0 {
+	if midnight(t) {
 		return t.Format("2006-01-02")
 	}
 	return t.Format("2006-01-02 15:04")

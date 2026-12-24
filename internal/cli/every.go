@@ -25,34 +25,59 @@ func periodStart(period string, t time.Time) time.Time {
 		// clock is set back, the hour that comes twice is two (t504).
 		return t.Add(-time.Duration(t.Minute())*time.Minute - time.Duration(t.Second())*time.Second - time.Duration(t.Nanosecond()))
 	case "day":
-		return time.Date(y, m, d, 0, 0, 0, 0, loc)
+		return dayStart(y, m, d, loc)
 	case "week":
-		return time.Date(y, m, d-(int(t.Weekday())+6)%7, 0, 0, 0, 0, loc)
+		return dayStart(y, m, d-(int(t.Weekday())+6)%7, loc)
 	case "month":
-		return time.Date(y, m, 1, 0, 0, 0, 0, loc)
+		return dayStart(y, m, 1, loc)
 	case "quarter":
-		return time.Date(y, m-(m-1)%3, 1, 0, 0, 0, 0, loc)
+		return dayStart(y, m-(m-1)%3, 1, loc)
 	case "year":
-		return time.Date(y, 1, 1, 0, 0, 0, 0, loc)
+		return dayStart(y, 1, 1, loc)
 	}
 	panic("csv: no period " + period)
 }
 
+// dayStart is the first instant of a day on loc's clock: its midnight, or
+// where the clock is set forward over that, as Santiago's is on a Sunday
+// in September, the time it is set to. time.Date gives 23:00 of the day
+// before there, and that day was drawn twice (t543).
+func dayStart(y int, m time.Month, d int, loc *time.Location) time.Time {
+	return dayOf(time.Date(y, m, d, 0, 0, 0, 0, loc))
+}
+
+// dayOf is at, a day as time.Date or time.Parse gives it, at the first
+// instant of that day (dayStart).
+func dayOf(at time.Time) time.Time {
+	if h, minutes, _ := at.Clock(); h >= 12 {
+		at = at.Add(24*time.Hour - time.Duration(60*h+minutes)*time.Minute)
+	}
+	return at
+}
+
 // nextPeriod is the start of the period after the one that starts at start.
 func nextPeriod(period string, start time.Time) time.Time {
+	y, m, d := start.Date()
+	loc := start.Location()
 	switch period {
 	case "hour":
 		return start.Add(time.Hour)
 	case "day":
-		return start.AddDate(0, 0, 1)
+		// Apia had no 30 December 2011, which time.Date gives as the
+		// 29th: the day after the 29th is the next there is.
+		next := dayStart(y, m, d+1, loc)
+		for n := 2; !next.After(start); n++ {
+			next = dayStart(y, m, d+n, loc)
+		}
+		return next
 	case "week":
-		return start.AddDate(0, 0, 7)
+		return dayStart(y, m, d+7, loc)
 	case "month":
-		return start.AddDate(0, 1, 0)
+		return dayStart(y, m+1, 1, loc)
 	case "quarter":
-		return start.AddDate(0, 3, 0)
+		return dayStart(y, m+3, 1, loc)
 	}
-	return start.AddDate(1, 0, 0)
+	return dayStart(y+1, 1, 1, loc)
 }
 
 // shortest is the least a period lasts: dates already this far apart
@@ -143,7 +168,7 @@ func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs, 
 	if !whole && step > 0 && t.dateStep(xi) < shortest[period] {
 		switch how {
 		case "":
-			buckets, notes = partPeriods(buckets, stamps, step, period)
+			buckets, notes = partPeriods(buckets, stamps, step, period, counted)
 		case "mean", "median":
 			notes = partKept(buckets, stamps, step, period)
 		}
@@ -233,16 +258,50 @@ func (b *bucket) add(t *csvTable, row []string, ys []int, at time.Time) {
 	}
 }
 
+// partEnds is whether the dates begin inside the first of buckets and end
+// inside the last: whether the row before the first date, or the one
+// after the last, would be in it too. A step of days is of the calendar's
+// days, 23 to 25 hours long, and passes over the weekend where every row
+// is on a weekday: a May of weekdays to Friday the 29th is a whole one,
+// and was left out as a part (t543).
+func partEnds(buckets []*bucket, stamps []time.Time, step time.Duration, period string) (atStart, atEnd bool) {
+	const day = 24 * time.Hour
+	first, last := span(stamps)
+	days := int(step.Round(day) / day)
+	if days == 0 || (step-time.Duration(days)*day).Abs() > time.Hour {
+		days = 0
+	}
+	ms := make([]int64, len(stamps))
+	for r, s := range stamps {
+		ms[r] = s.UnixMilli()
+	}
+	weekdays := weekdaysOnly(ms, step.Milliseconds(), first.Location())
+	beside := func(at time.Time, way int) time.Time {
+		if days == 0 {
+			return at.Add(time.Duration(way) * step)
+		}
+		at = at.AddDate(0, 0, way*days)
+		for weekdays && (at.Weekday() == time.Saturday || at.Weekday() == time.Sunday) {
+			at = at.AddDate(0, 0, way)
+		}
+		return at
+	}
+	return !beside(first, -1).Before(buckets[0].start),
+		beside(last, 1).Before(nextPeriod(period, buckets[len(buckets)-1].start))
+}
+
 // partPeriods leaves out a part period at either end of a sum, since part
 // of a week summed reads as a dip, with a note that says so; when fewer
 // than two whole periods would be left, it keeps them all, and the note
-// says the sum reads low.
-func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, period string) ([]*bucket, []string) {
+// says the sum reads low. A count of rows (counted) has no mean to give
+// in its place, and none is named.
+func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, period string, counted bool) ([]*bucket, []string) {
 	first, last := span(stamps)
-	// A period is whole when the dates reach from its start to within a
-	// step of the next one's.
-	partFirst := first.Sub(buckets[0].start) >= step
-	partLast := nextPeriod(period, buckets[len(buckets)-1].start).Sub(last) > step
+	partFirst, partLast := partEnds(buckets, stamps, step, period)
+	what, low, left := "sum", fmt.Sprintf(": --mean averages each %s instead", period), fmt.Sprintf(": --mean averages each %s instead, and keeps them", period)
+	if counted {
+		what, low, left = "count", "", ""
+	}
 	var parts []string
 	if partFirst {
 		parts = append(parts, fmt.Sprintf("at the start (from %s)", first.Format("2006-01-02")))
@@ -254,8 +313,8 @@ func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, peri
 	case len(parts) == 0:
 		return buckets, nil
 	case len(buckets)-len(parts) < 2:
-		return buckets, []string{doubt(fmt.Sprintf("the %s %s holds only part of one, and its sum reads low: --mean averages each %s instead",
-			period, strings.Join(parts, " and "), period))}
+		return buckets, []string{doubt(fmt.Sprintf("the %s %s holds only part of one, and its %s reads low%s",
+			period, strings.Join(parts, " and "), what, low))}
 	}
 	if partLast {
 		buckets = buckets[:len(buckets)-1]
@@ -263,8 +322,8 @@ func partPeriods(buckets []*bucket, stamps []time.Time, step time.Duration, peri
 	if partFirst {
 		buckets = buckets[1:]
 	}
-	return buckets, []string{doubt(fmt.Sprintf("left out the part %s %s, as a sum of part of one reads as a dip: --mean averages each %s instead, and keeps them",
-		plural(len(parts), period, period+"s"), strings.Join(parts, " and "), period))}
+	return buckets, []string{doubt(fmt.Sprintf("left out the part %s %s, as a %s of part of one reads as a dip%s",
+		plural(len(parts), period, period+"s"), strings.Join(parts, " and "), what, left))}
 }
 
 // partKept says which period at either end a mean, a median or --low-high
@@ -288,12 +347,13 @@ func partKept(buckets []*bucket, stamps []time.Time, step time.Duration, period 
 	layout := map[bool]string{true: "2006-01-02 15:04", false: "2006-01-02"}[period == "day"]
 	end := len(buckets) - 1
 	few := func(i int) bool { return rows[i]*5 < usual*4 }
+	partFirst, partLast := partEnds(buckets, stamps, step, period)
 	var parts, flags []string
-	if few(0) && first.Sub(buckets[0].start) >= step {
+	if few(0) && partFirst {
 		parts = append(parts, fmt.Sprintf("the first %s, from %s, is of %s", period, first.Format(layout), count(rows[0], "row")))
 		flags = append(flags, "--since "+buckets[1].start.Format(time.DateOnly))
 	}
-	if few(end) && nextPeriod(period, buckets[end].start).Sub(last) > step {
+	if few(end) && partLast {
 		parts = append(parts, fmt.Sprintf("the last %s, to %s, is of %s", period, last.Format(layout), count(rows[end], "row")))
 		flags = append(flags, "--until "+buckets[end].start.AddDate(0, 0, -1).Format(time.DateOnly))
 	}

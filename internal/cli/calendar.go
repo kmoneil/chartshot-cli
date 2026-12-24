@@ -65,7 +65,7 @@ func (a csvAsk) calendarDays(t *csvTable, xi int) csvAsk {
 	seen := map[string]bool{}
 	for _, at := range t.stamps(xi) {
 		day := at.Format(time.DateOnly)
-		if seen[day] || !at.Equal(time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, at.Location())) {
+		if seen[day] || !at.Equal(dayStart(at.Year(), at.Month(), at.Day(), at.Location())) {
 			a.every = "day"
 			return a
 		}
