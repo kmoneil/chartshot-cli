@@ -652,6 +652,10 @@ func (t *csvTable) widen(xi, bi int, ms []int, how string, order []string) (wide
 		if !ok {
 			w = len(wide.rows)
 			at[x] = w
+			if t.madeCells(w+1, len(names)*len(ms)) {
+				return nil, nil, nil, invalidCSV(fmt.Sprintf("%s's %s holds %s names, a series each, and few have a row beside each %s: csv makes no table of so many empty cells",
+					t.shown, t.header[bi], thousands(len(names)), t.header[xi]), "--by names a column of fewer names, and -x one of fewer; or pick the rows first")
+			}
 			wide.rows = append(wide.rows, append([]string{row[xi]}, make([]string, len(names)*len(ms))...))
 			wide.lines = append(wide.lines, t.lines[r])
 		}
@@ -676,19 +680,17 @@ func (t *csvTable) widen(xi, bi int, ms []int, how string, order []string) (wide
 func (t *csvTable) wideColumns(bi int, order []string) (names []string, column []int, nameless []int) {
 	column = make([]int, len(t.rows))
 	for r, row := range t.rows {
-		name := strings.TrimSpace(row[bi])
-		if name == "" {
-			nameless = append(nameless, t.lines[r])
-			continue
-		}
-		if !slices.Contains(names, name) {
+		if name := strings.TrimSpace(row[bi]); name != "" {
 			names = append(names, name)
+		} else {
+			nameless = append(nameless, t.lines[r])
 		}
 	}
 	names = inOrder(names, order)
+	at := namesAt(names)
 	for r, row := range t.rows {
-		if name := strings.TrimSpace(row[bi]); name != "" {
-			column[r] = slices.Index(names, name) + 1
+		if n, named := at[strings.TrimSpace(row[bi])]; named {
+			column[r] = n + 1
 		}
 	}
 	return names, column, nameless

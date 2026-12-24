@@ -579,7 +579,10 @@ func (t *csvTable) wholeRun(xi int, fill string) *csvTable {
 	}
 	low, high := at[0], at[len(at)-1]
 	low, high = t.wholeCycle(xi, low, high)
-	if len(at) < 2 && high == low || high-low+1 == len(at) || high-low >= 100 {
+	// How far apart as uint64 holds it: ids of 19 digits either side of 0
+	// are further than an int counts, and passed for near (t557).
+	apart := uint64(high) - uint64(low)
+	if len(at) < 2 && high == low || apart >= 100 || int(apart)+1 == len(at) {
 		return t
 	}
 	width := t.zeroPadded(xi)

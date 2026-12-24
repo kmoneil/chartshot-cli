@@ -98,19 +98,38 @@ func (p csvPlot) countOf(name string) string {
 // countName is the name of --count's series when --by names no column.
 const countName = "count"
 
+// nameTally is the names --count's --by counts, and which of them each
+// row of the table is of: the columns its rows are put into (putInto),
+// one a name.
+type nameTally struct {
+	names []string
+	of    []int
+}
+
+// maxMade is the most cells csv makes a table of that its file does not
+// hold: 64 MB of them, empty or 0.
+const maxMade = 4_000_000
+
+// madeCells is whether a table of rows by columns has more cells than csv
+// makes, over one for each row of t that is in it. A file of 90 KB, each
+// of its 8,000 rows another user's, took gigabytes (t557).
+func (t *csvTable) madeCells(rows, columns int) bool {
+	return rows*columns-len(t.rows) > maxMade
+}
+
 // ones is the table --count draws from: column xi, then a column of
-// ones, or with by, a column for each name in that column, a one where
-// the row has that name; the names in the order they are met. Summed by
-// name or by period, as any column is, a one a row is a count.
+// ones. Summed by name or by period, as any column is, a one a row is a
+// count; and with by, a count for each name in that column, the names in
+// the order they are met (nameTally).
 func (t *csvTable) ones(xi int, by string, order []string) (*csvTable, *report.Report) {
 	out := &csvTable{shown: t.shown, header: []string{t.header[xi], countName}, lines: t.lines, above: t.above, below: t.below, clock: t.clock, slashOrder: t.slashOrder, aims: t.aims}
 	// x's cells are read with its own decimal mark: 10,5 came before 1,5,
 	// as labels do, where --sum put them in order.
 	out.numbers = []columnNumbers{{mark: t.mark(xi)}}
+	for _, row := range t.rows {
+		out.rows = append(out.rows, []string{row[xi], "1"})
+	}
 	if by == "" {
-		for _, row := range t.rows {
-			out.rows = append(out.rows, []string{row[xi], "1"})
-		}
 		return out, nil
 	}
 	bi, bad := t.column("--by", by)
@@ -120,27 +139,26 @@ func (t *csvTable) ones(xi int, by string, order []string) (*csvTable, *report.R
 	case bi == xi:
 		return nil, csvUsage("--by names %s, which is along x: with --count it is a second column, whose names are counted for each of x's", by)
 	}
-	var names []string
-	for _, row := range t.rows {
-		if name := byName(row[bi]); !slices.Contains(names, name) {
-			names = append(names, name)
-		}
+	each := make([]string, len(t.rows))
+	for r, row := range t.rows {
+		each[r] = byName(row[bi])
 	}
 	// --order's names of this column first (byOrdered, t438).
-	names = inOrder(names, order)
-	out.header = append([]string{t.header[xi]}, names...)
-	for _, row := range t.rows {
-		cells := make([]string, 1+len(names))
-		cells[0] = row[xi]
-		for n, name := range names {
-			cells[1+n] = "0"
-			if byName(row[bi]) == name {
-				cells[1+n] = "1"
-			}
-		}
-		out.rows = append(out.rows, cells)
+	out.tallies = &nameTally{names: inOrder(each, order), of: make([]int, len(each))}
+	at := namesAt(out.tallies.names)
+	for r, name := range each {
+		out.tallies.of[r] = at[name]
 	}
 	return out, nil
+}
+
+// namesAt is where each of names is among them.
+func namesAt(names []string) map[string]int {
+	at := make(map[string]int, len(names))
+	for n, name := range names {
+		at[name] = n
+	}
+	return at
 }
 
 // toGroup is t made ready for its rows to be put into one: the numbers
@@ -171,16 +189,11 @@ func byName(cell string) string {
 // table with names for periods. A row with nothing in column xi has no
 // name to go under and is left out: blank is how many.
 func (t *csvTable) byNames(xi int, ys []int, how string) (out *csvTable, blank int) {
-	out = &csvTable{shown: t.shown, header: []string{t.header[xi]}, above: t.above, below: t.below, numbers: t.unitsOf(ys), clock: t.clock, slashOrder: t.slashOrder, aims: t.aims}
-	if how != "" {
-		out.lowHigh, out.each = lowHighs{}, rowsOf{}
-	}
+	out = t.putInto(t.header[xi], ys, how)
+	out.above, out.below = t.above, t.below
 	// Its names are x's cells as written, read with x's decimal mark: 1,5
 	// and 10,5 of a file of semicolons are numbers to inNumberOrder.
 	out.numbers[0].mark = t.mark(xi)
-	for _, i := range ys {
-		out.header = append(out.header, t.header[i])
-	}
 	at := map[string]int{}
 	var buckets []*bucket
 	var names []string
@@ -195,22 +208,14 @@ func (t *csvTable) byNames(xi int, ys []int, how string) (out *csvTable, blank i
 			n = len(buckets)
 			at[name] = n
 			names = append(names, name)
-			buckets = append(buckets, newBucket(time.Time{}, t.lines[r], len(ys)))
+			buckets = append(buckets, t.newBucket(time.Time{}, t.lines[r], ys))
 		}
-		buckets[n].add(t, row, ys, time.Time{})
+		buckets[n].add(t, r, ys, time.Time{})
 	}
 	places := t.places(ys)
 	out.counted = map[string][]int{}
 	for n, b := range buckets {
-		row := []string{names[n]}
-		for c := range ys {
-			row = append(row, b.text(t, c, places[c], how))
-			if how != "" && b.counts[c] > 0 {
-				out.lowHigh.put(t.header[ys[c]], names[n], b.values[c], how)
-				out.each.put(t.header[ys[c]], names[n], b.values[c])
-			}
-		}
-		out.rows = append(out.rows, row)
+		out.rows = append(out.rows, b.cells(t, out, names[n], ys, places, how))
 		out.lines = append(out.lines, b.line)
 		// By the column each is in, x first.
 		out.counted[names[n]] = append([]int{0}, b.counts...)
@@ -380,6 +385,10 @@ func (t *csvTable) nothingToGroup(xi int, xKind string, ask csvAsk) *report.Repo
 	}
 	if len(seen) == 1 && seen[""] {
 		return csvUsage("%s has nothing in any row, so there are no names to put its rows under: -x names another column", t.header[xi])
+	}
+	if t.tallies != nil && t.madeCells(len(seen), len(t.tallies.names)) {
+		return csvUsage("--count --by counts %s names beside each of %s in %s, more than csv makes a table of: --every puts dates into periods, --ranges numbers into ranges, and -x names a column of fewer",
+			thousands(len(t.tallies.names)), thousands(len(seen)), t.header[xi])
 	}
 	if ask.count || len(seen) < len(t.rows) {
 		return nil

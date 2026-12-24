@@ -1071,6 +1071,9 @@ type csvTable struct {
 	// one, as lowHigh is kept: --points' dots, and how many a spread is
 	// of.
 	each rowsOf
+	// tallies is the names --count's --by counts, a column for each
+	// once the rows are put into periods or names; nil without it.
+	tallies *nameTally
 	// interval is --low's and --high's: each row's low and high, by x as
 	// it writes it, of the one column drawn; and the two columns' names.
 	// nil without them.
@@ -2391,7 +2394,7 @@ func (t *csvTable) repeatNote(xi int, xKind, kind string) string {
 // and ys are its own, and xKind what its x holds.
 func (t *csvTable) arranged(xi int, ys []int, xKind string, ask csvAsk) (*csvTable, int, []int, string, []string, *report.Report) {
 	own := func() {
-		xi, ys = 0, make([]int, len(ys))
+		xi, ys = 0, make([]int, len(t.header)-1)
 		for c := range ys {
 			ys[c] = c + 1
 		}

@@ -140,6 +140,14 @@ notes, and will not publish a version without one (RELEASING.md).
   sankey, `--by` with a number tile, `--scale`, `--same-scale` and
   `--across` with a Likert chart, `-n` along dates or numbers, and `--by`
   of the only column of numbers.
+- `chartshot csv` takes little memory for a small file, where four kinds
+  took gigabytes: `--type heatmap` over ids of 19 digits, `--count
+  --every hour` with a null date (`0001-01-01`) among this year's,
+  `--count --by` or `--by` a column of thousands of names, and JSON
+  objects that share few of their keys. A count over more than 200,000
+  periods is refused, naming the date far from the rest and the
+  `--since` or `--until` that leaves it out, and so is a table of more
+  than 4 million cells the file does not hold.
 
 ## [0.4.12] - 2026-12-23
 

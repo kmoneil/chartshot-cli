@@ -134,11 +134,18 @@ type bucket struct {
 	// (--every --last).
 	last   []float64
 	lastAt []time.Time
+	// tallied is how many of its rows are of each of --count's --by's
+	// names, in place of all of these (nameTally).
+	tallied []int
 }
 
 // newBucket is a period, or a name's rows, from start, whose first row
-// is on line, for n columns.
-func newBucket(start time.Time, line, n int) *bucket {
+// is on line, for the columns ys.
+func (t *csvTable) newBucket(start time.Time, line int, ys []int) *bucket {
+	if t.tallies != nil {
+		return &bucket{start: start, line: line, tallied: make([]int, len(t.tallies.names))}
+	}
+	n := len(ys)
 	return &bucket{start: start, line: line, sums: make([]float64, n), counts: make([]int, n), lows: make([]float64, n), high: make([]float64, n), values: make([][]float64, n),
 		last: make([]float64, n), lastAt: make([]time.Time, n)}
 }
@@ -151,7 +158,8 @@ func newBucket(start time.Time, line, n int) *bucket {
 // dip, and notes say so.
 // problem is set, and nothing else, when the dates are already a period
 // or more apart and no period holds two rows. With counted, the columns
-// are --count's ones, and a period no row fell in is 0 (withZeros). With
+// are --count's ones, and a period no row fell in is 0 (withZeros), or
+// problem says that there are too many of them (tooManyPeriods). With
 // whole, each period is kept, part ones too: a calendar's days are each
 // what fell in them, and its last left out was a day missing (t370).
 func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs, counted, whole bool) (out *csvTable, notes []string, problem string) {
@@ -174,7 +182,10 @@ func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs, 
 		}
 	}
 	if counted {
-		buckets = withZeros(buckets, period, len(ys))
+		if problem := t.tooManyPeriods(buckets, stamps, period); problem != "" {
+			return nil, nil, problem
+		}
+		buckets = withZeros(buckets, period)
 	}
 	return t.periodTable(buckets, ys, period, how, months), notes, ""
 }
@@ -185,19 +196,80 @@ func (t *csvTable) every(xi int, ys []int, period, how string, months monthsAs, 
 // line along the periods ran straight from the one before to the one
 // after, and --print's n, least and mean were of the periods that had
 // rows (t342). A zero bucket takes the line of the row after it.
-func withZeros(buckets []*bucket, period string, columns int) []*bucket {
+func withZeros(buckets []*bucket, period string) []*bucket {
 	out := make([]*bucket, 0, len(buckets))
 	for i, b := range buckets {
 		if i > 0 {
 			for at := nextPeriod(period, buckets[i-1].start); at.Before(b.start); at = nextPeriod(period, at) {
-				z := newBucket(at, b.line, columns)
-				z.zero = true
-				out = append(out, z)
+				out = append(out, &bucket{start: at, line: b.line, zero: true})
 			}
 		}
 		out = append(out, b)
 	}
 	return out
+}
+
+// maxPeriods is the most periods --count draws, 22 years of hours or 547
+// of days: several times the points of the longest chart the server takes.
+const maxPeriods = 200_000
+
+// tooManyPeriods is the refusal of a count over more periods than a chart
+// holds, or by names whose counts would be more cells than csv makes
+// (madeCells), and "" for one it draws. One null date, 0001-01-01, among
+// a dozen of this year's was a row for each hour of 2,025 years, and
+// gigabytes (t557): where the widest gap is most of the time there is,
+// the dates on the side of it with fewer rows are named, and how they are
+// left out.
+func (t *csvTable) tooManyPeriods(buckets []*bucket, stamps []time.Time, period string) string {
+	// In seconds: a time.Duration holds 292 years.
+	apart := func(a, b *bucket) int64 { return b.start.Unix() - a.start.Unix() }
+	first, last := buckets[0], buckets[len(buckets)-1]
+	n := int(apart(first, last)/int64(shortest[period]/time.Second)) + 1
+	names := 1
+	if t.tallies != nil {
+		names = len(t.tallies.names)
+	}
+	switch {
+	case n > maxPeriods:
+	case t.madeCells(n, names):
+		return fmt.Sprintf("--count --every %s --by counts %s names in each of %s %ss, more than csv makes a table of: a longer period, or fewer names, is fewer counts",
+			period, thousands(names), thousands(n), period)
+	default:
+		return ""
+	}
+	day := func(b *bucket) string { return b.start.Format("2006-01-02") }
+	said := fmt.Sprintf("--count --every %s draws each %s from the first date to the last, 0 where it has no row, and from %s to %s is some %s of them, where a chart holds %s: ",
+		period, period, day(first), day(last), thousands(n), thousands(maxPeriods))
+	wide := 1
+	for i := 2; i < len(buckets); i++ {
+		if apart(buckets[i-1], buckets[i]) > apart(buckets[wide-1], buckets[wide]) {
+			wide = i
+		}
+	}
+	before, after := buckets[wide-1], buckets[wide]
+	early := 0
+	for _, s := range stamps {
+		if s.Before(after.start) {
+			early++
+		}
+	}
+	switch {
+	case 2*apart(before, after) < apart(first, last):
+		return said + "a longer period is fewer"
+	case 2*early <= len(stamps):
+		return said + fmt.Sprintf("--since %s leaves out %s", day(after), t.oddDates(buckets[:wide], day))
+	}
+	return said + fmt.Sprintf("--until %s leaves out %s", day(before), t.oddDates(buckets[wide:], day))
+}
+
+// oddDates is the periods odd as a refusal names them: the one, with
+// its first row's line, or how many and the first.
+func (t *csvTable) oddDates(odd []*bucket, day func(*bucket) string) string {
+	said := day(odd[0]) + t.lineSaid(" (line %d)", odd[0].line)
+	if len(odd) > 1 {
+		said += fmt.Sprintf(" and %s more", thousands(len(odd)-1))
+	}
+	return said
 }
 
 // stamps is the date of each row, from column xi, on t's clock: UTC's,
@@ -221,25 +293,30 @@ func span(stamps []time.Time) (first, last time.Time) {
 // sums and counts of its columns ys; the periods in time order.
 func (t *csvTable) bucketize(stamps []time.Time, ys []int, period string) []*bucket {
 	byStart := map[time.Time]*bucket{}
-	for r, row := range t.rows {
+	for r := range t.rows {
 		start := periodStart(period, stamps[r])
 		b := byStart[start]
 		if b == nil {
-			b = newBucket(start, t.lines[r], len(ys))
+			b = t.newBucket(start, t.lines[r], ys)
 			byStart[start] = b
 		}
-		b.add(t, row, ys, stamps[r])
+		b.add(t, r, ys, stamps[r])
 	}
 	buckets := slices.Collect(maps.Values(byStart))
 	slices.SortFunc(buckets, func(a, b *bucket) int { return a.start.Compare(b.start) })
 	return buckets
 }
 
-// add counts row's cells in columns ys of t into the period: a number to
-// its column's sum, and a gap not at all; and keeps each column's
+// add counts row r's cells in columns ys of t into the period: a number
+// to its column's sum, and a gap not at all; and keeps each column's
 // newest, the row's at at or after the one kept, the last of a period
-// (--last).
-func (b *bucket) add(t *csvTable, row []string, ys []int, at time.Time) {
+// (--last). A row tallied is one more of its name.
+func (b *bucket) add(t *csvTable, r int, ys []int, at time.Time) {
+	if t.tallies != nil {
+		b.tallied[t.tallies.of[r]]++
+		return
+	}
+	row := t.rows[r]
 	for c, i := range ys {
 		if v, gap, _ := t.cell(i, row[i]); !gap {
 			if b.counts[c] == 0 || v < b.lows[c] {
@@ -367,28 +444,61 @@ func partKept(buckets []*bucket, stamps []time.Time, step time.Duration, period 
 // periodX writes it, then each column's sum or mean, in its unit.
 func (t *csvTable) periodTable(buckets []*bucket, ys []int, period, how string, months monthsAs) *csvTable {
 	years := buckets[0].start.Year() != buckets[len(buckets)-1].start.Year()
-	out := &csvTable{shown: t.shown, header: []string{period}, numbers: t.unitsOf(ys), clock: t.clock, slashOrder: t.slashOrder, aims: t.aims}
-	for _, i := range ys {
-		out.header = append(out.header, t.header[i])
-	}
+	out := t.putInto(period, ys, how)
 	places := t.places(ys)
-	if how != "" {
-		out.lowHigh, out.each = lowHighs{}, rowsOf{}
-	}
 	for _, b := range buckets {
-		row := []string{periodX(period, b.start, months, years)}
-		for c := range ys {
-			row = append(row, b.text(t, c, places[c], how))
-			if how != "" && b.counts[c] > 0 {
-				out.lowHigh.put(t.header[ys[c]], row[0], b.values[c], how)
-				out.each.put(t.header[ys[c]], row[0], b.values[c])
-			}
-		}
-		out.rows = append(out.rows, row)
+		out.rows = append(out.rows, b.cells(t, out, periodX(period, b.start, months, years), ys, places, how))
 		out.lines = append(out.lines, b.line)
 		out.starts = append(out.starts, b.start)
 	}
 	return out
+}
+
+// putInto is the table the rows of t are put into, with none in it yet:
+// a column of the periods or names, headed so, and the columns ys, each
+// in its unit, or one for each name tallied; and with how, the lowest and
+// the highest of each to keep.
+func (t *csvTable) putInto(headed string, ys []int, how string) *csvTable {
+	out := &csvTable{shown: t.shown, header: []string{headed}, numbers: t.unitsOf(ys), clock: t.clock, slashOrder: t.slashOrder, aims: t.aims}
+	if how != "" {
+		out.lowHigh, out.each = lowHighs{}, rowsOf{}
+	}
+	if t.tallies != nil {
+		out.header = append(out.header, t.tallies.names...)
+		out.numbers = make([]columnNumbers, len(out.header))
+		return out
+	}
+	for _, i := range ys {
+		out.header = append(out.header, t.header[i])
+	}
+	return out
+}
+
+// cells is the period's or the name's row of out, which putInto made of
+// t: x, then each of the columns ys put into one as how says (text), the
+// rows each is of kept in out; or how many rows there are of each name
+// tallied.
+func (b *bucket) cells(t, out *csvTable, x string, ys, places []int, how string) []string {
+	row := make([]string, 1, len(out.header))
+	row[0] = x
+	if t.tallies != nil {
+		for c := range t.tallies.names {
+			n := 0
+			if !b.zero {
+				n = b.tallied[c]
+			}
+			row = append(row, strconv.Itoa(n))
+		}
+		return row
+	}
+	for c := range ys {
+		row = append(row, b.text(t, c, places[c], how))
+		if how != "" && b.counts[c] > 0 {
+			out.lowHigh.put(t.header[ys[c]], x, b.values[c], how)
+			out.each.put(t.header[ys[c]], x, b.values[c])
+		}
+	}
+	return row
 }
 
 // places is how many decimal places each of the columns ys is written

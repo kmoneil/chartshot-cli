@@ -19,9 +19,9 @@ import (
 // (t259). The note says what it was read as; "" and data as it is for a
 // CSV, or anything else, which csv's own reading then judges.
 func asCSV(data []byte) (out []byte, note, bad string) {
-	records, kind, isJSON := jsonRecords(data)
-	if isJSON && len(records) < 2 {
-		return nil, "", "is JSON with no table in it: csv reads a list of objects, a row each ([{\"month\": \"Jan\", \"users\": 120}, ...]), a list of lists under a header, or an object a line"
+	records, kind, bad := jsonRecords(data)
+	if bad != "" {
+		return nil, "", bad
 	}
 	if records == nil {
 		records, kind = markdownRecords(data)
@@ -44,28 +44,29 @@ func asCSV(data []byte) (out []byte, note, bad string) {
 	return b.Bytes(), fmt.Sprintf("read as %s, %s of %s", kind, count(len(records)-1, "row"), count(len(records[0]), "column")), ""
 }
 
+// noTable is what is wrong with JSON that holds no table.
+const noTable = "is JSON with no table in it: csv reads a list of objects, a row each ([{\"month\": \"Jan\", \"users\": 120}, ...]), a list of lists under a header, or an object a line"
+
 // jsonRecords is data's rows where it is JSON, the header first, and
-// what kind it is, and whether it is JSON at all: nil rows of JSON that
-// holds no table.
-func jsonRecords(data []byte) (rows [][]string, kind string, isJSON bool) {
+// what kind it is; or what is wrong with JSON that csv makes no table of.
+// All are empty of data that is not JSON.
+func jsonRecords(data []byte) (rows [][]string, kind, bad string) {
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))
 	if len(trimmed) == 0 || trimmed[0] != '[' && trimmed[0] != '{' {
-		return nil, "", false
+		return nil, "", ""
 	}
 	if v, ok := wholeJSON(trimmed); ok {
-		if rows := tableIn(v); rows != nil {
-			return rows, "JSON", true
+		if rows, bad := tableIn(v); bad != noTable {
+			return rows, "JSON", bad
 		}
-		if o, isObj := v.(obj); isObj {
-			// One object: a table under one of its keys ({"data": [...]}),
-			// the first that holds one.
-			for _, e := range o {
-				if rows := tableIn(e.v); rows != nil {
-					return rows, "JSON, the rows under " + e.k, true
-				}
+		// One object: a table under one of its keys ({"data": [...]}),
+		// the first that holds one.
+		for _, e := range objOf(v) {
+			if rows, bad := tableIn(e.v); bad != noTable {
+				return rows, "JSON, the rows under " + e.k, bad
 			}
 		}
-		return nil, "", true
+		return nil, "", noTable
 	}
 	// An object a line.
 	var objects []any
@@ -75,11 +76,12 @@ func jsonRecords(data []byte) (rows [][]string, kind string, isJSON bool) {
 		}
 		v, ok := wholeJSON(bytes.TrimSpace(line))
 		if _, isObj := v.(obj); !ok || !isObj {
-			return nil, "", false
+			return nil, "", ""
 		}
 		objects = append(objects, v)
 	}
-	return tableIn(objects), "JSON, an object a line", true
+	rows, bad = tableIn(objects)
+	return rows, "JSON, an object a line", bad
 }
 
 // wholeJSON is data as one JSON value, its objects in the order written,
@@ -97,18 +99,20 @@ func wholeJSON(data []byte) (any, bool) {
 
 // tableIn is the rows of a JSON value that is a table: a list of
 // objects, whose keys are the columns in the order first met, or a list
-// of lists, the first the header. nil for any other.
-func tableIn(v any) [][]string {
+// of lists, the first the header; or what is wrong with it, noTable for
+// any other. Objects of a few KB that shared no key were a table of a row
+// and a column for each, and gigabytes of nothing (t557).
+func tableIn(v any) (rows [][]string, bad string) {
 	list, ok := v.([]any)
 	if !ok || len(list) == 0 {
-		return nil
+		return nil, noTable
 	}
 	if _, lists := list[0].([]any); lists {
 		rows := make([][]string, 0, len(list))
 		for _, r := range list {
 			cells, ok := r.([]any)
 			if !ok {
-				return nil
+				return nil, noTable
 			}
 			row := make([]string, len(cells))
 			for i, c := range cells {
@@ -116,30 +120,42 @@ func tableIn(v any) [][]string {
 			}
 			rows = append(rows, row)
 		}
-		return rows
+		return rows, tooFew(rows)
 	}
-	var header []string
+	var keys []string
 	for _, r := range list {
 		o, ok := r.(obj)
 		if !ok {
-			return nil
+			return nil, noTable
 		}
 		for _, e := range o {
-			if !slices.Contains(header, e.k) {
-				header = append(header, e.k)
-			}
+			keys = append(keys, e.k)
 		}
 	}
-	rows := [][]string{header}
+	header := distinct(keys)
+	if len(list)*len(header)-len(keys) > maxMade {
+		return nil, fmt.Sprintf("is JSON whose %s objects share few of their %s keys, and each key is a column: csv makes no table of so many empty cells, so pick the keys to draw first",
+			thousands(len(list)), thousands(len(header)))
+	}
+	at := namesAt(header)
+	rows = append(rows, header)
 	for _, r := range list {
-		o := r.(obj)
 		row := make([]string, len(header))
-		for i, k := range header {
-			row[i] = jsonCell(keyOf(o, k))
+		// The first of a key written twice, from the last back.
+		for _, e := range slices.Backward(r.(obj)) {
+			row[at[e.k]] = jsonCell(e.v)
 		}
 		rows = append(rows, row)
 	}
-	return rows
+	return rows, tooFew(rows)
+}
+
+// tooFew is noTable of rows that are a header alone.
+func tooFew(rows [][]string) string {
+	if len(rows) < 2 {
+		return noTable
+	}
+	return ""
 }
 
 // jsonCell is a JSON value as a cell: a text as it is, a number as it
