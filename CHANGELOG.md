@@ -12,6 +12,9 @@ notes, and will not publish a version without one (RELEASING.md).
   file of a time a row took four times as long at twice the rows, six
   seconds for 60,000. `--type heatmap`, `--by`, `--count`, `--columns`
   and `--mark` over many names are quicker the same way.
+- Every command exits 2 (`unwritable_output`) where stdout cannot be
+  written, `--json` too, and says why on stderr: on a full disk
+  `chartshot csv sales.csv > chart.json` wrote 0 bytes and exited 0.
 
 ## [0.4.12] - 2026-12-23
 

@@ -648,3 +648,29 @@ func TestAnOptionQuotedWithItsValueIsSaidAsTyped(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+// A stdout that cannot be written is exit 2 and said, with --json and
+// without (t527): a file opened only to read stands for a full disk.
+func TestAnUnwritableStdoutIsExit2(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "out.json")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"csv", "-"}, {"csv", "-", "--json"}, {"version"}, {"help", "csv"}} {
+		out, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var errb bytes.Buffer
+		code := run(context.Background(), args, Env{
+			Stdin:  strings.NewReader(signupsCSV),
+			Stdout: out,
+			Stderr: &errb,
+			Getenv: func(string) string { return "" },
+		}, table)
+		_ = out.Close()
+		if code != exitcode.File.Int() || !strings.HasSuffix(errb.String(), " (unwritable_output)\n") {
+			t.Errorf("%v: exit %d, stderr %q", args, code, errb.String())
+		}
+	}
+}

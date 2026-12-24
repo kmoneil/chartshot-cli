@@ -13,8 +13,10 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -433,15 +435,35 @@ func Usage(detail, hint string) Report {
 // otherwise as text, the result on stdout and the rest on stderr. It
 // returns the exit it reported, which is the report's unless the object
 // could not be written.
+//
+// Where stdout does not take it, what was asked for is lost, and the exit
+// is 2 whatever the run came to: on a full disk an option of 0 bytes was
+// exit 0, and a build took it for a chart (t527). stderr says so under
+// --json too, as there is no object to say it in. A pipe whose reader has
+// gone (head) ends the process before this, by its signal.
 func Write(stdout, stderr io.Writer, asJSON bool, r Report) exitcode.Code {
+	exit, err := r.Exit, error(nil)
 	if asJSON {
-		return writeJSON(stdout, r)
+		exit, err = writeJSON(stdout, r)
+	} else {
+		err = writeText(stdout, stderr, r)
 	}
-	writeText(stdout, stderr, r)
-	return r.Exit
+	if err == nil {
+		return exit
+	}
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	_, _ = io.WriteString(said{stderr}, errorLines(r.Command, &Error{
+		Code:   CodeUnwritableOutput,
+		Title:  "The output could not be written",
+		Detail: "stdout could not be written: " + err.Error(),
+	}))
+	return exitcode.File
 }
 
-func writeJSON(w io.Writer, r Report) exitcode.Code {
+func writeJSON(w io.Writer, r Report) (exitcode.Code, error) {
 	r.Schema = Schema
 	if r.Outputs == nil {
 		r.Outputs = []Output{}
@@ -463,18 +485,20 @@ func writeJSON(w io.Writer, r Report) exitcode.Code {
 		if exit == exitcode.OK || exit == exitcode.Warnings {
 			exit = exitcode.Unavailable
 		}
-		fmt.Fprintf(w, `{"chartshot":%d,"command":%q,"exit":%d,"outputs":[],"warnings":[],"renderMs":null,"error":{"code":%q,"title":"The report could not be written","detail":%q,"hint":"","status":0,"retryAfter":0,"docs":"","requestId":""}}`+"\n",
+		_, err = fmt.Fprintf(w, `{"chartshot":%d,"command":%q,"exit":%d,"outputs":[],"warnings":[],"renderMs":null,"error":{"code":%q,"title":"The report could not be written","detail":%q,"hint":"","status":0,"retryAfter":0,"docs":"","requestId":""}}`+"\n",
 			Schema, r.Command, exit.Int(), CodeInternal, err.Error())
-		return exit
+		return exit, err
 	}
-	_, _ = w.Write(buf.Bytes())
-	return r.Exit
+	_, err := w.Write(buf.Bytes())
+	return r.Exit, err
 }
 
-func writeText(stdout, stderr io.Writer, r Report) {
+// writeText is Write without --json. The error is stdout's, and the rest
+// is said on stderr all the same.
+func writeText(stdout, stderr io.Writer, r Report) (err error) {
 	stderr = said{stderr}
 	if r.Text != "" {
-		_, _ = io.WriteString(stdout, r.Text)
+		_, err = io.WriteString(stdout, r.Text)
 	}
 	_, _ = io.WriteString(stderr, eachLine(r.Ahead))
 	for _, line := range WarningLines(r.Warnings) {
@@ -505,6 +529,7 @@ func writeText(stdout, stderr io.Writer, r Report) {
 	}
 	_, _ = io.WriteString(stderr, eachLine(r.Notice))
 	_, _ = io.WriteString(stderr, r.Stack)
+	return err
 }
 
 // said is stderr, with what is written to it made UTF-8: a byte that is

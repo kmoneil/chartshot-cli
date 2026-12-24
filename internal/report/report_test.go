@@ -3,6 +3,8 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -459,5 +461,41 @@ func TestAWarningNamesItsSeries(t *testing.T) {
 		if !strings.Contains(stdout, part) {
 			t.Errorf("--json lacks %s: %s", part, stdout)
 		}
+	}
+}
+
+// full is a stdout that takes nothing, as a file on a full disk does.
+type full struct{}
+
+func (full) Write([]byte) (int, error) {
+	return 0, &fs.PathError{Op: "write", Path: "/dev/stdout", Err: errors.New("no space left on device")}
+}
+
+// A stdout that takes nothing loses what was asked for: exit 2, and why
+// on stderr, under --json too, after what else the run had to say (t527).
+func TestAFailedWriteToStdoutIsExit2(t *testing.T) {
+	const lost = "chartshot csv: The output could not be written: stdout could not be written: no space left on device (unwritable_output)\n"
+	drawn := Report{Command: "csv", Exit: exitcode.Warnings, Text: "{}\n", Warnings: []Warning{{Severity: "warning", Path: "bogus", Message: "unknown key ignored"}}}
+	infinite := drawn
+	infinite.Option = json.RawMessage("+Inf")
+	for _, c := range []struct {
+		name   string
+		asJSON bool
+		r      Report
+		want   string
+	}{
+		{"text", false, drawn, "warning bogus: unknown key ignored\n" + lost},
+		{"json", true, drawn, lost},
+		{"json that does not encode", true, infinite, lost},
+	} {
+		var errb bytes.Buffer
+		if got := Write(full{}, &errb, c.asJSON, c.r); got != exitcode.File || errb.String() != c.want {
+			t.Errorf("%s: exit %d, stderr %q, want %q", c.name, got, errb.String(), c.want)
+		}
+	}
+	// Nothing for stdout is nothing lost: the run's own error stands.
+	var errb bytes.Buffer
+	if got := Write(full{}, &errb, false, Usage("no file", "")); got != exitcode.Usage {
+		t.Errorf("no text: exit %d, stderr %q", got, errb.String())
 	}
 }

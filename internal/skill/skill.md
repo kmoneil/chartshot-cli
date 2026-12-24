@@ -993,7 +993,7 @@ read the `detail`, which says what was wrong in the server's words.
 | `bad_answer` | 9 | what came back was not the server's: a proxy's page, a redirect |
 | `usage` | 1 | the call was wrong; the error names the near misses |
 | `unreadable_input` | 2 | the option's or the diagram's file could not be read |
-| `unwritable_output` | 2 | the image's or the skill's file could not be written: the directory, its permissions, or a link where the skill goes |
+| `unwritable_output` | 2 | the image's or the skill's file could not be written: the directory, its permissions, or a link where the skill goes; or stdout: a full disk |
 | `strict_refusal` | 5 | warnings under `--strict`: fix them, or drop `--strict` |
 | `not_asked` | the stop's | a render of several stopped before this input: fix what stopped it, and run again with `--changed` |
 | `unauthorized` | 8 | a key the server does not hold: correct it, or send none |
