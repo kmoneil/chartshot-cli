@@ -517,10 +517,15 @@ func (p csvPlot) rangeSaid(i int) string {
 		return ""
 	}
 	lo, hi := slices.Min(vs), slices.Max(vs)
-	if lo == hi {
-		return p.numberSaid(i, lo)
+	from, to := p.numberSaid(i, lo), p.numberSaid(i, hi)
+	if i == p.xi && p.t.yearsAlone(i) {
+		// 2019 as the axis has it, not 2,019.
+		from, to = formatNumber(lo), formatNumber(hi)
 	}
-	return p.numberSaid(i, lo) + " to " + p.numberSaid(i, hi)
+	if lo == hi {
+		return from
+	}
+	return from + " to " + to
 }
 
 // missSaid is a sentence of the places along x that miss a chart's

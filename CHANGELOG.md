@@ -196,6 +196,10 @@ notes, and will not publish a version without one (RELEASING.md).
   5 Jan 2026), and so do `--every`, `--since` and `--type calendar`
   where they refuse one. Names that only begin as a month does
   (Marketing, Decor, Mayoral) are bars, not a line.
+- `chartshot csv --type scatter` takes a column of numbers from 1000 to
+  2999 along x: square feet of 1200 to 2400 were refused as dates, years
+  alone, and no option said they were numbers. The axis and the
+  description write them as the file does, 2026 and not 2,026.
 
 ## [0.4.12] - 2026-12-23
 

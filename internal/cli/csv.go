@@ -108,11 +108,12 @@ var csvCommand = Command{
 		"\n" +
 		"Dates and labels along x:\n" +
 		"Dates (2026-01-05, 2026-01-05 08:30, 2026-01, 2026, and with dots, day\n" +
-		"first: 05.01.2026, 01.2026; with slashes, 11/30/2026 or 30/11/2026,\n" +
-		"month or day first as a number past 12 says, or --dates where none\n" +
-		"does) are drawn in date order, and a line or\n" +
-		"bars put them on a time axis, spaced by time, its months named in\n" +
-		"render's --locale; a week or less of days or hours is labelled by\n" +
+		"first: 05.01.2026, 01.2026; with slashes, 2026/11/30, or 11/30/2026 or\n" +
+		"30/11/2026, month or day first as a number past 12 says, or --dates\n" +
+		"where none does) are drawn in date order, and a line or bars put them on\n" +
+		"a time axis, spaced by time, its months named in render's --locale (a\n" +
+		"scatter takes years alone as numbers); where a cell or its form keeps\n" +
+		"them labels, stderr names it. A week or less of days or hours is labelled by\n" +
 		"weekday, Mon 30, Tue 1, and the axis named for its dates, 30 Nov –\n" +
 		"6 Dec 2026. Anything else is a label, in the file's order.\n" +
 		"A time with no zone is drawn as written. One with its zone\n" +
@@ -1750,6 +1751,12 @@ var dottedLayouts = []string{"2.1.2006", "01.2006", "2.1.2006 15:04:05", "2.1.20
 // of four years as wide as one (t52).
 var year = regexp.MustCompile(`^[12]\d{3}$`)
 
+// yearsAlone is whether every cell of column i is a year alone, which is
+// a number as well.
+func (t *csvTable) yearsAlone(i int) bool {
+	return !slices.ContainsFunc(t.rows, func(row []string) bool { return !year.MatchString(strings.TrimSpace(row[i])) })
+}
+
 // when is a cell of t read as a date: milliseconds since 1970, which is
 // what the server's time axis reads. One written with no zone is read on
 // --tz's clock, or UTC's (t323).
@@ -1968,6 +1975,16 @@ func (t *csvTable) xKind(i int) string {
 		return "numbers"
 	}
 	return "labels"
+}
+
+// xKindOf is what t's column xi holds, as the chart asked for takes it:
+// 1200, 1850 and 2400 are years to a line, and to a scatter, whose x is
+// numbers, they are those, as no option could say (t564).
+func (a csvAsk) xKindOf(t *csvTable, xi int) string {
+	if a.kind == "scatter" && t.yearsAlone(xi) {
+		return "numbers"
+	}
+	return t.xKind(xi)
 }
 
 // column is the index of the column named name, or a usage report naming
@@ -2276,7 +2293,7 @@ func fromTable(t *csvTable, ask csvAsk) report.Report {
 		readNotes = slices.Concat(readNotes, t.numberNotes(ys), t.summedNotes(xi, ys, ask), t.stuckNotes(xi, ys))
 		gapAt = t.gapPlace(xi, ys)
 	}
-	xKind := t.xKind(xi)
+	xKind := ask.xKindOf(t, xi)
 	kind := ask.textKind(ask.runKind(ask.kindFor(xKind, len(t.rows)), t, xi), t, xi, ys)
 	readNotes = append(readNotes, nonEmpty([]string{ask.gapNote(gapAt, kind), t.nearDates(xi, xKind, kind)})...)
 	// Said here, of the file's own cells: --every's table of periods keeps
@@ -4873,6 +4890,10 @@ func (p csvPlot) scatterOption() (obj, []string) {
 	o := p.frame(p.names(), p.title, 24+len(t.header[xi])*8)
 	xUnit, _ := t.axisUnit(xi)
 	yUnit, _ := t.axisUnit(ys...)
+	if t.yearsAlone(xi) {
+		// As the file has them, 2026: with the axis's own mark, 2,026.
+		xUnit = "{value:d}"
+	}
 	o = append(o,
 		kv{"xAxis", t.withUnit(obj{{"type", "value"}, {"scale", true}, {"name", t.header[xi]}}, xUnit)},
 		kv{"yAxis", t.withUnit(obj{{"type", "value"}, {"scale", true}}, yUnit)})
