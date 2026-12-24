@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
@@ -159,11 +158,11 @@ func framesPicked(total, count int) []int {
 func writeFrames(rep report.Report, dest destination, data []byte, drawn report.Output) report.Report {
 	sheet, width, height, picked, bad := framesOf(data, dest.frames)
 	if bad != "" {
-		return report.Report{Exit: exitcode.File, Warnings: rep.Warnings, RenderMs: rep.RenderMs, Error: &report.Error{
+		return besideFailed(rep, &report.Error{
 			Code:   report.CodeUnwritableOutput,
 			Title:  "The GIF's frames could not be laid out",
 			Detail: bad,
-		}}
+		})
 	}
 	path := framesPath(dest.path)
 	file, err := create(path)
@@ -172,7 +171,7 @@ func writeFrames(rep report.Report, dest destination, data []byte, drawn report.
 		file.discard()
 	}
 	if err != nil {
-		return unwritable(path, err)
+		return besideFailed(rep, unwritable(path, err).Error)
 	}
 	names := make([]string, len(picked))
 	for i, n := range picked {

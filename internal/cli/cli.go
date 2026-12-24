@@ -147,7 +147,7 @@ func (inv *Invocation) looseSaid(extra []string) string {
 		if how, ok := map[string]string{"mean": "averages", "median": "takes the median of", "sum": "adds up"}[option]; ok {
 			return fmt.Sprintf(": --%s takes no value, and -y %s names the column it %s", option, shell.Word(arg), how)
 		}
-		return fmt.Sprintf(": --%s takes no value, so %s was read as another file", option, arg)
+		return fmt.Sprintf(": --%s takes no value, so %s was read as an argument of its own", option, arg)
 	}
 	return ""
 }

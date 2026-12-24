@@ -178,6 +178,19 @@ func TestANewerReleaseIsSaidLast(t *testing.T) {
 // A run of several whose inputs did not fail, and which failed of its
 // own (its sheet not written), says its error: before, text said only
 // the tally, and --json the error (t95).
+// A validate checks, where it could read none of its files too (t582).
+func TestTallyOfAValidateChecks(t *testing.T) {
+	failed := []Input{{Input: "a.json", Result: ResultFailed}, {Input: "b.json", Result: ResultFailed}}
+	for command, want := range map[string]string{
+		"validate": "chartshot validate: checked 0 of 2; 2 failed: a.json, b.json\n",
+		"render":   "chartshot render: drew 0 of 2; 2 failed: a.json, b.json\n",
+	} {
+		if got := Tally(command, failed); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
 func TestTextOfSeveralSaysTheRunsOwnError(t *testing.T) {
 	inputs := []Input{{Input: "a.json", Result: ResultUnchanged}, {Input: "b.json", Result: ResultUnchanged}}
 	r := Report{Command: "render", Exit: exitcode.File, Inputs: inputs,

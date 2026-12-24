@@ -166,11 +166,11 @@ func pairTile(light, dark report.Input, lightDrawn, darkDrawn report.Report, cha
 			t.Errors = append(t.Errors, sheetError{Error: side.row.Error, Theme: side.ground})
 		}
 	}
-	// A dark drawing's warnings open with darkSaid, which the tile's
-	// "(dark)" says here.
+	// A dark drawing's warnings say darkSaid, after --narrow's width where
+	// they have one, which the tile's "(dark)" says here.
 	darks := make([]report.Warning, len(dark.Warnings))
 	for i, w := range dark.Warnings {
-		w.Message = strings.TrimPrefix(w.Message, darkSaid)
+		w.Message = strings.Replace(w.Message, darkSaid, "", 1)
 		darks[i] = w
 	}
 	same := func(a, b report.Warning) bool { return a.Path == b.Path && a.Message == b.Message }

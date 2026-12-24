@@ -59,10 +59,10 @@ type measured struct {
 // left to it; and what is said of the scale. An input that cannot be
 // measured is left to its own draw, which says why.
 func (r *batchRun) sameWidths(ctx context.Context) (map[string]int, string) {
-	var inputs []string
+	var inputs, paths []string
 	for _, j := range r.jobs {
 		if !slices.Contains(inputs, j.input) {
-			inputs = append(inputs, j.input)
+			inputs, paths = append(inputs, j.input), append(paths, j.dest.path)
 		}
 	}
 	sizes := make([]measured, len(inputs))
@@ -72,7 +72,7 @@ func (r *batchRun) sameWidths(ctx context.Context) (map[string]int, string) {
 		turns <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-turns }()
-			sizes[i] = r.measure(ctx, input)
+			sizes[i] = r.measure(ctx, input, paths[i])
 		})
 	}
 	wg.Wait()
@@ -116,17 +116,30 @@ func (r *batchRun) sameWidths(ctx context.Context) (map[string]int, string) {
 	return widths, said
 }
 
-// measure asks the server for one input as an SVG, as it would be drawn.
-func (r *batchRun) measure(ctx context.Context, input string) measured {
+// measure asks the server for one input as an SVG, as it would be drawn,
+// or under --changed takes what the record beside its image at path has
+// of the same: a page with nothing changed still cost a render a diagram.
+func (r *batchRun) measure(ctx context.Context, input, path string) measured {
 	source, bad := readSource(ctx, r.inv, input)
-	if bad != nil || r.pace().wait(ctx) != nil {
+	if bad != nil {
 		return measured{}
 	}
-	a, err := r.c.RenderDiagram(ctx, r.b.diagramOptions.request(r.chart, source, "svg"))
+	ask := r.b.diagramOptions.request(r.chart, source, "svg")
+	hash := sentHash("diagram", ask.Body(), destination{}, nil)
+	if own, scale, ok := r.record.size(path, hash); ok {
+		return measured{own, scale, ok}
+	}
+	if r.pace().wait(ctx) != nil {
+		return measured{}
+	}
+	a, err := r.c.RenderDiagram(ctx, ask)
 	if err != nil {
 		return measured{}
 	}
 	own, scale, ok := diagramScale(a.Image)
+	if ok {
+		r.record.keepSize(path, drawnScale{Sent: hash, Own: own, Scale: scale})
+	}
 	return measured{own, scale, ok}
 }
 

@@ -49,6 +49,7 @@ type drawnRecord struct {
 type drawnDir struct {
 	images, described map[string]string
 	warnings          map[string]int
+	sizes             map[string]drawnScale
 	dirty             bool
 	// found is whether there was a record to read, and unread why the one
 	// there could not be, "" for none.
@@ -67,6 +68,41 @@ type drawnBody struct {
 	Images    map[string]string `json:"images"`
 	Described map[string]string `json:"descriptions,omitempty"`
 	Warnings  map[string]int    `json:"warnings,omitempty"`
+	// Sizes is --same-text's: what it measured each diagram at.
+	Sizes map[string]drawnScale `json:"sizes,omitempty"`
+}
+
+// drawnScale is a diagram's own width and the scale --max-width draws it
+// at, by the hash of the request that told it.
+type drawnScale struct {
+	Sent  string  `json:"sent"`
+	Own   float64 `json:"own"`
+	Scale float64 `json:"scale"`
+}
+
+// size is what the record has of the diagram drawn to path, measured by
+// what hashes as hash; false with none, or where the run is not one of
+// --changed.
+func (d *drawnRecord) size(path, hash string) (own, scale float64, ok bool) {
+	if !d.changed {
+		return 0, 0, false
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	s := d.dir(path).sizes[filepath.Base(path)]
+	return s.Own, s.Scale, s.Sent == hash && s.Own > 0 && s.Scale > 0
+}
+
+// keepSize records what the diagram drawn to path was measured at, in a
+// run of --changed.
+func (d *drawnRecord) keepSize(path string, s drawnScale) {
+	if !d.changed {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	r := d.dir(path)
+	r.sizes[filepath.Base(path)], r.dirty = s, true
 }
 
 // sentHash is the hash of what draws an image: the request's body and
@@ -146,7 +182,7 @@ func (d *drawnRecord) dir(path string) *drawnDir {
 	default:
 		r.found = true
 	}
-	r.images, r.described, r.warnings = body.Images, body.Described, body.Warnings
+	r.images, r.described, r.warnings, r.sizes = body.Images, body.Described, body.Warnings, body.Sizes
 	if r.images == nil {
 		r.images = map[string]string{}
 	}
@@ -155,6 +191,9 @@ func (d *drawnRecord) dir(path string) *drawnDir {
 	}
 	if r.warnings == nil {
 		r.warnings = map[string]int{}
+	}
+	if r.sizes == nil {
+		r.sizes = map[string]drawnScale{}
 	}
 	d.dirs[at] = r
 	return r
@@ -256,6 +295,7 @@ func (d *drawnRecord) save() (notes []string) {
 			Images:    r.images,
 			Described: r.described,
 			Warnings:  r.warnings,
+			Sizes:     r.sizes,
 		}, "", "  ")
 		path := filepath.Join(at, drawnFile)
 		if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/kmoneil/chartshot-cli/internal/exitcode"
 	"github.com/kmoneil/chartshot-cli/internal/report"
 )
 
@@ -84,11 +83,11 @@ func greyed(data []byte) ([]byte, string) {
 func writeGrey(rep report.Report, dest destination, data []byte, drawn report.Output) report.Report {
 	grey, bad := greyed(data)
 	if bad != "" {
-		return report.Report{Exit: exitcode.File, Warnings: rep.Warnings, RenderMs: rep.RenderMs, Error: &report.Error{
+		return besideFailed(rep, &report.Error{
 			Code:   report.CodeUnwritableOutput,
 			Title:  "The image in greys could not be made",
 			Detail: bad,
-		}}
+		})
 	}
 	path := greyPath(dest.path)
 	file, err := create(path)
@@ -97,7 +96,7 @@ func writeGrey(rep report.Report, dest destination, data []byte, drawn report.Ou
 		file.discard()
 	}
 	if err != nil {
-		return unwritable(path, err)
+		return besideFailed(rep, unwritable(path, err).Error)
 	}
 	drawn.Path, drawn.Bytes = path, int64(len(grey))
 	rep.Outputs = append(rep.Outputs, drawn)

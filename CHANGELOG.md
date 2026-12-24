@@ -296,6 +296,20 @@ notes, and will not publish a version without one (RELEASING.md).
   server out of reach; arguments that are no object are refused in plain
   words; and a whole number may be `960.0`, as JSON Schema has it, in a
   body's file too.
+- Small faults, each with what it does now: `validate` of files it could
+  not read ends "checked 0 of 2", not "drew". A number such as 1e308 is
+  written `1e+308` in an option and in `--print`'s table, where it was 309
+  digits. A whole number with more digits than a chart holds
+  (9007199254740993) is said, with what it is drawn as. `--type likert`
+  draws a file of one question. Where `--grey`'s or `--frames`' file
+  cannot be written, `--json` still names the image that was, with its
+  warnings. `-o` naming a directory is refused before a render is spent,
+  and `-o` naming a link writes the file it leads to. `--same-text
+  --changed` keeps what it measured, where a page with nothing changed
+  still cost a render a diagram. `--dark --narrow --sheet` lists a warning both images share
+  once. `url --dark` of a diagram holds the dark link to the 8,000
+  characters too. `--timeout inf` is refused on every machine. `thin` says
+  why a line up a category y axis is left as it is.
 
 ## [0.4.12] - 2026-12-23
 

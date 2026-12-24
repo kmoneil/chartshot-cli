@@ -834,7 +834,7 @@ var csvCommand = Command{
 					return *rep
 				}
 			}
-			reading := csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps, counted: *count, looking: *print}
+			reading := csvReading{dates: *dates, tz: tz, decimal: mark, gaps: *gaps, counted: *count || *kind == "likert", looking: *print}
 			table, bad := readCSV(ctx, inv, inv.Args[0], reading)
 			if ownClock(set.timeZone) {
 				// Each time is its own clock's, written so: the file
@@ -1132,8 +1132,9 @@ type csvReading struct {
 	dates, tz string
 	decimal   rune
 	gaps      bool
-	// counted is --count's: the one column it counts is a table, a list
-	// of dates or names cut from an export (t343).
+	// counted is --count's and --type likert's: the one column it counts
+	// is a table, a list of dates or names cut from an export (t343), or
+	// one question's answers (t582).
 	counted bool
 	// looking is --columns' and --print's, the commands to look at a
 	// file with first: a row of another length is left out and named
@@ -5099,7 +5100,7 @@ func writeJSON(b *strings.Builder, v any) {
 		_ = enc.Encode(v)
 		b.WriteString(strings.TrimSuffix(s.String(), "\n"))
 	case float64:
-		b.WriteString(strconv.FormatFloat(v, 'f', -1, 64))
+		b.WriteString(formatNumber(v))
 	case int:
 		b.WriteString(strconv.Itoa(v))
 	case int64:

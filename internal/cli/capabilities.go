@@ -393,12 +393,6 @@ func writeKept(path string, v any) bool {
 	return file.commit(append(data, '\n')) == nil
 }
 
-// notDrawnHere names the fields of the server's answer that are about
-// drawings no command here makes yet: the text leaves them out, so as not
-// to offer what chartshot cannot do, and --json keeps them. None now:
-// diagrams are render's and validate's.
-var notDrawnHere = map[string]bool{}
-
 // capabilitiesText is the server's answer as text: each field on a line
 // of its own, the plans' limits as a table, and what does not draw as a
 // list at the end. It reads the answer by its shapes and not a copy of
@@ -417,7 +411,6 @@ func capabilitiesText(raw json.RawMessage) (string, error) {
 	)
 	for _, f := range fields {
 		switch {
-		case notDrawnHere[f.name]:
 		case f.name == "unsupported":
 			if err := json.Unmarshal(f.value, &sentence); err != nil {
 				return "", fmt.Errorf("unsupported: %w", err)

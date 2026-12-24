@@ -407,7 +407,11 @@ func (o *thinOption) thin(option []byte, n int) (string, []string) {
 		}
 	}
 	if !slices.ContainsFunc(groups, func(g *thinGroup) bool { return g.rows > n }) {
-		return string(option), append(left, fmt.Sprintf("no line has more than %d points: nothing cut", n), sizeOf(sentSize(string(option))))
+		no := "no line has"
+		if slices.ContainsFunc(o.series, func(s *thinSeries) bool { return s.kind == "line" && len(s.data) > n }) {
+			no = "no other line has"
+		}
+		return string(option), append(left, fmt.Sprintf("%s more than %d points: nothing cut", no, n), sizeOf(sentSize(string(option))))
 	}
 	c := o.cut(groups, n)
 	text, notes := o.text(c), c.notes(groups)
@@ -623,7 +627,12 @@ func (o *thinOption) leftNote(s *thinSeries) string {
 	if len(s.data) <= longSeries {
 		return ""
 	}
-	return fmt.Sprintf("%s, a %s of %d points, is left as it is: thin cuts only lines", s.label(), kindName(s.kind), len(s.data))
+	why := "thin cuts only lines"
+	if s.kind == "line" {
+		// Up a category y axis, or along no categories at all.
+		why = fmt.Sprintf("thin cuts lines along a category x axis, or of [x, y] points, and xAxis[%d] has no categories", s.axis)
+	}
+	return fmt.Sprintf("%s, a %s of %d points, is left as it is: %s", s.label(), kindName(s.kind), len(s.data), why)
 }
 
 // noAxisNote is the note on a long series whose xAxisIndex is below 0,

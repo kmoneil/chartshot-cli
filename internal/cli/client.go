@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -45,7 +46,9 @@ func (s *seconds) Set(v string) error {
 	d, err := time.ParseDuration(v)
 	if err != nil {
 		n, nerr := strconv.ParseFloat(v, 64)
-		if nerr != nil {
+		if nerr != nil || math.IsNaN(n) || n*float64(time.Second) >= math.MaxInt64 {
+			// inf was the longest time there is on one machine and the
+			// shortest on another (t582).
 			return errors.New("want seconds (45) or a time with its unit (45s, 2m)")
 		}
 		d = time.Duration(n * float64(time.Second))

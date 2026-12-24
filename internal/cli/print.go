@@ -765,7 +765,7 @@ func cellText(v any) string {
 	case json.Number:
 		return string(v)
 	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64)
+		return formatNumber(v)
 	case int:
 		return strconv.Itoa(v)
 	case int64:
@@ -1050,6 +1050,10 @@ func (t printedTable) stats(col int) columnStats {
 func rounded(v float64, decimals int) string {
 	if math.IsInf(v, 0) || math.IsNaN(v) {
 		return ""
+	}
+	if math.Abs(v) >= 1e21 {
+		// As formatNumber writes one.
+		return strconv.FormatFloat(v, 'g', 6, 64)
 	}
 	s := strconv.FormatFloat(v, 'f', min(decimals, max(6, 5-magnitude(v))), 64)
 	if strings.Contains(s, ".") {

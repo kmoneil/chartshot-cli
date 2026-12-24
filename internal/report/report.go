@@ -635,12 +635,15 @@ func Tally(command string, inputs []Input) string {
 	var drawn, warned int
 	var unchanged, failed, notAsked, notOK []string
 	verb := "drew"
+	if command == "validate" {
+		// With none checked too (t582).
+		verb = "checked"
+	}
 	// Unchanged by what is sent, and by file time with no record of it.
 	sent, byTime := 0, 0
 	for _, in := range inputs {
 		switch in.Result {
 		case ResultChecked:
-			verb = "checked"
 			if in.Exit == exitcode.MalformedInput {
 				notOK = append(notOK, in.Named())
 			}

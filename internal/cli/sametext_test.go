@@ -5,19 +5,20 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/kmoneil/chartshot-cli/internal/api/apitest"
 )
 
-// --same-text draws a page's diagrams at one scale (t476), the one the
-// widest takes to fit --max-width: each is measured as an SVG first, and
-// those --max-width alone would draw larger are asked for at a width.
-func TestSameTextDrawsDiagramsAtOneScale(t *testing.T) {
-	inTempDir(t, map[string]string{"wide.mmd": "flowchart LR\n a2000", "mid.mmd": "flowchart LR\n a1200", "small.mmd": "flowchart LR\n a300", "bad.mmd": "flowchart LR\n broken"})
-	aCacheOfItsOwn(t)
-	drawn := map[string]string{}
-	srv := serveExamples(t, func(w http.ResponseWriter, r *http.Request) bool {
+// serveScaled is a server that draws a diagram of one step, named for
+// its own width (a1200), at the width asked, and puts into drawn what
+// each image but an SVG was asked for at. Its caller has one job, or
+// reads no drawn.
+func serveScaled(t *testing.T, drawn map[string]string) *recorded {
+	t.Helper()
+	var mu sync.Mutex
+	return serveExamples(t, func(w http.ResponseWriter, r *http.Request) bool {
 		if r.URL.Path == "/v1/capabilities" {
 			apitest.Load(t, "capabilities").Write(w)
 			return true
@@ -55,10 +56,22 @@ func TestSameTextDrawsDiagramsAtOneScale(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"image": []byte(image), "mimeType": "image/svg+xml"})
 			return true
 		}
+		mu.Lock()
+		defer mu.Unlock()
 		drawn[strings.Fields(q.Source)[2]] = fmt.Sprintf("w %d max %d", q.Width, q.MaxWidth)
 		_ = json.NewEncoder(w).Encode(map[string]any{"image": []byte("png"), "mimeType": "image/png"})
 		return true
 	})
+}
+
+// --same-text draws a page's diagrams at one scale (t476), the one the
+// widest takes to fit --max-width: each is measured as an SVG first, and
+// those --max-width alone would draw larger are asked for at a width.
+func TestSameTextDrawsDiagramsAtOneScale(t *testing.T) {
+	inTempDir(t, map[string]string{"wide.mmd": "flowchart LR\n a2000", "mid.mmd": "flowchart LR\n a1200", "small.mmd": "flowchart LR\n a300", "bad.mmd": "flowchart LR\n broken"})
+	aCacheOfItsOwn(t)
+	drawn := map[string]string{}
+	srv := serveScaled(t, drawn)
 	for _, c := range []struct{ args, want, said string }{
 		{"wide.mmd mid.mmd small.mmd --max-width 500", "map[a1200:w 300 max 0 a2000:w 0 max 500 a300:w 75 max 0]",
 			"every diagram is drawn at 25% of its own size, the scale wide.mmd takes to fit in 500 pixels; the rest alone would be at 42%: wrap that one (--wrap, for a long chain), turn it (TB for LR) or split it"},

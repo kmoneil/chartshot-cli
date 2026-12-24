@@ -649,6 +649,9 @@ func (t *csvTable) numberNotes(ys []int) []string {
 			notes = append(notes, doubt(fmt.Sprintf("%s: %d cells are not numbers (the first on line %d, %q), drawn as gaps (--gaps)",
 				t.header[i], c.gapped, c.firstGapped.line, c.firstGapped.text)))
 		}
+		if note := t.digitsNote(i); note != "" {
+			notes = append(notes, note)
+		}
 	}
 	return append(notes, t.totalNotes(ys)...)
 }
@@ -757,8 +760,44 @@ func (t *csvTable) markHint(i int, s string) string {
 	return fmt.Sprintf("with a decimal %s it is %s: --decimal %s reads the file so", markNames[other], formatNumber(v), markNames[other])
 }
 
+// formatNumber is v as JSON has it, in the fewest digits that are v: with
+// an exponent from 1e21, as encoding/json, and under a million millionth,
+// where 1e308 was 309 digits (t582).
 func formatNumber(v float64) string {
+	if size := math.Abs(v); size >= 1e21 || size < 1e-12 && size > 0 {
+		return strconv.FormatFloat(v, 'g', -1, 64)
+	}
 	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+// digitsNote says of column i the first whole number in it with more
+// digits than a float64 holds, past 2^53, and what it is drawn as: an id's
+// ...993 was written ...992 and nothing said (t582). "" for none.
+func (t *csvTable) digitsNote(i int) string {
+	for r, row := range t.rows {
+		s := strings.TrimSpace(row[i])
+		if len(s) < 16 || strings.ContainsAny(s, "eE") || strings.ContainsRune(s, t.mark(i)) {
+			continue
+		}
+		v, gap, ok := cell(s, t.mark(i))
+		if !ok || gap || math.Abs(v) < 1<<53 {
+			continue
+		}
+		if drawn := strconv.FormatFloat(v, 'f', -1, 64); digitsOf(s) != digitsOf(drawn) {
+			return fmt.Sprintf("%s: line %d's %s has more digits than a chart's numbers keep, about 16, and is drawn as %s", t.header[i], t.lines[r], s, formatNumber(v))
+		}
+	}
+	return ""
+}
+
+// digitsOf is the digits of s alone, its sign and separators left out.
+func digitsOf(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < '0' || r > '9' {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // fontCodes are the currencies a PNG's font cannot draw, each with the

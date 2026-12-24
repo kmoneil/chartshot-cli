@@ -394,7 +394,7 @@ func TestACallGivenATimeWaitsOnlyWhereTheWaitFits(t *testing.T) {
 		return f
 	}
 	render := func(f *fake, within time.Duration) error {
-		ctx, cancel := f.client.Within(context.Background(), within)
+		ctx, cancel := f.client.WithinAfter(context.Background(), within, 0)
 		defer cancel()
 		_, err := f.client.Render(ctx, Request{Option: []byte(bars)})
 		return err
@@ -445,7 +445,7 @@ func TestATryGivesUpAtTheTimeLeft(t *testing.T) {
 		{100 * time.Millisecond, 9 * time.Second, "within 100ms"},
 	} {
 		c.Timeout = tc.timeout
-		ctx, cancel := c.Within(context.Background(), tc.within)
+		ctx, cancel := c.WithinAfter(context.Background(), tc.within, 0)
 		began := time.Now()
 		_, err := c.Validate(ctx, Request{Option: []byte(bars)})
 		cancel()

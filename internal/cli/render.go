@@ -840,6 +840,15 @@ func count(n int, noun string) string {
 	return strconv.Itoa(n) + " " + noun + "s"
 }
 
+// besideFailed is rep, of an image written, with why the file that goes
+// beside it (--grey's, --frames') was not: the image is there, and what
+// the server said of it holds, where --json had no output and no warning
+// (t582).
+func besideFailed(rep report.Report, e *report.Error) report.Report {
+	rep.Exit, rep.Error = exitcode.File, e
+	return rep
+}
+
 func unwritable(path string, err error) report.Report {
 	return report.Report{Exit: exitcode.File, Error: &report.Error{
 		Code:   report.CodeUnwritableOutput,
@@ -868,8 +877,20 @@ type pending struct {
 // renamed from: -o /dev/stdout and -o /dev/null were "permission
 // denied", from the temporary file in /dev (t237). It is opened and
 // written in place.
+//
+// A directory is refused here, before a render is spent on it, and a
+// link's target is what is written: the rename put a file in the link's
+// place, and left what it led to as it was (t582).
 func create(target string) (*pending, error) {
-	if info, err := os.Stat(target); err == nil && !info.Mode().IsRegular() && !info.IsDir() {
+	if real, err := filepath.EvalSymlinks(target); err == nil {
+		target = real
+	}
+	info, err := os.Stat(target)
+	switch {
+	case err != nil:
+	case info.IsDir():
+		return nil, errors.New("it is a directory")
+	case !info.Mode().IsRegular():
 		f, err := os.OpenFile(target, os.O_WRONLY, 0)
 		if err != nil {
 			return nil, err

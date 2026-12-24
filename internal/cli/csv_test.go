@@ -5036,7 +5036,7 @@ func TestCSVSaysAWordAfterAnOptionOfNoValue(t *testing.T) {
 	for args, want := range map[string]string{
 		"s.csv --mean age":        "reads one CSV a call, and was given 2: s.csv age: --mean takes no value, and -y age names the column it averages",
 		"--sum age s.csv":         "reads one CSV a call, and was given 2: age s.csv: --sum takes no value, and -y age names the column it adds up",
-		"s.csv --labels more":     "reads one CSV a call, and was given 2: s.csv more: --labels takes no value, so more was read as another file",
+		"s.csv --labels more":     "reads one CSV a call, and was given 2: s.csv more: --labels takes no value, so more was read as an argument of its own",
 		"s.csv --median=true age": "reads one CSV a call, and was given 2: s.csv age; --join age puts a second file's columns of numbers beside the first's, their rows matched on x\n",
 	} {
 		r := chartshot(append([]string{"csv"}, strings.Fields(args)...)...)

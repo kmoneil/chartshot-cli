@@ -376,12 +376,18 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 	if len(link) > api.MaxLink {
 		link = api.DiagramLink(c.BaseURL, r, true)
 	}
-	if len(link) > api.MaxLink {
+	d, dark := r, ""
+	if ask.dark {
+		d.Theme, d.Background = "dark", darkGround(r.Background, ask.darkBg)
+		dark = api.DiagramLink(c.BaseURL, d, len(api.DiagramLink(c.BaseURL, d, false)) > api.MaxLink)
+	}
+	// Each of the two is a link a page opens (t582).
+	if longest := max(len(link), len(dark)); longest > api.MaxLink {
 		return report.Report{Exit: exitcode.Refused, Error: &report.Error{
 			Code:  report.CodeLinkTooLong,
 			Title: "The diagram is too large for a link",
 			Detail: fmt.Sprintf("its link would be %d characters, and one past %d does not reach the server whole",
-				len(link), api.MaxLink),
+				longest, api.MaxLink),
 			Hint: "draw it with `chartshot render`, which sends the diagram in the request's body",
 		}}
 	}
@@ -406,16 +412,10 @@ func diagramURL(ctx context.Context, inv *Invocation, c *api.Client, chart *char
 			out.Description = cmp.Or(out.Description, a.Description)
 		}
 	}
-	var dark string
-	if ask.dark {
-		d := r
-		d.Theme, d.Background = "dark", darkGround(r.Background, ask.darkBg)
-		dark = api.DiagramLink(c.BaseURL, d, len(api.DiagramLink(c.BaseURL, d, false)) > api.MaxLink)
-		if !ask.noCheck {
-			var drawn bool
-			if out, drawn = withDark(out, validateDiagram(ctx, c, d, inv.Command.Name, input, judging{ask.strict, ask.accept})); !drawn {
-				return out
-			}
+	if ask.dark && !ask.noCheck {
+		var drawn bool
+		if out, drawn = withDark(out, validateDiagram(ctx, c, d, inv.Command.Name, input, judging{ask.strict, ask.accept})); !drawn {
+			return out
 		}
 	}
 	alt := ask.alt

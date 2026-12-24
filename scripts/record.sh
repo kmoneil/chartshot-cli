@@ -64,6 +64,9 @@ base=${1:-${CHARTSHOT_URL:-https://charts.littleguy.dev}}
 # to compare with these.
 out=${CHARTSHOT_RECORD_OUT:-$(dirname "$0")/../internal/api/testdata}
 tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mkdir -p "$out"
 
 # kept is the answers written so far, which a 429 names.
@@ -95,15 +98,15 @@ keep() {
     printf '%s %s\n' "$2" "$1"
 }
 
-# post NAME PATH [CURL_ARG...]: sends $tmp/body, with any further
-# arguments given to curl (a header), and writes $out/NAME.http.
-post() {
-    name=$1 path=$2
-    shift 2
+# ask PATH [CURL_ARG...]: sends $tmp/body, with any further arguments
+# given to curl (a header); its answer is in $tmp, and status is its
+# status.
+ask() {
+    path=$1
+    shift
     status=$(curl -sS -m 30 -o "$tmp/answer" -D "$tmp/head" -w '%{http_code}' \
         -X POST "$base$path" -H 'Content-Type: application/json' -H 'Accept: application/json' \
         -H 'User-Agent: chartshot-cli/record' "$@" --data-binary "@$tmp/body")
-    keep "$name" "$status"
 }
 
 # get NAME PATH: asks with a GET and writes $out/NAME.http.
@@ -121,7 +124,8 @@ record() {
     printf '%s' "$3" > "$tmp/body"
     name=$1 path=$2
     shift 3
-    post "$name" "$path" "$@"
+    ask "$path" "$@"
+    keep "$name" "$status"
     sleep 2.2
 }
 
@@ -260,19 +264,20 @@ nodes=$(awk 'BEGIN { printf "["; for (i = 0; i < 201; i++) printf "%s{\"name\":\
 record too_many_nodes /v1/chart "{\"option\":{\"series\":[{\"type\":\"graph\",\"layout\":\"force\",\"data\":$nodes}]}}"
 
 # burst: the minute's burst, spent with validates until the server says
-# to wait.
+# to wait. That answer alone is kept: with no 429 the file is as it was.
 burst() {
     printf '%s' "{\"option\":$bars}" > "$tmp/body"
     i=0
     while [ "$i" -lt 40 ]; do
         i=$((i + 1))
-        post rate_limited /v1/validate > /dev/null
-        if head -1 "$out/rate_limited.http" | grep -q '^HTTP 429$'; then
+        ask /v1/validate
+        if [ "$status" = 429 ]; then
+            keep rate_limited "$status" > /dev/null
             printf '429 rate_limited (after %d validates)\n' "$i"
             return 0
         fi
     done
-    echo "no 429 after 40 validates; rate_limited.http holds the last answer and is not a 429" >&2
+    echo "no 429 after 40 validates; rate_limited.http is left as it was" >&2
     return 1
 }
 

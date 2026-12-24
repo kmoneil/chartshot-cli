@@ -52,7 +52,7 @@ const (
 	// MaxWait is the longest wait the client sits through by itself. A
 	// longer one (the hour of a day's quota) is the caller's to decide.
 	MaxWait = 10 * time.Second
-	// RoomToDraw is what a call given a time in all (Within) keeps past
+	// RoomToDraw is what a call given a time in all (WithinAfter) keeps past
 	// a wait the server asks for: the server draws a chart in 5 s at
 	// most, and most in well under 2. A wait that leaves less is not
 	// sat through, and the refusal is the answer (t307).
@@ -98,7 +98,7 @@ type Client struct {
 	// package's Sleep; the CLI gives its own, so a test of a wait need
 	// not sit through it.
 	Sleep func(ctx context.Context, d time.Duration) error
-	// Now is the clock a call's time in all (Within) is kept by, which
+	// Now is the clock a call's time in all (WithinAfter) is kept by, which
 	// Sleep moves; nil is the real one.
 	Now func() time.Time
 }
@@ -112,19 +112,14 @@ type budget struct {
 
 type budgetKey struct{}
 
-// Within is ctx for a call that may take d in all, however many requests
-// and waits it makes: a try gives up at what is left of d where that is
+// WithinAfter is ctx for a call that may take d in all, however many
+// requests and waits it makes: a try gives up at what is left of d where that is
 // less than Timeout, and a wait the server asks for is sat through only
 // where it and RoomToDraw fit in what is left. An MCP host cuts a tool
 // call at its own limit, 10 s for some, and a call that would wait past
-// it is better answered with the wait than not at all (t307).
-func (c *Client) Within(ctx context.Context, d time.Duration) (context.Context, context.CancelFunc) {
-	return c.WithinAfter(ctx, d, 0)
-}
-
-// WithinAfter is Within for a call that has waited already, before any
-// request: given d in all from when it came, waited ago, it has d less
-// that left, and its errors still say d (t355).
+// it is better answered with the wait than not at all (t307). One that
+// has waited already, before any request, has d less that left, and its
+// errors still say d (t355).
 func (c *Client) WithinAfter(ctx context.Context, d, waited time.Duration) (context.Context, context.CancelFunc) {
 	left := d - waited
 	ctx = context.WithValue(ctx, budgetKey{}, budget{within: d, end: c.now().Add(left)})
