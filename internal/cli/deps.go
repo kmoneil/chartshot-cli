@@ -30,23 +30,6 @@ func (a csvAsk) dependenciesMistake() string {
 	if a.count || a.sum || a.mean {
 		return "--count, --sum and --mean put rows into one, and a dependency matrix adds up the rows between two names itself"
 	}
-	for _, f := range []struct {
-		given bool
-		flag  string
-	}{
-		{a.by != "", "--by"}, {a.split, "--split"}, {a.every != "", "--every"}, {a.name != "", "--name"},
-		{a.ranges != "" || a.share, "--ranges and --share"}, {len(a.highlight) > 0, "--highlight"},
-		{a.target != "" || a.limit != "", "--target and --limit"}, {a.ratio != "", "--ratio"}, {a.sort != "" || a.order != nil, "--sort and --order"},
-		{a.rolling > 0, "--rolling"}, {a.low != "" || a.high != "" || a.lowHigh || a.spread != "" || a.points, "--low, --high, --low-high, --spread and --points"},
-		{a.log != "", "--log"}, {a.fromZero, "--from-zero"}, {a.top > 0, "--top"}, {a.everyPoint, "--labels all"},
-		{a.sameScale || a.across > 0, "--same-scale and --across"}, {a.totals, "--totals"}, {a.n, "-n"}, {a.window.given(), "--since and --until"},
-		{len(a.marks) > 0 || a.markFrom != "", "--mark and --mark-from"}, {a.sides != nil, "--colors"},
-	} {
-		if f.given {
-			return f.flag + " " + map[bool]string{true: "are", false: "is"}[strings.Contains(f.flag, " and ")] +
-				" not a dependency matrix's: its rows and its columns are the names, each after what it depends on"
-		}
-	}
 	return ""
 }
 

@@ -22,28 +22,6 @@ import (
 // volume. A broker's Adj Close is not the close: -y names it so.
 var candleWords = [5][]string{{"open"}, {"high"}, {"low"}, {"close", "close/last", "last", "price"}, {"volume", "vol", "vol."}}
 
-// candleMistake is what is wrong with the rest for --type candlestick,
-// or "".
-func (a csvAsk) candleMistake() string {
-	if a.kind != "candlestick" {
-		return ""
-	}
-	for _, f := range []struct {
-		given bool
-		flag  string
-	}{
-		{a.split, "--split"}, {a.by != "", "--by"}, {a.every != "", "--every"}, {a.count || a.sum || a.mean, "--count, --sum and --mean"},
-		{a.target != "" || a.limit != "", "--target and --limit"}, {len(a.highlight) > 0, "--highlight"}, {a.sort != "", "--sort"},
-		{a.top > 0, "--top"}, {a.ratio != "", "--ratio"}, {a.low != "" || a.high != "", "--low and --high"}, {a.lowHigh, "--low-high"},
-		{a.log != "", "--log"}, {a.labels, "--labels"},
-	} {
-		if f.given {
-			return "a candlestick chart draws each row's open, high, low and close as a candle, in date order, the volume under them: leave out " + f.flag
-		}
-	}
-	return ""
-}
-
 // candleColumns is p's columns as candles read them: open, high, low and
 // close, then the volume where there is one. They are -y's, in the order
 // it names them, where it was given, else the columns headed so

@@ -40,24 +40,6 @@ func (a csvAsk) curvesMistake() string {
 	if a.count || a.sum || a.mean {
 		return "--count, --sum and --mean put rows into one, and a curve of scores reads each row's own"
 	}
-	for _, f := range []struct {
-		given bool
-		flag  string
-	}{
-		{a.by != "", "--by"}, {a.split, "--split"}, {a.every != "", "--every"}, {a.name != "", "--name"}, {a.to != "", "--to"},
-		{a.ranges != "" || a.share, "--ranges and --share"}, {a.labels, "--labels"}, {len(a.highlight) > 0, "--highlight"},
-		{a.target != "" || a.limit != "", "--target and --limit"}, {a.ratio != "", "--ratio"}, {a.sort != "" || a.order != nil, "--sort and --order"},
-		{a.rolling > 0, "--rolling"}, {a.low != "" || a.high != "" || a.lowHigh || a.spread != "" || a.points, "--low, --high, --low-high, --spread and --points"},
-		{a.log != "", "--log"}, {a.fromZero, "--from-zero"}, {a.top > 0, "--top"}, {a.everyPoint, "--labels all"},
-		{a.sameScale || a.across > 0, "--same-scale and --across"}, {a.totals, "--totals"}, {a.n, "-n"}, {a.window.given(), "--since and --until"},
-		{len(a.marks) > 0 || a.markFrom != "", "--mark and --mark-from"}, {a.sides != nil, "--colors"},
-	} {
-		if f.given {
-			return f.flag + " " + map[bool]string{true: "are", false: "is"}[strings.Contains(f.flag, " and ")] +
-				" not a curve's: it draws each score column's " + map[bool]string{true: "true positive rate against its false", false: "precision against its recall"}[a.kind == rocKind] +
-				map[bool]string{true: " positive rate", false: ""}[a.kind == rocKind] + ", a point a score"
-		}
-	}
 	return ""
 }
 

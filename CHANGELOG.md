@@ -133,6 +133,13 @@ notes, and will not publish a version without one (RELEASING.md).
   column for the bars its steps stand on. Times have their seconds, the
   least and largest are the cells as written (0.0000004 was 0), and a
   sum past the largest number is left out, where `--json` failed.
+- `chartshot csv` refuses a flag its `--type` has nothing for, naming it
+  and what the type draws, where these were taken and ignored:
+  `--change`, `--drawdown` and `--unit` with a curve, a parallel chart or
+  a dependency matrix, `--order`, `--same-scale` and `--across` with a
+  sankey, `--by` with a number tile, `--scale`, `--same-scale` and
+  `--across` with a Likert chart, `-n` along dates or numbers, and `--by`
+  of the only column of numbers.
 
 ## [0.4.12] - 2026-12-23
 

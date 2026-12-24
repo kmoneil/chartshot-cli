@@ -21,22 +21,6 @@ func (a csvAsk) treemapMistake() string {
 	if a.count || a.sum || a.mean {
 		return "--count, --sum and --mean put the rows of one name into one, and a treemap adds up the rows of one path itself"
 	}
-	for _, f := range []struct {
-		given bool
-		flag  string
-	}{
-		{a.by != "", "--by"}, {a.split, "--split"}, {a.every != "", "--every"}, {a.name != "", "--name"},
-		{a.ranges != "" || a.share, "--ranges and --share"}, {a.labels, "--labels"}, {len(a.highlight) > 0, "--highlight"},
-		{a.target != "" || a.limit != "", "--target and --limit"}, {a.ratio != "", "--ratio"}, {a.sort != "" || a.order != nil, "--sort and --order"},
-		{a.rolling > 0, "--rolling"}, {a.low != "" || a.high != "" || a.lowHigh, "--low, --high and --range"}, {a.log != "", "--log"},
-		{a.fromZero, "--from-zero"}, {a.top > 0, "--top"}, {a.gaps, "--gaps"}, {a.everyPoint, "--every-point"},
-		{a.sameScale || a.across > 0, "--same-scale and --across"}, {a.totals, "--totals"}, {a.n, "-n"},
-	} {
-		if f.given {
-			return f.flag + " " + map[bool]string{true: "are", false: "is"}[strings.Contains(f.flag, " and ")] +
-				" not a treemap's: its boxes are the paths, each as big as its size, inside its parent's"
-		}
-	}
 	return ""
 }
 

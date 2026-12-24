@@ -131,7 +131,7 @@ func TestCSVRangeMistakes(t *testing.T) {
 		{"k,a,b\nA,1,2\n", []string{"--type", "range", "-y", "k,a"}, exitUsage, "-y names k, which is the column of names"},
 		{"k,a,b\nA,2026-01-05,2\n", []string{"--type", "range", "-y", "a,b"}, exitUsage, "a holds dates where b holds numbers"},
 		{"k,a,b\nA,,\nB,1,\n", []string{"--type", "range", "-y", "a,b"}, 3, "stdin's b holds no numbers, only gaps"},
-		{plan, []string{"--type", "range", "--sort", "desc"}, exitUsage, "--sort and --order are not a range's"},
+		{plan, []string{"--type", "range", "--sort", "desc"}, exitUsage, "--sort is not a range's"},
 		{plan, []string{"--type", "range", "--log", "y"}, exitUsage, "--log"},
 	} {
 		if r := csvIn(c.csv, c.args...); r.code != c.code || !strings.Contains(r.stderr, c.want) {

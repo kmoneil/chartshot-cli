@@ -31,31 +31,6 @@ const (
 	spanTallest = 6000
 )
 
-// rangeMistake is what is wrong with the rest for --type range, or "".
-func (a csvAsk) rangeMistake() string {
-	if a.kind != rangeKind {
-		return ""
-	}
-	for _, f := range []struct {
-		given bool
-		flag  string
-	}{
-		{a.count || a.sum || a.mean, "--count, --sum and --mean"}, {a.by != "", "--by"}, {a.every != "", "--every"}, {a.split, "--split"},
-		{a.ranges != "" || a.share, "--ranges and --share"}, {len(a.highlight) > 0, "--highlight"}, {a.target != "" || a.limit != "", "--target and --limit"},
-		{a.ratio != "", "--ratio"}, {a.sort != "" || a.order != nil, "--sort and --order"}, {a.rolling > 0, "--rolling"},
-		{a.low != "" || a.high != "" || a.lowHigh || a.spread != "" || a.points, "--low, --high, --low-high, --spread and --points"},
-		{a.top > 0, "--top"}, {a.bounds.given(), "--max and --min"}, {a.log != "", "--log"}, {a.sameScale || a.ownScales || a.across > 0, "--same-scale and --across"},
-		{a.totals, "--totals"}, {a.n, "-n"}, {a.window.given(), "--since and --until"}, {len(a.marks) > 0 || a.markFrom != "", "--mark and --mark-from"},
-		{a.sides != nil, "--colors"}, {a.rebase != 0 || a.drawdown || a.change || a.before, "--rebase, --drawdown and --change"},
-	} {
-		if f.given {
-			return f.flag + " " + map[bool]string{true: "are", false: "is"}[strings.Contains(f.flag, " and ")] +
-				" not a range's: it draws each row from one column to another, a start to an end or a before to an after"
-		}
-	}
-	return ""
-}
-
 // planned is a, or a as --type range where no type is given and t is a
 // plan: two columns of dates beside its names, -y's or the only ones,
 // and no column of numbers, of which csv had nothing to draw. Not where
@@ -63,7 +38,7 @@ func (a csvAsk) rangeMistake() string {
 func (a csvAsk) planned(t *csvTable) csvAsk {
 	b := a
 	b.kind = rangeKind
-	if a.kind != "" || b.rangeMistake() != "" {
+	if a.kind != "" || cmp.Or(b.untaken(), b.windowMistake(), b.pricesMistake()) != "" {
 		return a
 	}
 	xi, bad := t.xColumn(t.xAsked(b))

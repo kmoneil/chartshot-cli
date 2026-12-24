@@ -28,7 +28,6 @@ func TestCSVDrawsNewestFirstAsOldestFirst(t *testing.T) {
 		{runs, "--mean --spread sd"},
 		{runs, "--mean --low-high"},
 		{runs, "--mean --points --type bar"},
-		{runs, "--mean -n"},
 		{runs, "--low-high"},
 		{long, "-x day --by who --mean --low-high"},
 		{long, "-x day --by who --mean --spread se --type bar"},

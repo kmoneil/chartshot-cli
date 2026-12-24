@@ -907,13 +907,13 @@ var csvCommand = Command{
 			if bad := ask.groupMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.dependenciesMistake(), ask.curvesMistake(), ask.parallelMistake(), ask.rangeMistake(), ask.sankeyMistake(), ask.treemapMistake()); bad != "" {
+			if bad := cmp.Or(ask.windowFlagMistake(), ask.windowMistake(), ask.dependenciesMistake(), ask.curvesMistake(), ask.parallelMistake(), ask.sankeyMistake(), ask.treemapMistake(), ask.untaken()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			if bad := ask.sparklineMistake(); bad != "" {
 				return inv.usagef("%s", bad)
 			}
-			if bad := cmp.Or(ask.changeMistake(), ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.colorsMistake(), ask.waterfallMistake(), ask.candleMistake(), ask.intervalMistake(), ask.spreadMistake(), ask.lowHighMistake(), ask.pricesMistake()); bad != "" {
+			if bad := cmp.Or(ask.changeMistake(), ask.numberMistake(), ask.fromZeroMistake(), ask.boundsMistake(), ask.logMistake(), ask.footnoteMistake(), ask.rollingMistake(), ask.topMistake(), ask.heatmapMistake(), ask.calendarMistake(), ask.colorsMistake(), ask.waterfallMistake(), ask.intervalMistake(), ask.spreadMistake(), ask.lowHighMistake(), ask.pricesMistake()); bad != "" {
 				return inv.usagef("%s", bad)
 			}
 			rep, setBad := setInReport(fromCSV(table, ask), sets)
@@ -3049,6 +3049,9 @@ func (p csvPlot) shapeProblem() *report.Report {
 			alone = "each miss's number and how far it is"
 		}
 		return csvUsage("--labels all writes a number at every point, and there are %d along x, past the %d that have room: --labels alone writes %s", len(p.t.rows), maxLabelled, alone)
+	case p.n && (p.timeAxis() || p.valueX()):
+		// It wrote none, and said nothing (t555).
+		return csvUsage("-n writes under each name along x, and %s holds %s, on an axis whose labels the server writes: leave out -n", p.t.header[p.xi], map[bool]string{true: "dates", false: "numbers"}[p.timeAxis()])
 	case p.kind == "pie" && len(names) > 1:
 		return csvUsage("a pie draws one column, and %d are to be drawn (%s): give -y one of them", len(names), strings.Join(p.asWrittenNames(names), ", "))
 	case p.points && pointsMistake(p.kind, names, p.asWrittenNames(names)) != "":

@@ -26,13 +26,13 @@ func (a csvAsk) pricesMistake() string {
 		return fmt.Sprintf("--rebase takes the number each column starts at, 100 for an index, and was given %s", formatNumber(a.rebase))
 	case a.rebase != 0 && a.scale != "":
 		return "--rebase multiplies each column so it starts at its number, and --scale by a factor of its own: give one"
-	case a.rebase != 0 && slices.Contains([]string{"sankey", dependencyKind, rocKind, prKind, parallelKind, "treemap", "likert"}, a.kind):
+	case a.rebase != 0 && slices.Contains(noneAlongX, a.kind):
 		return fmt.Sprintf("--rebase draws each column as an index from its first number along x, and --type %s has none", a.kind)
 	case a.last && a.every != "" && (a.mean || a.count || a.sum):
 		return "--last takes each period's last row, and --mean, --median, --sum and --count put its rows into one otherwise: give one"
 	case a.drawdown && a.rolling > 0:
 		return "--drawdown draws how far each column lies under its highest so far, and --rolling its means: give one"
-	case a.drawdown && (a.kind == "pie" || a.kind == "number" || a.kind == "sankey" || a.kind == "treemap" || a.kind == "likert"):
+	case a.drawdown && (a.kind == "pie" || a.kind == "number" || slices.Contains(noneAlongX, a.kind)):
 		return fmt.Sprintf("--drawdown draws each column's fall from its highest so far along x, and --type %s has none", a.kind)
 	}
 	return a.changeMistake()
@@ -59,7 +59,7 @@ func (a csvAsk) changeMistake() string {
 		other = "--rebase an index from its first, whose changes are its own"
 	case a.rolling > 0:
 		other = "--rolling its means"
-	case a.kind == "pie" || a.kind == "number" || a.kind == "sankey" || a.kind == "treemap" || a.kind == "likert" || a.kind == "heatmap" || a.kind == "calendar":
+	case slices.Contains([]string{"pie", "number", "heatmap", "calendar"}, a.kind) || slices.Contains(noneAlongX, a.kind):
 		return fmt.Sprintf("%s draws %s along x, and --type %s has no such rows: --type bar, or line", flag, draws, a.kind)
 	default:
 		return ""

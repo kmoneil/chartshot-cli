@@ -23,7 +23,7 @@ func (a csvAsk) likertMistake() string {
 	case a.x != "":
 		return "-x names the column along x, and a Likert chart has none: each row is one person's answers, and -y names the questions"
 	case a.split || a.every != "" || a.to != "" || a.count || a.sum || a.mean || a.ratio != "" || a.target != "" || a.limit != "" ||
-		len(a.highlight) > 0 || a.labels || a.unit != "" || a.share:
+		len(a.highlight) > 0 || a.labels || a.unit != "" || a.share || a.scale != "" || a.sameScale || a.across > 0:
 		return "--type likert counts each question's answers itself, as shares, in its scale's colours: it takes -y, --by and --ranges, --order, --sort, --totals, --name, --title, --subtitle, --slide and --over, besides the file's settings (-w, -h, --dpr, --locale)"
 	case a.ranges != "" && a.by == "":
 		return "--ranges puts the numbers of --by's column into ranges, for a Likert chart's groups: give --by too"

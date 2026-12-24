@@ -36,19 +36,6 @@ func (a csvAsk) numberMistake() string {
 		}
 		return ""
 	}
-	for _, f := range []struct {
-		given bool
-		flag  string
-	}{
-		{a.title != "", "--title"}, {a.subtitle != "", "--subtitle"}, {a.split, "--split"}, {a.labels, "--labels"},
-		{len(a.highlight) > 0, "--highlight"}, {a.slide, "--slide"}, {a.sort != "", "--sort"}, {len(a.order) > 0, "--order"},
-		{a.over != nil, "--over"}, {a.every != "", "--every"}, {a.ratio != "", "--ratio"}, {a.count, "--count"},
-		{a.ranges != "", "--ranges"}, {a.share, "--share"},
-	} {
-		if f.given {
-			return f.flag + " is not a number tile's: it is one number of a whole column, its sum, or --mean's or --last's, and nothing else"
-		}
-	}
 	if a.last && (a.mean || a.sum) {
 		return "--last writes each column's newest number, and --mean and --sum are of all its rows: give one"
 	}

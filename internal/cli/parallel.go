@@ -40,23 +40,6 @@ func (a csvAsk) parallelMistake() string {
 	if a.by != "" {
 		return "--by's names as the lines' colours wait on the engine, which colours a parallel chart's lines by a scale alone: they are coloured by the last axis, -y's last"
 	}
-	for _, f := range []struct {
-		given bool
-		flag  string
-	}{
-		{a.split, "--split"}, {a.every != "", "--every"}, {a.name != "", "--name"}, {a.to != "", "--to"},
-		{a.ranges != "" || a.share, "--ranges and --share"}, {a.labels, "--labels"},
-		{a.target != "" || a.limit != "", "--target and --limit"}, {a.ratio != "", "--ratio"}, {a.sort != "" || a.order != nil, "--sort and --order"},
-		{a.rolling > 0, "--rolling"}, {a.low != "" || a.high != "" || a.lowHigh || a.spread != "" || a.points, "--low, --high, --low-high, --spread and --points"},
-		{a.fromZero, "--from-zero"}, {a.top > 0, "--top"}, {a.everyPoint, "--labels all"}, {a.bounds.given(), "--max and --min"},
-		{a.sameScale || a.across > 0, "--same-scale and --across"}, {a.totals, "--totals"}, {a.n, "-n"}, {a.window.given(), "--since and --until"},
-		{len(a.marks) > 0 || a.markFrom != "", "--mark and --mark-from"}, {a.sides != nil, "--colors"},
-	} {
-		if f.given {
-			return f.flag + " " + map[bool]string{true: "are", false: "is"}[strings.Contains(f.flag, " and ")] +
-				" not a parallel chart's: it draws each row as a line across an axis for each column, coloured by the last"
-		}
-	}
 	return ""
 }
 

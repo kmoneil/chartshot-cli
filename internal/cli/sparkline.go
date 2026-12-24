@@ -63,18 +63,6 @@ func (a csvAsk) sparklineMistake() string {
 		}
 		return ""
 	}
-	for _, f := range []struct {
-		given bool
-		flag  string
-	}{
-		{a.title != "", "--title"}, {a.subtitle != "", "--subtitle"}, {a.split, "--split"}, {a.labels, "--labels"},
-		{len(a.highlight) > 0, "--highlight"}, {a.slide, "--slide"}, {a.sort != "", "--sort"},
-		{a.over != nil, "--over"},
-	} {
-		if f.given {
-			return f.flag + " is not a sparkline's: it is the line alone, with no title, axis, legend or label"
-		}
-	}
 	return ""
 }
 

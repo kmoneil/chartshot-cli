@@ -581,8 +581,9 @@ func (t *csvTable) namesIn(xi, c int) (names []string, unique bool) {
 // measure is the columns of numbers a long table's series hold: those -y
 // names, or else the first column of numbers, with the others for the
 // note. None when there is none, for the call to go on and say so as it
-// does of any table. More than one draws a panel for each name (t179):
-// -y Umsatz,Kosten was refused.
+// does of any table; but where --by's column is the only one, which was
+// drawn as with no --by, and nothing said (t555). More than one draws a
+// panel for each name (t179): -y Umsatz,Kosten was refused.
 func (t *csvTable) measure(xi, bi int, y string) (ms []int, others []string, bad *report.Report) {
 	if y != "" {
 		ys, bad := t.named(y, xi)
@@ -606,6 +607,9 @@ func (t *csvTable) measure(xi, bi int, y string) (ms []int, others []string, bad
 		} else {
 			others = append(others, t.header[c])
 		}
+	}
+	if len(ms) == 0 && t.numeric(bi) {
+		return nil, nil, csvUsage("--by makes a series for each name in %s, and %s has no other column of numbers to draw: -y %s alone draws it", t.header[bi], t.shown, t.header[bi])
 	}
 	return ms, others, nil
 }
