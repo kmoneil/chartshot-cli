@@ -95,3 +95,48 @@ func TestCSVSaysWhereANameHasNoRowAnotherHas(t *testing.T) {
 		t.Errorf("a late start, or none missing: %s", r.stderr)
 	}
 }
+
+// Rows missing end a stretch past a limit, as a blank cell does (t545): a
+// reading past it at 01:59, and the next row at 04:00, was a stretch of 2
+// hours 1 minute, in a red band over hours nobody measured. A time on two
+// rows leaves the missing rows missing.
+func TestCSVEndsAStretchWhereItsRowsStop(t *testing.T) {
+	file := func(doubled bool) string {
+		var b strings.Builder
+		b.WriteString("at,temp\n")
+		at := time.Date(2026, 10, 21, 0, 0, 0, 0, time.UTC)
+		for m := range 300 {
+			if m >= 120 && m < 240 {
+				continue
+			}
+			v := 5
+			if m == 118 || m == 119 {
+				v = 9
+			}
+			row := fmt.Sprintf("%s,%d\n", at.Add(time.Duration(m)*time.Minute).Format("2006-01-02 15:04"), v)
+			b.WriteString(row)
+			if doubled && m == 60 {
+				b.WriteString(row)
+			}
+		}
+		return b.String()
+	}
+	for _, c := range []struct {
+		doubled bool
+		rows    string
+	}{{false, "2 of 180 rows"}, {true, "2 of 181 rows"}} {
+		r := csvIn(file(c.doubled), "--limit", "8", "--type", "line")
+		o := chartOf(optionOf(t, r))
+		if !strings.Contains(r.stderr, "1 stretch over the limit of 8, "+c.rows+", marked in red: 2026-10-21 01:58 to 01:59, then a gap (1 minute or more)\n") ||
+			!strings.Contains(r.stderr, "120 rows missing after 2026-10-21 01:59") {
+			t.Errorf("doubled %v: %s", c.doubled, r.stderr)
+		}
+		band := jsonOf(path(t, o, "series", 0, "markArea", "data", 0))
+		if want := fmt.Sprint(msOf("2026-10-21T01:59")); !strings.Contains(band, want) || strings.Contains(band, fmt.Sprint(msOf("2026-10-21T04:00"))) {
+			t.Errorf("doubled %v: the band is %s", c.doubled, band)
+		}
+		if data := jsonOf(path(t, o, "series", 0, "data")); strings.Count(data, "null") != 1 {
+			t.Errorf("doubled %v: the line has %d breaks, want 1", c.doubled, strings.Count(data, "null"))
+		}
+	}
+}

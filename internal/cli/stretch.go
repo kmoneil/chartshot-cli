@@ -24,11 +24,14 @@ type stretch struct{ from, to, back int }
 // shows through it.
 const missedBand = "rgba(216,49,46,0.18)"
 
-// stretches is each run of rows that miss the target, in order.
+// stretches is each run of rows that miss the target, in order. Rows
+// missing after one (holes) end its run, as a blank cell does: a band ran
+// over two hours nobody measured, from the one reading past (t545).
 func (p csvPlot) stretches() []stretch {
 	t, g, vi := p.t, *p.target, p.ys[0]
 	var out []stretch
 	open := false
+	gaps, _ := p.holes()
 	for r, row := range t.rows {
 		v, gap, _ := t.cell(vi, row[vi])
 		aim, known := g.level, !gap
@@ -52,6 +55,9 @@ func (p csvPlot) stretches() []stretch {
 			open = false
 		default:
 			open = false
+		}
+		if len(gaps) > 0 && gaps[0].after == r {
+			open, gaps = false, gaps[1:]
 		}
 	}
 	return out

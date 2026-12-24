@@ -29,7 +29,8 @@ const regularShare = 0.75
 // holes is the stretches of p's time axis with no rows, where its rows
 // come at a step, and the step; none where p is no line along a time
 // axis, its rows are not in date order, or come at no one step. A
-// stretch is a hole past one and a half steps.
+// stretch is a hole past one and a half steps. A row at the time of the
+// one before it is no step: one written twice left the file no holes.
 func (p csvPlot) holes() ([]hole, time.Duration) {
 	if !p.timeAxis() || !lineKind(p.kind) || p.sideways() || p.valueX() || len(p.t.rows) < 3 {
 		return nil, 0
@@ -37,7 +38,7 @@ func (p csvPlot) holes() ([]hole, time.Duration) {
 	at := make([]int64, len(p.t.rows))
 	for r, row := range p.t.rows {
 		ms, ok := p.t.when(strings.TrimSpace(row[p.xi]))
-		if !ok || r > 0 && ms <= at[r-1] {
+		if !ok || r > 0 && ms < at[r-1] {
 			return nil, 0
 		}
 		at[r] = ms
@@ -47,6 +48,12 @@ func (p csvPlot) holes() ([]hole, time.Duration) {
 		steps[r] = at[r+1] - at[r]
 	}
 	sorted := slices.Sorted(slices.Values(steps))
+	for len(sorted) > 0 && sorted[0] == 0 {
+		sorted = sorted[1:]
+	}
+	if len(sorted) < 2 {
+		return nil, 0
+	}
 	step := sorted[len(sorted)/2]
 	if weekdaysOnly(at, step, p.t.zone()) {
 		// A market's or an office's days: a weekend is no hole, nor a
@@ -59,7 +66,7 @@ func (p csvPlot) holes() ([]hole, time.Duration) {
 			regular++
 		}
 	}
-	if float64(regular) < regularShare*float64(len(steps)) {
+	if float64(regular) < regularShare*float64(len(sorted)) {
 		return nil, 0
 	}
 	var out []hole

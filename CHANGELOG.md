@@ -85,6 +85,10 @@ notes, and will not publish a version without one (RELEASING.md).
   a target of 99.9 as 99.9%. One that near its target is written with the
   places that tell the two apart. A ratio under a millionth of a percent
   is no longer 0.
+- `chartshot csv --limit` ends a stretch where rows are missing: one
+  reading past the limit before two hours of no rows was marked in red
+  for the two hours. A time written on two rows no longer hides the rows
+  missing after it.
 
 ## [0.4.12] - 2026-12-23
 
