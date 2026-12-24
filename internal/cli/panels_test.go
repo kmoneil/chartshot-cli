@@ -433,6 +433,47 @@ func TestPanelsSizeTheirCells(t *testing.T) {
 	}
 }
 
+// A figure has one theme, background, locale and time zone: a file it is
+// not drawn as is named, whether it carries another or none, whichever
+// file comes first (t560). One with no axis of time is as it was in any
+// zone.
+func TestPanelsSayWhoseSettingsAFigureHas(t *testing.T) {
+	const times = `{"xAxis": {"type": "time"}, "yAxis": {}, "series": [{"type": "line", "data": [["2026-01-05T00:00:00Z", 1]]}]}`
+	const names = `{"xAxis": {"type": "category", "data": ["a"]}, "yAxis": {}, "series": [{"type": "line", "data": [1]}]}`
+	body := func(option, set string) string { return `{"option": ` + option + set + `}` }
+	inTempDir(t, map[string]string{
+		"utc.json": times, "said.json": body(times, `, "timeZone": "utc"`), "ny.json": body(times, `, "timeZone": "America/New_York"`),
+		"tokyo.json": body(times, `, "timeZone": "Asia/Tokyo"`), "names.json": names, "namesny.json": body(names, `, "timeZone": "America/New_York"`),
+		"dark.json": body(names, `, "theme": "dark"`), "white.json": body(names, `, "background": "#ffffff"`), "de.json": body(names, `, "locale": "de"`),
+	})
+	for _, c := range []struct{ files, key, value, note string }{
+		{"utc.json ny.json", "timeZone", "America/New_York", "the figure is drawn in ny.json's timeZone, America/New_York: utc.json names none, and alone is drawn in UTC"},
+		{"ny.json utc.json", "timeZone", "America/New_York", "the figure is drawn in ny.json's timeZone, America/New_York: utc.json names none, and alone is drawn in UTC"},
+		{"ny.json tokyo.json", "timeZone", "America/New_York", "the figure is drawn in ny.json's timeZone, America/New_York: tokyo.json's is Asia/Tokyo"},
+		{"ny.json said.json", "timeZone", "America/New_York", "said.json's is utc"},
+		{"said.json utc.json", "timeZone", "utc", ""},
+		{"ny.json names.json", "timeZone", "America/New_York", ""},
+		{"namesny.json utc.json", "timeZone", "", ""},
+		{"namesny.json names.json", "timeZone", "America/New_York", ""},
+		{"names.json dark.json namesny.json", "theme", "dark", "the figure is drawn in dark.json's theme, dark: names.json and namesny.json name none, and alone are drawn in default"},
+		{"dark.json names.json", "theme", "dark", "names.json names none, and alone is drawn in default"},
+		{"names.json white.json", "background", "#ffffff", "names.json names none, and alone is drawn in auto"},
+		{"de.json names.json", "locale", "de", "names.json names none, and alone is drawn in en"},
+	} {
+		r := chartshot(append([]string{"panels"}, strings.Fields(c.files)...)...)
+		got, _ := optionOf(t, r)[c.key].(string)
+		said := strings.Contains(r.stderr, "the figure is drawn in ")
+		if got != c.value || said != (c.note != "") || !strings.Contains(r.stderr, c.note) {
+			t.Errorf("panels %s: %s %q, want %q, and says\n%swant %q", c.files, c.key, got, c.value, r.stderr, c.note)
+		}
+	}
+	// The call's --theme is every panel's, whatever a file carries.
+	r := serveRecorded(t, "render_clean").chartshot("panels", "dark.json", "names.json", "--theme", "paper", "-o", "figure.png")
+	if r.code != 0 || strings.Contains(r.stderr, "the figure is drawn in") {
+		t.Errorf("--theme: %+v", r)
+	}
+}
+
 // A graphic element moves by its sides where it names them and else by
 // its x and y, and an id two charts share (csv's footnote) is each
 // one's own; every chart's description is in the figure's; what a

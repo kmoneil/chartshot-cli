@@ -87,7 +87,8 @@ var panelsCommand = Command{
 type panelAsk struct {
 	across, gap int
 	title       string
-	// set is -w, -h and --dpr: the figure's size and pixel ratio.
+	// set is -w, -h and --dpr, the figure's size and pixel ratio, and a
+	// drawing's --theme and --bg.
 	set settings
 }
 
@@ -118,6 +119,7 @@ func bindPanels(fs *flag.FlagSet) Run {
 		} else if bad := draw.optionOnly(fs, "panels"); bad != "" {
 			return inv.usagef("%s", bad)
 		}
+		ask.set.theme, ask.set.bg = draw.chart.theme, draw.chart.bg
 		sets, bad := parseSets(setKeys)
 		if bad != "" {
 			return inv.usagef("%s", bad)
@@ -393,27 +395,68 @@ func (a panelAsk) figure(files []panelFile) report.Report {
 // the first to carry one has, with a note where another's differs.
 func (a panelAsk) carried(files []panelFile, g panelGrid) (settings, []string) {
 	set := settings{width: optInt{v: &g.width}, height: optInt{v: &g.height}, dpr: a.set.dpr}
-	var notes []string
-	from := map[string]string{}
 	for _, f := range files {
-		for _, s := range []struct {
-			name   string
-			mine   *string
-			theirs string
-		}{{"theme", &set.theme, f.set.theme}, {"background", &set.bg, f.set.bg}, {"locale", &set.locale, f.set.locale}, {"timeZone", &set.timeZone, f.set.timeZone}} {
-			switch {
-			case s.theirs == "":
-			case *s.mine == "":
-				*s.mine, from[s.name] = s.theirs, f.shown
-			case *s.mine != s.theirs:
-				notes = append(notes, fmt.Sprintf("the figure is drawn in %s's %s, %s: %s's is %s", from[s.name], s.name, *s.mine, f.shown, s.theirs))
-			}
-		}
 		if set.dpr.v == nil {
 			set.dpr = f.set.dpr
 		}
 	}
-	return set, notes
+	var notes, more []string
+	set.theme, notes = oneSetting(files, a.set.theme, "theme", "default", func(s settings) string { return s.theme })
+	set.bg, more = oneSetting(files, a.set.bg, "background", "auto", func(s settings) string { return s.bg })
+	notes = append(notes, more...)
+	set.locale, more = oneSetting(files, "", "locale", "en", func(s settings) string { return s.locale })
+	notes = append(notes, more...)
+	set.timeZone, more = oneSetting(onAClock(files), "", "timeZone", "UTC", func(s settings) string { return s.timeZone })
+	return set, append(notes, more...)
+}
+
+// oneSetting is the setting name the figure is drawn with: the one given
+// in the call, or else the first any of files carries, with a note of
+// each file it is not as: one that carries another, and those that carry
+// none, which alone are drawn with unset, the server's own. Only the
+// first were said, and a chart in UTC beside one of --tz America/New_York
+// read hours off, unsaid (t560).
+func oneSetting(files []panelFile, given, name, unset string, of func(settings) string) (string, []string) {
+	first := slices.IndexFunc(files, func(f panelFile) bool { return of(f.set) != "" })
+	if given != "" || first < 0 {
+		return given, nil
+	}
+	drawn := of(files[first].set)
+	var notes, none []string
+	for _, f := range files {
+		switch theirs := of(f.set); {
+		case theirs == "":
+			none = append(none, f.shown)
+		case !strings.EqualFold(theirs, drawn):
+			notes = append(notes, fmt.Sprintf("the figure is drawn in %s's %s, %s: %s's is %s", files[first].shown, name, drawn, f.shown, theirs))
+		}
+	}
+	if len(none) > 0 && !strings.EqualFold(drawn, unset) {
+		notes = append(notes, fmt.Sprintf("the figure is drawn in %s's %s, %s: %s %s none, and alone %s drawn in %s", files[first].shown, name, drawn,
+			listed(none), plural(len(none), "names", "name"), plural(len(none), "is", "are"), unset))
+	}
+	return drawn, notes
+}
+
+// onAClock is the files with an axis of time, which a time zone moves the
+// labels of: one of names is the same chart in any. Where none has one,
+// the files that carry a zone.
+func onAClock(files []panelFile) []panelFile {
+	var timed, zoned []panelFile
+	for _, f := range files {
+		if f.set.timeZone != "" {
+			zoned = append(zoned, f)
+		}
+		if slices.ContainsFunc(f.option, func(part kv) bool {
+			return strings.HasSuffix(part.k, "Axis") && slices.ContainsFunc(listOf(part.v), func(axis obj) bool { return keyOf(axis, "type") == "time" })
+		}) {
+			timed = append(timed, f)
+		}
+	}
+	if len(timed) == 0 {
+		return zoned
+	}
+	return timed
 }
 
 // panelChart is a file made ready for its move: its own colours written

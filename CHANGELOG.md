@@ -158,6 +158,13 @@ notes, and will not publish a version without one (RELEASING.md).
   with a `transform` and no `fromDatasetIndex` is made from its file's
   first dataset, and from the second file on it was made from the first
   file's, whose numbers the panel drew.
+- `chartshot panels` names each file whose theme, background, locale or
+  time zone the figure is not drawn in, also where the file carries none:
+  one made with `--tz America/New_York` beside one in UTC set the
+  second's axis to New York's clock, midnight at 19:00 the day before,
+  and nothing said so. A file with no axis of time gives the figure no
+  zone where another has one, and `--theme` or `--bg` in the call is
+  every panel's, with nothing to say.
 
 ## [0.4.12] - 2026-12-23
 
